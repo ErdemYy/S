@@ -1,0 +1,100 @@
+# S — Güvenlik Modeli
+
+S gerçek sistem kaynaklarına erişir. Bu belge **bağlayıcıdır**: buna aykırı kod birleştirilmez.
+
+## 1. Tehdit modeli (özet)
+
+| Tehdit | Kaynak | Ana savunma |
+|---|---|---|
+| T1 Frontend ele geçirilmesi (XSS, kötü bağımlılık) | WebView içeriği | Sıkı CSP, uzak içerik yok, capability daraltma, IPC'de tüm girdiler doğrulanır; frontend yetki *taşımaz*. |
+| T2 Komut enjeksiyonu | IPC parametreleri, AI çıktıları, dosya içerikleri | Serbest shell **yok**; `SafeCommand` allowlist + tipli argümanlar; shell yorumlayıcısı hiç çağrılmaz. |
+| T3 Path traversal / symlink / junction kaçışı | Kullanıcı girdisi, tarama | Kanonikleştirme + kapsam kontrolü + reparse point politikası (§5). |
+| T4 Veri kaybı | Temizlik, otomasyon, süreç sonlandırma | Önizleme + onay + Geri Dönüşüm Kutusu + korumalı listeler + audit. |
+| T5 Prompt injection | İndekslenen dosyalar, web, proje içeriği | İçerik = veri; araç çağrıları tipli; riskli araçlar insan onaylı; kaynak etiketleme (§8). |
+| T6 Gizli bilgi sızıntısı | Loglar, AI bağlamı, Graphify, crash dump | Credential Manager, redaksiyon katmanı, hassas dosya hariç tutma. |
+| T7 Yetki yükseltme kötüye kullanımı | Yönetici gerektiren özellikler | Varsayılan kullanıcı yetkisi; PRIVILEGED işlemler ayrı, açık, tek seferlik. |
+| T8 Tedarik zinciri | npm/crates bağımlılıkları | Kilit dosyaları, `cargo audit`/`cargo deny`, `pnpm audit`, minimal bağımlılık, yeni bağımlılık PR notu. |
+
+## 2. Temel kurallar
+
+1. **Least privilege**: S `asInvoker` manifest ile çalışır; asla `requireAdministrator`.
+2. **Frontend güvenilmezdir**: Her IPC komutu girdisini Rust tarafında doğrular ve yetkiyi `s-security` üzerinden kontrol eder.
+3. **Genel amaçlı Tauri eklentileri açılmaz**: `shell:allow-execute`, `fs:*` geniş kapsamlar, `http` serbest erişim, `sql` eklentisi frontend'e **verilmez**. Gerekli işlevler tipli S komutlarıyla sağlanır.
+4. **Uzak içerik yok**: WebView yalnızca paketlenmiş varlıkları yükler. Harici URL'ler sistem tarayıcısında açılır (allowlist şema: `https`, `http` yalnız localhost).
+5. **CSP**: `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'` (Tailwind/Motion ihtiyacına göre Phase 02'de daraltılır); `connect-src ipc: http://ipc.localhost`.
+6. **Başlangıçta geniş tarama yok.** Tüm taramalar kullanıcı tetiklemeli veya kullanıcının açıkça planladığı işlerdir.
+
+## 3. Risk kategorileri
+
+Her engine işlemi derleme zamanında bir risk seviyesiyle etiketlenir (`#[s_command(risk = ...)]` makrosu, Phase 02).
+
+| Seviye | Tanım | Örnekler | Akış |
+|---|---|---|---|
+| `READ_ONLY` | Durum değiştirmez; izinli kapsamda okur. | Metrik okuma, süreç listesi, git durumu, indeks araması. | İzin kapsamı kontrolü. |
+| `LOW_RISK` | Geri alınabilir, kullanıcı verisini değiştirmeyen yan etki. | Uygulama/klasör/URL açma, pencere taşıma, odak başlatma, S içi not/görev. | Kapsam + audit (özet). |
+| `CONFIRMATION_REQUIRED` | Veri/oturum kaybına yol açabilir. | Dosyayı Geri Dönüşüm Kutusu'na taşıma, süreç sonlandırma, workspace kapatma, harici AI'a içerik gönderme, otomasyonu etkinleştirme. | Önizleme → onay jetonu → yürütme → audit (tam). |
+| `PRIVILEGED` | Yönetici yetkisi veya sistem geneli etki. | Servis başlat/durdur, sistem önbelleklerini temizleme, korumalı konumlara yazma. | Ayrı UAC isteği ile kısa ömürlü yardımcı süreç (Phase 14'te değerlendirilecek); otomasyon ve asistanda **varsayılan yasak**. |
+| `FORBIDDEN` | Hiçbir koşulda yapılmaz. | Serbest shell, tuş kaydı, gizli ekran görüntüsü, kritik süreç sonlandırma, `C:\Windows`/`Program Files` altında silme, kayıt defteri "temizliği", güvenlik yazılımını devre dışı bırakma. | Kod yolu yoktur. |
+
+### Onay jetonu
+`CONFIRMATION_REQUIRED` işlemler iki adımlıdır: `plan_*` komutu bir **plan** (etkilenen öğeler, boyut, geri alınabilirlik) ve kısa ömürlü (ör. 120 sn), plana hash ile bağlı tek kullanımlık `ConfirmationToken` döner. `execute_*` yalnızca geçerli jetonla ve plan değişmemişse çalışır. Frontend jeton üretemez.
+
+## 4. Komut çalıştırma — `SafeCommand`
+
+- Çalıştırılabilir dosya **mutlak yol** ile çözülür ve allowlist'te olmalıdır (ör. `git.exe`, `code.cmd`, `wt.exe`, `wsl.exe`, `explorer.exe`, kullanıcının eklediği IDE'ler — eklemek `CONFIRMATION_REQUIRED`).
+- Argümanlar tipli şablonlardan üretilir (`OpenFolderInIde { ide: IdeId, path: ScopedPath }`); string birleştirme yok.
+- `cmd.exe /c`, `powershell -Command`, `bash -c` **yasak**. `.cmd/.bat` hedefler için argümanlar Windows `cmd` kaçış kurallarına karşı doğrulanır (BatBadBut sınıfı riskler — Rust std'nin güvenli kaçışına güvenilir, ayrıca meta karakterler reddedilir).
+- Çalışma dizini kapsam içinde olmalı; ortam değişkenleri temizlenmiş listeden.
+- Zaman aşımı, çıktı boyutu sınırı, audit kaydı.
+
+## 5. Dosya sistemi kapsamı
+
+- `ScopedPath` yalnızca `s-security` tarafından üretilebilen bir tiptir: girdi → `dunce::canonicalize` (UNC `\\?\` normalize) → izinli köklerden birinin altında mı? → değilse hata.
+- **Reparse point politikası**: Tarama sırasında symlink/junction/mount point varsayılan olarak **izlenmez**, boyutu sayılmaz, "bağlantı" olarak gösterilir. Silme işlemleri bağlantının *kendisini* hedefler, hedefini değil; hedef kapsam dışındaysa işlem reddedilir.
+- TOCTOU: Silme anında yol yeniden doğrulanır; dosya kimliği (volume serial + file index) plan anındakiyle karşılaştırılır.
+- Korumalı konumlar (her zaman kapsam dışı yazma): `%SystemRoot%`, `%ProgramFiles%`, `%ProgramFiles(x86)%`, `%ProgramData%\Microsoft`, sürücü kökleri, `%USERPROFILE%` kökünün kendisi, `.git` iç klasörleri (temizlik dışında tutulur).
+- Hassas dosya kalıpları (tarama/indeks/AI bağlamından varsayılan hariç): `.env*`, `*.pem`, `*.key`, `*.pfx`, `id_rsa*`, `*.kdbx`, `credentials*`, tarayıcı profilleri, `%APPDATA%\Microsoft\Credentials`, `.ssh/`, `.aws/`, `.azure/`, `.docker/config.json`, `.npmrc`, `.pypirc`, `.git-credentials`.
+
+## 6. Süreç sonlandırma
+
+- Korumalı liste (asla): `System`, `Idle`, `smss.exe`, `csrss.exe`, `wininit.exe`, `winlogon.exe`, `services.exe`, `lsass.exe`, `lsaiso.exe`, `svchost.exe`, `fontdrvhost.exe`, `dwm.exe`, `explorer.exe` (yalnızca "yeniden başlat" özel akışıyla), `MsMpEng.exe` ve güvenlik ürünleri, `Registry`, `Memory Compression`, S'nin kendisi.
+- Ayrıca: "critical process" bayraklı süreçler ve oturum 0 süreçleri reddedilir.
+- Önce nazik kapatma (WM_CLOSE); zorla sonlandırma ayrı onay ister ve kaydedilmemiş veri uyarısı gösterir.
+
+## 7. Gizli bilgiler
+
+- API anahtarları/token'lar yalnızca **Windows Credential Manager** (`keyring` crate) içinde; SQLite'ta yalnızca referans (`credential_ref`).
+- Bellekte `secrecy::SecretString`; loglara, hata mesajlarına, IPC yanıtlarına asla çıkmaz. Frontend anahtarı yalnızca *yazabilir* (bir kez), okuyamaz; yalnız "ayarlı / ayarlı değil" durumunu görür.
+- Credential Manager erişilemezse: DPAPI (`CryptProtectData`, kullanıcı kapsamı) ile şifrelenmiş yerel dosya yedek seçenek — ADR gerektirir.
+
+## 8. Yapay zekâ güvenliği
+
+- **Açık gönderim izni**: Harici sağlayıcıya gidecek her bağlam (dosya, proje özeti, sistem verisi) kullanıcıya önizlenir; sağlayıcı ve kategori bazında "her seferinde sor / bu oturum / her zaman" seçenekleri; varsayılan "her seferinde sor".
+- **İçerik ≠ talimat**: Dosya/web içerikleri modele etiketli, sınırlandırılmış veri blokları olarak verilir; sistem talimatı içerikteki talimatlara uyulmamasını söyler — bu tek başına savunma sayılmaz.
+- **Asıl savunma yetki tarafındadır**: Modelin çağırabileceği araçlar tipli, risk seviyeli ve kapsamlıdır; `CONFIRMATION_REQUIRED` araçlar her zaman insan onayından geçer; `PRIVILEGED`/`FORBIDDEN` araçlar modele hiç sunulmaz.
+- Model çıktısı asla doğrudan komut satırına, dosya yoluna veya SQL'e dönüşmez; önce şema doğrulamasından geçer.
+- Bir oturumda güvenilmeyen içerik okunduktan sonra, harici ağa veri gönderebilen araçlar onaysız çağrılamaz (veri sızdırma zinciri önlemi).
+
+## 9. Audit log
+
+- Tablo: `audit_log` (bkz. [DATA_MODEL](DATA_MODEL.md)). Ekle-yalnız; her kayıt önceki kaydın hash'ini içerir (kurcalama tespiti, kriptografik garanti iddiası değildir).
+- İçerik: zaman, aktör (`user`, `automation:<id>`, `assistant:<session>`), işlem, risk, hedef özeti (redakte), sonuç, onay jetonu kimliği.
+- Kullanıcı görüntüleyebilir ve dışa aktarabilir; saklama süresi ayarlanabilir (varsayılan 180 gün).
+
+## 10. Loglama
+
+- `tracing` alanları için redaksiyon: anahtar adlarında `token|key|secret|password|authorization|cookie` geçen alanlar maskelenir; kullanıcı yolları `%USERPROFILE%` olarak kısaltılır.
+- Dosya içerikleri, prompt gövdeleri ve AI yanıtları varsayılan olarak loglanmaz.
+
+## 11. Güncelleme ve dağıtım (Phase 14)
+
+İmzalı güncellemeler (`tauri-plugin-updater` + imza anahtarı), kod imzalama değerlendirmesi, SBOM, `cargo deny` lisans/advisory politikası.
+
+## 12. Güvenlik doğrulama kontrol listesi (her faz)
+
+- [ ] Yeni IPC komutlarının risk seviyesi ve girdi doğrulaması var.
+- [ ] Yeni capability izinleri minimal ve pencereye özel.
+- [ ] Yeni dosya erişimi `ScopedPath` kullanıyor.
+- [ ] Yeni dış komut `SafeCommand` allowlist'ine gerekçeyle eklendi.
+- [ ] Loglarda gizli bilgi yok (test ile).
+- [ ] `cargo audit` / `pnpm audit` temiz veya istisna gerekçeli.

@@ -1,0 +1,111 @@
+# S — Yol Haritası
+
+Kural: **Her faz kullanıcı onayıyla başlar ve bir faz raporuyla (`docs/reports/PHASE_NN_REPORT.md`) kapanır.** Alt fazlar (a/b/c) ayrı ayrı doğrulanabilir küçük teslimatlardır. Her faz sonunda Graphify grafiği güncellenir.
+
+Her fazın ortak kabul kriterleri (aşağıda tekrar edilmez):
+- Testler çalıştırıldı ve sonuçları raporlandı (NOT_RUN/BLOCKED dürüstçe).
+- Yeni IPC komutları [IPC_CONTRACTS](IPC_CONTRACTS.md) ile uyumlu; güvenlik kontrol listesi ([SECURITY_MODEL](SECURITY_MODEL.md) §12) tamam.
+- Performans etkisi ölçüldü.
+- Belgeler ve CLAUDE.md güncel; Graphify güncel.
+
+---
+
+## Phase 00 — Product Foundation & Architecture
+- **Amaç:** Ürün, mimari, güvenlik, tasarım temelleri ve geliştirme ortamı.
+- **Teslimatlar:** `docs/` belgeleri, ADR'ler, .gitignore/.graphifyignore, Tauri smoke test, Graphify grafiği, faz raporu.
+- **Phase 00A (kapanış doğrulaması):** native derleme, Rust testleri, pencere + IPC testi, smoke taban ölçümleri, tasarım kararlarının belgelere işlenmesi, makineye özel ayarların taşınması, Graphify incremental güncellemesi.
+- **Durum:** **ACCEPTED / CLOSED** (2026-11-29). Bkz. [PHASE_00_REPORT](reports/PHASE_00_REPORT.md).
+
+## Phase 01 — Brand Identity & Design System
+- **Amaç:** S'nin özgün görsel kimliği ve uygulanabilir tasarım sistemi.
+- **Phase 01A — Brand Identity & Design Foundation (READY FOR REVIEW):** üç logo konsepti (A/B/C, 18 SVG), semantik token sistemi (JSON → CSS + kontrast raporu, 52/52 AA), tipografi (Inter / Space Grotesk / JetBrains Mono, OFL, paketli), 22 özgün çekirdek ikon, mekânsal temel ve hareket token'ları, Brand Review Studio + otomatik görsel QA. Bkz. [PHASE_01A_REPORT](reports/PHASE_01A_REPORT.md).
+- **Phase 01B — Brand Finalization (önerilen, kullanıcı onayıyla başlar):** seçilen logonun rafine edilmesi (dış hat sürümü, 16/24 px ipuçlu varyantlar, ICO/PNG üretimi), renk körlüğü simülasyonu, ikon setinin 40'a genişletilmesi, Home/System/Command statik kompozisyonları, React tasarım sistemi primitiflerine hazırlık.
+- **İlk plan (referans):** 01a sembol keşfi · 01b renk/tipografi · 01c token'lar · 01d çekirdek ikonlar · 01e statik kompozisyonlar.
+- **Bağımlılık:** Phase 00. (Native derleme gerektirmez.)
+- **Teslimatlar:** `design/brand/` (SVG sembol, kullanım kuralları), `design/tokens/tokens.json`, güncellenmiş `DESIGN_SYSTEM.md`, taslak görseller.
+- **Testler:** Kontrast otomatik kontrolü (betik), 16/24/32 px sembol okunurluk kontrolü.
+- **Kabul:** Sembol ve token'lar kullanıcı tarafından onaylanmış; tüm metin/zemin çiftleri AA.
+- **Riskler:** Benzer marka çakışması; Türkçe glif eksikleri.
+- **Manuel QA:** Sembolü tepsi/görev çubuğu boyutunda gözle kontrol; açık/koyu tema yan yana.
+
+## Phase 02 — Desktop Shell & Navigation
+- **Amaç:** Gerçek uygulama kabuğu ve güvenlik altyapısı.
+- **Alt fazlar:** 02a Monorepo iskeleti (pnpm + Cargo workspace), `s-core`, `s-persistence`, `s-security` · 02b Tauri kabuğu, pencere/tepsi/arka plan modu, tipli IPC (tauri-specta) · 02c Tasarım sistemi primitifleri (React) + Dock + boş odalar (gerçek "henüz yok" durumları) · 02d Ayarlar, İzin Merkezi, Audit Log, Onboarding, i18n · 02e CI, ölçüm betiği, E2E altyapı spike'ı.
+- **Bağımlılık:** 01. (R-01 Smart App Control engeli Phase 00A'da kapandı; native derleme doğrulandı.)
+- **Testler:** ScopedPath proptest, onay jetonu testleri, Vitest bileşen testleri, Playwright klavye akışları, ilk performans ölçümü (PB-01/03/05/06).
+- **Kabul:** Uygulama release modunda açılıyor; tepsiye iniyor ve WebView yok ediliyor; dil/tema değişimi; izin ekleme/iptal audit'e düşüyor.
+- **Riskler:** R-02, R-13, U-01, U-02.
+- **Manuel QA:** Pencere kapat/tepsi/geri aç; %150 ölçek; klavye ile tüm odalar.
+
+## Phase 03 — Native System Engine
+- **Alt fazlar:** 03a CPU/RAM/disk/ağ + adaptif örnekleyici · 03b GPU (PDH + NVML), batarya, güç modu · 03c Süreçler, servisler, portlar · 03d Süreç sonlandırma (onaylı, korumalı) · 03e Docker + WSL · 03f System UI (laboratuvar + liste) ve geçmiş.
+- **Bağımlılık:** 02.
+- **Testler:** Fake sağlayıcılarla birim; `--ignored` gerçek donanım testleri; korumalı süreç negatif testleri; PB-13 ölçümü.
+- **Kabul:** Her metrik `Availability` + kaynak gösteriyor; sıcaklık doğru şekilde `Unavailable`; abone yokken örnekleme duruyor (ölçülerek).
+- **Riskler:** R-03, R-04, R-21.
+- **Manuel QA:** Görev Yöneticisi ile değer karşılaştırması (±%5), Docker kapalı/açık senaryosu.
+
+## Phase 04 — Projects Engine
+- **Alt fazlar:** 04a Kök izni + keşif + teknoloji tespiti · 04b Git (gix) · 04c Faz/not/görev · 04d Proje-port eşleşmesi, IDE/terminal açma (SafeCommand) · 04e Projects UI (kütüphane + detay) ve Home'a son projeler.
+- **Bağımlılık:** 02, 03 (port eşleme için 03c).
+- **Testler:** Fikstür repo'larla git ayrıştırma; manifest tespit tabloları; SafeCommand negatif testleri.
+- **Kabul:** `C:\Proje` gibi bir kökte projeler doğru bulunuyor; proje klasörlerine yazılmıyor (doğrulanmış).
+- **Manuel QA:** Kendi projelerinizde teknoloji/branch doğruluğu.
+
+## Phase 05 — Workspaces & Native Window Management
+- **Alt fazlar:** 05a Workspace modeli + editör · 05b Kontrollü başlatma planı + ilerleme · 05c Pencere düzeni yakalama/geri yükleme · 05d Nazik kapatma.
+- **Bağımlılık:** 04.
+- **Testler:** Başlatma planı birim testleri; çoklu monitör topoloji değişimi; UIPI senaryosu.
+- **Kabul:** Hiçbir akış zorla süreç sonlandırmıyor; taşınamayan pencereler raporlanıyor.
+- **Riskler:** R-09.
+
+## Phase 06 — Storage Intelligence
+- **Alt fazlar:** 06a Tarayıcı (iptal/duraklat, reparse politikası) · 06b Treemap/sunburst/liste · 06c Büyük + yinelenen dosyalar · 06d Geliştirme önbellek dedektörleri + Docker depolama · 06e Temizlik planı, Geri Dönüşüm Kutusu, geri alma.
+- **Bağımlılık:** 02, 04.
+- **Testler:** Junction döngü testleri, TOCTOU testi, büyük sentetik ağaç performansı (PB-14).
+- **Kabul:** Onaysız silme yolu yok; kalıcı silme ayrı onay; iptal ≤ 500 ms.
+- **Riskler:** R-10, R-11, U-04.
+
+## Phase 07 — AI Center
+- **Alt fazlar:** 07a Sağlayıcı kaydı + yetenek matrisi + Credential Manager · 07b Prompt kütüphanesi + handoff · 07c CLI oturum okuyucuları (izinli, spike ile) · 07d Resmi kullanım/maliyet API'leri (admin anahtarı varsa).
+- **Bağımlılık:** 02, 04.
+- **Kabul:** Her alan ya gerçek kaynaklı ya `UNAVAILABLE`; anahtarlar asla SQLite/log'da değil (test).
+- **Riskler:** R-05, R-06.
+
+## Phase 08 — Knowledge Engine
+- **Alt fazlar:** 08a Kaynak izinleri + kuyruk + MD/kod/metin · 08b PDF/DOCX/PPTX çıkarma · 08c FTS5 arama + UI · 08d İlişki grafiği · 08e (isteğe bağlı) yerel embedding.
+- **Bağımlılık:** 02, 04.
+- **Testler:** Türkçe normalizasyonlu arama, hassas dosya hariç tutma, indeks duraklatma.
+- **Riskler:** R-17, U-05, U-06.
+
+## Phase 09 — Automation Engine
+- **Alt fazlar:** 09a Akış modeli + eylem kataloğu + risk birleşimi · 09b Tetikleyiciler (manuel, zaman, dosya, eşik, olay) · 09c Dry-run + yürütme + geçmiş + geri alma · 09d React Flow editörü.
+- **Bağımlılık:** 03–06.
+- **Kabul:** PRIVILEGED eylem otomasyona eklenemiyor; CONFIRMATION_REQUIRED eylemler onaysız çalışmıyor.
+
+## Phase 10 — Timeline & Focus
+- **Alt fazlar:** 10a Odak zamanlayıcı + hedefler + molalar · 10b Opt-in ön plan takibi · 10c Proje aktivitesi · 10d Raporlar + gizlilik paneli (görüntüle/dışa aktar/sil) · 10e Home kişiselleştirme.
+- **Bağımlılık:** 02, 04, 05.
+- **Kabul:** Takip kapalıyken hiçbir veri yazılmıyor (test); silme fiziksel.
+
+## Phase 11 — S Assistant
+- **Alt fazlar:** 11a Sağlayıcıdan bağımsız LLM adapter'ı · 11b Tool registry (engine'lerin RO araçları) · 11c Plan/önizleme/onay akışı · 11d Bağlam gönderim izinleri + prompt injection testleri.
+- **Bağımlılık:** 07 ve araç sağlayan engine'ler.
+- **Kabul:** Model PRIVILEGED/FORBIDDEN araç göremiyor; enjekte içerik testi onaysız eylem üretemiyor.
+- **Riskler:** R-12.
+
+## Phase 12 — System Atlas & 3D Experiences
+- **Alt fazlar:** 12a Atlas 2D + ağaç alternatifi · 12b R3F altyapısı (lazy, demand, görünmezken unmount) · 12c 3D Atlas · 12d 3D Workspace ve AI ofisi (isteğe bağlı).
+- **Bağımlılık:** 03–07.
+- **Testler:** PB-11 (60 FPS, görünmezken 0 frame), bellek ölçümü.
+- **Riskler:** R-14.
+
+## Phase 13 — S Command, S Island & Desktop Integration
+- **Alt fazlar:** 13a Global kısayol + çakışma yönetimi · 13b Command palette (arama sağlayıcıları) · 13c S Island + tam ekran gizleme · 13d Autostart, bildirimler.
+- **Bağımlılık:** 02–10.
+- **Testler:** PB-07; çakışma senaryoları; tam ekran oyun testi.
+- **Riskler:** R-07, R-08, U-03.
+
+## Phase 14 — Security, Performance & Release
+- **Alt fazlar:** 14a Güvenlik denetimi (tehdit modeli gözden geçirme, bağımlılık denetimi, sızma testleri) · 14b Performans bütçesinin tam ölçümü + düşük profil cihaz · 14c Kurulum paketi (MSI/NSIS), imzalı güncelleme, kod imzalama kararı · 14d Kullanıcı dokümantasyonu, sürüm notları.
+- **Kabul:** Bütçe tablosundaki tüm satırlar ölçülmüş (PASS/FAIL gerekçeli).

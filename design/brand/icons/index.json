@@ -1,0 +1,112 @@
+[
+  {
+    "name": "home",
+    "group": "nav",
+    "label": "Ana alan"
+  },
+  {
+    "name": "projects",
+    "group": "nav",
+    "label": "Projeler"
+  },
+  {
+    "name": "workspaces",
+    "group": "nav",
+    "label": "Çalışma alanları"
+  },
+  {
+    "name": "ai",
+    "group": "nav",
+    "label": "AI Center"
+  },
+  {
+    "name": "system",
+    "group": "nav",
+    "label": "Sistem"
+  },
+  {
+    "name": "storage",
+    "group": "nav",
+    "label": "Depolama"
+  },
+  {
+    "name": "knowledge",
+    "group": "nav",
+    "label": "Bilgi"
+  },
+  {
+    "name": "automations",
+    "group": "nav",
+    "label": "Otomasyonlar"
+  },
+  {
+    "name": "timeline",
+    "group": "nav",
+    "label": "Zaman şeridi"
+  },
+  {
+    "name": "focus",
+    "group": "nav",
+    "label": "Odak"
+  },
+  {
+    "name": "command",
+    "group": "nav",
+    "label": "S Command"
+  },
+  {
+    "name": "island",
+    "group": "nav",
+    "label": "S Island"
+  },
+  {
+    "name": "settings",
+    "group": "nav",
+    "label": "Ayarlar"
+  },
+  {
+    "name": "search",
+    "group": "action",
+    "label": "Ara"
+  },
+  {
+    "name": "ok",
+    "group": "status",
+    "label": "Sağlıklı"
+  },
+  {
+    "name": "warning",
+    "group": "status",
+    "label": "Uyarı"
+  },
+  {
+    "name": "error",
+    "group": "status",
+    "label": "Hata"
+  },
+  {
+    "name": "info",
+    "group": "status",
+    "label": "Bilgi"
+  },
+  {
+    "name": "unknown",
+    "group": "status",
+    "label": "Bilinmiyor"
+  },
+  {
+    "name": "permission",
+    "group": "status",
+    "label": "İzin gerekli"
+  },
+  {
+    "name": "app",
+    "group": "object",
+    "label": "Uygulama"
+  },
+  {
+    "name": "repo",
+    "group": "object",
+    "label": "Depo / dal"
+  }
+]

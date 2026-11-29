@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>S — logo contact sheet</title>
+<style>
+  body { margin: 0; background: #080809; color: #a1a1aa; font: 12px/1.4 system-ui, sans-serif; }
+  .row { display: flex; align-items: flex-end; gap: 28px; padding: 18px 24px; border-bottom: 1px solid #222226; }
+  .row.light { background: #f5f5f7; color: #4f4f57; border-color: #e2e2e6; }
+  .cell { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+  .tag { width: 60px; }
+  canvas { image-rendering: pixelated; width: 96px; height: 96px; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script>
+  const sizes = [16, 24, 32, 48, 64, 256];
+  const root = document.getElementById("root");
+  const only = new URLSearchParams(location.search).get("only");
+  for (const id of (only ? only.split(",") : ["a", "b", "c"])) {
+    for (const v of ["on-dark", "on-light"]) {
+      const row = document.createElement("div");
+      row.className = "row" + (v === "on-light" ? " light" : "");
+      row.innerHTML = `<div class="tag">${id.toUpperCase()} · ${v}</div>`;
+      for (const s of sizes) {
+        const c = document.createElement("div"); c.className = "cell";
+        c.innerHTML = `<img src="logos/s-${id}-${v}.svg" width="${s}" height="${s}" alt=""><span>${s}</span>`;
+        row.appendChild(c);
+      }
+      // 16px rasterised, then shown 6x with nearest-neighbour (what the tray really gets)
+      const cv = document.createElement("canvas"); cv.width = 16; cv.height = 16;
+      const img = new Image(); img.onload = () => cv.getContext("2d").drawImage(img, 0, 0, 16, 16); img.src = `logos/s-${id}-${v}.svg`;
+      const cell = document.createElement("div"); cell.className = "cell"; cell.append(cv); cell.insertAdjacentHTML("beforeend", "<span>16 px ×6</span>");
+      row.appendChild(cell);
+      root.appendChild(row);
+    }
+  }
+</script>
+</body>
+</html>

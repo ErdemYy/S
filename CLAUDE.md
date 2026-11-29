@@ -1,0 +1,60 @@
+# CLAUDE.md — S geliştirme kuralları
+
+S: Windows 11 için local-first Personal Command Center. Tauri 2 (Rust) + React/TS. Modüler monolit. Bu dosya **bağlayıcıdır**; ayrıntılar `docs/` altında, buraya kopyalanmaz.
+
+## Mevcut durum
+- Phase 00 (+00A): **ACCEPTED / CLOSED** (kullanıcı onayı, 2026-11-29).
+- **Aktif faz: Phase 01A — Brand Identity & Design Foundation.** Logo ve marka kimliği kullanıcı onayı olmadan Phase 01B'ye geçme; final logoyu kullanıcı seçer.
+- Kullanıcı açıkça onaylamadan bir sonraki faza geçme. Her faz `docs/reports/PHASE_NN_REPORT.md` ile kapanır.
+- Uygulama kodu henüz yok; `spikes/` ürün kodu değildir.
+
+## Önce oku
+`docs/ARCHITECTURE.md` (yapı) · `docs/MODULE_CATALOG.md` (sınırlar) · `docs/SECURITY_MODEL.md` (yasaklar) · `docs/IPC_CONTRACTS.md` · ilgili fazın `docs/ROADMAP.md` bölümü.
+
+## Mutlak kurallar
+1. **Uydurma veri yok.** Erişilemeyen değer `Availability::Unknown/Unavailable/PermissionRequired` olur; UI varsayılan 0 göstermez. Mock IPC yalnız "MOCK DATA" rozetiyle. (ADR-0007)
+2. **Serbest shell yok.** Dış komutlar yalnızca `SafeCommand` allowlist + tipli argümanlar; `cmd /c`, `powershell -Command` yasak. (SECURITY_MODEL §4)
+3. **Frontend güvenilmez.** Her IPC girdisi Rust'ta doğrulanır; yollar `ScopedPath` ile kapsam kontrolünden geçer. Tauri `shell`/`fs`/`sql`/serbest `http` izinleri capability'lere eklenmez. (ADR-0003)
+4. **Yıkıcı işlemler iki adımlı:** `plan_*` → onay jetonu → `execute_*`; silme varsayılan Geri Dönüşüm Kutusu; korumalı süreç/konum listeleri. (ADR-0006)
+5. **Yönetici yetkisi yok** (`asInvoker`). PRIVILEGED işlem eklemek ADR gerektirir.
+6. **Gizli bilgi** yalnız Windows Credential Manager'da; log/IPC/SQLite'a düz metin girmez. (ADR-0005)
+7. **Başlangıçta tarama yok**; tüm taramalar izinli köklerde, kullanıcı tetiklemeli, iptal edilebilir.
+8. **Performans bütçesi** (`docs/PERFORMANCE_BUDGET.md`): ölçülmeden PASS deme; ağır modüller lazy; görünmezken render yok.
+9. **Tasarım:** hazır dashboard estetiği, mor/mavi AI gradyanı, aşırı cam, sahte canlılık yasak (`docs/DESIGN_MANIFESTO.md`). Renk/tipografi/boşluk/hareket yalnız token'lardan: kaynak `design/tokens/tokens.json` → `node design/tokens/build.mjs` (kontrast başarısızsa exit 1). Signal Orange yalnız odak/seçim/tek birincil eylem/canlı nokta. `lang="tr"` sayfada İngilizce terimleri `lang="en"` ile işaretle (CSS uppercase i→İ hatası). Final logo kullanıcı onayı olmadan seçilmez.
+10. **Dürüst raporlama:** çalıştırılmayan test NOT_RUN, ortamın engellediği BLOCKED olarak raporlanır.
+
+## Kod düzeni (Phase 02+)
+- Engine'ler `crates/s-*`; yalnız alt katmana bağımlı (MODULE_CATALOG §1). Döngü yasak.
+- IPC kabuğu `apps/desktop/src-tauri` iş mantığı içermez.
+- `apps/desktop/src/ipc/bindings.ts` üretilmiştir — elle düzenleme.
+- Komut adları `<modül>_<eylem>`; ön ek risk seviyesini yansıtır (IPC_CONTRACTS §2).
+- Her yeni IPC komutu: risk etiketi + girdi doğrulama + en az bir negatif test.
+- Metinler i18n anahtarlarıyla (tr + en birlikte eklenir).
+- Yeni bağımlılık: gerekçe + lisans + bakım durumu PR/rapor notunda.
+
+## Ortam notları (Windows)
+- Kabuk: PowerShell 5.1 → `Set-Content -Encoding utf8` **BOM ekler** ve sonradan yeniden yazmak BOM'u kaldırmayabilir. JSON/TOML dosyalarını PowerShell ile yazma; yazdıktan sonra ilk baytları kontrol et (serde_json BOM'u reddeder; docs/ENVIRONMENT.md §5).
+- Yeni kabukta `cargo` PATH'te yoksa: `$env:Path = "$env:USERPROFILE\.cargo\bin;$env:Path"`.
+- Smart App Control açıksa Rust derlemesi `os error 4551` ile engellenir (docs/ENVIRONMENT.md §4). Bunu kod sorunu sanma; kullanıcıya bildir, ayarı kendin değiştirme. Windows güvenlik ayarlarına (SAC, Defender, SmartScreen, güvenlik duvarı) dokunma.
+- Makineye özel Claude ayarları (mutlak yollu hook'lar) yalnız `.claude/settings.local.json` içine (gitignore'lu). `graphify claude install` yeniden çalıştırılırsa `.claude/settings.json` oluşturup oluşturmadığını kontrol et ve içeriği local'e taşı.
+- Git: global ayarları değiştirme; kimlik yalnız depo kapsamında. Otomatik push yok; commit yalnız kullanıcı isteyince.
+
+## Graphify (zorunlu)
+- Mimari/ilişki sorularında önce grafiği sorgula: `graphify query "<soru>"`, `graphify explain "<düğüm>"`, `graphify path "A" "B"`, `graphify cycles`. Ayrıntı: `docs/GRAPHIFY.md`.
+- **Maliyet politikası (bağlayıcı, docs/GRAPHIFY.md §4):**
+  - Kod değişikliği: `graphify update .` (AST, LLM'siz, ücretsiz). Bunu serbestçe çalıştır.
+  - Belge değişikliği: semantik çıkarımı **otomatik çalıştırma**. Yalnızca faz kapanışında, mimari belgeler değiştiyse ve kullanıcı onayıyla tek bir incremental çalıştırma yap. Rutin raporlar ve türetilmiş belgeler zaten hariç.
+  - Faz raporuna gerçekte ne çalıştığını ve token maliyetini yaz (0 ise 0).
+- Hassas içerik taranmaz: `.graphifyignore` güncel tutulur; yeni gizli dosya türü eklenirse önce oraya ekle.
+- `graphify-out/` Git dışında; commit'e girmez.
+
+## graphify
+
+This project has a knowledge graph at graphify-out/ with god nodes, community structure, and cross-file relationships.
+
+Rules:
+- When graphify-out/graph.json exists, run `graphify query "<question>"` before your first grep, search or source-file read for a codebase question, and put this rule in every subagent prompt that explores code. Read raw files only for lines the graph or an earlier read already located. Use `graphify path "<A>" "<B>"` for relationships and `graphify explain "<concept>"` for focused concepts. When the answer is under a Markdown heading, `graphify section "<heading>"` prints that section's text, so the .md need not be opened. These return a scoped subgraph, usually much smaller than GRAPH_REPORT.md or raw grep output.
+- If graphify-out/wiki/index.md exists, use it for broad navigation instead of raw source browsing.
+- Read graphify-out/GRAPH_REPORT.md only for broad architecture review or when query/path/explain do not surface enough context.
+- After modifying code, run `graphify update .` to keep the graph current (AST-only, no API cost).
+- A committed graphify-out/graph.json is rewritten whole on every build, so a large diff to it in a pull request is expected. Do not flag it as churn or suggest skipping the graph rebuild or its hooks.

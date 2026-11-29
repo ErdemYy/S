@@ -1,0 +1,69 @@
+# Graphify exclusions for S — see docs/GRAPHIFY.md (cost policy §4)
+# Secrets & credentials (never scanned)
+.env
+.env.*
+*.pem
+*.key
+*.pfx
+*.p12
+secrets/
+credentials*.json
+.claude/
+
+# Dependencies & build outputs
+node_modules/
+.pnpm-store/
+target/
+dist/
+dist-ssr/
+coverage/
+playwright-report/
+test-results/
+**/src-tauri/gen/
+**/src-tauri/icons/
+
+# Graphify own output
+graphify-out/
+
+# Binary / large / temp
+*.exe
+*.dll
+*.pdb
+*.msi
+*.zip
+*.7z
+*.db
+*.sqlite*
+*.log
+*.tmp
+*.png
+*.jpg
+*.jpeg
+*.ico
+*.icns
+*.mp4
+*.webm
+*.ttf
+*.otf
+*.woff
+*.woff2
+*.svg
+
+# Lockfiles (huge, no architectural signal)
+pnpm-lock.yaml
+Cargo.lock
+package-lock.json
+
+# Routine/derived documents — no architectural signal, expensive semantic extraction
+docs/reports/
+design/tokens/contrast-report.md
+design/tokens/tokens.css
+
+# Design tooling & review artefacts (not product architecture)
+design/studio/
+design/brand/
+design/fonts/
+design/references/**
+!design/references/README.md
+
+.git/

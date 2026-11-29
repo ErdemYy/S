@@ -1,0 +1,95 @@
+# S — IPC Sözleşmeleri
+
+Frontend ile native çekirdek **yalnızca** bu belgedeki kurallara uyan tipli komutlar, kanallar ve olaylar üzerinden konuşur ([ADR-0003](adr/0003-typed-ipc-no-generic-plugins.md)).
+
+## 1. Mekanizma
+
+- **Komutlar**: `#[tauri::command]` + `specta` tip türetimi; `tauri-specta` ile `apps/desktop/src/ipc/bindings.ts` üretilir. Üretilmiş dosya elle düzenlenmez; CI üretimin güncel olduğunu doğrular.
+- **Akışlar**: Yüksek frekanslı veriler (metrikler, iş ilerlemesi) `tauri::ipc::Channel<T>` ile. Global `emit` yalnızca düşük frekanslı uygulama olayları için.
+- **Capability**: Her komut, yalnızca onu kullanan pencerenin capability dosyasında izinlidir.
+
+## 2. Adlandırma
+
+`<modül>_<eylem>[_<nesne>]`, snake_case. Örnekler: `system_get_snapshot`, `system_subscribe_metrics`, `storage_plan_cleanup`, `storage_execute_cleanup`, `projects_list`, `security_list_grants`.
+
+Ön ekler anlam taşır:
+| Ön ek | Risk | Anlam |
+|---|---|---|
+| `get_`, `list_`, `search_` | READ_ONLY | Okuma |
+| `subscribe_` / `unsubscribe_` | READ_ONLY | Channel aboneliği |
+| `start_` (iş) / `cancel_` / `pause_` / `resume_` | READ_ONLY veya LOW_RISK | Uzun iş yaşam döngüsü |
+| `open_`, `set_`, `create_`, `update_` | LOW_RISK | Geri alınabilir yan etki |
+| `plan_` | READ_ONLY | CONFIRMATION_REQUIRED işlem için plan + onay jetonu üretir |
+| `execute_` | CONFIRMATION_REQUIRED | Yalnızca geçerli jetonla |
+
+## 3. Zarf ve hata modeli
+
+Her komut `Result<T, SError>` döner.
+
+```ts
+type SError = {
+  code: ErrorCode;            // "INVALID_INPUT" | "OUT_OF_SCOPE" | "PERMISSION_REQUIRED" | "CONFIRMATION_INVALID"
+                              // | "NOT_FOUND" | "UNAVAILABLE" | "CANCELLED" | "TIMEOUT" | "INTERNAL" | "FORBIDDEN"
+  messageKey: string;         // i18n anahtarı, ör. "errors.storage.out_of_scope"
+  details?: Record<string, string>; // redakte edilmiş
+  retryable: boolean;
+};
+```
+
+Değerler `Availability<T>` ile sarılır (bkz. [DATA_MODEL](DATA_MODEL.md) §2). "Değer yok" durumu hata değildir; `Unavailable` bir başarılı yanıttır.
+
+## 4. Girdi doğrulama kuralları
+
+1. Tüm string'lerde azami uzunluk; kontrol karakterleri reddedilir.
+2. Yol parametreleri `string` olarak gelir, komut içinde **ilk iş** `s_security::scope::resolve(path, purpose) -> ScopedPath`.
+3. Sayısal parametreler aralık kontrollü (ör. örnekleme aralığı 250 ms–60 s).
+4. Enum'lar serde ile katı (`deny_unknown_fields`).
+5. Listeler sayfalanır (`limit ≤ 1000`, `cursor`).
+6. Frontend'den gelen kimlikler (ULID) sözdizimi doğrulanır.
+7. Her komut girdisi için en az bir negatif test (geçersiz/kapsam dışı) zorunludur.
+
+## 5. Planlanan komut kataloğu (fazlara göre)
+
+Kesin imzalar ilgili fazda yazılır; bu katalog sınırları ve risk seviyelerini sabitler.
+
+| Faz | Komut | Risk |
+|---|---|---|
+| 02 | `app_get_info`, `settings_get`, `settings_set` | RO / LOW |
+| 02 | `security_list_grants`, `security_revoke_grant`, `security_add_root`, `security_remove_root`, `audit_list` | RO / LOW / LOW / LOW / RO |
+| 03 | `system_get_snapshot`, `system_get_inventory`, `system_subscribe_metrics`, `system_get_history` | RO |
+| 03 | `process_list`, `process_get`, `services_list`, `ports_list` | RO |
+| 03 | `process_plan_terminate` → `process_execute_terminate` | RO → CONF |
+| 03 | `docker_get_overview`, `wsl_list_distros` | RO |
+| 04 | `projects_start_discovery`, `projects_list`, `projects_get`, `projects_get_git_status`, `projects_open_in` | RO / RO / RO / RO / LOW |
+| 04 | `projects_update_meta`, `notes_*`, `tasks_*`, `phases_*` | LOW |
+| 05 | `workspaces_list`, `workspaces_plan_open`, `workspaces_open`, `workspaces_plan_close` → `workspaces_execute_close`, `windows_capture_layout`, `windows_restore_layout` | RO / RO / LOW / RO→CONF / LOW / LOW |
+| 06 | `storage_start_scan`, `storage_get_tree`, `storage_find_large`, `storage_find_duplicates`, `storage_list_dev_caches` | RO |
+| 06 | `storage_plan_cleanup` → `storage_execute_cleanup`, `storage_undo_cleanup` | RO → CONF / CONF |
+| 07 | `ai_list_providers`, `ai_get_capabilities`, `ai_set_credential`, `ai_list_sessions`, `prompts_*`, `handoffs_*`, `ai_get_usage` | RO / RO / LOW / RO / LOW / LOW / RO |
+| 08 | `knowledge_add_source`, `knowledge_start_index`, `knowledge_pause`, `knowledge_search`, `knowledge_get_graph`, `knowledge_clear_index` | LOW / RO / RO / RO / RO / CONF |
+| 09 | `automations_*` (CRUD), `automations_dry_run`, `automations_plan_enable` → `automations_execute_enable`, `automations_run_now`, `automations_cancel_run` | LOW / RO / RO→CONF / ⟨eylem riskine göre⟩ / LOW |
+| 10 | `activity_set_tracking`, `activity_get_report`, `focus_start`, `focus_stop`, `goals_*`, `activity_plan_delete` → `activity_execute_delete` | LOW / RO / LOW / LOW / LOW / RO→CONF |
+| 11 | `assistant_send`, `assistant_plan_tool`, `assistant_execute_tool`, `assistant_preview_context` | LOW / RO / ⟨araç riski⟩ / RO |
+| 12 | `atlas_get_graph` | RO |
+| 13 | `command_search`, `command_execute`, `shortcuts_check_conflicts`, `island_set_enabled` | RO / ⟨hedef riski⟩ / RO / LOW |
+
+## 6. Olaylar (native → frontend)
+
+| Olay | Taşıma | Yük |
+|---|---|---|
+| Metrik akışı | Channel | `MetricFrame { ts, values: Vec<(MetricId, Availability<f64>)> }` |
+| İş ilerlemesi | Channel | `JobProgress { job_id, state, done, total?, message_key }` |
+| `app://threshold-crossed` | emit | `{ metric_id, level, value }` |
+| `app://job-finished` | emit | `{ job_id, kind, outcome }` |
+| `app://permission-changed` | emit | `{ permission_id }` |
+| `app://power-mode-changed` | emit | `{ on_battery, game_mode }` |
+
+## 7. Sürümleme
+
+- Uygulama ile frontend aynı pakette dağıtıldığından IPC sürüm uyumsuzluğu oluşmaz; yine de `app_get_info.ipc_version` tutulur.
+- Kalıcı JSON yapıları (`graph_json`, `layout_json`) `schema_version` taşır ve migration fonksiyonlarıyla yükseltilir.
+
+## 8. Test
+
+- Rust: her komut için birim testi (geçerli, geçersiz, kapsam dışı).
+- TS: `bindings.ts` için sahte (mock) IPC katmanı — Vitest ve Playwright (Vite modu) bunu kullanır. Sahte katman **gerçek veri iddiasında bulunmaz**; geliştirme modunda ekranda "MOCK DATA" rozeti zorunludur.

@@ -1,0 +1,13 @@
+:root {
+  color-scheme: dark;
+  background: #080809;
+  color: #f5f5f7;
+  font: 13px/1.45 system-ui, sans-serif;
+}
+main {
+  padding: 24px;
+}
+pre {
+  color: #a1a1aa;
+  font-family: ui-monospace, Consolas, monospace;
+}

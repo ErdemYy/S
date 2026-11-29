@@ -1,0 +1,472 @@
+{
+  "base": "http://127.0.0.1:5173/studio/",
+  "startedAt": "2026-11-29T16:13:01.223Z",
+  "configs": [
+    {
+      "id": "1280x720",
+      "w": 1280,
+      "h": 720,
+      "dpr": 1,
+      "sections": [
+        "cover",
+        "logo",
+        "color",
+        "dock"
+      ],
+      "checks": [
+        {
+          "name": "studio ready (JS boot completed)",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "no JS/console errors",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "no failed network requests",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "all images decoded",
+          "ok": true,
+          "detail": "43 images; broken: "
+        },
+        {
+          "name": "bundled fonts loaded (Inter, Space Grotesk, JetBrains Mono)",
+          "ok": true,
+          "detail": "[{\"family\":\"Inter\",\"status\":\"loaded\"},{\"family\":\"Space Grotesk\",\"status\":\"loaded\"},{\"family\":\"JetBrains Mono\",\"status\":\"loaded\"}]"
+        },
+        {
+          "name": "Turkish glyphs available in loaded fonts",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "Turkish upper-casing (tr-TR) correct",
+          "ok": true,
+          "detail": "\"istanbul ıslak ılık izmir\"tr-TR → İSTANBUL ISLAK ILIK İZMİRvarsayılan → ISTANBUL ISLAK ILIK IZMIR"
+        },
+        {
+          "name": "no horizontal overflow",
+          "ok": true,
+          "detail": "overflow 0px"
+        },
+        {
+          "name": "contrast checks from tokens: 0 failures",
+          "ok": true,
+          "detail": "failures=0"
+        },
+        {
+          "name": "dark theme default (body = Void)",
+          "ok": true,
+          "detail": "rgb(8, 8, 9)"
+        }
+      ],
+      "pageHeight": 13980
+    },
+    {
+      "id": "1920x1080",
+      "w": 1920,
+      "h": 1080,
+      "dpr": 1,
+      "sections": [
+        "cover",
+        "logo",
+        "ladder",
+        "desktop",
+        "color",
+        "contrast",
+        "type",
+        "icons",
+        "surfaces",
+        "dock",
+        "island",
+        "motion"
+      ],
+      "checks": [
+        {
+          "name": "studio ready (JS boot completed)",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "no JS/console errors",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "no failed network requests",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "all images decoded",
+          "ok": true,
+          "detail": "43 images; broken: "
+        },
+        {
+          "name": "bundled fonts loaded (Inter, Space Grotesk, JetBrains Mono)",
+          "ok": true,
+          "detail": "[{\"family\":\"Inter\",\"status\":\"loaded\"},{\"family\":\"Space Grotesk\",\"status\":\"loaded\"},{\"family\":\"JetBrains Mono\",\"status\":\"loaded\"}]"
+        },
+        {
+          "name": "Turkish glyphs available in loaded fonts",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "Turkish upper-casing (tr-TR) correct",
+          "ok": true,
+          "detail": "\"istanbul ıslak ılık izmir\"tr-TR → İSTANBUL ISLAK ILIK İZMİRvarsayılan → ISTANBUL ISLAK ILIK IZMIR"
+        },
+        {
+          "name": "no horizontal overflow",
+          "ok": true,
+          "detail": "overflow 0px"
+        },
+        {
+          "name": "contrast checks from tokens: 0 failures",
+          "ok": true,
+          "detail": "failures=0"
+        },
+        {
+          "name": "dark theme default (body = Void)",
+          "ok": true,
+          "detail": "rgb(8, 8, 9)"
+        }
+      ],
+      "pageHeight": 14138
+    },
+    {
+      "id": "2560x1440",
+      "w": 2560,
+      "h": 1440,
+      "dpr": 1,
+      "sections": [
+        "cover",
+        "logo",
+        "color",
+        "type"
+      ],
+      "checks": [
+        {
+          "name": "studio ready (JS boot completed)",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "no JS/console errors",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "no failed network requests",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "all images decoded",
+          "ok": true,
+          "detail": "43 images; broken: "
+        },
+        {
+          "name": "bundled fonts loaded (Inter, Space Grotesk, JetBrains Mono)",
+          "ok": true,
+          "detail": "[{\"family\":\"Inter\",\"status\":\"loaded\"},{\"family\":\"Space Grotesk\",\"status\":\"loaded\"},{\"family\":\"JetBrains Mono\",\"status\":\"loaded\"}]"
+        },
+        {
+          "name": "Turkish glyphs available in loaded fonts",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "Turkish upper-casing (tr-TR) correct",
+          "ok": true,
+          "detail": "\"istanbul ıslak ılık izmir\"tr-TR → İSTANBUL ISLAK ILIK İZMİRvarsayılan → ISTANBUL ISLAK ILIK IZMIR"
+        },
+        {
+          "name": "no horizontal overflow",
+          "ok": true,
+          "detail": "overflow 0px"
+        },
+        {
+          "name": "contrast checks from tokens: 0 failures",
+          "ok": true,
+          "detail": "failures=0"
+        },
+        {
+          "name": "dark theme default (body = Void)",
+          "ok": true,
+          "detail": "rgb(8, 8, 9)"
+        }
+      ],
+      "pageHeight": 14142
+    },
+    {
+      "id": "1920x1080-scale150",
+      "w": 1280,
+      "h": 720,
+      "dpr": 1.5,
+      "sections": [
+        "cover",
+        "logo",
+        "type"
+      ],
+      "note": "Windows %150 ölçek: 1920×1080 fiziksel = 1280×720 CSS px, DPR 1.5",
+      "checks": [
+        {
+          "name": "studio ready (JS boot completed)",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "no JS/console errors",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "no failed network requests",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "all images decoded",
+          "ok": true,
+          "detail": "43 images; broken: "
+        },
+        {
+          "name": "bundled fonts loaded (Inter, Space Grotesk, JetBrains Mono)",
+          "ok": true,
+          "detail": "[{\"family\":\"Inter\",\"status\":\"loaded\"},{\"family\":\"Space Grotesk\",\"status\":\"loaded\"},{\"family\":\"JetBrains Mono\",\"status\":\"loaded\"}]"
+        },
+        {
+          "name": "Turkish glyphs available in loaded fonts",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "Turkish upper-casing (tr-TR) correct",
+          "ok": true,
+          "detail": "\"istanbul ıslak ılık izmir\"tr-TR → İSTANBUL ISLAK ILIK İZMİRvarsayılan → ISTANBUL ISLAK ILIK IZMIR"
+        },
+        {
+          "name": "no horizontal overflow",
+          "ok": true,
+          "detail": "overflow 0px"
+        },
+        {
+          "name": "contrast checks from tokens: 0 failures",
+          "ok": true,
+          "detail": "failures=0"
+        },
+        {
+          "name": "dark theme default (body = Void)",
+          "ok": true,
+          "detail": "rgb(8, 8, 9)"
+        }
+      ],
+      "pageHeight": 13980
+    },
+    {
+      "id": "1920x1080-light",
+      "w": 1920,
+      "h": 1080,
+      "dpr": 1,
+      "query": "?theme=light",
+      "sections": [
+        "cover",
+        "logo",
+        "color",
+        "surfaces",
+        "dock"
+      ],
+      "checks": [
+        {
+          "name": "studio ready (JS boot completed)",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "no JS/console errors",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "no failed network requests",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "all images decoded",
+          "ok": true,
+          "detail": "43 images; broken: "
+        },
+        {
+          "name": "bundled fonts loaded (Inter, Space Grotesk, JetBrains Mono)",
+          "ok": true,
+          "detail": "[{\"family\":\"Inter\",\"status\":\"loaded\"},{\"family\":\"Space Grotesk\",\"status\":\"loaded\"},{\"family\":\"JetBrains Mono\",\"status\":\"loaded\"}]"
+        },
+        {
+          "name": "Turkish glyphs available in loaded fonts",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "Turkish upper-casing (tr-TR) correct",
+          "ok": true,
+          "detail": "\"istanbul ıslak ılık izmir\"tr-TR → İSTANBUL ISLAK ILIK İZMİRvarsayılan → ISTANBUL ISLAK ILIK IZMIR"
+        },
+        {
+          "name": "no horizontal overflow",
+          "ok": true,
+          "detail": "overflow 0px"
+        },
+        {
+          "name": "contrast checks from tokens: 0 failures",
+          "ok": true,
+          "detail": "failures=0"
+        },
+        {
+          "name": "light theme applied (body = Pearl)",
+          "ok": true,
+          "detail": "rgb(245, 245, 247)"
+        }
+      ],
+      "pageHeight": 14138
+    }
+  ],
+  "interaction": {
+    "motionFull": "1",
+    "checks": [
+      {
+        "name": "first Tab focuses the skip link",
+        "ok": true,
+        "detail": "{\"tag\":\"A\",\"cls\":\"skip\",\"text\":\"İçeriğe geç\",\"outline\":\"solid 2px rgb(255, 106, 61)\"}"
+      },
+      {
+        "name": "focus ring visible on controls (2px solid Signal)",
+        "ok": true,
+        "detail": "{\"tag\":\"BUTTON\",\"cls\":\"\",\"text\":\"Sistem\",\"outline\":\"solid 2px rgb(255, 106, 61)\"}"
+      },
+      {
+        "name": "theme radiogroup switches to light via keyboard",
+        "ok": true,
+        "detail": "[\"light\",\"rgb(172, 172, 174)\"]"
+      },
+      {
+        "name": "dock: arrow keys move focus (roving tabindex)",
+        "ok": true,
+        "detail": "{\"tag\":\"BUTTON\",\"cls\":\"sdock__item\",\"text\":\"Çalışma alanları\",\"outline\":\"solid 2px rgb(255, 106, 61)\"}"
+      },
+      {
+        "name": "dock: Enter activates room (aria-current + live status)",
+        "ok": true,
+        "detail": "[\"page\",\"Aktif oda: Çalışma alanları\"]"
+      },
+      {
+        "name": "palette: Ctrl+K opens with input focused",
+        "ok": true,
+        "detail": "[true,\"cpal-input\",10]"
+      },
+      {
+        "name": "palette: typing filters results (Turkish-aware)",
+        "ok": true,
+        "detail": "[\"Odak oturumu başlat\"]"
+      },
+      {
+        "name": "palette: arrow keys move aria-activedescendant",
+        "ok": true,
+        "detail": "opt-2"
+      },
+      {
+        "name": "palette: Esc closes and returns focus to opener",
+        "ok": true,
+        "detail": "[false,\"open-palette\"]"
+      },
+      {
+        "name": "island: Enter expands (aria-expanded=true, body visible)",
+        "ok": true,
+        "detail": "[\"true\",false]"
+      },
+      {
+        "name": "L3 dialog opens with focus on the safe action (İptal)",
+        "ok": true,
+        "detail": "[false,\"İptal\"]"
+      },
+      {
+        "name": "L3 dialog: Esc closes and returns focus",
+        "ok": true,
+        "detail": "[true,\"toggle-l3\"]"
+      },
+      {
+        "name": "logo variant tabs swap artwork (5/5 variants decode)",
+        "ok": true,
+        "detail": "[true,true,true,true,true]"
+      },
+      {
+        "name": "motion demos: all play, settle, no errors",
+        "ok": true,
+        "detail": "{\"buttons\":13,\"newErrors\":0,\"stillRunning\":0,\"loadText\":\"Tamamlandı\"}"
+      },
+      {
+        "name": "every [hidden] element is actually not rendered",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "name": "no infinite animations running while idle",
+        "ok": true,
+        "detail": "running=0"
+      },
+      {
+        "name": "prefers-reduced-motion → --s-motion-scale = 0",
+        "ok": true,
+        "detail": "scale=0"
+      },
+      {
+        "name": "reduced motion: palette uses ≤100 ms opacity-only animation",
+        "ok": true,
+        "detail": "{\"duration\":100,\"hasTransform\":false}"
+      }
+    ]
+  },
+  "screenshots": [
+    "1280x720-cover.png",
+    "1280x720-logo.png",
+    "1280x720-color.png",
+    "1280x720-dock.png",
+    "1920x1080-cover.png",
+    "1920x1080-logo.png",
+    "1920x1080-ladder.png",
+    "1920x1080-desktop.png",
+    "1920x1080-color.png",
+    "1920x1080-contrast.png",
+    "1920x1080-type.png",
+    "1920x1080-icons.png",
+    "1920x1080-surfaces.png",
+    "1920x1080-dock.png",
+    "1920x1080-island.png",
+    "1920x1080-motion.png",
+    "2560x1440-cover.png",
+    "2560x1440-logo.png",
+    "2560x1440-color.png",
+    "2560x1440-type.png",
+    "1920x1080-scale150-cover.png",
+    "1920x1080-scale150-logo.png",
+    "1920x1080-scale150-type.png",
+    "1920x1080-light-cover.png",
+    "1920x1080-light-logo.png",
+    "1920x1080-light-color.png",
+    "1920x1080-light-surfaces.png",
+    "1920x1080-light-dock.png",
+    "interaction-dock-focus.png",
+    "interaction-palette.png",
+    "interaction-island-open.png"
+  ],
+  "browser": "Edg/158.0.4370.45",
+  "failures": 0,
+  "finishedAt": "2026-11-29T16:13:27.805Z"
+}

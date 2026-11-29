@@ -1,0 +1,152 @@
+# S — Mimari
+
+Durum: Phase 00 hedef mimari. Kararların gerekçeleri `docs/adr/` altındadır.
+
+## 1. Genel bakış
+
+S bir **modüler monolit**tir: tek bir Tauri 2 masaüstü süreci (Rust) + WebView2 içinde çalışan React arayüzü. Harici backend, mikroservis, zorunlu Docker veya bulut hesabı yoktur.
+
+```
+┌──────────────────────── S.exe (Rust, kullanıcı yetkisi) ────────────────────────┐
+│                                                                                 │
+│  Pencereler (WebView2)            IPC kabuğu (src-tauri)                        │
+│  ┌──────────┐ ┌─────────┐        ┌───────────────────────────────────────────┐  │
+│  │  main    │ │ command │  ───►  │ tipli komutlar (tauri-specta)             │  │
+│  │ (React)  │ │ palette │  ◄───  │ girdi doğrulama → security → engine       │  │
+│  └──────────┘ └─────────┘ events │ Channel akışları (metrikler, ilerleme)    │  │
+│  ┌──────────┐                    └───────────────┬───────────────────────────┘  │
+│  │  island  │                                    │                              │
+│  └──────────┘                                    ▼                              │
+│        ┌──────────────── Engine'ler (crates/) ───────────────────────┐          │
+│        │ system · process · window · projects · workspace · storage  │          │
+│        │ knowledge · automation · ai · activity                      │          │
+│        ├─────────────────────────────────────────────────────────────┤          │
+│        │ s-security (izin, kapsam, risk, onay, audit, SafeCommand)   │          │
+│        │ s-persistence (SQLite) · s-core (tipler)                    │          │
+│        └─────────────────────────────────────────────────────────────┘          │
+│                    │ Win32 / PDH / WMI / NVML / Docker API / git / FS           │
+└────────────────────┼────────────────────────────────────────────────────────────┘
+                     ▼
+               Windows 11
+```
+
+## 2. Teknoloji yığını değerlendirmesi
+
+| Aday | Karar | Gerekçe / Not |
+|---|---|---|
+| **Tauri 2** | ✅ Kabul ([ADR-0001](adr/0001-desktop-stack-tauri-rust-react.md)) | Electron'a göre çok daha düşük bellek/disk; capability tabanlı izin modeli; Rust native erişimi. Risk: WebView2 bellek tabanı (ölçülecek). |
+| **Rust** (stable, MSVC) | ✅ Kabul | Güvenli native erişim, `windows` crate ile tam Win32 API. |
+| **React 19 + TypeScript (strict)** | ✅ Kabul | Ekosistem (R3F, React Flow), kullanıcı aşinalığı. |
+| **Vite** | ✅ Kabul | Tauri resmi şablonu, hızlı HMR. |
+| **Tailwind CSS v4** | ✅ Koşullu | Yalnızca tasarım token'larına bağlı tema (`@theme`) ile; hazır bileşen kitleri (shadcn şablonları vb.) olduğu gibi kullanılmaz. |
+| **Motion** (motion.dev) | ✅ Kabul | Fizik (spring) tabanlı mikro animasyon; `prefers-reduced-motion` desteği. Lazy import. |
+| **Zustand** | ✅ Kabul | Küçük, UI durumu için. Sunucu benzeri (engine) veri için ince bir sorgu katmanı (TanStack Query) Phase 02'de değerlendirilecek. |
+| **SQLite** | ✅ Kabul ([ADR-0004](adr/0004-persistence-sqlite-rusqlite.md)) | `rusqlite` (bundled) + FTS5; WAL. `tauri-plugin-sql` **reddedildi** (frontend'e SQL açar). |
+| **Three.js + React Three Fiber** | ✅ İsteğe bağlı ([ADR-0008](adr/0008-optional-3d-lazy-demand-rendering.md)) | Sadece 3D görünümler açıldığında lazy yüklenir; `frameloop="demand"`; görünmezken unmount. |
+| **React Flow** (`@xyflow/react`) | ✅ Kabul (Phase 09) | Node editörü için olgun, MIT. |
+| **Vitest** | ✅ Kabul | Birim/bileşen testleri. |
+| **Playwright** | ✅ Sınırlı | WebView2 Tauri penceresini doğrudan sürmez; UI'yı Vite + sahte IPC ile test eder. Gerçek uçtan uca: `tauri-driver` + WebDriver (Phase 02'de doğrulanacak). |
+| **Rust test** | ✅ Kabul | `cargo test`, `proptest` (yol doğrulama), `insta` (snapshot) değerlendirilecek. |
+| **Graphify** | ✅ Zorunlu geliştirme aracı ([ADR-0009](adr/0009-graphify-development-knowledge-graph.md)) | Ürüne gömülmez; geliştirme sürecinin mimari haritasıdır. |
+
+Ek Rust kütüphane adayları (her biri kullanıldığı fazda ADR/PR notu ile doğrulanır):
+
+| Alan | Aday | Not |
+|---|---|---|
+| Win32 | `windows` (Microsoft resmi) | Pencere, süreç, IP Helper, Shell API. |
+| Metrik | `sysinfo` | CPU/RAM/süreç/disk/ağ temel. Eksikler PDH ile. |
+| PDH | `windows` crate `Win32::System::Performance` | GPU Engine, disk I/O, ağ arayüz sayaçları. |
+| WMI | `wmi` | Donanım envanteri (düşük frekans, asla sıcak yolda). |
+| NVIDIA | `nvml-wrapper` | İsteğe bağlı; NVML DLL yoksa `UNAVAILABLE`. |
+| Docker | `bollard` | Named pipe `//./pipe/docker_engine`. |
+| Git | `gix` (gitoxide) | Saf Rust, salt okunur işlemler; `git.exe` gerektirmez. |
+| Dosya izleme | `notify` | Otomasyon ve Knowledge. |
+| Gizli bilgi | `keyring` | Windows Credential Manager. |
+| Async | `tokio` | Tauri ile uyumlu. |
+| Log | `tracing` + redaksiyon katmanı | Hassas alan filtreleme. |
+| Tip köprüsü | `specta` + `tauri-specta` | Rust → TS bindings üretimi. |
+
+## 3. Süreç ve iş parçacığı modeli
+
+- **UI thread (WebView)**: yalnızca render ve etkileşim. Ağır hesap yok; büyük listeler sanallaştırılır.
+- **Tauri ana thread**: pencere olayları. Uzun iş **asla** burada çalışmaz.
+- **Tokio runtime**: IPC komutları async; I/O ağırlıklı işler (tarama, indeksleme, hash) `spawn_blocking` veya ayrılmış iş kuyruklarında.
+- **Job sistemi** (`s-core::jobs`): uzun işler (tarama, indeksleme, workspace açma, otomasyon) `JobId` döner; ilerleme `Channel` üzerinden akar; `cancel(JobId)` ve `pause/resume` desteklenir; her iş bir kaynak bütçesi (thread sayısı, I/O önceliği) taşır.
+- **Örnekleyiciler**: System engine tek bir zamanlayıcıyla çalışır; abone yoksa durur (bkz. §6).
+
+## 4. Pencereler
+
+| Pencere | Oluşturma | Not |
+|---|---|---|
+| `main` | Başlangıçta (veya tepsiden) | Kapatıldığında arka plan modunda WebView **yok edilir** (bellek için), Rust çekirdeği tepside kalır. |
+| `command` | İlk global kısayolda lazy, sonra gizli tutulur | Hızlı açılış için önceden ısıtma ayarlanabilir (bellek ↔ gecikme ödünleşimi ölçülecek). |
+| `island` | Kullanıcı etkinleştirirse | Always-on-top, küçük, ayrı capability seti. |
+
+Her pencerenin **ayrı capability dosyası** vardır; island ve command yalnızca ihtiyaç duydukları komutlara erişir.
+
+## 5. Veri akışı ve doğruluk
+
+1. Engine bir kaynaktan okur → `Availability<T>` + `Provenance { source, sampled_at, method }` üretir.
+2. IPC kabuğu sonucu serileştirir; frontend tipleri otomatik üretilmiştir.
+3. Frontend **hiçbir değeri tahmin etmez veya doldurmaz**; `Unknown/Unavailable` durumları tasarım sisteminde birinci sınıf bileşenlerle gösterilir.
+
+`Availability<T>` (bkz. [DATA_MODEL](DATA_MODEL.md) §2):
+`Available(T)` · `Stale(T, age)` · `Unknown(reason)` · `Unavailable(reason)` · `PermissionRequired(permission)`.
+
+## 6. Adaptif örnekleme
+
+| Durum | System örnekleme | Diğer |
+|---|---|---|
+| System ekranı görünür | 1 sn (CPU/RAM/ağ), 2 sn (GPU/disk) | — |
+| Home görünür | 5 sn, yalnızca eşik izlenen metrikler | — |
+| Island açık | 5 sn, yalnız uyarı metrikleri | — |
+| Arka plan (tepsi) | Yalnızca otomasyon eşikleri varsa 10–30 sn; yoksa **durur** | İndeksleme duraklatılabilir |
+| Pil (şarjda değil) | Aralıklar ×2; 3D kapalı; indeksleme durur (ayar) | — |
+| Oyun / tam ekran | Arka plan işleri durur; island gizlenir | — |
+
+Örnekleyici **abone sayısına** göre çalışır: hiçbir görünüm/otomasyon bir metriğe abone değilse o metrik örneklenmez.
+
+## 7. Depo yapısı (hedef)
+
+Gereksiz karmaşıklıktan kaçınmak için klasörler **ilgili faz geldiğinde** oluşturulur.
+
+```
+S/
+├─ apps/desktop/              # Phase 02 — Tauri uygulaması
+│  ├─ src/                    # React
+│  │  ├─ app/                 # kabuk, router, dock, providers
+│  │  ├─ design-system/       # token'lar, primitifler (Phase 01→02)
+│  │  ├─ modules/<yüzey>/     # home, projects, system, ...
+│  │  ├─ ipc/                 # tauri-specta ÜRETİLMİŞ bindings (elle düzenlenmez)
+│  │  └─ i18n/                # tr, en
+│  └─ src-tauri/
+│     ├─ src/                 # IPC kabuğu: komut kaydı, state, pencereler
+│     ├─ capabilities/        # pencere başına izinler
+│     └─ tauri.conf.json
+├─ crates/                    # Engine'ler (fazlarına göre eklenir)
+├─ design/                    # tasarım kaynakları, referans panoları
+├─ docs/                      # bu belgeler + adr/ + reports/
+├─ spikes/                    # izole teknik denemeler (ürün kodu değildir)
+├─ Cargo.toml                 # Cargo workspace (Phase 02)
+└─ package.json / pnpm-workspace.yaml (Phase 02)
+```
+
+## 8. Yapılandırma ve yerel veri konumları
+
+| Veri | Konum |
+|---|---|
+| Veritabanı | `%APPDATA%\S\s.db` (Tauri `app_data_dir`) |
+| Loglar | `%LOCALAPPDATA%\S\logs\` (döner, redakte) |
+| Önbellek (küçük resimler, indeks parçaları) | `%LOCALAPPDATA%\S\cache\` |
+| Gizli bilgiler | Windows Credential Manager (`S/<provider>`) |
+| Karantina (temizlikte geri alınabilir taşıma) | Varsayılan: Geri Dönüşüm Kutusu; alternatif `%LOCALAPPDATA%\S\quarantine\` |
+
+## 9. Hata ve dayanıklılık
+
+- Engine hataları `SError { code, message_key, details(redacted), retryable }` olarak döner; panik yakalanır ve modül `Degraded` durumuna geçer.
+- Bir engine başlatılamazsa ilgili yüzey açıklayıcı durum gösterir; uygulama çalışmaya devam eder.
+- Veritabanı migration'ı başarısız olursa uygulama salt okunur güvenli moda geçer ve yedekten geri dönüş önerir.
+
+## 10. Bilinen teknik belirsizlikler
+
+[RISK_REGISTER](RISK_REGISTER.md) içinde takip edilir: WebView2 bellek tabanı, sıcaklık sensörleri, AMD GPU ayrıntıları, Playwright/WebDriver ile Tauri E2E, global kısayol çakışmaları, tam ekran algılama doğruluğu.

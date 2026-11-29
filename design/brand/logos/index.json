@@ -1,0 +1,36 @@
+{
+  "concepts": [
+    {
+      "id": "a",
+      "name": "Geometric Precision"
+    },
+    {
+      "id": "b",
+      "name": "Spatial Continuity"
+    },
+    {
+      "id": "c",
+      "name": "Signal Identity"
+    }
+  ],
+  "files": [
+    "s-a.svg",
+    "s-a-mono.svg",
+    "s-a-on-dark.svg",
+    "s-a-on-light.svg",
+    "s-a-signal.svg",
+    "s-a-appicon.svg",
+    "s-b.svg",
+    "s-b-mono.svg",
+    "s-b-on-dark.svg",
+    "s-b-on-light.svg",
+    "s-b-signal.svg",
+    "s-b-appicon.svg",
+    "s-c.svg",
+    "s-c-mono.svg",
+    "s-c-on-dark.svg",
+    "s-c-on-light.svg",
+    "s-c-signal.svg",
+    "s-c-appicon.svg"
+  ]
+}

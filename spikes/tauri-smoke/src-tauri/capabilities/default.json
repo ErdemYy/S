@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Smoke test: main window only, no plugins. App commands are registered via invoke_handler.",
+  "windows": ["main"],
+  "permissions": ["core:default"]
+}

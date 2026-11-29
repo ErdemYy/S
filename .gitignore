@@ -1,0 +1,57 @@
+# ── Secrets & environment ────────────────────────────────
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.pfx
+*.p12
+secrets/
+credentials*.json
+.claude/settings.local.json
+
+# ── Node / frontend ──────────────────────────────────────
+node_modules/
+.pnpm-store/
+dist/
+dist-ssr/
+.vite/
+coverage/
+playwright-report/
+test-results/
+*.tsbuildinfo
+npm-debug.log*
+pnpm-debug.log*
+
+# ── Rust / Tauri ─────────────────────────────────────────
+target/
+**/src-tauri/gen/schemas/
+**/src-tauri/WixTools/
+
+# ── Python (tooling only) ────────────────────────────────
+__pycache__/
+*.py[cod]
+.venv/
+
+# ── Local app data / databases ───────────────────────────
+*.db
+*.db-journal
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+*.log
+logs/
+
+# ── Graphify (generated, rebuildable; kept out of git) ───
+graphify-out/
+
+# ── OS / editor ──────────────────────────────────────────
+Thumbs.db
+desktop.ini
+.DS_Store
+*.tmp
+*.swp
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json

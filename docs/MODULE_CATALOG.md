@@ -1,0 +1,65 @@
+# S — Modül Kataloğu
+
+İki tür modül vardır:
+
+- **Native engine'ler** (Rust crate'leri, `crates/`): gerçek kaynaklara erişen, iş kurallarını uygulayan tek doğruluk kaynağı.
+- **Ürün yüzeyleri** (React, `apps/desktop/src/modules/`): engine'leri yalnızca IPC sözleşmeleri üzerinden kullanan arayüzler.
+
+Kural: **Bir yüzey hiçbir zaman başka bir yüzeyin iç durumunu okumaz; ortak veri engine'den gelir.** Bir engine yalnızca aşağıdaki "bağımlılıklar" sütunundaki engine'lere bağımlı olabilir (döngü yasak — CI'da `cargo` bağımlılık grafiği ve Graphify `cycles` ile kontrol edilir).
+
+## 1. Native engine'ler
+
+| Engine (crate) | Sorumluluk | Sorumlu DEĞİL | Bağımlılıklar | Faz |
+|---|---|---|---|---|
+| **s-core** | Ortak tipler: `Availability<T>`, `Provenance`, `RiskLevel`, hata modeli, ID (ULID), zaman, i18n anahtarları. | I/O yapmaz. | — | 02 |
+| **Security & Permission** (`s-security`) | İzin kayıtları (grant), kapsam (scope) denetimi, yol kanonikleştirme, risk sınıflandırma, onay akışı jetonları, audit log yazımı, allowlist komut çalıştırıcı (`SafeCommand`). | UI onayı göstermez (yalnızca onay ister ve doğrular). | core, persistence | 02 |
+| **Persistence** (`s-persistence`) | SQLite bağlantı havuzu, migration, şema sürümleme, yedekleme, veri silme. | İş kuralı içermez. | core | 02 |
+| **System** (`s-system`) | CPU/GPU/RAM/disk/ağ/sensör örnekleme, adaptif örnekleme zamanlayıcısı, geçmiş downsampling, Docker ve WSL okuma. | Süreç sonlandırmaz. | core, persistence | 03 |
+| **Process Manager** (`s-process`) | Süreç listesi, servis listesi (salt okunur), port→PID eşlemesi, korumalı süreç listesi, onaylı süreç sonlandırma. | Uygulama başlatma (bkz. Workspace). | core, security | 03 |
+| **Native Window Manager** (`s-window`) | Pencere numaralandırma, konum kaydı/geri yükleme, monitör topolojisi, tam ekran algılama, S pencereleri (main/command/island) yaşam döngüsü yardımcıları. | Uygulama başlatma. | core | 05 (temel 02) |
+| **Project** (`s-projects`) | Proje keşfi, teknoloji tespiti, git okuma (`gix`), faz/not/görev, proje-port eşleşmesi. | Proje dosyalarını değiştirmez. | core, security, persistence, process (port eşleme) | 04 |
+| **Workspace** (`s-workspace`) | Workspace tanımları, başlatma planı, sıralı başlatma, nazik kapatma, pencere düzeni (window manager ile). | Süreç öldürmez. | core, security, persistence, window, projects | 05 |
+| **Storage** (`s-storage`) | İzinli tarama (iptal/duraklat), boyut ağacı, büyük/yinelenen dosya, geliştirme önbellek dedektörleri, temizlik planı, Geri Dönüşüm Kutusu'na taşıma, işlem kaydı. | İzinsiz kök taramaz; başlangıçta tarama yapmaz. | core, security, persistence, projects (proje kökleri) | 06 |
+| **AI Integration** (`s-ai`) | Sağlayıcı adapter'ları, yetenek matrisi, CLI oturum okuyucular (izinli), prompt kütüphanesi, handoff, kullanım/maliyet (resmi API varsa), asistan için LLM istemcisi. | Araç yürütmez (Assistant → security üzerinden). | core, security, persistence | 07 |
+| **Knowledge** (`s-knowledge`) | İndeksleme kuyruğu, metin çıkarma (MD/kod/PDF/DOCX/PPTX), FTS5 indeksi, isteğe bağlı embedding, ilişki grafiği. | Harici sağlayıcıya içerik göndermez. | core, security, persistence | 08 |
+| **Automation** (`s-automation`) | Akış tanımı (DAG), tetikleyici çalışma zamanı, tipli eylem kataloğu, dry-run, yürütme, iptal, geri alma kaydı. | Kendi başına yetki yükseltmez; her eylem security'den geçer. | core, security, persistence + eylem sağlayan engine'ler (trait ile) | 09 |
+| **Activity** (`s-activity`) | Opt-in ön plan uygulama örnekleme, proje aktivite olayları, odak oturumları, hedefler, raporlar, veri silme. | Tuş kaydı / ekran görüntüsü — **asla**. | core, security, persistence, window | 10 |
+
+Assistant ayrı bir engine değildir: `s-ai` (LLM istemcisi) + engine'lerin yayınladığı **tool registry** + `s-security` onay akışının birleşimidir (Phase 11).
+
+### Bağımlılık katmanları
+
+```
+Katman 0  s-core
+Katman 1  s-persistence
+Katman 2  s-security
+Katman 3  s-system · s-process · s-window
+Katman 4  s-projects · s-storage · s-knowledge · s-ai · s-activity
+Katman 5  s-workspace · s-automation
+Katman 6  apps/desktop/src-tauri  (IPC kabuğu: komut kaydı, state, pencereler)
+```
+
+Bir crate yalnızca **daha alt** katmana bağımlı olabilir. `s-automation`, katman 4 engine'lerine doğrudan değil, `s-core`'da tanımlı `ActionProvider` trait'i üzerinden erişir (bağımlılık tersine çevirme).
+
+## 2. Ürün yüzeyleri (frontend)
+
+| Yüzey | Kullandığı engine'ler | Karakter (bkz. DESIGN_MANIFESTO) |
+|---|---|---|
+| Home | projects, activity, system (yalnız uyarılar), workspace | Yaşayan çalışma alanı |
+| Projects | projects, storage, process | Görsel kütüphane |
+| Workspaces | workspace, window | Sahne/oda |
+| AI Center | ai | Ofis + verimli liste |
+| System | system, process | Dijital donanım laboratuvarı |
+| Storage | storage | Haritacılık |
+| Knowledge | knowledge | İlişkisel evren |
+| Automations | automation | Profesyonel workflow editörü |
+| Timeline & Focus | activity | Zaman şeridi |
+| S Assistant | ai + tool registry | Diyalog + plan kartları |
+| S Command | tüm arama sağlayıcıları | Floating palette |
+| S Island | activity, system (uyarı), automation, ai | Kompakt kontrol |
+| System Atlas | projects, process, system, storage | Harita |
+| Settings / Permission Center / Audit | security, persistence | Sade, güven veren |
+
+## 3. Modüller arası olay sözleşmesi
+
+Engine'ler birbirine doğrudan çağrı yerine gerektiğinde tipli **domain olayları** yayınlar (`s-core::events`): `ProjectDiscovered`, `ProjectActivity`, `WorkspaceOpened`, `ThresholdCrossed`, `FileChanged`, `AutomationRunFinished`, `FocusSessionChanged`. Olay veri yolu süreç içidir (tokio broadcast); kalıcılaştırılmaz, Activity engine ilgilendiklerini kendi tablolarına yazar. Frontend'e iletilen olaylar [IPC_CONTRACTS](IPC_CONTRACTS.md) §5'te listelenir.

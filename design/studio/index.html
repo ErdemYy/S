@@ -1,0 +1,443 @@
+<!doctype html>
+<html lang="tr" data-density="comfortable">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>S — Brand Review Studio</title>
+<meta name="description" content="S Phase 01A marka ve tasarım temeli inceleme stüdyosu. Final uygulama değildir.">
+<link rel="icon" href="../brand/logos/s-a-appicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../tokens/tokens.css">
+<link rel="stylesheet" href="studio.css">
+<script>
+  // Apply saved review preferences before first paint (per-browser only).
+  try {
+    const p = JSON.parse(localStorage.getItem("s-studio-prefs") || "{}");
+    if (p.theme && p.theme !== "system") document.documentElement.dataset.theme = p.theme;
+    if (p.motion && p.motion !== "system") document.documentElement.dataset.motion = p.motion;
+    if (p.density) document.documentElement.dataset.density = p.density;
+  } catch {}
+  const q = new URLSearchParams(location.search);
+  if (q.get("theme")) document.documentElement.dataset.theme = q.get("theme");
+  if (q.get("motion")) document.documentElement.dataset.motion = q.get("motion");
+</script>
+</head>
+<body>
+<a class="skip" href="#main">İçeriğe geç</a>
+<div id="icon-sprite" hidden></div>
+
+<header class="studio-bar" role="banner">
+  <div class="studio-bar__brand">
+    <span class="studio-bar__mark" aria-hidden="true"></span>
+    <span class="studio-bar__name">S</span>
+    <span class="studio-bar__sep" aria-hidden="true">/</span>
+    <span class="studio-bar__title">Brand Review Studio</span>
+    <span class="chip chip--quiet">Phase 01A · inceleme</span>
+  </div>
+  <div class="studio-bar__controls" role="group" aria-label="Önizleme ayarları">
+    <div class="seg" role="radiogroup" aria-label="Tema" data-pref="theme">
+      <button type="button" role="radio" data-value="system">Sistem</button>
+      <button type="button" role="radio" data-value="dark">Koyu</button>
+      <button type="button" role="radio" data-value="light">Açık</button>
+    </div>
+    <div class="seg" role="radiogroup" aria-label="Hareket" data-pref="motion">
+      <button type="button" role="radio" data-value="system">Sistem</button>
+      <button type="button" role="radio" data-value="full">Tam</button>
+      <button type="button" role="radio" data-value="reduced">Azaltılmış</button>
+    </div>
+    <div class="seg" role="radiogroup" aria-label="Yoğunluk" data-pref="density">
+      <button type="button" role="radio" data-value="compact">Sıkı</button>
+      <button type="button" role="radio" data-value="comfortable">Rahat</button>
+      <button type="button" role="radio" data-value="spacious">Geniş</button>
+    </div>
+  </div>
+</header>
+
+<main id="main" tabindex="-1">
+
+  <!-- 00 · Kapak -->
+  <section class="sec sec--cover" id="cover" aria-labelledby="cover-title">
+    <p class="overline">S · Personal Command Center</p>
+    <h1 id="cover-title" class="cover__title">Dijital dünyanın<br>sakin komuta merkezi.</h1>
+    <p class="cover__lede">Bu stüdyo, S'nin marka ve tasarım temelini gerçek tarayıcıda incelemek için hazırlanmış izole bir laboratuvardır. Final uygulama değildir. Gösterilen tüm sistem içerikleri <strong>tasarım önizlemesidir</strong> ve gerçek veri içermez.</p>
+    <ul class="traits" aria-label="Marka karakteri" lang="en">
+      <li>Intelligent</li><li>Precise</li><li>Calm</li><li>Powerful</li><li>Minimal</li><li>Personal</li><li>Premium</li>
+    </ul>
+    <div class="cover__marks" aria-label="Üç logo konsepti">
+      <figure><img src="../brand/logos/s-a.svg" alt="" class="cover__mark" data-inline-logo="a"><figcaption>A · Geometric Precision</figcaption></figure>
+      <figure><img src="../brand/logos/s-b.svg" alt="" class="cover__mark" data-inline-logo="b"><figcaption>B · Spatial Continuity</figcaption></figure>
+      <figure><img src="../brand/logos/s-c.svg" alt="" class="cover__mark" data-inline-logo="c"><figcaption>C · Signal Identity</figcaption></figure>
+    </div>
+  </section>
+
+  <!-- 01 · Logo -->
+  <section class="sec" id="logo" aria-labelledby="logo-title">
+    <header class="sec__head">
+      <span class="sec__num">01</span>
+      <div>
+        <h2 id="logo-title">Logo konseptleri</h2>
+        <p class="sec__lede">Üç özgün yön. Hepsi 24 birimlik aynı ızgarada çizildi ve aynı optik boyuta sahip. Final seçim size ait; aşağıdaki not alanı yalnızca bu tarayıcıda saklanır.</p>
+      </div>
+    </header>
+    <div class="concepts" id="concepts"></div>
+
+    <h3 class="sub">Boyut merdiveni · üç konsept yan yana</h3>
+    <div class="ladder-table" id="ladder"></div>
+    <p class="note">Gerçek piksel boyutlarında gösterilir (sayfa ölçeği %100 iken). "16 px ×6" sütunu, işaretin 16×16 piksele rasterleştirilip 6 kat büyütülmüş hâlidir; tepsi ikonunun gerçekte aldığı pikselleri gösterir.</p>
+  </section>
+
+  <!-- 02 · Masaüstü bağlamı -->
+  <section class="sec" id="desktop" aria-labelledby="desktop-title">
+    <header class="sec__head">
+      <span class="sec__num">02</span>
+      <div>
+        <h2 id="desktop-title">Windows bağlamı</h2>
+        <p class="sec__lede">Görev çubuğu ve sistem tepsisi önizlemesi. Diğer uygulama simgeleri nötr yer tutuculardır; Windows arayüzünün birebir kopyası değildir.</p>
+      </div>
+    </header>
+    <div class="seg seg--inline" role="radiogroup" aria-label="Önizlenen konsept" id="desk-concept">
+      <button type="button" role="radio" data-value="a">A</button>
+      <button type="button" role="radio" data-value="b">B</button>
+      <button type="button" role="radio" data-value="c">C</button>
+    </div>
+    <div class="desk-grid">
+      <figure class="desk" data-theme="dark">
+        <div class="desk__wall"></div>
+        <div class="taskbar">
+          <div class="taskbar__apps" aria-hidden="true">
+            <span class="tb-ph"></span><span class="tb-ph"></span>
+            <span class="tb-app is-active"><img data-desk-icon alt="" width="24" height="24"></span>
+            <span class="tb-ph"></span><span class="tb-ph"></span>
+          </div>
+          <div class="tray">
+            <img data-desk-tray alt="S tepsi simgesi" width="16" height="16" class="tray__s">
+            <span class="tray__glyph" aria-hidden="true"></span><span class="tray__glyph" aria-hidden="true"></span>
+            <span class="tray__clock" aria-hidden="true">14:32<br>29.11.2026</span>
+          </div>
+        </div>
+        <figcaption>Koyu görev çubuğu · 24 px uygulama · 16 px tepsi</figcaption>
+      </figure>
+      <figure class="desk" data-theme="light">
+        <div class="desk__wall"></div>
+        <div class="taskbar">
+          <div class="taskbar__apps" aria-hidden="true">
+            <span class="tb-ph"></span><span class="tb-ph"></span>
+            <span class="tb-app is-active"><img data-desk-icon alt="" width="24" height="24"></span>
+            <span class="tb-ph"></span><span class="tb-ph"></span>
+          </div>
+          <div class="tray">
+            <img data-desk-tray alt="S tepsi simgesi" width="16" height="16" class="tray__s">
+            <span class="tray__glyph" aria-hidden="true"></span><span class="tray__glyph" aria-hidden="true"></span>
+            <span class="tray__clock" aria-hidden="true">14:32<br>29.11.2026</span>
+          </div>
+        </div>
+        <figcaption>Açık görev çubuğu · tepsi simgesi tek renk</figcaption>
+      </figure>
+    </div>
+    <div class="desk-zoom" id="desk-zoom"></div>
+  </section>
+
+  <!-- 03 · Renk -->
+  <section class="sec" id="color" aria-labelledby="color-title">
+    <header class="sec__head">
+      <span class="sec__num">03</span>
+      <div>
+        <h2 id="color-title">Renk sistemi</h2>
+        <p class="sec__lede">Monokrom gövde, kontrollü sinyal. Signal Orange yalnızca odak, seçim, birincil eylem ve canlı etkinlik için kullanılır; ekranda aynı anda tek vurgu tonu bulunur.</p>
+      </div>
+    </header>
+    <div class="swatches" id="swatches"></div>
+    <h3 class="sub">Semantik roller · koyu ve açık tema yan yana</h3>
+    <div class="roles-grid">
+      <div class="roles" data-theme="dark" id="roles-dark"></div>
+      <div class="roles" data-theme="light" id="roles-light"></div>
+    </div>
+    <h3 class="sub">Signal Orange kullanımı</h3>
+    <div class="signal-rules">
+      <div class="rule rule--do" data-theme="dark">
+        <p class="rule__tag">Doğru</p>
+        <div class="rule__demo">
+          <button type="button" class="btn btn--primary">Workspace'i aç</button>
+          <button type="button" class="btn">Önizle</button>
+          <button type="button" class="btn btn--ghost">Vazgeç</button>
+        </div>
+        <p class="rule__text">Tek birincil eylem turuncu; diğerleri nötr. Etiket Void (7,04:1).</p>
+      </div>
+      <div class="rule rule--dont" data-theme="dark">
+        <p class="rule__tag">Yanlış</p>
+        <div class="rule__demo">
+          <button type="button" class="btn btn--primary" tabindex="-1">Aç</button>
+          <button type="button" class="btn btn--primary" tabindex="-1">Önizle</button>
+          <button type="button" class="btn btn--primary btn--white" tabindex="-1">Vazgeç</button>
+        </div>
+        <p class="rule__text">Her buton turuncu ve beyaz etiket (2,85:1): vurgu anlamını yitirir, kontrast AA altında.</p>
+      </div>
+      <div class="rule rule--do" data-theme="light">
+        <p class="rule__tag">Açık tema</p>
+        <div class="rule__demo">
+          <a href="#color" class="link-accent">Bağlantı metni (signal-700)</a>
+          <span class="live-dot" aria-hidden="true"></span><span class="rule__small">canlı etkinlik</span>
+        </div>
+        <p class="rule__text">Açık temada turuncu metin olarak signal-700 kullanılır (5,33:1); saf turuncu yalnızca dolgu ve nokta.</p>
+      </div>
+    </div>
+    <h3 class="sub">Kontrast kontrolü · canlı hesap</h3>
+    <div class="contrast" id="contrast"></div>
+  </section>
+
+  <!-- 04 · Tipografi -->
+  <section class="sec" id="type" aria-labelledby="type-title">
+    <header class="sec__head">
+      <span class="sec__num">04</span>
+      <div>
+        <h2 id="type-title">Tipografi</h2>
+        <p class="sec__lede">Inter (arayüz, sayılar), Space Grotesk (editorial başlıklar), JetBrains Mono (teknik veri). Üçü de SIL OFL 1.1 lisanslı, uygulamayla birlikte paketlenir; çalışma anında ağdan yüklenmez.</p>
+      </div>
+    </header>
+    <div class="type-hero">
+      <p class="t-display">Komuta merkezi.</p>
+      <p class="t-body-lg">Pijamalı hasta yağız şoföre çabucak güvendi. ĞÜŞİÖÇ ğüşıöç — İstanbul, Iğdır, Şırnak.</p>
+    </div>
+    <div class="type-specimens">
+      <div class="spec">
+        <p class="spec__label">Sayısal değerler · Inter tabular</p>
+        <p class="t-metric-xl">1.284,56 <span class="unit">GB</span></p>
+        <p class="t-metric">%37,4 · 3,82 GHz · 61 °C</p>
+      </div>
+      <div class="spec">
+        <p class="spec__label">Teknik veri · JetBrains Mono</p>
+        <p class="t-data">PID 18244 · 127.0.0.1:5173<br>C:\Proje\S\design\tokens<br>sha256 29160a80ff49…c559031</p>
+      </div>
+      <div class="spec">
+        <p class="spec__label">Klavye kısayolları</p>
+        <p class="kbd-row"><kbd>Alt</kbd><kbd>Space</kbd> <span class="muted">S Command</span></p>
+        <p class="kbd-row"><kbd>Ctrl</kbd><kbd>K</kbd> <span class="muted">uygulama içi arama</span></p>
+        <p class="kbd-row"><kbd>Esc</kbd> <span class="muted">katmanı kapat</span></p>
+      </div>
+      <div class="spec">
+        <p class="spec__label">Türkçe büyük harf dönüşümü</p>
+        <p class="t-body" id="tr-case"></p>
+      </div>
+    </div>
+    <div class="type-scale" id="type-scale"></div>
+  </section>
+
+  <!-- 05 · İkonografi -->
+  <section class="sec" id="icons" aria-labelledby="icons-title">
+    <header class="sec__head">
+      <span class="sec__num">05</span>
+      <div>
+        <h2 id="icons-title">İkonografi</h2>
+        <p class="sec__lede">20 birimlik ızgara, 16 birim canlı alan, 1,5 çizgi, yuvarlak uçlar. Tüm ikonlar S için özgün çizildi; hazır kütüphane kullanılmadı. Marka işareti ikon seti içinde kullanılmaz.</p>
+      </div>
+    </header>
+    <div class="icon-grid" id="icon-grid"></div>
+    <div class="icon-states">
+      <div class="state"><button type="button" class="ibtn"><svg class="i"><use href="#i-projects"/></svg></button><span>Varsayılan</span></div>
+      <div class="state"><button type="button" class="ibtn is-hover" tabindex="-1"><svg class="i"><use href="#i-projects"/></svg></button><span>Üzerinde</span></div>
+      <div class="state"><button type="button" class="ibtn is-active" tabindex="-1" aria-pressed="true"><svg class="i"><use href="#i-projects"/></svg></button><span>Aktif</span></div>
+      <div class="state"><button type="button" class="ibtn is-focus" tabindex="-1"><svg class="i"><use href="#i-projects"/></svg></button><span>Odak</span></div>
+      <div class="state"><button type="button" class="ibtn" disabled><svg class="i"><use href="#i-projects"/></svg></button><span>Devre dışı</span></div>
+      <div class="state state--sizes" aria-label="Boyutlar">
+        <svg class="i" style="--i:16px"><use href="#i-system"/></svg>
+        <svg class="i" style="--i:20px"><use href="#i-system"/></svg>
+        <svg class="i" style="--i:24px"><use href="#i-system"/></svg>
+        <svg class="i" style="--i:32px"><use href="#i-system"/></svg>
+        <span>16 · 20 · 24 · 32</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- 06 · Yüzeyler ve derinlik -->
+  <section class="sec" id="surfaces" aria-labelledby="surf-title">
+    <header class="sec__head">
+      <span class="sec__num">06</span>
+      <div>
+        <h2 id="surf-title">Yüzeyler ve derinlik</h2>
+        <p class="sec__lede">Dört katman, her biri bir amaçla. Bulanıklık yalnızca yüzen katmanda (L2) ve ekranda en fazla iki bulanık yüzey. Pencere köşesi 8 px (Windows 11 ile uyumlu).</p>
+      </div>
+    </header>
+    <div class="layers">
+      <div class="stage" id="stage">
+        <div class="stage__l0"><span class="layer-tag">L0 · Zemin</span>
+          <div class="stage__grid" aria-hidden="true"></div>
+        </div>
+        <div class="stage__l1"><span class="layer-tag">L1 · Yüzey · çalışma paneli</span>
+          <div class="row-list" aria-label="Yoğunluk örneği">
+            <div class="row"><svg class="i"><use href="#i-repo"/></svg><span>s-core</span><span class="mono muted">main · 3 değişiklik</span></div>
+            <div class="row is-selected"><svg class="i"><use href="#i-repo"/></svg><span>s-security</span><span class="mono muted">main · temiz</span></div>
+            <div class="row"><svg class="i"><use href="#i-repo"/></svg><span>s-system</span><span class="mono muted">phase-03 · 12 değişiklik</span></div>
+          </div>
+        </div>
+        <div class="stage__l2"><span class="layer-tag">L2 · Yüzen · popover</span>
+          <p class="pop-title">Hızlı eylemler</p>
+          <p class="pop-item"><svg class="i"><use href="#i-command"/></svg>Terminalde aç <kbd>T</kbd></p>
+          <p class="pop-item"><svg class="i"><use href="#i-projects"/></svg>Klasörü göster <kbd>F</kbd></p>
+        </div>
+        <div class="stage__l3" hidden id="stage-l3"><span class="layer-tag">L3 · Odak</span>
+          <p class="pop-title">Geri Dönüşüm Kutusu'na taşı?</p>
+          <p class="muted">12 öğe · 3,4 GB · geri alınabilir</p>
+          <div class="l3-actions"><button type="button" class="btn" data-close-l3>İptal</button><button type="button" class="btn btn--primary" data-close-l3>Taşı</button></div>
+        </div>
+      </div>
+      <div class="layers__side">
+        <button type="button" class="btn" id="toggle-l3" aria-pressed="false">L3 odak katmanını göster</button>
+        <dl class="layer-spec">
+          <dt>L0 Zemin</dt><dd><code>bg-primary</code> · gölge yok · içerik alanı</dd>
+          <dt>L1 Yüzey</dt><dd><code>surface-elevated</code> · <code>shadow-e1</code> · paneller, listeler</dd>
+          <dt>L2 Yüzen</dt><dd><code>surface-translucent</code> + 20 px blur · <code>shadow-e2</code> · Dock, Command, Island, popover</dd>
+          <dt>L3 Odak</dt><dd>opak + <code>surface-scrim</code> · <code>shadow-e3</code> · onay, kritik uyarı</dd>
+        </dl>
+        <div class="window-mock" aria-label="Pencere geometrisi">
+          <div class="window-mock__bar"><span class="wm-dot"></span><span>Pencere · 8 px köşe · 40 px başlık</span><span class="wm-ctl" aria-hidden="true">— ▢ ✕</span></div>
+          <div class="window-mock__body">32 px kenar boşluğu · 12 sütun · 24 px oluk</div>
+        </div>
+      </div>
+    </div>
+
+    <h3 class="sub">Veri dürüstlüğü durumları · <span lang="en">AvailabilityValue</span></h3>
+    <div class="avail" id="avail">
+      <div class="av"><span class="av__k">CPU</span><span class="av__v">%23</span><span class="av__s">Ölçüldü · 1 sn önce</span></div>
+      <div class="av av--stale"><span class="av__k">Disk G/Ç</span><span class="av__v">48 MB/s</span><span class="av__s">Eski · 42 sn</span></div>
+      <div class="av av--unknown"><span class="av__k">GPU motoru</span><span class="av__v">—</span><span class="av__s">Bilinmiyor · zaman aşımı</span></div>
+      <div class="av av--unavailable"><span class="av__k">CPU sıcaklığı</span><span class="av__v">Erişilemez</span><span class="av__s">Yönetici izni gerekir</span></div>
+      <div class="av av--permission"><span class="av__k">Komut satırı</span><span class="av__v"><a href="#avail">İzin ver</a></span><span class="av__s">İzin gerekli</span></div>
+    </div>
+    <p class="note">Örnek değerlerdir; sistemden okunmamıştır. Erişilemeyen veri asla 0 veya tahmini değer olarak gösterilmez.</p>
+  </section>
+
+  <!-- 07 · Dock -->
+  <section class="sec" id="dock" aria-labelledby="dock-title">
+    <header class="sec__head">
+      <span class="sec__num">07</span>
+      <div>
+        <h2 id="dock-title">S Dock</h2>
+        <p class="sec__lede">Geniş kenar çubuğunun yerine yüzen dock. Klavyede tek sekme durağıdır; ok tuşlarıyla gezilir. Etiket yalnızca odak ve üzerine gelince görünür.</p>
+      </div>
+    </header>
+    <div class="dock-stage">
+      <nav class="sdock" aria-label="S Dock önizlemesi" id="sdock"></nav>
+      <p class="dock-status" id="dock-status" aria-live="polite">Aktif oda: Ana alan</p>
+    </div>
+  </section>
+
+  <!-- 08 · Command Palette -->
+  <section class="sec" id="palette" aria-labelledby="palette-title">
+    <header class="sec__head">
+      <span class="sec__num">08</span>
+      <div>
+        <h2 id="palette-title">Command Palette</h2>
+        <p class="sec__lede">Klavyeyle 100 ms içinde açılması hedeflenen yüzen arama. Sonuçlar gruplanır; riskli eylemler onay katmanına gider.</p>
+      </div>
+    </header>
+    <button type="button" class="btn btn--primary" id="open-palette"><kbd>Ctrl</kbd><kbd>K</kbd> Palette'i aç</button>
+    <p class="note">Önizleme komutları sabit örneklerdir; seçilen eylem çalıştırılmaz.</p>
+  </section>
+
+  <!-- 09 · S Island -->
+  <section class="sec" id="island" aria-labelledby="island-title">
+    <header class="sec__head">
+      <span class="sec__num">09</span>
+      <div>
+        <h2 id="island-title">S Island</h2>
+        <p class="sec__lede">İsteğe bağlı kompakt pencere. Daraltılmış hâlde yalnızca tek bilgi; genişleyince bağlam. Tam ekran uygulamada gizlenir.</p>
+      </div>
+    </header>
+    <div class="island-stage">
+      <div class="sisland" id="sisland" data-open="false">
+        <button type="button" class="sisland__cap" id="island-toggle" aria-expanded="false" aria-controls="island-body">
+          <span class="live-dot" aria-hidden="true"></span>
+          <span class="sisland__k">Odak</span>
+          <span class="sisland__v" id="island-timer">25:00</span>
+          <span class="chip chip--quiet chip--xs">örnek</span>
+        </button>
+        <div class="sisland__body" id="island-body" hidden>
+          <div class="isl-row"><svg class="i"><use href="#i-focus"/></svg><div><p class="isl-t">Odak oturumu</p><p class="isl-s">25 dk · tıklayınca başlar, gerçek sayaç</p></div><button type="button" class="btn btn--sm" id="island-start">Başlat</button></div>
+          <div class="isl-row"><svg class="i"><use href="#i-projects"/></svg><div><p class="isl-t">Aktif görev</p><p class="isl-s">Örnek: "Phase 01A inceleme"</p></div></div>
+          <div class="isl-row"><svg class="i i--warn"><use href="#i-unknown"/></svg><div><p class="isl-t">Sistem uyarıları</p><p class="isl-s">Önizlemede sistem verisi yok</p></div></div>
+          <div class="isl-row"><svg class="i"><use href="#i-automations"/></svg><div><p class="isl-t">Otomasyonlar</p><p class="isl-s">Örnek: 0 çalışıyor</p></div></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 10 · Hareket -->
+  <section class="sec" id="motion" aria-labelledby="motion-title">
+    <header class="sec__head">
+      <span class="sec__num">10</span>
+      <div>
+        <h2 id="motion-title">Hareket</h2>
+        <p class="sec__lede">Fizik tabanlı, kesilebilir ve kısa. Sürekli çalışan animasyon yok; her örnek yalnızca "Oynat" ile çalışır. Azaltılmış harekette konum ve ölçek yerine 100 ms opaklık geçişi.</p>
+      </div>
+    </header>
+    <div class="motion-grid" id="motion-grid"></div>
+    <div class="motion-demos">
+      <div class="mdemo">
+        <p class="spec__label">Sayfa / oda geçişi</p>
+        <div class="mdemo__frame"><div class="room" id="room-a">Ana alan</div><div class="room room--b" id="room-b" hidden>Projeler</div></div>
+        <button type="button" class="btn btn--sm" id="play-room">Oynat</button>
+      </div>
+      <div class="mdemo">
+        <p class="spec__label">Pencere genişleme / daralma</p>
+        <div class="mdemo__frame"><div class="winbox" id="winbox"></div></div>
+        <button type="button" class="btn btn--sm" id="play-win">Oynat</button>
+      </div>
+      <div class="mdemo">
+        <p class="spec__label">Yükleniyor · belirsiz süre</p>
+        <div class="mdemo__frame mdemo__frame--load"><div class="loadbar" id="loadbar" hidden></div><span class="muted" id="load-text">Hazır</span></div>
+        <button type="button" class="btn btn--sm" id="play-load">2 sn yükleme</button>
+      </div>
+      <div class="mdemo">
+        <p class="spec__label">Mekânsal kamera (3D yerine 2D önizleme)</p>
+        <div class="mdemo__frame mdemo__frame--cam"><div class="cam" id="cam"><span></span><span></span><span></span><span></span></div></div>
+        <button type="button" class="btn btn--sm" id="play-cam">Oynat</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 11 · Kararlar -->
+  <section class="sec sec--end" id="decisions" aria-labelledby="dec-title">
+    <header class="sec__head">
+      <span class="sec__num">11</span>
+      <div>
+        <h2 id="dec-title">Karar bekleyenler</h2>
+        <p class="sec__lede">Bu stüdyoda hiçbir final karar verilmedi. Phase 01B, sizin seçiminizle başlar.</p>
+      </div>
+    </header>
+    <ol class="decisions">
+      <li><strong>Logo:</strong> A, B veya C (ya da bir konseptin revizyonu).</li>
+      <li><strong>Signal Orange:</strong> #FF6A3D ve açık temadaki metin tonu #B53C0F.</li>
+      <li><strong>Tipografi:</strong> Inter + Space Grotesk + JetBrains Mono.</li>
+      <li><strong>Hata kırmızısı:</strong> turuncudan ayrışması için soğuk kırmızı (#FF5A72).</li>
+      <li><strong>Yoğunluk varsayılanı:</strong> Rahat.</li>
+    </ol>
+    <div class="pref" id="pref">
+      <p class="spec__label">İnceleme notunuz (yalnızca bu tarayıcıda)</p>
+      <div class="seg" role="radiogroup" aria-label="Tercih edilen logo konsepti" data-logo-pref>
+        <button type="button" role="radio" data-value="a">A</button>
+        <button type="button" role="radio" data-value="b">B</button>
+        <button type="button" role="radio" data-value="c">C</button>
+        <button type="button" role="radio" data-value="">Henüz yok</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<!-- Command palette overlay (L2 surface over L3 scrim) -->
+<div class="palette-scrim" id="palette-scrim" hidden>
+  <div class="cpal" role="dialog" aria-modal="true" aria-labelledby="cpal-label" id="cpal">
+    <p class="sr-only" id="cpal-label">S Command önizlemesi</p>
+    <div class="cpal__search">
+      <svg class="i"><use href="#i-search"/></svg>
+      <input id="cpal-input" type="text" role="combobox" aria-expanded="true" aria-controls="cpal-list" aria-autocomplete="list" placeholder="Komut, proje veya workspace ara…" autocomplete="off" spellcheck="false">
+      <span class="chip chip--quiet chip--xs">tasarım önizlemesi · örnek veri</span>
+    </div>
+    <ul class="cpal__list" id="cpal-list" role="listbox" aria-label="Sonuçlar"></ul>
+    <div class="cpal__foot"><span><kbd>↑</kbd><kbd>↓</kbd> gez</span><span><kbd>Enter</kbd> seç</span><span><kbd>Esc</kbd> kapat</span></div>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+<script src="studio.js" type="module"></script>
+</body>
+</html>

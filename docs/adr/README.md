@@ -1,0 +1,16 @@
+# Mimari Karar Kayıtları (ADR)
+
+Biçim: Bağlam → Karar → Sonuçlar → Değerlendirilen alternatifler. Yeni ADR: sıradaki numara, `Durum: Önerildi`; kullanıcı onayıyla `Kabul edildi`. Bir karar değişirse eski ADR silinmez, `Yerini aldı: ADR-XXXX` olarak işaretlenir.
+
+| No | Başlık | Durum |
+|---|---|---|
+| [0001](0001-desktop-stack-tauri-rust-react.md) | Masaüstü yığını: Tauri 2 + Rust + React/TS | Kabul edildi |
+| [0002](0002-modular-monolith-cargo-workspace.md) | Modüler monolit, Cargo workspace crate'leri | Kabul edildi |
+| [0003](0003-typed-ipc-no-generic-plugins.md) | Tipli IPC; genel amaçlı shell/fs/sql eklentileri frontend'e açılmaz | Kabul edildi |
+| [0004](0004-persistence-sqlite-rusqlite.md) | Kalıcılık: SQLite (rusqlite, bundled) + FTS5 | Kabul edildi |
+| [0005](0005-secrets-windows-credential-manager.md) | Gizli bilgiler: Windows Credential Manager | Kabul edildi |
+| [0006](0006-risk-tiered-operations-and-audit.md) | Risk seviyeli işlemler, onay jetonu, audit log | Kabul edildi |
+| [0007](0007-data-availability-honesty.md) | Veri erişilebilirliği ve köken (Availability/Provenance) | Kabul edildi |
+| [0008](0008-optional-3d-lazy-demand-rendering.md) | 3D isteğe bağlı, lazy, talep üzerine render | Kabul edildi |
+| [0009](0009-graphify-development-knowledge-graph.md) | Graphify zorunlu geliştirme bilgi grafiği | Kabul edildi |
+| [0010](0010-windows-toolchain-msvc-vs2022.md) | Windows araç zinciri: MSVC (VS 2022 Build Tools), pnpm | Kabul edildi |
