@@ -1,0 +1,23 @@
+{
+  "name": "s-core-experience-studio",
+  "private": true,
+  "version": "0.1.0",
+  "description": "S Phase 01B.1 — Core Experience Review Studio (interactive prototype, not the native app)",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "concepts": "node tests/render-concepts.mjs",
+    "qa": "node tests/qa.mjs"
+  },
+  "dependencies": {
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "@types/three": "0.187.0",
+    "typescript": "~6.0.3",
+    "vite": "8.4.0"
+  }
+}

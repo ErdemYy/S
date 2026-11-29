@@ -1,0 +1,33 @@
+// Hash router: #/home · #/projects · #/projects/<id>[/<tab>] · #/workspaces[/<room>]
+export interface Route { name: "home" | "projects" | "project" | "workspaces"; params: Record<string, string>; }
+type Handler = (r: Route, prev: Route | null) => void;
+
+export function parse(hash = location.hash): Route {
+  const parts = hash.replace(/^#\/?/, "").split("/").filter(Boolean).map(decodeURIComponent);
+  if (parts[0] === "projects" && parts[1]) return { name: "project", params: { id: parts[1], tab: parts[2] || "overview" } };
+  if (parts[0] === "projects") return { name: "projects", params: {} };
+  if (parts[0] === "workspaces") return { name: "workspaces", params: { room: parts[1] || "development" } };
+  return { name: "home", params: {} };
+}
+
+let current: Route | null = null; let lastHash: string | null = null;
+const handlers = new Set<Handler>();
+export const router = {
+  current: () => current,
+  /** Synchronous navigation (pushState + immediate render) so View Transitions capture the new DOM. */
+  go(target: string, { replace = false } = {}) {
+    if (location.hash !== target) history[replace ? "replaceState" : "pushState"](null, "", target);
+    this.emit(true);
+  },
+  onChange(h: Handler) { handlers.add(h); return () => handlers.delete(h); },
+  emit(force = false) {
+    if (!force && location.hash === lastHash) return; // dedupe popstate + hashchange for one navigation
+    lastHash = location.hash;
+    const prev = current; current = parse(); handlers.forEach((h) => h(current!, prev));
+  },
+  start() {
+    window.addEventListener("popstate", () => this.emit());
+    window.addEventListener("hashchange", () => this.emit());
+    this.emit(true);
+  },
+};

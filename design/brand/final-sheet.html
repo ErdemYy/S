@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>S — Logo A final varlıkları</title>
+<style>
+  body { margin: 0; padding: 28px; background: #080809; color: #a1a1aa; font: 12px/1.4 system-ui, sans-serif; }
+  h2 { margin: 26px 0 12px; color: #f5f5f7; font: 600 14px/1 system-ui; }
+  .row { display: flex; gap: 28px; align-items: flex-end; flex-wrap: wrap; }
+  .cell { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+  canvas { image-rendering: pixelated; border-radius: 4px; }
+  .light { background: #f3f3f5; color: #4f4f57; padding: 16px; border-radius: 10px; }
+  .dark { background: #1c1c1f; padding: 16px; border-radius: 10px; }
+</style>
+</head>
+<body>
+<h2>16 ve 24 px — ipuçlu (hinted) ve ana çizim · 10× piksel büyütme</h2>
+<div class="row" id="zoom"></div>
+<h2>Uygulama simgesi kareleri (gerçek boyut, koyu ve açık görev çubuğu)</h2>
+<div class="row dark" id="app-dark"></div>
+<div class="row light" id="app-light" style="margin-top:12px"></div>
+<h2>Tepsi simgeleri (16/20/24/32)</h2>
+<div class="row dark" id="tray-dark"></div>
+<div class="row light" id="tray-light" style="margin-top:12px"></div>
+<script>
+  const load = (src) => new Promise((r) => { const i = new Image(); i.onload = () => r(i); i.src = src; });
+  async function zoom(label, src, size, color) {
+    const txt = await (await fetch(src)).text();
+    const img = await load("data:image/svg+xml;charset=utf-8," + encodeURIComponent(txt.replace(/currentColor/g, color)));
+    const c = document.createElement("canvas"); c.width = size; c.height = size; c.getContext("2d").drawImage(img, 0, 0, size, size);
+    c.style.width = c.style.height = size * 10 + "px"; c.style.background = color === "#F5F5F7" ? "#080809" : "#F5F5F7";
+    const d = document.createElement("div"); d.className = "cell"; d.append(c, label); document.getElementById("zoom").append(d);
+  }
+  (async () => {
+    await zoom("16 ipuçlu", "final/s-logo-16.svg", 16, "#F5F5F7");
+    await zoom("16 ana çizim", "final/s-logo.svg", 16, "#F5F5F7");
+    await zoom("24 ipuçlu", "final/s-logo-24.svg", 24, "#F5F5F7");
+    await zoom("24 ana çizim", "final/s-logo.svg", 24, "#F5F5F7");
+    for (const s of [16, 20, 24, 32, 40, 48, 64, 256]) for (const id of ["app-dark", "app-light"]) {
+      const d = document.createElement("div"); d.className = "cell";
+      d.innerHTML = `<img src="final/png/s-appicon-${s}.png" width="${s}" height="${s}" alt=""><span>${s}</span>`; document.getElementById(id).append(d);
+    }
+    for (const s of [16, 20, 24, 32]) for (const [id, tone] of [["tray-dark", "white"], ["tray-light", "black"]]) {
+      const d = document.createElement("div"); d.className = "cell";
+      d.innerHTML = `<img src="final/png/s-tray-${tone}-${s}.png" width="${s}" height="${s}" alt=""><span>${s}</span>`; document.getElementById(id).append(d);
+    }
+  })();
+</script>
+</body>
+</html>

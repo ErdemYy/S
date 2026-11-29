@@ -67,3 +67,6 @@ design/references/**
 !design/references/README.md
 
 .git/
+
+# Phase 01B.1 prototype (review studio; not product architecture)
+design/experience/

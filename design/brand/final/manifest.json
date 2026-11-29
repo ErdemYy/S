@@ -1,0 +1,121 @@
+{
+  "logo": "A — Geometric Precision (official, Phase 01A)",
+  "geometry": {
+    "MASTER": {
+      "size": 24,
+      "d": "M19 2H7.672L3 6.672V14H17V15.672L14.672 18H5V22H16.328L21 17.328V10H7V8.328L9.328 6H19Z"
+    },
+    "HINT24": {
+      "size": 24,
+      "d": "M19 2H8L3 7V14H17V15L14 18H5V22H16L21 17V10H7V8L9 6H19Z"
+    },
+    "HINT16": {
+      "size": 16,
+      "d": "M13 2H5L2 5V10H11V11L10 12H3V15H11L14 12V7H5V6L6 5H13Z"
+    },
+    "HINT12": {
+      "size": 12,
+      "d": "M10 1H3L1 3V7H9V8L8 9H2V11H9L11 9V5H3V4L4 3H10Z"
+    }
+  },
+  "appIconFrames": {
+    "16": {
+      "radius": 4,
+      "glyph": "HINT12",
+      "scale": 1,
+      "offset": 2
+    },
+    "20": {
+      "radius": 4,
+      "glyph": "HINT16",
+      "scale": 1,
+      "offset": 2
+    },
+    "24": {
+      "radius": 5,
+      "glyph": "HINT16",
+      "scale": 1,
+      "offset": 4
+    },
+    "32": {
+      "radius": 7,
+      "glyph": "HINT24",
+      "scale": 1,
+      "offset": 4
+    },
+    "40": {
+      "radius": 9,
+      "glyph": "HINT24",
+      "scale": 1,
+      "offset": 8
+    },
+    "48": {
+      "radius": 10,
+      "glyph": "HINT16",
+      "scale": 2,
+      "offset": 8
+    },
+    "64": {
+      "radius": 14,
+      "glyph": "HINT12",
+      "scale": 3,
+      "offset": 14
+    },
+    "256": {
+      "radius": 56,
+      "glyph": "MASTER",
+      "scale": 6.666666666666667,
+      "offset": 48
+    }
+  },
+  "trayFrames": {
+    "16": {
+      "glyph": "HINT16",
+      "scale": 1,
+      "offset": 0
+    },
+    "20": {
+      "glyph": "HINT16",
+      "scale": 1,
+      "offset": 2
+    },
+    "24": {
+      "glyph": "HINT24",
+      "scale": 1,
+      "offset": 0
+    },
+    "32": {
+      "glyph": "HINT16",
+      "scale": 2,
+      "offset": 0
+    }
+  },
+  "files": [
+    "s-appicon-16.svg",
+    "s-appicon-20.svg",
+    "s-appicon-24.svg",
+    "s-appicon-256.svg",
+    "s-appicon-32.svg",
+    "s-appicon-40.svg",
+    "s-appicon-48.svg",
+    "s-appicon-64.svg",
+    "s-appicon.svg",
+    "s-logo-12.svg",
+    "s-logo-16.svg",
+    "s-logo-24.svg",
+    "s-logo-mono.svg",
+    "s-logo-on-dark.svg",
+    "s-logo-on-light.svg",
+    "s-logo-signal-transparent.svg",
+    "s-logo-signal.svg",
+    "s-logo.svg",
+    "s-tray-black-16.svg",
+    "s-tray-black-20.svg",
+    "s-tray-black-24.svg",
+    "s-tray-black-32.svg",
+    "s-tray-white-16.svg",
+    "s-tray-white-20.svg",
+    "s-tray-white-24.svg",
+    "s-tray-white-32.svg"
+  ]
+}

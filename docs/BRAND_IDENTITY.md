@@ -1,6 +1,10 @@
 # S — Marka Kimliği
 
-Durum: **Phase 01A — aday kimlik, kullanıcı onayı bekliyor.** Final logo seçilmedi. Kaynaklar: `design/brand/`, token'lar: `design/tokens/`, inceleme: Brand Review Studio (`design/studio/`, bkz. [README](../design/studio/README.md)).
+Durum: **Onaylandı (Phase 01A ACCEPTED, 2026-11-29). Resmi logo: A — Geometric Precision.** Kesin karardır; renk, tipografi ve ikonografi token'ları da onaylıdır.
+- **Final logo varlıkları:** `design/brand/final/` (ayrıntı §7).
+- **Arşiv:** B ve C konseptleri `design/brand/logos/` klasöründe tasarım arşivi olarak korunur ve üründe kullanılmaz.
+- **Token'lar:** `design/tokens/`.
+- **İnceleme:** Brand Review Studio (`design/studio/`, tarihsel kayıt) ve Core Experience Studio (`design/experience/`).
 
 ## 1. Marka özü
 

@@ -4,7 +4,9 @@ S: Windows 11 için local-first Personal Command Center. Tauri 2 (Rust) + React/
 
 ## Mevcut durum
 - Phase 00 (+00A): **ACCEPTED / CLOSED** (kullanıcı onayı, 2026-11-29).
-- **Aktif faz: Phase 01A — Brand Identity & Design Foundation.** Logo ve marka kimliği kullanıcı onayı olmadan Phase 01B'ye geçme; final logoyu kullanıcı seçer.
+- Phase 01A: **ACCEPTED / CLOSED**. **Resmi logo: A — Geometric Precision** (kesin; yeni logo alternatifi üretme, onaylı kimliği değiştirme). Varlıklar: `design/brand/final/`. B ve C yalnız arşiv (`design/brand/logos/`).
+- Phase 01B.1: **ACCEPTED / CLOSED** (kullanıcı 9/9 manuel görsel QA onayı, 2026-11-29). Onaylı ekranlar (Home, Projects, Project Details, Workspaces, Dock, Command, Island, temalar) yeniden tasarlanmaz; 3D sahneler iki temada da koyu "fotoğraf stüdyosu".
+- **Aktif faz: Phase 01B.2 — Intelligence Experience** (System, Storage, AI Center, Knowledge, System Atlas; prototip: `design/experience/`). Kullanıcı onayı olmadan Phase 01B.3'e geçme; onaysız commit/push yok.
 - Kullanıcı açıkça onaylamadan bir sonraki faza geçme. Her faz `docs/reports/PHASE_NN_REPORT.md` ile kapanır.
 - Uygulama kodu henüz yok; `spikes/` ürün kodu değildir.
 

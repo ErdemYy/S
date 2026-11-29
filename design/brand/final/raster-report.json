@@ -1,0 +1,122 @@
+{
+  "frames": {
+    "s-appicon-16": {
+      "bytes": 321,
+      "partialShare": 0.079
+    },
+    "s-appicon-20": {
+      "bytes": 366,
+      "partialShare": 0.051
+    },
+    "s-appicon-24": {
+      "bytes": 435,
+      "partialShare": 0.049
+    },
+    "s-appicon-32": {
+      "bytes": 564,
+      "partialShare": 0.048
+    },
+    "s-appicon-40": {
+      "bytes": 701,
+      "partialShare": 0.031
+    },
+    "s-appicon-48": {
+      "bytes": 970,
+      "partialShare": 0.025
+    },
+    "s-appicon-64": {
+      "bytes": 1306,
+      "partialShare": 0.018
+    },
+    "s-appicon-256": {
+      "bytes": 6777,
+      "partialShare": 0.005
+    },
+    "s-tray-white-16": {
+      "bytes": 208,
+      "partialShare": 0.073
+    },
+    "s-tray-white-20": {
+      "bytes": 225,
+      "partialShare": 0.073
+    },
+    "s-tray-white-24": {
+      "bytes": 268,
+      "partialShare": 0.068
+    },
+    "s-tray-white-32": {
+      "bytes": 298,
+      "partialShare": 0.037
+    },
+    "s-tray-black-16": {
+      "bytes": 211,
+      "partialShare": 0.073
+    },
+    "s-tray-black-20": {
+      "bytes": 224,
+      "partialShare": 0.073
+    },
+    "s-tray-black-24": {
+      "bytes": 268,
+      "partialShare": 0.068
+    },
+    "s-tray-black-32": {
+      "bytes": 301,
+      "partialShare": 0.037
+    },
+    "s-app.ico": {
+      "bytes": 49799,
+      "sizes": [
+        16,
+        20,
+        24,
+        32,
+        40,
+        48,
+        64,
+        256
+      ]
+    },
+    "s-tray-white.ico": {
+      "bytes": 9622,
+      "sizes": [
+        16,
+        20,
+        24,
+        32
+      ]
+    },
+    "s-tray-black.ico": {
+      "bytes": 9622,
+      "sizes": [
+        16,
+        20,
+        24,
+        32
+      ]
+    }
+  },
+  "checks": {
+    "masterMatchesApprovedConcept": {
+      "pixelsDifferingAt256": 0,
+      "totalPixels": 65536,
+      "pass": true
+    },
+    "crispness16": {
+      "hintedPartialPixels": 8,
+      "hintedInkPixels": 110,
+      "hintedPartialShare": 0.073,
+      "masterPartialPixels": 56,
+      "masterInkPixels": 126,
+      "masterPartialShare": 0.444
+    },
+    "crispness24": {
+      "hintedPartialPixels": 15,
+      "hintedInkPixels": 221,
+      "hintedPartialShare": 0.068,
+      "masterPartialPixels": 14,
+      "masterInkPixels": 232,
+      "masterPartialShare": 0.06
+    }
+  }
+}

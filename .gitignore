@@ -55,3 +55,6 @@ desktop.ini
 .vscode/*
 !.vscode/extensions.json
 !.vscode/settings.json
+
+# ── Design prototype QA output (raw screenshots stay local; curated evidence lives in docs/reports/evidence/) ──
+design/experience/screenshots/
