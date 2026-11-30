@@ -162,3 +162,32 @@ Bkz. [ICONOGRAPHY](ICONOGRAPHY.md). 20 birim ızgara, 1,5 çizgi, 22 özgün çe
 
 ## 10. İnceleme
 Tüm bu kararlar Brand Review Studio'da canlı incelenebilir: `design/studio/README.md`.
+
+## 11. Bileşen ve etkileşim envanteri (Phase 01C/D, kanıta dayalı)
+Kaynak: `design/experience/` (14 ekran). "Durum" sütunu bu fazdaki denetimin sonucudur; Phase 02c React primitifleri bu tabloyu sözleşme olarak alır (`docs/NATIVE_HANDOFF.md` §3).
+
+| Bileşen | Prototipte | Durum |
+|---|---|---|
+| Button / Icon Button | `.btn`, `--primary` (tek birincil eylem), `--ghost`, `--danger`, `--sm/--lg`, `--icon` | Tutarlı. Ekranda tek turuncu eylem kuralı Assistant'ta ihlal ediliyordu (01B.3'te düzeltildi). |
+| Input / Search / Select | `.field` (+ ikon), `select` aynı kabukta | Tutarlı; odakta `--s-focus-ring`. |
+| Toggle / Checkbox | `.switch` (checkbox), `.chk` | Tutarlı; Settings'te kilitli anahtar `disabled` + metin. |
+| Radio / Segmented | `.seg[role=radiogroup] > button[role=radio]` | **4 ayrı uygulama** (Home, Dock popover, Settings, Focus/Timeline). Home/Settings/Dock ok tuşlarıyla seçer; Focus ve Timeline segmentlerinde ok tuşu yok (Tab ile erişilir). → 02c: tek `Segmented` (roving tabindex). |
+| Slider | Yok | Gereksinim yok (render ölçeği segment ile). |
+| Tabs | `.in-tabs` (rota bağlantıları, `aria-current`) | Tutarlı (System…Automations). Settings yan gezinme kullanır (bilinçli). |
+| Tooltip | `data-tip` → tek `#tip`, odak + hover, Esc kapatır | Tutarlı; Dock ipuçları tercihe bağlı (açık/gecikmeli/kapalı). |
+| Context menu / Dropdown | `openMenu()` (`role=menu`, ok tuşları, Esc/Tab kapatır, odak geri) | Tutarlı (Dock, Projects, Dock "Diğer"). |
+| Dialog | `confirmDialog()` (`alertdialog`, odak tuzağı, varsayılan odak İptal, Esc, odak geri) | Tutarlı. **01C/D düzeltmesi:** rota değişince (tarayıcı Geri) iptal edilip kaldırılır. |
+| Popover | Dock ayarları (`role=dialog`, modal değil, Esc, dışarı tıklama) | Tutarlı. |
+| Toast | `toast()` (`role=status`, 2,6 sn) | Tutarlı. |
+| Drawer | Yok | Detay panelleri sabit sütun (Timeline, Automations, Knowledge, Atlas). |
+| Breadcrumb | Storage `.crumbs` | Tek kullanım. |
+| Status / Availability | `.state`, `av()` (Unknown/Unavailable/Permission ikon + metin, asla 0), `.au-risk`, `.au-rs`, `.tstate` | Renk + ikon/şekil + metin. Kontrast: `.au-risk--read` 4,08:1 → düzeltildi. |
+| Progress | `.meter`, Island ilerleme, Focus halkası | Focus halkasının saniyelik geçişi kaldırıldı (ölçülen GPU maliyeti). |
+| Load states | `stateView()` (loading/empty/unknown/unavailable/error + retry) | Intelligence ekranları + Timeline. |
+| Command result | `.cmd__opt` (listbox/combobox, `aria-activedescendant`) | Tutarlı. |
+| Data table | `.dtable` (yapışkan başlık, `num`, yoğunluk tercihi) | Tutarlı. |
+| Technical detail panel | `.sheet`, `.au-p`, `.tl-p`, `.as-rail` | Aynı desen, farklı sınıf adları → 02c: tek `DetailPanel`. |
+
+**Token denetimi:** global katmanlar `--s-z-*` (dock 100 < popover 200 < palette 300 < island 400 < dialog 500 < toast 600); bileşen içi 1–5 değerleri yerel istifleme bağlamındadır. Süreler `--t-*` (motion-scale ile); sabit süreler yalnız Focus ortam animasyonları (reduced motion'da kapalı) ve bir reddetme sarsıntısı. Hex değerleri: Settings önizlemeleri ve kapak metinleri palet token'larına bağlandı; kalan 6 hex, 01B.2'de dataviz doğrulayıcısından geçmiş **Storage kategori paletidir** (bilinçli).
+
+**Etkileşim sözleşmesi:** Esc = en üstteki katmanı kapat (dialog → menü → popover → Command → seçim → sade görünüm); Enter = odaktaki öğeyi etkinleştir / Command'da çalıştır; dialog kapanınca odak açan öğeye döner; rota değişimi açık dialogu iptal eder; undo/redo yalnız Automations (Ctrl Z / Ctrl Y, 60 adım); seçim rengi Signal Orange; reduced motion: 100 ms opaklık, 3D tween yok, ortam animasyonu yok. **Forced colors:** odak `CanvasText`, seçim `Highlight` çerçevesi (01C/D).

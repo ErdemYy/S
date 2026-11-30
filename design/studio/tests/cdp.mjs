@@ -13,13 +13,13 @@ const EDGE_CANDIDATES = [
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-// gpu: "off" (default, studio QA) or "swiftshader" (software WebGL for 3D screens).
+// gpu: "off" (default, studio QA), "swiftshader" (software WebGL for 3D screens) or "hardware" (real GPU via ANGLE/D3D11; perf measurements).
 export async function launchEdge({ port = 9333, gpu = "off" } = {}) {
   const exe = EDGE_CANDIDATES.find((p) => existsSync(p));
   if (!exe) throw new Error("Microsoft Edge not found; set S_EDGE_PATH");
   const profile = mkdtempSync(join(tmpdir(), "s-studio-qa-"));
   const proc = spawn(exe, [
-    "--headless=new", ...(gpu === "swiftshader" ? ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] : ["--disable-gpu"]), "--hide-scrollbars", "--no-first-run", "--no-default-browser-check",
+    "--headless=new", ...(gpu === "swiftshader" ? ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] : gpu === "hardware" ? ["--use-angle=d3d11", "--ignore-gpu-blocklist"] : ["--disable-gpu"]), "--hide-scrollbars", "--no-first-run", "--no-default-browser-check",
     "--disable-extensions", "--disable-background-networking", `--remote-debugging-port=${port}`,
     "--remote-debugging-address=127.0.0.1", `--user-data-dir=${profile}`, "about:blank",
   ], { stdio: "ignore" });

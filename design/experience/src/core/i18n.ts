@@ -1,5 +1,6 @@
 import { store, type Lang } from "./store";
 import { trIntel, enIntel } from "./i18n-intel";
+import { trProd, enProd } from "./i18n-prod";
 
 type Dict = Record<string, string>;
 const tr: Dict = {
@@ -192,7 +193,9 @@ const en: Dict = {
   "time.min": "{n} min ago", "time.hour": "{n} h ago", "time.day": "{n} d ago", "time.now": "now",
 };
 
-const DICTS: Record<Lang, Dict> = { tr: { ...tr, ...trIntel }, en: { ...en, ...enIntel } };
+const DICTS: Record<Lang, Dict> = { tr: { ...tr, ...trIntel, ...trProd }, en: { ...en, ...enIntel, ...enProd } };
+/** Lazy screens register their own strings when their chunk loads (keeps the shell bundle small). */
+export function addDict(trD: Dict, enD: Dict) { Object.assign(DICTS.tr, trD); Object.assign(DICTS.en, enD); }
 export const missing = new Set<string>();
 
 export function t(key: string, vars: Record<string, string | number> = {}): string {

@@ -7,10 +7,12 @@ S: Windows 11 için local-first Personal Command Center. Tauri 2 (Rust) + React/
 - Phase 01A: **ACCEPTED / CLOSED**. **Resmi logo: A — Geometric Precision** (kesin; yeni logo alternatifi üretme, onaylı kimliği değiştirme). Varlıklar: `design/brand/final/`. B ve C yalnız arşiv (`design/brand/logos/`).
 - Phase 01B.1: **ACCEPTED / CLOSED** (kullanıcı 9/9 manuel görsel QA onayı, 2026-11-29). Onaylı ekranlar (Home, Projects, Project Details, Workspaces, Dock, Command, Island, temalar) yeniden tasarlanmaz; 3D sahneler iki temada da koyu "fotoğraf stüdyosu".
 - Phase 01B.2: **ACCEPTED / CLOSED** (kullanıcı manuel tasarım onayı, 2026-11-30). Onaylı ekranlar: System, Storage, AI Center, Knowledge, System Atlas. QA: 173/173 (01B.2) + 142/142 (01B.1).
-- **Aktif faz: Phase 01B.3 — Productivity Experience** (Automations, Timeline, Focus, Assistant, Settings; prototip: `design/experience/`). Kullanıcı onayı olmadan Phase 01C'ye geçme; onaysız commit/push yok.
+- Phase 01B.3 — Productivity Experience: **ACCEPTED / CLOSED** (kullanıcı onayı, 2026-11-30; QA 201/201). Onaylı ekranlar: Automations, Timeline, Focus, Assistant, Settings.
+- Phase 01C/D — Design Consolidation & Native Handoff: **ACCEPTED / CLOSED** (kullanıcı onayı, 2026-11-30; senaryolar 41/41). Ayrıntı: `docs/NATIVE_HANDOFF.md`.
+- **Aktif faz: Phase 02 — Native Windows Desktop Application** (`docs/reports/PHASE_02_PROGRESS.md`). 14 onaylı ekran yeniden tasarlanmaz; `design/experience/` görsel referans + regresyon kaynağıdır, silinmez. Phase 02 commit'i ve Phase 03 kullanıcı onayı gerektirir; push yok.
 - **S Island (native karar):** ana pencereden bağımsız, frameless, üst-orta konumlu native pencere; gerçek uygulama Phase 13. Ayrıntı: `docs/PRODUCT_REQUIREMENTS.md` (S Island bölümü).
 - Kullanıcı açıkça onaylamadan bir sonraki faza geçme. Her faz `docs/reports/PHASE_NN_REPORT.md` ile kapanır.
-- Uygulama kodu henüz yok; `spikes/` ürün kodu değildir.
+- Ürün kodu Phase 02'de başlar (`apps/desktop`, `crates/`); `spikes/` ürün kodu değildir.
 
 ## Önce oku
 `docs/ARCHITECTURE.md` (yapı) · `docs/MODULE_CATALOG.md` (sınırlar) · `docs/SECURITY_MODEL.md` (yasaklar) · `docs/IPC_CONTRACTS.md` · ilgili fazın `docs/ROADMAP.md` bölümü.

@@ -5,6 +5,7 @@ import { $, $$, esc } from "../core/dom";
 import { animate } from "../core/motion";
 import { projects } from "../data/projects";
 import { toast } from "./ui";
+import * as focus from "../core/focus";
 
 interface Cmd { id: string; group: string; icon: string; label: string; sub?: string; hint?: string; proto?: boolean; risky?: boolean; run?: () => void; keywords?: string }
 
@@ -22,6 +23,26 @@ function commands(): Cmd[] {
     { id: "nav.ai", group: "cmd.group.nav", icon: "ai", label: t("nav.ai"), sub: t("ai.title"), hint: "G A", keywords: "claude codex office ofis", run: () => router.go("#/ai") },
     { id: "nav.knowledge", group: "cmd.group.nav", icon: "knowledge", label: t("nav.knowledge"), sub: t("kn.title"), hint: "G K", keywords: "notes notlar graph", run: () => router.go("#/knowledge") },
     { id: "nav.atlas", group: "cmd.group.nav", icon: "atlas", label: t("nav.atlas"), sub: t("at.title"), hint: "G T", keywords: "ecosystem ekosistem", run: () => router.go("#/atlas") },
+    { id: "nav.automations", group: "cmd.group.nav", icon: "automations", label: t("nav.automations"), sub: t("au.title"), hint: "G O", keywords: "otomasyon workflow akis studio", run: () => router.go("#/automations") },
+    { id: "nav.timeline", group: "cmd.group.nav", icon: "timeline", label: t("nav.timeline"), sub: t("tl.title"), hint: "G L", keywords: "gecmis history zaman", run: () => router.go("#/timeline") },
+    { id: "nav.focus", group: "cmd.group.nav", icon: "focus", label: t("nav.focus"), sub: t("fo.kicker"), hint: "G F", keywords: "odak pomodoro deep work", run: () => router.go("#/focus") },
+    { id: "nav.assistant", group: "cmd.group.nav", icon: "assistant", label: t("nav.assistant"), sub: t("as.title"), hint: "G I", keywords: "asistan intelligence soru", run: () => router.go("#/assistant") },
+    { id: "nav.settings", group: "cmd.group.nav", icon: "settings", label: t("nav.settings"), sub: t("se.kicker"), keywords: "ayarlar tercihler preferences", run: () => router.go("#/settings") },
+  ];
+  const fs = focus.focusState();
+  const prod: Cmd[] = [
+    fs.status === "running" ? { id: "p.focusPause", group: "cmd.group.prod", icon: "pause", label: t("cmd.p.focusPause"), sub: `${t("nav.focus")} · ${focus.fmt()}`, run: () => focus.pause() }
+      : fs.status === "paused" ? { id: "p.focusResume", group: "cmd.group.prod", icon: "play", label: t("cmd.p.focusResume"), sub: `${t("nav.focus")} · ${focus.fmt()}`, run: () => focus.resume() }
+      : { id: "p.focus25", group: "cmd.group.prod", icon: "focus", label: t("cmd.p.focus25"), sub: t("cmd.p.sharedTimer"), keywords: "odak baslat pomodoro start", run: () => { focus.reset(); focus.start({ preset: "25/5" }); router.go("#/focus"); } },
+    { id: "p.focus50", group: "cmd.group.prod", icon: "focus", label: t("cmd.p.focus50"), sub: t("cmd.p.sharedTimer"), keywords: "odak baslat start", run: () => { focus.reset(); focus.start({ preset: "50/10" }); router.go("#/focus"); } },
+    ...(fs.status !== "idle" ? [{ id: "p.focusEnd", group: "cmd.group.prod", icon: "focus", label: t("cmd.p.focusEnd"), run: () => focus.end() } as Cmd] : []),
+    { id: "p.autoNew", group: "cmd.group.prod", icon: "automations", label: t("cmd.p.autoTpl"), sub: t("au.title"), keywords: "sablon template", run: () => router.go("#/automations/editor/dev-startup") },
+    { id: "p.autoRuns", group: "cmd.group.prod", icon: "automations", label: t("cmd.p.autoRuns"), run: () => router.go("#/automations/runs") },
+    { id: "p.tlToday", group: "cmd.group.prod", icon: "timeline", label: t("cmd.p.tlToday"), run: () => router.go("#/timeline/day") },
+    { id: "p.tlWeek", group: "cmd.group.prod", icon: "timeline", label: t("cmd.p.tlWeek"), keywords: "haftalik degerlendirme review", run: () => router.go("#/timeline/week") },
+    { id: "p.asRam", group: "cmd.group.prod", icon: "assistant", label: t("cmd.p.asRam"), sub: t("as.noLlm"), run: () => router.go(`#/assistant/ask/${encodeURIComponent(t("cmd.p.asRam"))}`) },
+    { id: "p.seKeys", group: "cmd.group.prod", icon: "settings", label: t("se.s.keyboard"), sub: t("nav.settings"), keywords: "kisayol shortcut", run: () => router.go("#/settings/keyboard") },
+    { id: "p.seIsland", group: "cmd.group.prod", icon: "island", label: t("cmd.p.seIsland"), sub: t("nav.settings"), run: () => router.go("#/settings/island") },
   ];
   const intel: Cmd[] = [
     { id: "i.procs", group: "cmd.group.intel", icon: "timeline", label: t("cmd.i.procs"), sub: t("app.demoData"), run: () => router.go("#/system/processes") },
@@ -44,15 +65,15 @@ function commands(): Cmd[] {
     { id: "f.gdd", group: "cmd.group.files", icon: "file", label: "GDD.md", sub: "Cloud Comber · docs", proto: true },
   ];
   const actions: Cmd[] = [
-    { id: "a.focus", group: "cmd.group.actions", icon: "focus", label: t("cmd.a.focus"), hint: "Ctrl Shift F", run: () => { store.set({ homeState: "focus" }); router.go("#/home"); } },
+    { id: "a.focus", group: "cmd.group.actions", icon: "focus", label: t("cmd.a.focus"), hint: "Ctrl Shift F", run: () => router.go("#/focus") },
     { id: "a.theme", group: "cmd.group.actions", icon: "settings", label: t("cmd.a.theme"), run: () => { const dark = matchMedia("(prefers-color-scheme: dark)").matches; const cur = s.theme === "system" ? (dark ? "dark" : "light") : s.theme; store.set({ theme: cur === "dark" ? "light" : "dark" }); } },
     { id: "a.lang", group: "cmd.group.actions", icon: "settings", label: t("cmd.a.lang"), run: () => store.set({ lang: s.lang === "tr" ? "en" : "tr" }) },
     { id: "a.motion", group: "cmd.group.actions", icon: "settings", label: t("cmd.a.motion"), run: () => store.set({ motion: s.motion === "reduced" ? "full" : "reduced" }) },
     { id: "a.dock", group: "cmd.group.actions", icon: "settings", label: t("cmd.a.dock"), run: () => store.set({ dock: { ...s.dock, position: s.dock.position === "bottom" ? "left" : "bottom" } }) },
-    { id: "a.island", group: "cmd.group.actions", icon: "island", label: t("cmd.a.island"), run: () => { const order = ["idle", "workspace", "focus", "ai", "background", "warning"] as const; store.set({ island: order[(order.indexOf(s.island) + 1) % order.length] }); } },
+    { id: "a.island", group: "cmd.group.actions", icon: "island", label: t("cmd.a.island"), run: () => { const order = ["idle", "workspace", "focus", "ai", "background", "warning", "automation"] as const; store.set({ island: order[(order.indexOf(s.island) + 1) % order.length] }); } },
     { id: "a.cleanup", group: "cmd.group.actions", icon: "storage", label: t("cmd.a.cleanup"), risky: true, hint: t("cmd.proto") },
   ];
-  return [...nav, ...rooms, ...projs, ...intel, ...files, ...actions];
+  return [...nav, ...prod, ...rooms, ...projs, ...intel, ...files, ...actions];
 }
 
 // ── natural language (local rules; not AI) ───────────────────────────────
@@ -65,6 +86,13 @@ function understand(text: string): Cmd | null {
   // knowledge intent ("find / show / list … notes / reports / documents") → demo knowledge search (rule-based)
   if (/(\bbul\b|\bara\b|goster|listele|\bfind\b|\bshow\b|\blist\b|\bsearch\b)/.test(q) && /(not|rapor|belge|dokuman|note|report|document|proje|project)/.test(q))
     return { id: "nl.know", group: "cmd.group.nl", icon: "knowledge", label: `${t("nav.knowledge")}: “${text.trim()}”`, sub: t("kn.ruleNote"), run: () => router.go(`#/knowledge/search/${encodeURIComponent(text.trim())}`) };
+  // Phase 01B.3 rules (still local rules, not AI)
+  if (/(\bneden\b|\bwhy\b|\bnasil\b|\bhow\b|\bhangi\b|\bwhich\b|ozetle|summari|hazirla|prepare|kullanilmayan|unused)/.test(q) || /\?\s*$/.test(text)) return { id: "nl.ask", group: "cmd.group.nl", icon: "assistant", label: `${t("nav.assistant")}: “${text.trim()}”`, sub: t("as.noLlm"), run: () => router.go(`#/assistant/ask/${encodeURIComponent(text.trim())}`) };
+  if (/(otomasyon|automation|workflow|\bakis)/.test(q)) return all.find((c) => c.id === "nav.automations")!;
+  if (/(zaman cizelgesi|timeline|gecmis|history|bugun ne yaptim|what did i do)/.test(q)) return all.find((c) => c.id === "p.tlToday")!;
+  if (/(haftalik|weekly)/.test(q)) return all.find((c) => c.id === "p.tlWeek")!;
+  if (/(\bayar|\bsettings\b|\btercih|preference|kisayol|shortcut)/.test(q)) return all.find((c) => c.id === (/(kisayol|shortcut)/.test(q) ? "p.seKeys" : "nav.settings"))!;
+  if (/(odak|focus|pomodoro)/.test(q) && /(baslat|start|ac\b|begin)/.test(q)) return all.find((c) => c.id === (/\b50\b/.test(q) ? "p.focus50" : "p.focus25"))!;
   if (/(islem|process)/.test(q)) return all.find((c) => c.id === "i.procs")!;
   if (/(docker|kapsayici|container)/.test(q)) return all.find((c) => c.id === "i.docker")!;
   if (/(atlas|ekosistem|ecosystem)/.test(q)) return all.find((c) => c.id === "nav.atlas")!;

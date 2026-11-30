@@ -118,9 +118,9 @@
 .sizelist li { display: flex; justify-content: space-between; gap: 10px; padding: 7px 0; border-bottom: 1px solid var(--s-border-subtle); }
 
 /* ═════════ STORAGE — File Universe ═════════ */
-.stor { --c-personal: #338ced; --c-rebuild: #00a888; --c-system: #6E6E77; } /* validated dark steps (dataviz validator, all-pairs) */
-:root[data-theme="light"] .stor { --c-personal: #257de0; --c-rebuild: #00b894; --c-system: #B9B9C1; }
-@media (prefers-color-scheme: light) { :root:not([data-theme]) .stor { --c-personal: #257de0; --c-rebuild: #00b894; --c-system: #B9B9C1; } }
+.stor { --c-personal: #338ced; --c-rebuild: #00a888; --c-system: var(--s-p-neutral-500); } /* validated dark steps (dataviz validator, all-pairs) */
+:root[data-theme="light"] .stor { --c-personal: #257de0; --c-rebuild: #00b894; --c-system: var(--s-p-neutral-350); }
+@media (prefers-color-scheme: light) { :root:not([data-theme]) .stor { --c-personal: #257de0; --c-rebuild: #00b894; --c-system: var(--s-p-neutral-350); } }
 .drive { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 0 0 16px; max-width: 900px; }
 .drive__b { display: grid; grid-template-columns: auto 1fr; column-gap: 12px; row-gap: 6px; align-items: center; padding: 14px 16px; border: 0; border-radius: 16px; text-align: left; cursor: pointer; color: var(--s-text-primary); background: var(--s-surface-raised); box-shadow: inset 0 0 0 1px var(--s-border-subtle); }
 .drive__b b { grid-row: span 3; font: 500 32px/1 var(--s-font-display); letter-spacing: -.03em; }

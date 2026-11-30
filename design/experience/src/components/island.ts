@@ -3,10 +3,15 @@ import { t, fmtNum } from "../core/i18n";
 import { $, esc } from "../core/dom";
 import { flipSize } from "../core/motion";
 import * as focus from "../core/focus";
+import { live } from "../core/live";
+import { router } from "../core/router";
 import { logoSvg, toast } from "./ui";
 
-const SCN: IslandScenario[] = ["idle", "workspace", "focus", "ai", "background", "warning"];
-const GLYPH: Record<IslandScenario, string> = { idle: "", workspace: "workspaces", focus: "", ai: "ai", background: "storage", warning: "warning" };
+const SCN: IslandScenario[] = ["idle", "workspace", "focus", "ai", "background", "warning", "automation"];
+const GLYPH: Record<IslandScenario, string> = { idle: "", workspace: "workspaces", focus: "", ai: "ai", background: "storage", warning: "warning", automation: "automations" };
+// Settings › S Island › content types: a disabled type falls back to the idle capsule
+function allowed(s: IslandScenario) { const p = store.get().prefs.island; return s === "ai" ? p.ai : s === "focus" ? p.focus : s === "automation" ? p.automations : s === "warning" || s === "background" ? p.system : true; }
+const eff = () => { const s = store.get().island; return allowed(s) ? s : "idle"; };
 let el: HTMLElement; let open = false;
 // demo background task: advances 1 step/second while the scenario is visible; stops at 100.
 let bg = 0; let bgTimer = 0;
@@ -18,17 +23,19 @@ function syncBg() {
 function value(s: IslandScenario) {
   if (s === "focus") return focus.fmt();
   if (s === "background") return t("isl.background.v", { p: fmtNum(bg) });
+  if (s === "automation") { const r = live.run(); return r ? (r.status === "running" ? t("isl.automation.v", { s: r.step, n: r.total }) : t(`au.rs.${r.status}`)) : t("isl.automation.idle"); }
   return t(`isl.${s}.v`);
 }
 
 function render() {
-  const s = store.get().island;
+  const s = eff();
   el.dataset.scn = s; el.dataset.open = String(open);
   const glyph = s === "idle" ? `<span class="island__glyph">${logoSvg("logo-glyph")}</span>` : s === "focus" ? `<span class="live-dot" aria-hidden="true"></span>` : `<span class="island__glyph"><svg class="i" aria-hidden="true"><use href="#i-${GLYPH[s]}"/></svg></span>`;
   const acts: Record<IslandScenario, string> = {
     idle: "",
     workspace: `<button type="button" class="btn btn--sm" data-act="ws">${esc(t("isl.open"))}</button>`,
-    focus: `<button type="button" class="btn btn--sm btn--primary" data-act="focus">${esc(t(focus.focusState().running ? "home.focus.pause" : focus.focusState().left < focus.focusState().total ? "home.focus.resume" : "home.focus.start"))}</button><button type="button" class="btn btn--sm" data-act="reset">${esc(t("home.focus.reset"))}</button>`,
+    focus: `<button type="button" class="btn btn--sm btn--primary" data-act="focus">${esc(t(focusLabel()))}</button><button type="button" class="btn btn--sm" data-act="openFocus">${esc(t("isl.open"))}</button>`,
+    automation: live.run() ? `<button type="button" class="btn btn--sm" data-act="openAuto">${esc(t("isl.open"))}</button>` : "",
     ai: `<button type="button" class="btn btn--sm" data-act="proto">${esc(t("isl.open"))}</button>`,
     background: `<button type="button" class="btn btn--sm" data-act="cancel" ${bg >= 100 ? "disabled" : ""}>${esc(t("isl.cancel"))}</button>`,
     warning: `<button type="button" class="btn btn--sm" data-act="proto">${esc(t("isl.review"))}</button>`,
@@ -44,6 +51,7 @@ function render() {
     </div>`;
 }
 
+const focusLabel = () => { const f = focus.focusState(); return f.status === "running" ? "home.focus.pause" : f.status === "paused" ? "home.focus.resume" : "home.focus.start"; };
 export function toggleIsland(force?: boolean) {
   const done = flipSize(el, "gentle");
   open = force ?? !open; render(); done();
@@ -58,14 +66,26 @@ export function mountIsland() {
     if (b.classList.contains("island__cap")) return toggleIsland();
     if (b.dataset.scn) { const done = flipSize(el, "gentle"); store.set({ island: b.dataset.scn as IslandScenario }); if (b.dataset.scn === "background") bg = 0; done(); requestAnimationFrame(() => ($(`[data-scn="${b.dataset.scn}"]`, el) as HTMLElement | null)?.focus()); return; }
     const a = b.dataset.act;
-    if (a === "focus") { const f = focus.focusState(); f.running ? focus.pause() : focus.start(); }
-    else if (a === "reset") focus.reset();
+    if (a === "focus") { const f = focus.focusState(); if (f.status === "running") focus.pause(); else if (f.status === "paused") focus.resume(); else { focus.reset(); focus.start(); } }
+    else if (a === "openFocus") router.go("#/focus");
+    else if (a === "openAuto") router.go("#/automations");
     else if (a === "cancel") { clearInterval(bgTimer); store.set({ island: "idle" }); toast(t("cmd.protoToast", { label: t("isl.background") })); }
     else if (a === "ws") location.hash = "#/workspaces";
     else if (a === "proto") toast(t("cmd.protoToast", { label: t(`isl.${store.get().island}`) }));
   });
   el.addEventListener("keydown", (e) => { if (e.key === "Escape" && open) { e.preventDefault(); toggleIsland(false); } });
-  store.subscribe((_s, ch) => { if (ch.includes("island") || ch.includes("lang")) { syncBg(); render(); } });
-  focus.onFocus(() => { if (store.get().island === "focus") { const v = el.querySelector(".island__v"); if (v && !open) v.textContent = focus.fmt(); else render(); } });
+  store.subscribe((_s, ch) => { if (ch.includes("island") || ch.includes("lang") || ch.includes("prefs")) { syncBg(); render(); } });
+  // shared Focus session → the island follows it (same state as the Focus screen and Home)
+  let lastStatus = focus.focusState().status;
+  focus.onFocus(() => {
+    const st = focus.focusState().status;
+    if (st !== lastStatus && st === "running" && lastStatus === "idle" && store.get().prefs.island.focus && store.get().island !== "focus") { lastStatus = st; store.set({ island: "focus" }); return; }
+    const changed = st !== lastStatus; lastStatus = st;
+    if (eff() === "focus") { const v = el.querySelector(".island__v"); if (v && !open && !changed) v.textContent = focus.fmt(); else render(); }
+  });
+  let lastRun = live.run()?.id;
+  live.subscribe(() => { const r = live.run(); if (r && r.id !== lastRun && store.get().prefs.island.automations && store.get().island !== "automation") { lastRun = r.id; store.set({ island: "automation" }); return; } lastRun = r?.id; if (eff() === "automation") render(); });
+  el.addEventListener("pointerenter", () => { if (store.get().prefs.island.expand === "hover" && !open) toggleIsland(true); });
+  el.addEventListener("pointerleave", () => { if (store.get().prefs.island.expand === "hover" && open && !el.contains(document.activeElement)) { const done = flipSize(el, "gentle"); open = false; render(); done(); } });
   syncBg(); render();
 }

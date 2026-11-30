@@ -296,6 +296,10 @@ export function stage(renderer: THREE.WebGLRenderer, opts: { keyIntensity?: numb
 export function createRenderer(canvas: HTMLCanvasElement, opts: { preserve?: boolean } = {}) {
   const r = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: "high-performance", preserveDrawingBuffer: !!opts.preserve });
   r.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  // Phase 01C/D (measured on a real GPU): with shader error checking on, three.js calls getProgramInfoLog after
+  // every link, which forces synchronous shader compilation (~370 ms of a ~500 ms stall opening the AI office).
+  // three.js recommends disabling it in production; `?glcheck` turns it back on for debugging.
+  r.debug.checkShaderErrors = new URLSearchParams(location.search).has("glcheck");
   r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap;
   r.toneMapping = THREE.NeutralToneMapping; r.toneMappingExposure = 1.0; r.outputColorSpace = THREE.SRGBColorSpace;
   return r;

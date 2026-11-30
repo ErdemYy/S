@@ -25,6 +25,13 @@ export function installSprite() {
     <symbol id="i-file" viewBox="0 0 20 20"><path d="M5.5 3h6L15 6.5v10a.5.5 0 0 1-.5.5h-9a.5.5 0 0 1-.5-.5v-13A.5.5 0 0 1 5.5 3Z"/><path d="M11.5 3v3.5H15"/></symbol>
     <symbol id="i-atlas" viewBox="0 0 20 20"><circle cx="10" cy="10" r="2.2"/><circle cx="10" cy="10" r="6.5"/><circle cx="16.5" cy="10" r="1.3"/><circle cx="5.4" cy="5.4" r="1.3"/><circle cx="6.6" cy="15.6" r="1.3"/></symbol>
     <symbol id="i-copy" viewBox="0 0 20 20"><rect x="7" y="7" width="9.5" height="9.5" rx="1.5"/><path d="M13 7V4.5A1 1 0 0 0 12 3.5H4.5a1 1 0 0 0-1 1V12a1 1 0 0 0 1 1H7"/></symbol>
+    <symbol id="i-branch" viewBox="0 0 20 20"><circle cx="5.5" cy="4.5" r="1.8"/><circle cx="5.5" cy="15.5" r="1.8"/><circle cx="14.5" cy="7.5" r="1.8"/><path d="M5.5 6.3v7.4M14.5 9.3c0 3-4 2.6-7.6 5"/></symbol>
+    <symbol id="i-eye" viewBox="0 0 20 20"><path d="M2.5 10s2.8-5 7.5-5 7.5 5 7.5 5-2.8 5-7.5 5-7.5-5-7.5-5Z"/><circle cx="10" cy="10" r="2.2"/></symbol>
+    <symbol id="i-undo" viewBox="0 0 20 20"><path d="M7.5 5.5 4 9l3.5 3.5"/><path d="M4 9h7.5a4.5 4.5 0 0 1 0 9H9"/></symbol>
+    <symbol id="i-redo" viewBox="0 0 20 20"><path d="M12.5 5.5 16 9l-3.5 3.5"/><path d="M16 9H8.5a4.5 4.5 0 0 0 0 9H11"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 20 20"><path d="M4 5.5h12M8 5.5V4h4v1.5M5.5 5.5l.8 10.5h7.4l.8-10.5M8.5 8.5v5M11.5 8.5v5"/></symbol>
+    <symbol id="i-assistant" viewBox="0 0 20 20"><path d="M3.5 4.5h13v9h-7l-3.5 3v-3h-2.5Z"/><path d="M7 8.2h6M7 10.8h3.5"/></symbol>
+    <symbol id="i-calendar" viewBox="0 0 20 20"><rect x="3.5" y="4.5" width="13" height="12" rx="1.5"/><path d="M3.5 8.5h13M7 3v3M13 3v3"/></symbol>
     <symbol id="i-sparkline" viewBox="0 0 20 20"><path d="M3 13.5 7 9l3 3 7-7"/></symbol>`);
   document.body.prepend(holder);
 }
@@ -58,8 +65,11 @@ export function installTooltips() {
     tipEl.style.left = `${x}px`; tipEl.style.top = `${y}px`;
   };
   const hide = (target?: HTMLElement) => { if (tipEl) tipEl.hidden = true; target?.removeAttribute("aria-describedby"); };
-  document.addEventListener("pointerover", (e) => { const t = (e.target as Element).closest?.("[data-tip]") as HTMLElement | null; if (t) show(t); });
-  document.addEventListener("pointerout", (e) => { const t = (e.target as Element).closest?.("[data-tip]") as HTMLElement | null; if (t) hide(t); });
+  // Settings › S Dock › tooltips: on / delayed / off (Dock only; other tooltips explain data and stay on)
+  let tipDelay = 0;
+  const mode = (t: HTMLElement) => (t.closest(".dock") ? document.documentElement.dataset.tips ?? "on" : "on");
+  document.addEventListener("pointerover", (e) => { const t = (e.target as Element).closest?.("[data-tip]") as HTMLElement | null; if (!t) return; const m = mode(t); clearTimeout(tipDelay); if (m === "off") return; if (m === "delay") tipDelay = window.setTimeout(() => show(t), 700); else show(t); });
+  document.addEventListener("pointerout", (e) => { const t = (e.target as Element).closest?.("[data-tip]") as HTMLElement | null; clearTimeout(tipDelay); if (t) hide(t); });
   document.addEventListener("focusin", (e) => { const t = (e.target as Element).closest?.("[data-tip]") as HTMLElement | null; if (t && t.matches(":focus-visible")) show(t); else hide(); });
   document.addEventListener("focusout", (e) => { const t = (e.target as Element).closest?.("[data-tip]") as HTMLElement | null; if (t) hide(t); });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") hide(); }, true);

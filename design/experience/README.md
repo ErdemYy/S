@@ -1,4 +1,4 @@
-# S — Core Experience Studio (Phase 01B.1 + 01B.2)
+# S — Core Experience Studio (Phase 01B.1 + 01B.2 + 01B.3)
 
 Bu klasör, S'nin temel mekânsal deneyimini gerçek tarayıcıda incelemek için hazırlanmış **etkileşimli bir prototiptir**. Native uygulama değildir ve ürün kodu sayılmaz.
 Ekranda görünen bütün değerler **prototip verisidir**. Prototip gerçek klasör, sistem bilgisi veya hesap okumaz; hiçbir uygulamayı başlatmaz, dosya taşımaz veya silmez. Ağa da çıkmaz.
@@ -20,8 +20,11 @@ Rotalar: `#/home` · `#/projects` · `#/projects/<id>[/<sekme>]` · `#/workspace
 
 Phase 01B.2 ekranları (System, Storage, AI Center, Knowledge, System Atlas) **demo verisi** kullanır. Kaynak: `src/data/world.ts`, ortak ve tip güvenli fixture katmanı. Bu katman `consistency()` ile kendini denetler. Hiçbir ekran gerçek donanım, dosya, işlem, servis, Docker/WSL veya AI hesabı okumaz ya da değiştirmez. Her ekranda "Demo durumu" seçicisiyle Loading, Empty, Unknown, Unavailable ve Error durumları denenebilir.
 
+Phase 01B.3 ekranları (Automations, Timeline, Focus, Assistant, Settings) tembel yüklenen ayrı parçalardır. Veri: `src/data/automations.ts`, `src/data/activity.ts`, `src/data/assistant.ts`. Ortak durum: `src/core/focus.ts` (zaman damgasına dayalı Focus oturumu; Home, Island, Timeline ve Assistant aynı oturumu görür) ve `src/core/live.ts` (otomasyon/asistan olay yolu). Tercihler `src/core/store.ts` içinde sürümlü (şema 2) ve alan alan doğrulanır; bozuk veya eski kayıtta uygulama varsayılanlarla açılır. Ek rotalar: `#/automations/<editor|list|runs>[/<akış>]` · `#/timeline/<day|week|month>[/<YYYY-AA-GG>[/<olay>]]` · `#/focus` · `#/assistant[/ask/<soru>]` · `#/settings/<bölüm>`.
+Hiçbir otomasyon, asistan planı veya ayar işletim sisteminde işlem yapmaz: simülasyonlar yalnız demo durumunu değiştirir. Dil modeli bağlı değildir; Assistant kural tabanlıdır.
+
 ## Kısayollar
-`Ctrl K` S Command · `Tab` (Command içinde) doğal dil modu · `G H` / `G P` / `G W` / `G S` / `G D` / `G A` / `G K` / `G T`: Ana alan / Projeler / Çalışma alanları / Sistem / Depolama / AI / Bilgi / Atlas · `Ctrl Shift F` odak oturumu
+`Ctrl K` S Command · `Tab` (Command içinde) doğal dil modu · `G H` / `G P` / `G W` / `G S` / `G D` / `G A` / `G K` / `G T` / `G O` / `G L` / `G F` / `G I` / `G ,` (Settings › Klavye üzerinden değiştirilebilir; çakışmalar işaretlenir) · `Ctrl Shift F` Focus: Ana alan / Projeler / Çalışma alanları / Sistem / Depolama / AI / Bilgi / Atlas · `Ctrl Shift F` odak oturumu
 Dock: ok tuşları ile gezinme, `Alt` + ok ile yeniden sıralama, `Shift F10` ile menü açma.
 3D sahne (odakta): ok tuşları döndürür, `+` / `−` yakınlaştırır, `0` sıfırlar, `Enter` seçili nesneye odaklanır, `Esc` seçimi kaldırır.
 
@@ -37,6 +40,9 @@ Dock: ok tuşları ile gezinme, `Alt` + ok ile yeniden sıralama, `Shift F10` il
 | `src/three/devScene.ts` | Workspaces oda sahnesi; `runtime.ts` sarmalayıcısıdır. |
 | `src/three/hardware.ts`, `src/three/office.ts` | Örnek donanım laboratuvarı ve AI ofis katı |
 | `src/data/world.ts`, `src/data/storageState.ts` | Phase 01B.2 demo verisi ve paylaşılan demo depolama durumu |
+| `src/data/automations.ts`, `activity.ts`, `assistant.ts` | Phase 01B.3 tipli demo sözleşmeleri: düğüm kataloğu ve doğrulama, 28 günlük etkinlik geçmişi (birleşim tabanlı süreler), kural tabanlı asistan |
+| `src/core/focus.ts`, `live.ts` | Ortak Focus oturumu (zaman damgası) ve oturum içi olay yolu |
+| `src/styles/{automations,timeline,focus,assistant,settings}.css`, `src/core/i18n-{au,tl,fo,as,se}.ts` | Ekran parçasıyla birlikte tembel yüklenen stil ve metinler |
 | `concepts.html`, `src/concepts.ts` | Konsept oda görsellerini tek kare olarak üreten araç |
 | `public/concepts/*.webp` | Üretilmiş oda görselleri (şeffaf arka plan) |
 
@@ -49,6 +55,7 @@ Bu testler sunucu çalışırken yürütülür. `screenshots/` Git dışındadı
 node tests/render-concepts.mjs   # public/concepts/*.webp dosyalarını yeniden üretir
 node tests/qa.mjs                # Phase 01B.1 regresyonu → screenshots/qa-results.json
 node tests/qa-intel.mjs          # Phase 01B.2 → screenshots/qa-intel-results.json
+node tests/qa-prod.mjs           # Phase 01B.3 → screenshots/qa-prod-results.json (ONLY=focus,timeline… ile grup seçilebilir)
 node tests/shots.mjs 1920x1080 ad=#/rota   # hedefli ekran görüntüsü (Git Bash: MSYS_NO_PATHCONV=1)
 node tests/evidence.mjs <klasör> <ad…>     # seçilmiş görüntüleri WebP kanıta çevirir
 ```

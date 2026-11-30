@@ -3,6 +3,7 @@
 import { t, lang } from "../core/i18n";
 import { esc, $$ } from "../core/dom";
 import { animate } from "../core/motion";
+import { router } from "../core/router";
 import type { Av, L, LoadState } from "../data/world";
 
 export const tl = (x: L) => x[lang()];
@@ -49,7 +50,10 @@ export function confirmDialog(o: { title: string; body: string; confirm: string;
     document.body.append(scrim);
     const btns = $$<HTMLButtonElement>("button", scrim); btns[0].focus(); // safe default: Cancel
     animate(scrim.firstElementChild!, [{ opacity: 0, transform: "translateY(8px) scale(.98)" }, { opacity: 1, transform: "none" }], "smooth");
-    const done = (r: boolean) => { scrim.remove(); back?.focus?.(); resolve(r); };
+    // Phase 01C/D: navigating away (browser Back, deep link) cancels the dialog — it must never confirm on a screen that no longer exists
+    let off: () => void = () => {};
+    const done = (r: boolean) => { off(); scrim.remove(); if (document.contains(back)) back?.focus?.(); resolve(r); };
+    off = (() => { const h = router.onChange(() => done(false)); return () => { h(); }; })();
     scrim.addEventListener("click", (e) => { const b = (e.target as Element).closest("[data-r]") as HTMLElement | null; if (b) done(b.dataset.r === "1"); else if (e.target === scrim) done(false); });
     scrim.addEventListener("keydown", (e) => {
       if (e.key === "Escape") { e.preventDefault(); done(false); }

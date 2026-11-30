@@ -2,9 +2,12 @@
 // prototype data; nothing on this computer is read, launched, moved or deleted.
 import "./styles/app.css";
 import "./styles/intel.css";
+import "./styles/prod.css";
 import { store, type State } from "./core/store";
 import { t, missing, parity } from "./core/i18n";
-import { router, type Route } from "./core/router";
+import { router, type Route, type ProdName } from "./core/router";
+import { GO_DEFAULT } from "./core/store";
+import * as focus from "./core/focus";
 import { transition } from "./core/motion";
 import { esc } from "./core/dom";
 import { installSprite, installTooltips, logoSvg, menuOpen } from "./components/ui";
@@ -30,6 +33,11 @@ function applyPrefs(s: State) {
   if (s.theme === "system") delete root.dataset.theme; else root.dataset.theme = s.theme;
   if (s.motion === "system") delete root.dataset.motion; else root.dataset.motion = s.motion;
   root.lang = s.lang;
+  // Settings › Appearance / Performance preferences that the prototype really applies
+  const p = s.prefs;
+  root.dataset.density = p.density; root.dataset.glass = String(p.glass); root.dataset.accent = p.accent; root.dataset.tips = p.dockTips;
+  root.dataset.effects = String(p.perf.effects); root.style.setProperty("--ui-scale", String(p.textScale / 100));
+  root.dataset.islandOff = String(!p.island.enabled); root.dataset.islandSize = p.island.size;
 }
 function renderChrome() {
   document.getElementById("brandline")!.innerHTML = `${logoSvg("logo")}<b>S</b><span lang="en">${esc(t("app.studio"))}</span><span class="proto-chip" data-tip="${esc(t("app.demoNote"))}" tabindex="0">${esc(t("app.prototype"))}</span>`;
@@ -48,17 +56,38 @@ registerModules([
   { id: "ai", icon: "ai", label: () => t("nav.ai"), route: "#/ai", kbd: "G A" },
   { id: "knowledge", icon: "knowledge", label: () => t("nav.knowledge"), route: "#/knowledge", kbd: "G K" },
   { id: "atlas", icon: "atlas", label: () => t("nav.atlas"), route: "#/atlas", kbd: "G T" },
+  { id: "automations", icon: "automations", label: () => t("nav.automations"), route: "#/automations", kbd: "G O" },
+  { id: "timeline", icon: "timeline", label: () => t("nav.timeline"), route: "#/timeline", kbd: "G L" },
+  { id: "focus", icon: "focus", label: () => t("nav.focus"), route: "#/focus", kbd: "G F" },
+  { id: "assistant", icon: "assistant", label: () => t("nav.assistant"), route: "#/assistant", kbd: "G I" },
   { id: "command", icon: "command", label: () => t("nav.command"), run: () => openCommand(), kbd: "Ctrl K" },
-  { id: "focus", icon: "focus", label: () => t("home.state.focus"), run: () => { store.set({ homeState: "focus" }); router.go("#/home"); } },
   { id: "island", icon: "island", label: () => t("nav.island"), run: () => toggleIsland() },
 ]);
 mountDock();
-store.subscribe((s, ch) => { if (ch.some((k) => k === "theme" || k === "motion" || k === "lang")) applyPrefs(s); if (ch.includes("lang")) { renderChrome(); setTitle(router.current()); } });
+store.subscribe((s, ch) => { if (ch.some((k) => k === "theme" || k === "motion" || k === "lang" || k === "prefs")) applyPrefs(s); if (ch.includes("lang")) { renderChrome(); setTitle(router.current()); } });
 
 // ── screens ──
 type Handle = { update?: (r: Route) => void; destroy: () => void };
 let handle: Handle | null = null; let firstShow = true; let mounted: Route["name"] | null = null;
-const TITLES: Record<Route["name"], string> = { home: "nav.home", projects: "nav.projects", project: "nav.projects", workspaces: "nav.workspaces", system: "nav.system", storage: "nav.storage", ai: "nav.ai", knowledge: "nav.knowledge", atlas: "nav.atlas" };
+const TITLES: Record<Route["name"], string> = { home: "nav.home", projects: "nav.projects", project: "nav.projects", workspaces: "nav.workspaces", system: "nav.system", storage: "nav.storage", ai: "nav.ai", knowledge: "nav.knowledge", atlas: "nav.atlas", automations: "nav.automations", timeline: "nav.timeline", focus: "nav.focus", assistant: "nav.assistant", settings: "nav.settings" };
+// Productivity screens are lazy chunks (loaded on first visit; prefetched when the pointer reaches the Dock item).
+type Mount = (v: HTMLElement, r: Route) => Handle;
+const LAZY: Record<ProdName, () => Promise<Mount>> = {
+  automations: () => import("./screens/automations").then((m) => m.mountAutomations),
+  timeline: () => import("./screens/timeline").then((m) => m.mountTimeline),
+  focus: () => import("./screens/focus").then((m) => m.mountFocus),
+  assistant: () => import("./screens/assistant").then((m) => m.mountAssistant),
+  settings: () => import("./screens/settings").then((m) => m.mountSettings),
+};
+let navToken = 0;
+function mountLazy(name: ProdName, r: Route): Handle {
+  const my = ++navToken; let latest = r; let real: Handle | null = null; let dead = false;
+  view.innerHTML = `<div class="lstate lstate--boot" role="status" aria-busy="true"><div class="skel"><i></i><i></i><i></i></div><p class="sr-only">${esc(t("ls.loading"))}</p></div>`;
+  LAZY[name]().then((mount) => { if (dead || my !== navToken) return; view.innerHTML = ""; real = mount(view, latest); if (!view.contains(document.activeElement) && !commandOpen()) view.focus({ preventScroll: true }); })
+    .catch(() => { if (!dead) view.innerHTML = `<div class="lstate lstate--error" role="alert"><h3>${esc(t("ls.error"))}</h3><p>${esc(t("ls.error.d", { what: t(TITLES[name]) }))}</p></div>`; });
+  return { update: (nr) => { latest = nr; real?.update?.(nr); }, destroy: () => { dead = true; real?.destroy(); } };
+}
+document.addEventListener("pointerover", (e) => { const id = (e.target as Element).closest?.(".dock__item[data-id]")?.getAttribute("data-id") as ProdName | undefined; if (id && id in LAZY) void LAZY[id]().catch(() => {}); });
 function setTitle(r: Route | null) { if (r) document.title = `S · ${t(TITLES[r.name])}`; }
 
 function show(r: Route) {
@@ -76,13 +105,18 @@ function show(r: Route) {
   else if (r.name === "storage") handle = mountStorage(view, r);
   else if (r.name === "ai") handle = mountAI(view, r);
   else if (r.name === "knowledge") handle = mountKnowledge(view, r);
-  else handle = mountAtlas(view, r);
+  else if (r.name === "atlas") handle = mountAtlas(view, r);
+  else handle = mountLazy(r.name as ProdName, r);
   window.scrollTo({ top: 0 });
   // move focus to the new content on in-app navigation only (first load keeps the skip link as first Tab stop)
   if (!firstShow && !view.contains(document.activeElement) && !commandOpen()) view.focus({ preventScroll: true });
   firstShow = false;
 }
-router.onChange((r) => show(r));
+router.onChange((r, prev) => {
+  // Settings › General › start screen: applies when the app opens without a route
+  if (!prev && r.name === "home" && r.params.empty && store.get().prefs.startScreen !== "home") { router.go(`#/${store.get().prefs.startScreen}`, { replace: true }); return; }
+  show(r);
+});
 
 // in-app links get a view transition
 document.addEventListener("click", (e) => {
@@ -95,12 +129,18 @@ document.addEventListener("click", (e) => {
 // ── global keyboard ──
 let gPending = 0;
 const typing = (el: Element | null) => !!el && (el.matches("input, textarea, select, [contenteditable='true']") || el.closest("[role='application']") !== null);
+const commandKey = (e: KeyboardEvent) => { const c = store.get().prefs.keys.command; const k = e.key.toLowerCase();
+  if (c === "Ctrl+K") return (e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && k === "k";
+  if (c === "Ctrl+Space") return e.ctrlKey && !e.shiftKey && !e.altKey && e.code === "Space";
+  return e.altKey && !e.ctrlKey && e.code === "Space"; };
 document.addEventListener("keydown", (e) => {
-  if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === "k") { e.preventDefault(); if (commandOpen()) closeCommand(); else openCommand(); return; }
-  if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === "f") { e.preventDefault(); store.set({ homeState: "focus" }); router.go("#/home"); return; }
+  if (commandKey(e)) { e.preventDefault(); if (commandOpen()) closeCommand(); else openCommand(); return; }
+  if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === "f") { e.preventDefault(); transition(() => router.go("#/focus")); return; }
   if (commandOpen() || menuOpen() || e.ctrlKey || e.altKey || e.metaKey || typing(document.activeElement)) return;
   const k = e.key.toLowerCase();
-  const G: Record<string, string> = { h: "#/home", p: "#/projects", w: "#/workspaces", s: "#/system", d: "#/storage", a: "#/ai", k: "#/knowledge", t: "#/atlas" };
+  // G-chords come from Settings › Keyboard (letters are validated and conflict-checked there)
+  const go = store.get().prefs.keys.go; const G: Record<string, string> = {};
+  for (const id of Object.keys(GO_DEFAULT)) { const key = go[id] ?? GO_DEFAULT[id]; if (!(key in G)) G[key] = `#/${id}`; }
   if (gPending && G[k]) {
     clearTimeout(gPending); gPending = 0; e.preventDefault();
     transition(() => router.go(G[k])); return;
@@ -109,5 +149,5 @@ document.addEventListener("keydown", (e) => {
 });
 
 // QA hook (read-only diagnostics; prototype only)
-(window as unknown as { __sqa: unknown }).__sqa = { missing: () => [...missing], parity, consistency, storageOk: () => sumOk(storage.tree()) && storage.tree().size === storage.usedMB(), freeGB: () => Math.round(storage.freeMB() / 1024) };
+(window as unknown as { __sqa: unknown }).__sqa = { focus, missing: () => [...missing], parity, consistency, storageOk: () => sumOk(storage.tree()) && storage.tree().size === storage.usedMB(), freeGB: () => Math.round(storage.freeMB() / 1024) };
 router.start();

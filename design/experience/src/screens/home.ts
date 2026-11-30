@@ -23,8 +23,14 @@ const greetKey = (h: number) => (h < 5 ? "night" : h < 12 ? "morning" : h < 18 ?
 
 function clock() {
   const d = new Date();
+  if (store.get().prefs.clock === "12h") { const h = d.getHours() % 12 || 12; return `${h}<span>:</span>${String(d.getMinutes()).padStart(2, "0")}<small class="clock__ampm">${d.getHours() < 12 ? "AM" : "PM"}</small>`; }
   const hh = String(d.getHours()).padStart(2, "0"), mm = String(d.getMinutes()).padStart(2, "0");
   return `${hh}<span>:</span>${mm}`;
+}
+/** Phase 01B.3: the shared Focus session, shown as one quiet line while a session is active. */
+function focusChip() {
+  const f = focus.focusState(); if (f.status === "idle") return "";
+  return `<a class="home__focus" id="home-focus" href="#/focus"><span class="live-dot" aria-hidden="true"></span><span>${esc(t(`fo.chip.${f.status}`, { phase: t(`fo.ph.${f.phase}`) }))}</span><b class="num">${focus.fmt()}</b></a>`;
 }
 
 function heroBlock(p: Project, state: HomeState) {
@@ -99,7 +105,7 @@ export function mountHome(view: HTMLElement) {
       <div class="home__left">
         <p class="home__greet">${esc(t(`home.greet.${greetKey(d.getHours())}`))} · <span class="home__date">${esc(date)}</span></p>
         <p class="clock" id="clock" aria-label="${esc(d.toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" }))}">${clock()}</p>
-        <p class="home__ctx">${state !== "neutral" ? '<span class="live-dot" aria-hidden="true"></span>' : ""}${esc(t(`home.ctx.${state}`, { project: heroP?.name ?? "" }))}</p>
+        <p class="home__ctx">${state !== "neutral" ? '<span class="live-dot" aria-hidden="true"></span>' : ""}${esc(t(`home.ctx.${state}`, { project: heroP?.name ?? "" }))}</p>${focusChip()}
         <button type="button" class="home__quick" data-quick><svg class="i" aria-hidden="true"><use href="#i-search"/></svg><span>${esc(t("home.quick").replace(" Ctrl K", ""))}</span><kbd>Ctrl</kbd><kbd>K</kbd></button>
         <section class="today" aria-labelledby="today-h"><p class="overline" id="today-h">${esc(t("home.today"))}</p>
           <ol>${TODAY[state].map((x, i) => `<li><input type="checkbox" id="td-${i}"><label for="td-${i}">${esc(x[s.lang])}</label><span class="meta">${esc(x.meta)}</span></li>`).join("")}</ol></section>
@@ -118,7 +124,7 @@ export function mountHome(view: HTMLElement) {
     if (b.hasAttribute("data-quick")) return openCommand(b);
     if (b.dataset.room) { const r = b.dataset.room; if (["development", "gamedev", "study"].includes(r)) setState(r as HomeState); else router.go(`#/workspaces/${r}`); return; }
     const f = b.dataset.f;
-    if (f === "toggle") { const st = focus.focusState(); st.running ? focus.pause() : focus.start(); }
+    if (f === "toggle") { const st = focus.focusState(); if (st.status === "running") focus.pause(); else if (st.status === "paused") focus.resume(); else { focus.reset(); focus.start(); } }
     else if (f === "reset") focus.reset();
     else if (f === "end") { focus.pause(); setState("development"); }
   };
@@ -137,8 +143,12 @@ export function mountHome(view: HTMLElement) {
   }
   view.addEventListener("click", onClick); view.addEventListener("keydown", onKey);
   const offStore = store.subscribe((_s, ch) => { if (ch.includes("homeState") || ch.includes("lang")) render(); });
+  let chipStatus = focus.focusState().status;
   const offFocus = focus.onFocus(() => {
-    if (store.get().homeState !== "focus") return;
+    if (store.get().homeState !== "focus") {
+      const st = focus.focusState().status; if (st !== chipStatus) { chipStatus = st; render(); return; }
+      const c = $("#home-focus b", view); if (c) c.textContent = focus.fmt(); return;
+    }
     const f = focus.focusState(); const tm = $("#focus-timer", view); if (tm) tm.textContent = focus.fmt();
     const ring = $(".focus__ring", view); if (ring) { ring.setAttribute("aria-valuenow", String(Math.round(f.progress * 100))); (ring.firstElementChild as HTMLElement).style.setProperty("--p", `${f.progress * 100}%`); }
     const tb = $('[data-f="toggle"]', view); if (tb) tb.textContent = t(f.running ? "home.focus.pause" : f.left < f.total ? "home.focus.resume" : "home.focus.start");

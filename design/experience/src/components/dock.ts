@@ -21,13 +21,28 @@ function items() {
   const { order, pinned } = store.get().dock;
   return order.filter((id) => pinned.includes(id) && modules[id]);
 }
+/** Overflow: pinned items that do not fit (small windows, left dock) + unpinned navigation modules. */
+let overflow: string[] = [];
+function fit(ids: string[]) {
+  const d = store.get().dock; const vertical = d.position === "left"; const slot = (d.compact ? 40 : 48) + 4;
+  const avail = (vertical ? window.innerHeight - 48 : window.innerWidth - 64) / (parseFloat(getComputedStyle(root).getPropertyValue("--ui-scale")) || 1);
+  const max = Math.max(4, Math.floor((avail - 3 * slot - 24) / slot));
+  const unpinnedRoutes = d.order.filter((id) => modules[id]?.route && !d.pinned.includes(id));
+  if (ids.length <= max) { overflow = unpinnedRoutes; return ids; }
+  // keep the active module visible
+  const act = activeId(); let shown = ids.slice(0, max);
+  if (ids.includes(act) && !shown.includes(act)) shown = [...shown.slice(0, max - 1), act];
+  overflow = [...ids.filter((id) => !shown.includes(id)), ...unpinnedRoutes];
+  return shown;
+}
 
 export function renderDock() {
-  const ids = items(); const act = activeId();
+  const ids = fit(items()); const act = activeId();
   dockEl.innerHTML = `
     <button type="button" class="dock__logo" data-id="logo" data-tip="S · ${esc(t("nav.home"))}" aria-label="S — ${esc(t("nav.home"))}">${logoSvg("")}</button>
     <span class="dock__sep" aria-hidden="true"></span>
     ${ids.map((id) => { const m = modules[id]; return `<button type="button" class="dock__item" draggable="true" data-id="${id}" data-tip="${esc(m.label())}" ${m.kbd ? `data-kbd="${m.kbd}"` : ""} aria-label="${esc(m.label())}" ${act === id ? 'aria-current="page"' : ""}><svg class="i" aria-hidden="true"><use href="#i-${m.icon}"/></svg></button>`; }).join("")}
+    ${overflow.length ? `<button type="button" class="dock__item${overflow.includes(act) ? " is-overflow-current" : ""}" data-id="more" data-tip="${esc(t("dock.more", { n: overflow.length }))}" aria-label="${esc(t("dock.more", { n: overflow.length }))}" aria-haspopup="menu"><svg class="i" aria-hidden="true"><use href="#i-more"/></svg></button>` : ""}
     <span class="dock__sep" aria-hidden="true"></span>
     <button type="button" class="dock__item" data-id="settings" data-tip="${esc(t("nav.settings"))}" aria-label="${esc(t("nav.settings"))}" aria-haspopup="dialog" aria-expanded="${!!popEl}"><svg class="i" aria-hidden="true"><use href="#i-settings"/></svg></button>`;
   const btns = $$<HTMLButtonElement>("button", dockEl);
@@ -54,6 +69,8 @@ function togglePin(id: string) {
 function activate(id: string, btn: HTMLElement) {
   if (id === "logo") return router.go("#/home");
   if (id === "settings") return popEl ? closeSettings() : openSettings(btn);
+  if (id === "more") { const r = btn.getBoundingClientRect(); const vertical = root.dataset.dock === "left";
+    openMenu(overflow.map((x) => ({ label: modules[x].label(), icon: modules[x].icon, hint: modules[x].kbd, run: () => activate(x, btn) })), vertical ? { x: r.right + 10, y: r.top - 20 } : { x: r.left - 60, y: r.top - 46 * overflow.length - 16 }, btn); return; }
   const m = modules[id]; if (!m) return;
   if (m.route) router.go(m.route); else m.run?.();
 }
@@ -96,8 +113,9 @@ export function mountDock() {
     store.set({ dock: { ...store.get().dock, order } }); dragId = "";
   });
 
-  store.subscribe((s, ch) => { if (ch.includes("dock") || ch.includes("lang")) { applyDockAttrs(); renderDock(); if (popEl) renderSettings(); } else if (ch.includes("theme") || ch.includes("motion")) { if (popEl) renderSettings(); } if (ch.includes("homeState")) syncHidden(); void s; });
+  store.subscribe((s, ch) => { if (ch.includes("prefs")) syncHidden(); if (ch.includes("dock") || ch.includes("lang")) { applyDockAttrs(); renderDock(); if (popEl) renderSettings(); } else if (ch.includes("theme") || ch.includes("motion")) { if (popEl) renderSettings(); } if (ch.includes("homeState")) syncHidden(); void s; });
   router.onChange(() => { renderDock(); syncHidden(); });
+  let rz = 0; window.addEventListener("resize", () => { clearTimeout(rz); rz = window.setTimeout(renderDock, 150); });
   applyDockAttrs(); renderDock();
 }
 
@@ -109,8 +127,10 @@ function applyDockAttrs() {
   syncHidden();
 }
 export function syncHidden() {
-  const s = store.get();
-  const hide = s.dock.autoHideInFocus && s.homeState === "focus" && router.current()?.name === "home" && !dockEl?.matches(":focus-within") && !popEl;
+  const s = store.get(); const r = router.current()?.name;
+  const want = (s.dock.autoHideInFocus && s.homeState === "focus" && r === "home")
+    || (r === "focus" && s.prefs.focus.hideDock && root.dataset.focusRun === "true") || (r === "focus" && root.dataset.zen === "true") || s.prefs.dockAlwaysHide;
+  const hide = want && !dockEl?.matches(":focus-within") && !popEl;
   root.dataset.dockHidden = String(hide);
 }
 
@@ -144,7 +164,7 @@ function renderSettings() {
       <button type="button" class="btn btn--ghost btn--sm btn--icon" data-up="${id}" aria-label="${esc(t("dock.moveUp"))}: ${esc(modules[id].label())}" ${i === 0 ? "disabled" : ""}><svg class="i" aria-hidden="true"><use href="#i-chev-left"/></svg></button>
       <button type="button" class="btn btn--ghost btn--sm btn--icon" data-down="${id}" aria-label="${esc(t("dock.moveDown"))}: ${esc(modules[id].label())}" ${i === arr.length - 1 ? "disabled" : ""}><svg class="i" aria-hidden="true"><use href="#i-chev-right"/></svg></button>
       <input class="switch" type="checkbox" data-pin="${id}" aria-label="${esc(t("dock.pin"))}: ${esc(modules[id].label())}" ${s.dock.pinned.includes(id) ? "checked" : ""}></li>`).join("")}</ul>
-    <button type="button" class="btn btn--ghost btn--sm" data-reset>${esc(t("set.reset"))}</button>`;
+    <div class="set-foot"><button type="button" class="btn btn--sm" data-all-settings>${esc(t("set.all"))}</button><button type="button" class="btn btn--ghost btn--sm" data-reset>${esc(t("set.reset"))}</button></div>`;
 }
 function openSettings(anchor: HTMLElement) {
   if (popEl) return;
@@ -165,7 +185,8 @@ function openSettings(anchor: HTMLElement) {
     else if (b.dataset.up || b.dataset.down) {
       const id = (b.dataset.up || b.dataset.down)!; const order = [...d.order]; const i = order.indexOf(id); const j = i + (b.dataset.up ? -1 : 1);
       if (j >= 0 && j < order.length) { [order[i], order[j]] = [order[j], order[i]]; store.set({ dock: { ...d, order } }); }
-    } else if (b.hasAttribute("data-reset")) { store.reset(); toast("Prototype data reset"); }
+    } else if (b.hasAttribute("data-reset")) { store.reset(); toast(t("set.resetDone")); }
+    else if (b.hasAttribute("data-all-settings")) { closeSettings(false); router.go("#/settings"); return; }
     requestAnimationFrame(() => { const sel = k ? `[data-k="${k}"] [data-v="${b.dataset.v}"]` : b.dataset.up ? `[data-up="${b.dataset.up}"]` : b.dataset.down ? `[data-down="${b.dataset.down}"]` : ""; if (sel) ($(sel, popEl!) as HTMLElement | null)?.focus(); });
   });
   popEl.addEventListener("change", (e) => {

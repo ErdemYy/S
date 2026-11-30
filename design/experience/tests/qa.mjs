@@ -215,7 +215,9 @@ try {
     await wait3d(page);
     const scale = await page.eval("getComputedStyle(document.documentElement).getPropertyValue('--s-motion-scale').trim()");
     check(`reduced-motion ${mode}`, "--s-motion-scale is 0", scale === "0", scale);
-    await page.clickSel('.objlist [data-obj="pc"]'); await sleep(150);
+    await page.clickSel('.objlist [data-obj="pc"]');
+    // condition wait (01C/D, QA-FLAKY-01): the selection's own frame must have landed before counting the focus frames
+    for (let i = 0, prev = -1; i < 40; i++) { const f = (await page.eval("window.__s3d.stats()")).frames; if (f === prev) break; prev = f; await sleep(60); }
     const f0 = (await page.eval("window.__s3d.stats()")).frames;
     await page.clickSel("[data-focus]"); await sleep(400);
     const f1 = (await page.eval("window.__s3d.stats()")).frames;

@@ -4,6 +4,7 @@
 // disabled under reduced motion; destroy() frees every GPU resource. Only one runtime is alive
 // at a time (the previous one is destroyed when a new one starts).
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
+import { store } from "../core/store";
 import { THREE, createRenderer, stage, disposeAll } from "./kit";
 
 export interface SceneObject {
@@ -53,7 +54,10 @@ export function createRuntime(host: HTMLElement, def: SceneDef, opts: { reduced:
   canvas.tabIndex = 0; canvas.setAttribute("role", "application"); canvas.setAttribute("aria-label", opts.label);
   host.prepend(canvas);
   const renderer = createRenderer(canvas);
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
+  // Settings › Performance: render-resolution cap and 3D quality are applied here (prototype-real)
+  const perf = store.get().prefs.perf;
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, perf.renderScale));
+  renderer.shadowMap.enabled = perf.quality !== "low";
   const { scene, envTex } = stage(renderer, def.light);
   renderer.toneMappingExposure = def.light.exposure;
   scene.add(def.group);
@@ -102,7 +106,9 @@ export function createRuntime(host: HTMLElement, def: SceneDef, opts: { reduced:
   let raf = 0; let frames = 0; let destroyed = false; let inView = true;
   let tween: { t0: number; dur: number; fromP: THREE.Vector3; toP: THREE.Vector3; fromT: THREE.Vector3; toT: THREE.Vector3 } | null = null;
   const pausedReason = () => (destroyed ? "destroyed" : document.hidden ? "hidden" : !inView ? "offscreen" : "");
-  const invalidate = () => { if (!raf && !pausedReason()) raf = requestAnimationFrame(frame); };
+  // first frame waits for parallel shader compilation (KHR_parallel_shader_compile) instead of blocking the main thread
+  let compiled = false;
+  const invalidate = () => { if (compiled && !raf && !pausedReason()) raf = requestAnimationFrame(frame); };
   function frame(now: number) {
     raf = 0;
     const b = canvas.getBoundingClientRect(); // IntersectionObserver reports after rAF; check synchronously
@@ -142,6 +148,7 @@ export function createRuntime(host: HTMLElement, def: SceneDef, opts: { reduced:
     camera.updateProjectionMatrix(); invalidate();
   };
   const ro = new ResizeObserver(resize); ro.observe(host);
+  renderer.compileAsync(scene, camera).catch(() => { /* fall back to compiling on first render */ }).finally(() => { compiled = true; invalidate(); });
   const io = new IntersectionObserver((es) => { inView = es.some((e) => e.isIntersecting); if (inView) invalidate(); });
   io.observe(canvas);
   const onVis = () => { if (!document.hidden) invalidate(); };
