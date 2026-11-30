@@ -14,3 +14,4 @@ Biçim: Bağlam → Karar → Sonuçlar → Değerlendirilen alternatifler. Yeni
 | [0008](0008-optional-3d-lazy-demand-rendering.md) | 3D isteğe bağlı, lazy, talep üzerine render | Kabul edildi |
 | [0009](0009-graphify-development-knowledge-graph.md) | Graphify zorunlu geliştirme bilgi grafiği | Kabul edildi |
 | [0010](0010-windows-toolchain-msvc-vs2022.md) | Windows araç zinciri: MSVC (VS 2022 Build Tools), pnpm | Kabul edildi |
+| [0011](0011-s-island-native-window.md) | S Island ana pencereden bağımsız native penceredir | Kabul edildi |

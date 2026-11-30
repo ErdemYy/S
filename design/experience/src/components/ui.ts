@@ -23,6 +23,8 @@ export function installSprite() {
     <symbol id="i-list" viewBox="0 0 20 20"><path d="M7 5.5h9.5M7 10h9.5M7 14.5h9.5M3.5 5.5h.01M3.5 10h.01M3.5 14.5h.01"/></symbol>
     <symbol id="i-cube" viewBox="0 0 20 20"><path d="m10 2.8 6.5 3.6v7.2L10 17.2l-6.5-3.6V6.4Z"/><path d="M3.5 6.4 10 10l6.5-3.6M10 10v7.2"/></symbol>
     <symbol id="i-file" viewBox="0 0 20 20"><path d="M5.5 3h6L15 6.5v10a.5.5 0 0 1-.5.5h-9a.5.5 0 0 1-.5-.5v-13A.5.5 0 0 1 5.5 3Z"/><path d="M11.5 3v3.5H15"/></symbol>
+    <symbol id="i-atlas" viewBox="0 0 20 20"><circle cx="10" cy="10" r="2.2"/><circle cx="10" cy="10" r="6.5"/><circle cx="16.5" cy="10" r="1.3"/><circle cx="5.4" cy="5.4" r="1.3"/><circle cx="6.6" cy="15.6" r="1.3"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 20 20"><rect x="7" y="7" width="9.5" height="9.5" rx="1.5"/><path d="M13 7V4.5A1 1 0 0 0 12 3.5H4.5a1 1 0 0 0-1 1V12a1 1 0 0 0 1 1H7"/></symbol>
     <symbol id="i-sparkline" viewBox="0 0 20 20"><path d="M3 13.5 7 9l3 3 7-7"/></symbol>`);
   document.body.prepend(holder);
 }

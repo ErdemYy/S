@@ -20,7 +20,8 @@ Her fazın ortak kabul kriterleri (aşağıda tekrar edilmez):
 - **Amaç:** S'nin özgün görsel kimliği ve uygulanabilir tasarım sistemi.
 - **Phase 01A — Brand Identity & Design Foundation (ACCEPTED / CLOSED; resmi logo A):** üç logo konsepti (A/B/C, 18 SVG), semantik token sistemi (JSON → CSS + kontrast raporu, 52/52 AA), tipografi (Inter / Space Grotesk / JetBrains Mono, OFL, paketli), 22 özgün çekirdek ikon, mekânsal temel ve hareket token'ları, Brand Review Studio + otomatik görsel QA. Bkz. [PHASE_01A_REPORT](reports/PHASE_01A_REPORT.md).
 - **Phase 01B.1 — Core Spatial Experience — ACCEPTED / CLOSED (2026-11-29, 9/9 manuel görsel onay):** Logo A final varlıkları + ICO seti; `design/experience/` etkileşimli prototip (Home 5 durum, Projects galerisi, Project Details, Workspaces + Development 3D sahnesi, S Dock, S Command, S Island, TR/EN, açık/koyu, reduced motion). Bkz. [PHASE_01B_1_REPORT](reports/PHASE_01B_1_REPORT.md).
-- **Phase 01B.2 — Intelligence Experience (aktif):** System (Hardware Laboratory, 3D donanım sahnesi), Storage (File Universe: treemap, sunburst), AI Center (Intelligence Office, 3D ofis), Knowledge (bilgi grafiği), System Atlas (operasyonel ekosistem haritası); ortak tip güvenli fixture katmanı. Bkz. [PHASE_01B_2_REPORT](reports/PHASE_01B_2_REPORT.md).
+- **Phase 01B.2 — Intelligence Experience — ACCEPTED / CLOSED (2026-11-30, kullanıcı tasarım onayı):** System (Hardware Laboratory, 3D donanım sahnesi), Storage (File Universe: treemap, sunburst), AI Center (Intelligence Office, 3D ofis), Knowledge (bilgi grafiği), System Atlas (operasyonel ekosistem haritası); ortak tip güvenli fixture katmanı. Bkz. [PHASE_01B_2_REPORT](reports/PHASE_01B_2_REPORT.md).
+- **Phase 01B.3 — Productivity Experience (aktif):** Automations (node tabanlı Automation Studio), Timeline (Digital History), Focus (Deep Work Space, ortak oturum durumu: Home + Island + Timeline), Assistant (deterministik demo, onaylı eylem planları), Settings (sürümlü, doğrulanan kalıcı tercihler). Bkz. [PHASE_01B_3_REPORT](reports/PHASE_01B_3_REPORT.md).
 - **Phase 01B — ilk öneri (referans):** seçilen logonun rafine edilmesi (dış hat sürümü, 16/24 px ipuçlu varyantlar, ICO/PNG üretimi), renk körlüğü simülasyonu, ikon setinin 40'a genişletilmesi, Home/System/Command statik kompozisyonları, React tasarım sistemi primitiflerine hazırlık.
 - **İlk plan (referans):** 01a sembol keşfi · 01b renk/tipografi · 01c token'lar · 01d çekirdek ikonlar · 01e statik kompozisyonlar.
 - **Bağımlılık:** Phase 00. (Native derleme gerektirmez.)
@@ -103,7 +104,7 @@ Her fazın ortak kabul kriterleri (aşağıda tekrar edilmez):
 - **Riskler:** R-14.
 
 ## Phase 13 — S Command, S Island & Desktop Integration
-- **Alt fazlar:** 13a Global kısayol + çakışma yönetimi · 13b Command palette (arama sağlayıcıları) · 13c S Island + tam ekran gizleme · 13d Autostart, bildirimler.
+- **Alt fazlar:** 13a Global kısayol + çakışma yönetimi · 13b Command palette (arama sağlayıcıları) · 13c S Island native penceresi (ADR-0011: bağımsız frameless pencere, idle/compact/expanded, tıklama geçirgenliği, çoklu monitör ve DPI, tam ekran gizleme, medya bilgisi; spike: geçirgenlik, Win10/11 şeffaflık, tam ekran algılama, boş bellek) · 13d Autostart, bildirimler.
 - **Bağımlılık:** 02–10.
 - **Testler:** PB-07; çakışma senaryoları; tam ekran oyun testi.
 - **Riskler:** R-07, R-08, U-03.

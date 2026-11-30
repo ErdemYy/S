@@ -1,4 +1,5 @@
 import { store, type Lang } from "./store";
+import { trIntel, enIntel } from "./i18n-intel";
 
 type Dict = Record<string, string>;
 const tr: Dict = {
@@ -81,8 +82,8 @@ const tr: Dict = {
   "isl.label": "S Island", "isl.scenario": "Senaryo", "isl.demo": "demo senaryosu",
   "isl.idle": "Boşta", "isl.workspace": "Aktif çalışma alanı", "isl.focus": "Odak", "isl.ai": "AI görevi", "isl.background": "Arka plan görevi", "isl.warning": "Sistem uyarısı",
   "isl.idle.v": "Sakin", "isl.workspace.v": "Development · S", "isl.ai.v": "Claude CLI · test yazıyor", "isl.background.v": "Depolama taraması %{p}",
-  "isl.warning.v": "C: %92 dolu", "isl.ai.d": "Oturum 14 dk · 3 dosya değişti · onay bekleyen eylem yok", "isl.background.d": "C:\\Proje · 18.420 dosya · iptal edilebilir",
-  "isl.warning.d": "Boş alan 38 GB. Geliştirme önbellekleri 21 GB (öneri).", "isl.workspace.d": "4 uygulama · 2 servis · Odak kapalı",
+  "isl.warning.v": "D: %92 dolu", "isl.ai.d": "Oturum 14 dk · 3 dosya değişti · onay bekleyen eylem yok", "isl.background.d": "C:\\Proje · 18.420 dosya · iptal edilebilir",
+  "isl.warning.d": "Arşiv sürücüsünde 38 GB boş. C: üzerindeki geliştirme önbellekleri 21,4 GB (öneri).", "isl.workspace.d": "4 uygulama · 2 servis · Odak kapalı",
   "isl.idle.d": "Etkin görev yok.", "isl.focus.d": "Bildirimler sessiz · bitince 5 dk mola", "isl.expand": "Ayrıntıları göster", "isl.collapse": "Daralt",
   "isl.cancel": "İptal et", "isl.review": "İncele", "isl.open": "Aç",
 
@@ -176,8 +177,8 @@ const en: Dict = {
   "isl.label": "S Island", "isl.scenario": "Scenario", "isl.demo": "demo scenario",
   "isl.idle": "Idle", "isl.workspace": "Active workspace", "isl.focus": "Focus", "isl.ai": "AI task", "isl.background": "Background task", "isl.warning": "System warning",
   "isl.idle.v": "Calm", "isl.workspace.v": "Development · S", "isl.ai.v": "Claude CLI · writing tests", "isl.background.v": "Storage scan {p}%",
-  "isl.warning.v": "C: 92% full", "isl.ai.d": "Session 14 min · 3 files changed · no pending action", "isl.background.d": "C:\\Proje · 18,420 files · cancellable",
-  "isl.warning.d": "38 GB free. Development caches use 21 GB (suggestion).", "isl.workspace.d": "4 apps · 2 services · Focus off",
+  "isl.warning.v": "D: 92% full", "isl.ai.d": "Session 14 min · 3 files changed · no pending action", "isl.background.d": "C:\\Proje · 18,420 files · cancellable",
+  "isl.warning.d": "38 GB free on the archive drive. Development caches on C: use 21.4 GB (suggestion).", "isl.workspace.d": "4 apps · 2 services · Focus off",
   "isl.idle.d": "No active task.", "isl.focus.d": "Notifications muted · 5 min break afterwards", "isl.expand": "Show details", "isl.collapse": "Collapse",
   "isl.cancel": "Cancel", "isl.review": "Review", "isl.open": "Open",
 
@@ -191,7 +192,7 @@ const en: Dict = {
   "time.min": "{n} min ago", "time.hour": "{n} h ago", "time.day": "{n} d ago", "time.now": "now",
 };
 
-const DICTS: Record<Lang, Dict> = { tr, en };
+const DICTS: Record<Lang, Dict> = { tr: { ...tr, ...trIntel }, en: { ...en, ...enIntel } };
 export const missing = new Set<string>();
 
 export function t(key: string, vars: Record<string, string | number> = {}): string {
@@ -210,4 +211,4 @@ export function ago(min: number) {
   return t("time.day", { n: Math.round(min / 1440) });
 }
 /** Key parity check for QA: keys present in one dictionary but not the other. */
-export const parity = () => ({ onlyTr: Object.keys(tr).filter((k) => !(k in en)), onlyEn: Object.keys(en).filter((k) => !(k in tr)) });
+export const parity = () => ({ onlyTr: Object.keys(DICTS.tr).filter((k) => !(k in DICTS.en)), onlyEn: Object.keys(DICTS.en).filter((k) => !(k in DICTS.tr)) });

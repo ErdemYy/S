@@ -16,6 +16,7 @@ export interface State {
   recentCommands: string[];
   projectsView: "gallery" | "list";
   island: IslandScenario;
+  dockV2?: boolean;
 }
 
 const DEFAULTS: State = {
@@ -23,7 +24,7 @@ const DEFAULTS: State = {
   lang: "tr",
   motion: "system",
   homeState: "development",
-  dock: { position: "bottom", compact: false, autoHideInFocus: true, order: ["home", "projects", "workspaces", "command"], pinned: ["home", "projects", "workspaces", "command"] },
+  dock: { position: "bottom", compact: false, autoHideInFocus: true, order: ["home", "projects", "workspaces", "system", "storage", "ai", "knowledge", "atlas", "command"], pinned: ["home", "projects", "workspaces", "system", "storage", "ai", "knowledge", "atlas", "command"] },
   favorites: ["s", "afet360", "wrong-floor"],
   recentCommands: [],
   projectsView: "gallery",
@@ -36,7 +37,13 @@ type Listener = (s: State, changed: (keyof State)[]) => void;
 function load(): State {
   try {
     const raw = JSON.parse(localStorage.getItem(KEY) || "null");
-    if (raw && typeof raw === "object") return { ...DEFAULTS, ...raw, dock: { ...DEFAULTS.dock, ...(raw.dock || {}) } };
+    if (raw && typeof raw === "object") {
+      const dock = { ...DEFAULTS.dock, ...(raw.dock || {}) };
+      // Phase 01B.2 migration: docks saved before the Intelligence modules existed get them once (before "command")
+      const NEW = ["system", "storage", "ai", "knowledge", "atlas"];
+      if (!raw.dockV2) { const missing = NEW.filter((id) => !dock.order.includes(id)); const at = dock.order.indexOf("command"); dock.order = at < 0 ? [...dock.order, ...missing] : [...dock.order.slice(0, at), ...missing, ...dock.order.slice(at)]; dock.pinned = [...new Set([...dock.pinned, ...missing])]; }
+      return { ...DEFAULTS, ...raw, dock, dockV2: true };
+    }
   } catch { /* private mode etc. */ }
   return structuredClone(DEFAULTS);
 }

@@ -6,6 +6,7 @@ import { animate, transition } from "../core/motion";
 import * as focus from "../core/focus";
 import { byId, type Project } from "../data/projects";
 import { coverUrl } from "../data/covers";
+import { storage } from "../data/storageState";
 import { openCommand } from "../components/command";
 
 const STATES: HomeState[] = ["neutral", "development", "gamedev", "study", "focus"];
@@ -66,7 +67,7 @@ function sysline(state: HomeState) {
   const parts = [`<b>${esc(t("home.sys.label"))}</b>`, `${esc(t("home.sys.cpu"))} %${n(state === "gamedev" ? 38 : 12)}`, `${esc(t("home.sys.ram"))} %${n(state === "gamedev" ? 61 : 44)}`];
   if (state === "gamedev") parts.push(`${esc(t("home.sys.gpu"))} %${n(57)}`);
   if (state === "development") parts.push(esc(t("home.sys.services", { n: 2 })));
-  parts.push(`${esc(t("home.sys.disk"))} ${n(312)} GB`, `${esc(t("home.sys.temp"))} <span class="na">${esc(t("home.sys.unavailable"))}</span>`, `<span class="proto-chip">${esc(t("app.demoData"))}</span>`);
+  parts.push(`${esc(t("home.sys.disk"))} ${n(Math.round(storage.freeMB() / 1024))} GB`, `${esc(t("home.sys.temp"))} <span class="na">${esc(t("home.sys.unavailable"))}</span>`, `<span class="proto-chip">${esc(t("app.demoData"))}</span>`);
   return `<div class="sysline" aria-label="${esc(t("home.sys.label"))} (${esc(t("app.demoData"))})">${parts.join("<span aria-hidden='true'>·</span>")}</div>`;
 }
 

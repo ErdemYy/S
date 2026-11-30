@@ -4,6 +4,7 @@
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
 export const PAL = { void: 0x080809, carbon: 0x151517, graphite: 0x29292d, titanium: 0xa1a1aa, pearl: 0xf5f5f7, signal: 0xff6a3d, floor: 0x272728, wall: 0x2e2e2f };
 
@@ -26,7 +27,9 @@ export const M = {
   plant: () => mat("plant", () => new THREE.MeshStandardMaterial({ color: 0x4a5a46, roughness: 0.8, flatShading: true })),
 };
 
-export function rbox(w: number, h: number, d: number, r: number, material: THREE.Material, seg = 3) {
+/** Global rounded-box detail; large scenes (office floor) build with KIT.seg = 1. */
+export const KIT = { seg: 3 };
+export function rbox(w: number, h: number, d: number, r: number, material: THREE.Material, seg = KIT.seg) {
   const m = new THREE.Mesh(new RoundedBoxGeometry(w, h, d, seg, Math.min(r, w / 2, h / 2, d / 2)), material);
   m.castShadow = true; m.receiveShadow = true; return m;
 }
@@ -152,10 +155,11 @@ export function desk(w = 2.6, d = 0.95, h = 0.74, top: THREE.Material = M.graphi
   }
   g.userData.top = h; return g;
 }
-export function monitor(id: string, kind: ScreenKind, sw = 0.66, sh = 0.38, standH = 0.16) {
+/** texKey lets many monitors share one screen texture (office floor); default keeps one per monitor. */
+export function monitor(id: string, kind: ScreenKind, sw = 0.66, sh = 0.38, standH = 0.16, texKey = id) {
   const g = new THREE.Group(); g.userData.id = id;
   const body = rbox(sw + 0.024, sh + 0.024, 0.03, 0.01, M.matteBlack()); body.position.y = standH + sh / 2 + 0.03; g.add(body);
-  const screen = new THREE.Mesh(new THREE.PlaneGeometry(sw, sh), new THREE.MeshBasicMaterial({ map: screenTexture(kind, `${id}`), toneMapped: false }));
+  const screen = new THREE.Mesh(new THREE.PlaneGeometry(sw, sh), new THREE.MeshBasicMaterial({ map: screenTexture(kind, texKey), toneMapped: false }));
   screen.position.set(0, body.position.y, 0.0155); screen.userData.screen = true; g.add(screen);
   const neck = rbox(0.045, standH + 0.08, 0.025, 0.01, M.titanium()); neck.position.set(0, (standH + 0.08) / 2, -0.04); g.add(neck);
   const base = rbox(0.24, 0.014, 0.16, 0.007, M.titanium()); base.position.set(0, 0.007, -0.03); g.add(base);
@@ -254,6 +258,26 @@ export function curvedMonitor(id: string, kind: ScreenKind) {
   const screen = new THREE.Mesh(new THREE.CylinderGeometry(R, R, h, 48, 1, true, Math.PI - arc / 2 + 0.01, arc - 0.02), new THREE.MeshBasicMaterial({ map: screenTexture(kind, id), toneMapped: false, side: THREE.BackSide }));
   const holder = new THREE.Group(); holder.add(body, screen); holder.position.set(0, 0.42, R - 0.06); g.add(holder);
   const neck = rbox(0.05, 0.3, 0.03, 0.01, M.titanium()); neck.position.set(0, 0.15, -0.05); const base = rbox(0.3, 0.014, 0.18, 0.007, M.titanium()); base.position.y = 0.007; g.add(neck, base); return g;
+}
+
+/** Merge the static meshes of a group by material into one mesh per material (fewer draw calls).
+ *  Instanced meshes, unlit screen materials and anything under `keep` stay untouched. */
+export function mergeStatic(group: THREE.Group, keep: THREE.Object3D[] = []) {
+  group.updateMatrixWorld(true);
+  const inv = new THREE.Matrix4().copy(group.matrixWorld).invert();
+  const kept = new Set<THREE.Object3D>(); keep.forEach((k) => k.traverse((o) => kept.add(o)));
+  const buckets = new Map<THREE.Material, THREE.BufferGeometry[]>(); const victims: THREE.Mesh[] = [];
+  group.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (!m.isMesh || (m as unknown as THREE.InstancedMesh).isInstancedMesh || kept.has(m) || Array.isArray(m.material) || (m.material as THREE.Material).type === "MeshBasicMaterial" || (m.material as THREE.Material).transparent) return;
+    let g = m.geometry.clone(); if (g.index) g = g.toNonIndexed();
+    for (const k of Object.keys(g.attributes)) if (!["position", "normal", "uv"].includes(k)) g.deleteAttribute(k);
+    if (!g.attributes.uv) return;
+    g.applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, m.matrixWorld));
+    const mat = m.material as THREE.Material; if (!buckets.has(mat)) buckets.set(mat, []); buckets.get(mat)!.push(g); victims.push(m);
+  });
+  victims.forEach((m) => { m.parent?.remove(m); m.geometry.dispose(); });
+  buckets.forEach((gs, mat) => { const merged = mergeGeometries(gs, false); gs.forEach((g) => g.dispose()); if (!merged) return; const mesh = new THREE.Mesh(merged, mat); mesh.castShadow = true; mesh.receiveShadow = true; group.add(mesh); });
 }
 
 // ── lighting / environment ───────────────────────────────────────────────

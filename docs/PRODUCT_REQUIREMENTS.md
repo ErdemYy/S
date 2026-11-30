@@ -133,9 +133,17 @@ Gereksinim kimlikleri: `FR-<MODÜL>-<NN>` (fonksiyonel), `NFR-<NN>` (fonksiyonel
 ### 1.12 S Island (`ISL`)
 | ID | Gereksinim | Öncelik |
 |----|-----------|---------|
-| FR-ISL-01 | İsteğe bağlı always-on-top kompakt pencere; genişler/daralır. | S |
-| FR-ISL-02 | İçerik: aktif görev, odak sayacı, sistem uyarıları, otomasyon durumu, desteklenen AI görevleri. | S |
-| FR-ISL-03 | Tam ekran uygulama/oyun algılandığında otomatik gizlenir. | S |
+| FR-ISL-01 | Ana pencereden **bağımsız native pencere**; ana pencere kapalıyken de çalışır. Frameless, görev çubuğunda görünmez, varsayılan konum etkin monitörün üst ortası (ADR-0011). | S |
+| FR-ISL-02 | İçerik: aktif AI oturumları (desteklenen yerel kaynaklar), Focus timer, sistem uyarıları, otomasyon durumları, arka plan görevleri (iptal edilebilir), desteklenen medya oynatma bilgisi. Desteklenmeyen kaynak `Unavailable` olarak gösterilir. | S |
+| FR-ISL-03 | Tam ekran uygulama veya oyun algılandığında otomatik gizlenir, çıkınca geri gelir; kullanıcı istisna listesi tutulur. | S |
+| FR-ISL-04 | Durumlar: idle / compact / expanded. Genişleme davranışı ayarlanabilir: üzerine gelince (kapalı / gecikmeli / anında), tıklama, klavye. `Esc` ve dışarı tıklama daraltır. | S |
+| FR-ISL-05 | İşlevsel alanın dışındaki fare olaylarını engellemez (tıklama geçirgenliği veya en küçük pencere boyutu). Bildirim gelince odak çalmaz. | S |
+| FR-ISL-06 | Always-on-top ayarlanabilir; şeffaflık ve yuvarlak köşeler desteklenen sistemlerde etkindir, aksi halde düz yüzeye geçilir. | S |
+| FR-ISL-07 | Çoklu monitör ve monitör başına DPI; konum monitör kimliğine göre saklanır. | S |
+| FR-ISL-08 | İsteğe bağlı Windows başlangıcında çalışma (varsayılan kapalı, yönetici yetkisi gerekmez). | C |
+| FR-ISL-09 | Boştayken render, zamanlayıcı ve yoklama yok; güncellemeler olay tabanlı. Bellek ve CPU bütçesi Phase 13'te ölçülür. | S |
+
+> Windows'ta donanım çentiği ve sistem düzeyinde bir island API'si yoktur; macOS davranışı birebir taşınmaz. Sınırlar: ADR-0011.
 
 ### 1.13 System Atlas (`ATLAS`)
 | ID | Gereksinim | Öncelik |

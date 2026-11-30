@@ -1,6 +1,7 @@
 // S — Core Experience Studio entry. Interactive prototype (not the native app): every value shown is
 // prototype data; nothing on this computer is read, launched, moved or deleted.
 import "./styles/app.css";
+import "./styles/intel.css";
 import { store, type State } from "./core/store";
 import { t, missing, parity } from "./core/i18n";
 import { router, type Route } from "./core/router";
@@ -14,6 +15,13 @@ import { mountHome } from "./screens/home";
 import { mountProjects } from "./screens/projects";
 import { mountProject } from "./screens/project";
 import { mountWorkspaces } from "./screens/workspaces";
+import { mountSystem } from "./screens/system";
+import { mountStorage } from "./screens/storage";
+import { mountAI } from "./screens/ai";
+import { mountKnowledge } from "./screens/knowledge";
+import { mountAtlas } from "./screens/atlas";
+import { consistency, sumOk } from "./data/world";
+import { storage } from "./data/storageState";
 
 const root = document.documentElement;
 const view = document.getElementById("view") as HTMLElement;
@@ -35,6 +43,11 @@ registerModules([
   { id: "home", icon: "home", label: () => t("nav.home"), route: "#/home", kbd: "G H" },
   { id: "projects", icon: "projects", label: () => t("nav.projects"), route: "#/projects", kbd: "G P" },
   { id: "workspaces", icon: "workspaces", label: () => t("nav.workspaces"), route: "#/workspaces", kbd: "G W" },
+  { id: "system", icon: "system", label: () => t("nav.system"), route: "#/system", kbd: "G S" },
+  { id: "storage", icon: "storage", label: () => t("nav.storage"), route: "#/storage", kbd: "G D" },
+  { id: "ai", icon: "ai", label: () => t("nav.ai"), route: "#/ai", kbd: "G A" },
+  { id: "knowledge", icon: "knowledge", label: () => t("nav.knowledge"), route: "#/knowledge", kbd: "G K" },
+  { id: "atlas", icon: "atlas", label: () => t("nav.atlas"), route: "#/atlas", kbd: "G T" },
   { id: "command", icon: "command", label: () => t("nav.command"), run: () => openCommand(), kbd: "Ctrl K" },
   { id: "focus", icon: "focus", label: () => t("home.state.focus"), run: () => { store.set({ homeState: "focus" }); router.go("#/home"); } },
   { id: "island", icon: "island", label: () => t("nav.island"), run: () => toggleIsland() },
@@ -45,7 +58,7 @@ store.subscribe((s, ch) => { if (ch.some((k) => k === "theme" || k === "motion" 
 // ── screens ──
 type Handle = { update?: (r: Route) => void; destroy: () => void };
 let handle: Handle | null = null; let firstShow = true; let mounted: Route["name"] | null = null;
-const TITLES: Record<Route["name"], string> = { home: "nav.home", projects: "nav.projects", project: "nav.projects", workspaces: "nav.workspaces" };
+const TITLES: Record<Route["name"], string> = { home: "nav.home", projects: "nav.projects", project: "nav.projects", workspaces: "nav.workspaces", system: "nav.system", storage: "nav.storage", ai: "nav.ai", knowledge: "nav.knowledge", atlas: "nav.atlas" };
 function setTitle(r: Route | null) { if (r) document.title = `S · ${t(TITLES[r.name])}`; }
 
 function show(r: Route) {
@@ -58,7 +71,12 @@ function show(r: Route) {
   if (r.name === "home") { const off = mountHome(view); handle = { destroy: off }; }
   else if (r.name === "projects") { const off = mountProjects(view); handle = { destroy: off }; }
   else if (r.name === "project") handle = mountProject(view, r);
-  else handle = mountWorkspaces(view, r);
+  else if (r.name === "workspaces") handle = mountWorkspaces(view, r);
+  else if (r.name === "system") handle = mountSystem(view, r);
+  else if (r.name === "storage") handle = mountStorage(view, r);
+  else if (r.name === "ai") handle = mountAI(view, r);
+  else if (r.name === "knowledge") handle = mountKnowledge(view, r);
+  else handle = mountAtlas(view, r);
   window.scrollTo({ top: 0 });
   // move focus to the new content on in-app navigation only (first load keeps the skip link as first Tab stop)
   if (!firstShow && !view.contains(document.activeElement) && !commandOpen()) view.focus({ preventScroll: true });
@@ -82,13 +100,14 @@ document.addEventListener("keydown", (e) => {
   if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === "f") { e.preventDefault(); store.set({ homeState: "focus" }); router.go("#/home"); return; }
   if (commandOpen() || menuOpen() || e.ctrlKey || e.altKey || e.metaKey || typing(document.activeElement)) return;
   const k = e.key.toLowerCase();
-  if (gPending && ["h", "p", "w"].includes(k)) {
+  const G: Record<string, string> = { h: "#/home", p: "#/projects", w: "#/workspaces", s: "#/system", d: "#/storage", a: "#/ai", k: "#/knowledge", t: "#/atlas" };
+  if (gPending && G[k]) {
     clearTimeout(gPending); gPending = 0; e.preventDefault();
-    transition(() => router.go(k === "h" ? "#/home" : k === "p" ? "#/projects" : "#/workspaces")); return;
+    transition(() => router.go(G[k])); return;
   }
   if (k === "g") { gPending = window.setTimeout(() => (gPending = 0), 900); }
 });
 
 // QA hook (read-only diagnostics; prototype only)
-(window as unknown as { __sqa: unknown }).__sqa = { missing: () => [...missing], parity };
+(window as unknown as { __sqa: unknown }).__sqa = { missing: () => [...missing], parity, consistency, storageOk: () => sumOk(storage.tree()) && storage.tree().size === storage.usedMB(), freeGB: () => Math.round(storage.freeMB() / 1024) };
 router.start();

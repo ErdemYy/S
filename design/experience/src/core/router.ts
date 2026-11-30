@@ -1,11 +1,15 @@
 // Hash router: #/home · #/projects · #/projects/<id>[/<tab>] · #/workspaces[/<room>]
-export interface Route { name: "home" | "projects" | "project" | "workspaces"; params: Record<string, string>; }
+export type IntelName = "system" | "storage" | "ai" | "knowledge" | "atlas";
+export const INTEL: IntelName[] = ["system", "storage", "ai", "knowledge", "atlas"];
+export interface Route { name: "home" | "projects" | "project" | "workspaces" | IntelName; params: Record<string, string>; }
 type Handler = (r: Route, prev: Route | null) => void;
 
 export function parse(hash = location.hash): Route {
   const parts = hash.replace(/^#\/?/, "").split("/").filter(Boolean).map(decodeURIComponent);
   if (parts[0] === "projects" && parts[1]) return { name: "project", params: { id: parts[1], tab: parts[2] || "overview" } };
   if (parts[0] === "projects") return { name: "projects", params: {} };
+  // #/<intel>[/<view>[/<selection>]]  e.g. #/system/docker/agnobet-postgres
+  if ((INTEL as string[]).includes(parts[0])) return { name: parts[0] as IntelName, params: { view: parts[1] || "", sel: parts.slice(2).join("/") } };
   if (parts[0] === "workspaces") return { name: "workspaces", params: { room: parts[1] || "development" } };
   return { name: "home", params: {} };
 }

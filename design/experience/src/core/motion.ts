@@ -24,7 +24,10 @@ export function flipSize(el: HTMLElement, spring: Spring = "gentle") {
 
 /** View Transition wrapper with graceful fallback. */
 export function transition(update: () => void) {
-  const d = document as Document & { startViewTransition?: (cb: () => void) => { finished: Promise<void> } };
+  const d = document as Document & { startViewTransition?: (cb: () => void) => { finished: Promise<void>; ready: Promise<void>; updateCallbackDone: Promise<void> } };
   if (!d.startViewTransition || reduced()) { update(); return Promise.resolve(); }
-  return d.startViewTransition(update).finished.catch(() => {});
+  const vt = d.startViewTransition(update);
+  // a newer navigation may skip this transition: every promise must be handled (no unhandled AbortError)
+  vt.ready.catch(() => {}); vt.updateCallbackDone.catch(() => {});
+  return vt.finished.catch(() => {});
 }

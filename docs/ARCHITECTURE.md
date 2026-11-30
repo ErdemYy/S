@@ -80,7 +80,7 @@ Ek Rust kütüphane adayları (her biri kullanıldığı fazda ADR/PR notu ile d
 |---|---|---|
 | `main` | Başlangıçta (veya tepsiden) | Kapatıldığında arka plan modunda WebView **yok edilir** (bellek için), Rust çekirdeği tepside kalır. |
 | `command` | İlk global kısayolda lazy, sonra gizli tutulur | Hızlı açılış için önceden ısıtma ayarlanabilir (bellek ↔ gecikme ödünleşimi ölçülecek). |
-| `island` | Kullanıcı etkinleştirirse | Always-on-top, küçük, ayrı capability seti. |
+| `island` | Kullanıcı etkinleştirirse; ana pencereden bağımsız yaşar | Frameless, şeffaf, görev çubuğunda yok, always-on-top (ayarlanabilir), etkinleştirmeden gösterilir. idle/compact/expanded; tam ekranda gizlenir. Ayrı en küçük capability seti (ADR-0011). |
 
 Her pencerenin **ayrı capability dosyası** vardır; island ve command yalnızca ihtiyaç duydukları komutlara erişir.
 

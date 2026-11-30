@@ -17,6 +17,21 @@ function commands(): Cmd[] {
     { id: "nav.home", group: "cmd.group.nav", icon: "home", label: t("nav.home"), hint: "G H", run: () => router.go("#/home") },
     { id: "nav.projects", group: "cmd.group.nav", icon: "projects", label: t("nav.projects"), hint: "G P", run: () => router.go("#/projects") },
     { id: "nav.workspaces", group: "cmd.group.nav", icon: "workspaces", label: t("nav.workspaces"), hint: "G W", run: () => router.go("#/workspaces") },
+    { id: "nav.system", group: "cmd.group.nav", icon: "system", label: t("nav.system"), sub: t("sys.title"), hint: "G S", keywords: "hardware donanim", run: () => router.go("#/system") },
+    { id: "nav.storage", group: "cmd.group.nav", icon: "storage", label: t("nav.storage"), sub: t("st.title"), hint: "G D", keywords: "disk", run: () => router.go("#/storage") },
+    { id: "nav.ai", group: "cmd.group.nav", icon: "ai", label: t("nav.ai"), sub: t("ai.title"), hint: "G A", keywords: "claude codex office ofis", run: () => router.go("#/ai") },
+    { id: "nav.knowledge", group: "cmd.group.nav", icon: "knowledge", label: t("nav.knowledge"), sub: t("kn.title"), hint: "G K", keywords: "notes notlar graph", run: () => router.go("#/knowledge") },
+    { id: "nav.atlas", group: "cmd.group.nav", icon: "atlas", label: t("nav.atlas"), sub: t("at.title"), hint: "G T", keywords: "ecosystem ekosistem", run: () => router.go("#/atlas") },
+  ];
+  const intel: Cmd[] = [
+    { id: "i.procs", group: "cmd.group.intel", icon: "timeline", label: t("cmd.i.procs"), sub: t("app.demoData"), run: () => router.go("#/system/processes") },
+    { id: "i.docker", group: "cmd.group.intel", icon: "cube", label: t("cmd.i.docker"), sub: t("app.demoData"), run: () => router.go("#/system/docker") },
+    { id: "i.explode", group: "cmd.group.intel", icon: "system", label: t("cmd.i.hardware"), sub: t("sys.hw.sampleChip"), run: () => router.go("#/system/hardware") },
+    { id: "i.clean", group: "cmd.group.intel", icon: "storage", label: t("cmd.i.clean"), sub: t("st.dlgNote"), run: () => router.go("#/storage/clean") },
+    { id: "i.map", group: "cmd.group.intel", icon: "storage", label: t("cmd.i.map"), run: () => router.go("#/storage/map") },
+    { id: "i.office", group: "cmd.group.intel", icon: "ai", label: t("cmd.i.office"), sub: t("ai.demoScenario"), run: () => router.go("#/ai/office") },
+    { id: "i.prompts", group: "cmd.group.intel", icon: "ai", label: t("ai.v.prompts"), run: () => router.go("#/ai/prompts") },
+    { id: "i.atlasDocker", group: "cmd.group.intel", icon: "atlas", label: t("cmd.i.atlasPg"), run: () => router.go("#/atlas/map/c:agnobet-postgres") },
   ];
   const rooms: Cmd[] = ROOMS.map(([id, hs]) => ({
     id: `ws.${id}`, group: "cmd.group.workspaces", icon: "workspaces", label: t(`ws.${id}`), sub: t(`ws.d.${id}`), keywords: id,
@@ -37,7 +52,7 @@ function commands(): Cmd[] {
     { id: "a.island", group: "cmd.group.actions", icon: "island", label: t("cmd.a.island"), run: () => { const order = ["idle", "workspace", "focus", "ai", "background", "warning"] as const; store.set({ island: order[(order.indexOf(s.island) + 1) % order.length] }); } },
     { id: "a.cleanup", group: "cmd.group.actions", icon: "storage", label: t("cmd.a.cleanup"), risky: true, hint: t("cmd.proto") },
   ];
-  return [...nav, ...rooms, ...projs, ...files, ...actions];
+  return [...nav, ...rooms, ...projs, ...intel, ...files, ...actions];
 }
 
 // ── natural language (local rules; not AI) ───────────────────────────────
@@ -47,6 +62,16 @@ function understand(text: string): Cmd | null {
   // whole-word match, so a one-letter project name ("S") does not match every sentence containing "s"
   const words = (x: string) => ` ${x.replace(/[^a-z0-9]+/g, " ").trim()} `;
   const wq = words(q);
+  // knowledge intent ("find / show / list … notes / reports / documents") → demo knowledge search (rule-based)
+  if (/(\bbul\b|\bara\b|goster|listele|\bfind\b|\bshow\b|\blist\b|\bsearch\b)/.test(q) && /(not|rapor|belge|dokuman|note|report|document|proje|project)/.test(q))
+    return { id: "nl.know", group: "cmd.group.nl", icon: "knowledge", label: `${t("nav.knowledge")}: “${text.trim()}”`, sub: t("kn.ruleNote"), run: () => router.go(`#/knowledge/search/${encodeURIComponent(text.trim())}`) };
+  if (/(islem|process)/.test(q)) return all.find((c) => c.id === "i.procs")!;
+  if (/(docker|kapsayici|container)/.test(q)) return all.find((c) => c.id === "i.docker")!;
+  if (/(atlas|ekosistem|ecosystem)/.test(q)) return all.find((c) => c.id === "nav.atlas")!;
+  if (/(prompt)/.test(q)) return all.find((c) => c.id === "i.prompts")!;
+  if (/(\bai\b|yapay zeka|ofis|office|claude|codex|gemini)/.test(q)) return all.find((c) => c.id === "i.office")!;
+  if (/(depolama|storage|\bdisk\b|treemap)/.test(q)) return all.find((c) => c.id === "i.map")!;
+  if (/(donanim|hardware|\bsistem\b|\bsystem\b|gpu|cpu|ram)/.test(q)) return all.find((c) => c.id === "i.explode")!;
   const proj = projects.find((p) => wq.includes(words(norm(p.name))) || wq.includes(words(p.id)));
   if (proj) return all.find((c) => c.id === `p.${proj.id}`)!;
   if (/(odak|focus|konsantr)/.test(q)) return all.find((c) => c.id === "a.focus")!;
