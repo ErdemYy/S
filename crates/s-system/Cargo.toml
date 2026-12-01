@@ -1,0 +1,19 @@
+[package]
+name = "s-system"
+description = "S System engine (MODULE_CATALOG layer 3): read-only hardware/process/service/port/Docker/WSL telemetry, adaptive sampler, history downsampling, rule-based health. Never kills processes or changes the system."
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+specta.workspace = true
+s-core.workspace = true
+s-persistence.workspace = true
+s-security.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows.workspace = true
+windows-registry.workspace = true

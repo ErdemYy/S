@@ -45,7 +45,7 @@ Her fazın ortak kabul kriterleri (aşağıda tekrar edilmez):
 - **Manuel QA:** Pencere kapat/tepsi/geri aç; %150 ölçek; klavye ile tüm odalar.
 
 ## Phase 03 — Native System Engine
-- **Durum (2026-12-01):** AKTİF. Kullanıcı kapsamı (Phase 03 talimatı) bu bölümün önceki taslağını daraltır: **03d süreç sonlandırma bu fazda yapılmaz** (tüm sistem erişimi salt okunur; süreç sonlandırma ileri bir faza ve ADR-0006 akışına kaldı). Batarya/güç modu kapsam dışı. Talimattaki sıra: A Telemetry Foundation · B Hardware · C Processes/Services/Ports/Docker/WSL · D React System + canlı UI · E Health & History · F güvenlik/performans/teslim.
+- **Durum:** **ACCEPTED / CLOSED** (kullanıcı onayı 2026-12-01) — `docs/reports/PHASE_03_REPORT.md`. Kullanıcı kapsamı (Phase 03 talimatı) bu bölümün önceki taslağını daraltır: **03d süreç sonlandırma bu fazda yapılmaz** (tüm sistem erişimi salt okunur; süreç sonlandırma ileri bir faza ve ADR-0006 akışına kaldı). Batarya/güç modu kapsam dışı. Talimattaki sıra: A Telemetry Foundation · B Hardware · C Processes/Services/Ports/Docker/WSL · D React System + canlı UI · E Health & History · F güvenlik/performans/teslim.
 - **Alt fazlar:** 03a CPU/RAM/disk/ağ + adaptif örnekleyici · 03b GPU (PDH + NVML), batarya, güç modu · 03c Süreçler, servisler, portlar · 03d Süreç sonlandırma (onaylı, korumalı) · 03e Docker + WSL · 03f System UI (laboratuvar + liste) ve geçmiş.
 - **Bağımlılık:** 02.
 - **Testler:** Fake sağlayıcılarla birim; `--ignored` gerçek donanım testleri; korumalı süreç negatif testleri; PB-13 ölçümü.

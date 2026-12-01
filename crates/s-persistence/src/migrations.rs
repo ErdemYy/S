@@ -8,8 +8,9 @@ use std::path::Path;
 /// v1 (Phase 02): application metadata, the validated preference document, window geometry and
 /// keyed local state (scope `user` = real user state such as the Focus timer; `demo` = prototype fixtures).
 /// No tables for future modules are created ahead of their phase.
-const MIGRATIONS: &[(i64, &str)] = &[(
-    1,
+const MIGRATIONS: &[(i64, &str)] = &[
+    (
+        1,
     "CREATE TABLE schema_migrations (
         version     INTEGER PRIMARY KEY,
         applied_at  INTEGER NOT NULL,
@@ -43,9 +44,34 @@ const MIGRATIONS: &[(i64, &str)] = &[(
         value      TEXT    NOT NULL,
         updated_at INTEGER NOT NULL
      ) WITHOUT ROWID;",
-)];
+    ),
+    (
+        2,
+        // v2 (Phase 03): downsampled system metric history (never raw per-second samples, never personal
+        // content) and a bounded security audit log (permission changes, history clears, access failures).
+        "CREATE TABLE metric_history (
+        metric TEXT    NOT NULL,
+        res_s  INTEGER NOT NULL CHECK (res_s > 0),
+        bucket INTEGER NOT NULL,
+        avg    REAL    NOT NULL,
+        min    REAL    NOT NULL,
+        max    REAL    NOT NULL,
+        n      INTEGER NOT NULL CHECK (n > 0),
+        PRIMARY KEY (metric, res_s, bucket)
+     ) WITHOUT ROWID;
+     CREATE TABLE audit_log (
+        id      INTEGER PRIMARY KEY AUTOINCREMENT,
+        at      INTEGER NOT NULL,
+        kind    TEXT    NOT NULL,
+        subject TEXT    NOT NULL,
+        detail  TEXT    NOT NULL DEFAULT ''
+     );",
+    ),
+];
 
-pub const LATEST_VERSION: i64 = 1;
+pub const LATEST_VERSION: i64 = 2;
+#[cfg(test)]
+pub(crate) const MIGRATIONS_FOR_TEST: &[(i64, &str)] = MIGRATIONS;
 
 pub(crate) fn migrate(conn: &Connection, path: &Path, existed: bool, app_version: &str) -> Result<OpenReport, PersistError> {
     run(conn, path, existed, app_version, MIGRATIONS)

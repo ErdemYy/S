@@ -30,6 +30,10 @@ export interface Prefs {
   focus: { preset: "25/5" | "50/10" | "free" | "custom"; customMin: number; breakMin: number; ambient: "silent" | "space" | "rain" | "workspace"; hideDock: boolean; goal: string };
   /** Phase 02 (native): what the window close button does. "ask" until the user chooses. */
   app: { closeAction: "ask" | "tray" | "quit" };
+  /** Phase 03 (native): system telemetry. Mirrors s-core::prefs (Rust re-validates). */
+  system: { enabled: boolean; profile: "balanced" | "economy" | "detailed"; history: boolean; historyDays: 1 | 7 | 30; background: boolean;
+    sources: { gpuVendor: boolean; processes: boolean; services: boolean; ports: boolean; docker: boolean; wsl: boolean };
+    alerts: { enabled: boolean; cpuPct: number; ramPct: number; diskPct: number } };
 }
 
 export interface State {
@@ -61,6 +65,9 @@ export const DEFAULT_PREFS: Prefs = {
   privacy: { activity: "off", aiShare: "ask", telemetry: false, logs: true },
   focus: { preset: "25/5", customMin: 40, breakMin: 8, ambient: "silent", hideDock: true, goal: "" },
   app: { closeAction: "ask" },
+  system: { enabled: true, profile: "balanced", history: true, historyDays: 7, background: false,
+    sources: { gpuVendor: true, processes: true, services: true, ports: true, docker: true, wsl: true },
+    alerts: { enabled: true, cpuPct: 90, ramPct: 90, diskPct: 90 } },
 };
 
 const DEFAULTS: State = {
@@ -91,7 +98,7 @@ const strs = (v: U, allow?: readonly string[]) => (Array.isArray(v) ? [...new Se
 
 export function validatePrefs(raw: U): Prefs {
   const r = obj(raw), D = DEFAULT_PREFS;
-  const n = obj(r.notify), i = obj(r.island), k = obj(r.keys), g = obj(k.go), p = obj(r.perf), pr = obj(r.privacy), f = obj(r.focus), a = obj(r.app);
+  const n = obj(r.notify), i = obj(r.island), k = obj(r.keys), g = obj(k.go), p = obj(r.perf), pr = obj(r.privacy), f = obj(r.focus), a = obj(r.app), sy = obj(r.system), ss = obj(sy.sources), sa = obj(sy.alerts);
   const go: Record<string, string> = {};
   for (const id of Object.keys(GO_DEFAULT)) { const v = g[id]; go[id] = typeof v === "string" && /^[a-z0-9,.]$/.test(v) ? v : GO_DEFAULT[id]; }
   return {
@@ -111,6 +118,11 @@ export function validatePrefs(raw: U): Prefs {
     focus: { preset: one(f.preset, ["25/5", "50/10", "free", "custom"] as const, D.focus.preset), customMin: int(f.customMin, 5, 180, D.focus.customMin), breakMin: int(f.breakMin, 1, 60, D.focus.breakMin),
       ambient: one(f.ambient, ["silent", "space", "rain", "workspace"] as const, D.focus.ambient), hideDock: bool(f.hideDock, D.focus.hideDock), goal: typeof f.goal === "string" ? f.goal.slice(0, 120) : D.focus.goal },
     app: { closeAction: one(a.closeAction, ["ask", "tray", "quit"] as const, D.app.closeAction) },
+    system: { enabled: bool(sy.enabled, D.system.enabled), profile: one(sy.profile, ["balanced", "economy", "detailed"] as const, D.system.profile),
+      history: bool(sy.history, D.system.history), historyDays: one(sy.historyDays, [1, 7, 30] as const, D.system.historyDays), background: bool(sy.background, D.system.background),
+      sources: { gpuVendor: bool(ss.gpuVendor, D.system.sources.gpuVendor), processes: bool(ss.processes, D.system.sources.processes), services: bool(ss.services, D.system.sources.services),
+        ports: bool(ss.ports, D.system.sources.ports), docker: bool(ss.docker, D.system.sources.docker), wsl: bool(ss.wsl, D.system.sources.wsl) },
+      alerts: { enabled: bool(sa.enabled, D.system.alerts.enabled), cpuPct: int(sa.cpuPct, 50, 99, D.system.alerts.cpuPct), ramPct: int(sa.ramPct, 50, 99, D.system.alerts.ramPct), diskPct: int(sa.diskPct, 50, 99, D.system.alerts.diskPct) } },
   };
 }
 

@@ -64,6 +64,8 @@ export function mountProject(view: HTMLElement, route: Route) {
         ${rail(p)}</div></article>`;
   };
   render();
+  // Phase 03 fix: listeners on the shared #view are removed on destroy (they leaked into later screens)
+  const ac = new AbortController(); const sig = { signal: ac.signal };
   view.addEventListener("click", (e) => {
     const el = e.target as Element;
     if (el.closest("[data-back]")) { transition(() => router.go("#/projects")); return; }
@@ -71,14 +73,14 @@ export function mountProject(view: HTMLElement, route: Route) {
     const tb = el.closest("[data-tab]") as HTMLElement | null; if (tb) { setTab(tb.dataset.tab as Tab); return; }
     if (el.closest("[data-continue]")) { toast(t("project.continueNote")); return; }
     const f = el.closest("[data-file]") as HTMLElement | null; if (f) toast(t("cmd.protoToast", { label: f.dataset.file! }));
-  });
+  }, sig);
   view.addEventListener("keydown", (e) => {
     const tb = (e.target as Element).closest('[role="tab"]'); if (!tb) return;
     const bs = $$<HTMLButtonElement>('[role="tab"]', view); const i = bs.indexOf(tb as HTMLButtonElement);
     const n = e.key === "ArrowRight" ? (i + 1) % bs.length : e.key === "ArrowLeft" ? (i - 1 + bs.length) % bs.length : e.key === "Home" ? 0 : e.key === "End" ? bs.length - 1 : -1;
     if (n >= 0) { e.preventDefault(); setTab(TABS[n], true); }
-  });
-  view.addEventListener("input", (e) => { const ta = e.target as HTMLTextAreaElement; if (ta.id === "pnote") { try { kv.set(noteKey(p.id), ta.value); } catch { /* ignore */ } } });
+  }, sig);
+  view.addEventListener("input", (e) => { const ta = e.target as HTMLTextAreaElement; if (ta.id === "pnote") { try { kv.set(noteKey(p.id), ta.value); } catch { /* ignore */ } } }, sig);
   function setTab(x: Tab, keyboard = false) {
     tab = x; router.go(`#/projects/${p.id}${x === "overview" ? "" : "/" + x}`, { replace: true });
     if (keyboard) ($(`#tab-${x}`, view) as HTMLElement | null)?.focus(); else ($(`#tab-${x}`, view) as HTMLElement | null)?.focus();
@@ -87,5 +89,5 @@ export function mountProject(view: HTMLElement, route: Route) {
   // re-render when the route changes within this screen (tab / project switch)
   const update = (r: Route) => { const np = byId(r.params.id) ?? projects[0]; const nt = (TABS as readonly string[]).includes(r.params.tab) ? (r.params.tab as Tab) : "overview"; const changedProject = np !== p; p = np; tab = nt; render(); if (changedProject) { window.scrollTo({ top: 0 }); ($("#m-title", view) as HTMLElement | null)?.focus?.(); } };
   const off = store.subscribe((_s, ch) => { if (ch.includes("lang")) render(); });
-  return { update, destroy: () => off() };
+  return { update, destroy: () => { off(); ac.abort(); } };
 }

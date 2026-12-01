@@ -169,3 +169,19 @@ S/
 - **Kalıcılık:** `%APPDATA%\app.s.desktop\s.db` (§8'deki `%APPDATA%\S` yerine Tauri tanımlayıcısı `app.s.desktop`). Tablolar: `schema_migrations`, `app_meta`, `preferences` (tek doğrulanmış belge, şema 2), `window_state`, `local_state` (`user`/`demo` kapsamı).
 - **Yaşam döngüsü:** kapat → "Sor / Tepside çalış / Çık" (varsayılan Sor); tepside ana WebView yok edilir; tek örnek; çıkışta geometri kaydı.
 - **Island durum sınırı:** Focus oturumu zaman damgasıyla `local_state` (`user`) içinde; Phase 13'te Island penceresi aynı kaydı Rust olayıyla paylaşır (`NATIVE_HANDOFF.md` §5).
+
+## 12. Phase 03 gerçekleşen yapı (2026-12-01)
+```
+crates/s-core        + metric.rs (Metric, MetricStatus, Unit, Source, Quality), prefs.system
+crates/s-persistence + v2: metric_history (5 dk kovalar), audit_log
+crates/s-security    command (SafeCommand) · policy · audit · redact                  [katman 2]
+crates/s-system      model · calc · sampler · history · health · docker ·
+                     win/{cpu,memory,gpu,nvml,disk,net,procs,services,ports,smbios,docker_pipe,wsl,pdh}   [katman 3]
+apps/desktop/src-tauri            + system_cmd.rs (10 komut); yaşam döngüsü → Engine görünürlüğü
+apps/desktop/src/system           telemetry (paylaşılan durum + abonelik), format, procs, merge, glance, atlasLive
+apps/desktop/src/screens/system   React 19 canlı System ekranı (index, Hardware, Tables, Infra, ui)
+```
+- **Veri akışı:** collector → örnekleyici önbelleği (konu başına sıra no.) → abone başına yalnız değişen konular → `Channel<Frame>` → `telemetry.ts` paylaşılan `LiveState` → React görünümü / Home satırı / Command / Atlas canlı katmanı / Island uyarısı.
+- **Görünürlük:** `lifecycle.rs` küçültme, geri yükleme, odak ve yok etme olaylarını `Engine::set_visibility`'e iletir. Küçültülmüşken UI aboneliklerine örnekleme ve gönderim yok; tepside WebView ile birlikte tüm UI abonelikleri düşer.
+- **3D:** onaylı `three/hardware.ts` sahnesi değiştirilmeden React içinde zorunlu (imperative) bir adaptörle kullanılır; canlı değerler yalnız HTML etiket metnini ve veri sayfasını günceller.
+- **Ayrıntı:** ADR-0013, `SYSTEM_DATA_SOURCES.md`.

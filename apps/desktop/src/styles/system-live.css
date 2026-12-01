@@ -1,0 +1,105 @@
+/* Phase 03 — live System screen additions. Tokens only (design/tokens); layout follows the approved System screen.
+   Signal Orange (--s-accent) appears only as the live dot, per DESIGN_MANIFESTO. */
+.react-host { display: contents; }
+.proto-chip--live::before { background: var(--s-accent); border-radius: 50%; }
+.hwlab__gl { position: absolute; inset: 0; }
+
+/* honest value states */
+.avv--warming { color: var(--s-text-muted); font-style: normal; cursor: help; }
+.avv--warming .i, .avv--stale .i { --i: 13px; }
+.avv--stale { color: var(--s-text-secondary); cursor: help; }
+.sv-stale { font-size: 11px; color: var(--s-warning); }
+.sheet__dl dd .avv { justify-content: flex-end; }
+
+/* technical detail disclosure */
+.tech { margin-top: 14px; font-size: 12px; }
+.tech summary { cursor: pointer; color: var(--s-text-secondary); }
+.tech summary:focus-visible { outline: 2px solid var(--s-focus-ring); outline-offset: 2px; border-radius: 4px; }
+.tech__t { width: 100%; margin-top: 8px; border-collapse: collapse; font-size: 11px; }
+.tech__t th, .tech__t td { padding: 5px 4px; text-align: left; vertical-align: top; border-top: 1px solid var(--s-border-subtle); }
+.tech__t thead th { color: var(--s-text-muted); font-weight: 500; }
+.tech__t td small { display: block; color: var(--s-text-muted); }
+
+/* per-core bars */
+.pcores { margin-top: 14px; }
+.pcores__g { display: grid; grid-template-columns: repeat(auto-fill, minmax(14px, 1fr)); gap: 3px; margin-top: 8px; }
+.pcores__g i { position: relative; height: 28px; border-radius: 3px; background: var(--s-border-subtle); overflow: hidden; }
+.pcores__g i::after { content: ""; position: absolute; inset: auto 0 0; height: var(--p); background: var(--s-text-secondary); }
+.pcores__g i.is-na::after { display: none; }
+
+.seg--sm button { height: 24px; padding: 0 8px; font-size: 11px; }
+.sheet .seg--sm { margin: 10px 0 2px; flex-wrap: wrap; }
+.sheet__eng { margin: 10px 0 0; font-size: 12px; color: var(--s-text-secondary); }
+.sheet__mods { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 6px; font-size: 12px; }
+.sheet__mods li { display: grid; gap: 2px; }
+.sheet__mods .mono { font-size: 11px; overflow-wrap: anywhere; }
+
+/* history sparkline (single series: text ink, faint min–max band, gaps for missing data) */
+.hist { margin-top: 16px; }
+.hist__head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.hist__row { display: grid; grid-template-columns: 64px 1fr; align-items: center; gap: 8px; margin-top: 8px; font-size: 12px; }
+.hist__lbl { color: var(--s-text-secondary); }
+.spark { margin: 0; }
+.spark svg { width: 100%; height: 40px; overflow: visible; }
+.spark__line { fill: none; stroke: var(--s-text-secondary); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.spark__band { fill: var(--s-text-secondary); opacity: .12; stroke: none; }
+.spark__x { stroke: var(--s-border-strong); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.spark__dot { fill: var(--s-text-primary); stroke: var(--s-surface-raised); stroke-width: 2; }
+.spark__cap { margin-top: 2px; font-size: 11px; color: var(--s-text-muted); font-variant-numeric: tabular-nums; }
+.spark__empty { margin: 0; font-size: 12px; }
+
+/* health */
+.health { margin-top: 16px; font-size: 12px; }
+.health__ok { margin: 6px 0 0; }
+.health__list { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 6px; }
+.health__a { display: grid; grid-template-columns: auto 1fr auto; gap: 6px; align-items: start; }
+.health__a .i { --i: 14px; color: var(--s-warning); }
+.health__a--info .i { color: var(--s-info); }
+.health__ins { margin: 6px 0 0; padding-left: 16px; display: grid; gap: 4px; color: var(--s-text-secondary); }
+.health__note { margin: 8px 0 0; }
+.sys__main > .health { padding: 18px; border-radius: 16px; background: var(--s-surface-raised); box-shadow: inset 0 0 0 1px var(--s-border-subtle); }
+
+/* tables */
+.tblwrap--scroll { max-height: calc(100vh - 330px); min-height: 280px; }
+.cell-clip { max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.linkish { border: 0; padding: 0; background: none; font: inherit; color: inherit; cursor: pointer; text-align: left; }
+.linkish:focus-visible { outline: 2px solid var(--s-focus-ring); outline-offset: 2px; border-radius: 4px; }
+.dtable tbody tr { cursor: default; }
+.procview__body { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: start; }
+.pdetail { width: 320px; max-height: calc(100vh - 330px); overflow: auto; padding: 16px 18px; border-radius: 16px; background: var(--s-surface-raised); box-shadow: inset 0 0 0 1px var(--s-border-subtle); }
+.pdetail__top { display: flex; align-items: center; justify-content: space-between; }
+.pdetail h2 { margin: 4px 0 2px; font: 500 20px/1.15 var(--s-font-display); overflow-wrap: anywhere; }
+.pdetail .sheet__dl dd { text-align: right; max-width: 190px; overflow-wrap: anywhere; }
+.pdetail__path { font-size: 11px; }
+@media (max-width: 1200px) { .procview__body { grid-template-columns: 1fr; } .pdetail { width: auto; } }
+
+/* infra */
+.infra__head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; font-size: 13px; }
+.infra__head .btn { margin-left: auto; }
+.netview--live section + section { margin-top: 18px; }
+.netview--live .netpath { flex-wrap: wrap; row-gap: 14px; }
+.netnode__d { font-size: 11px; max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ccard__img { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+
+@media (forced-colors: active) {
+  .proto-chip--live::before, .pcores__g i::after { background: CanvasText; }
+  .spark__line { stroke: CanvasText; }
+}
+
+/* Settings › System (Permission Center, audit) */
+.se-perm td small { display: block; margin-top: 2px; }
+.se-perm td:last-child { white-space: nowrap; }
+.se-audit { margin: 0; padding-left: 18px; display: grid; gap: 4px; font-size: 12px; }
+.sysline__alert { color: var(--s-warning); }
+
+/* Atlas live layer */
+.at-live { display: grid; gap: 18px; }
+.at-live__note { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 0; color: var(--s-text-secondary); font-size: 13px; }
+.at-live__list { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 4px; font-size: 13px; }
+.at-live__list li { display: grid; grid-template-columns: minmax(0, 1.2fr) auto minmax(0, 1fr) auto; gap: 10px; align-items: baseline; padding: 6px 10px; border-radius: 8px; background: var(--s-surface-raised); }
+.at-live__list li > span:first-child, .at-live__list li > a { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.at-live__ev { color: var(--s-text-muted); font-size: 11px; }
+
+/* live part labels: value on a second, smaller line so labels do not widen and collide */
+.s3d-label small { display: block; margin-top: 1px; font: 500 10px/1.2 var(--s-font-ui); color: var(--s-text-secondary); font-variant-numeric: tabular-nums; }
+.brandline[data-live] .proto-chip { display: none; }

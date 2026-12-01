@@ -1,4 +1,6 @@
 import { store, type HomeState } from "../core/store";
+import { isNative } from "../platform/native";
+import { cmdSub } from "../system/glance";
 import { t, locale } from "../core/i18n";
 import { router } from "../core/router";
 import { $, $$, esc } from "../core/dom";
@@ -45,9 +47,18 @@ function commands(): Cmd[] {
     { id: "p.seIsland", group: "cmd.group.prod", icon: "island", label: t("cmd.p.seIsland"), sub: t("nav.settings"), run: () => router.go("#/settings/island") },
   ];
   const intel: Cmd[] = [
-    { id: "i.procs", group: "cmd.group.intel", icon: "timeline", label: t("cmd.i.procs"), sub: t("app.demoData"), run: () => router.go("#/system/processes") },
-    { id: "i.docker", group: "cmd.group.intel", icon: "cube", label: t("cmd.i.docker"), sub: t("app.demoData"), run: () => router.go("#/system/docker") },
-    { id: "i.explode", group: "cmd.group.intel", icon: "system", label: t("cmd.i.hardware"), sub: t("sys.hw.sampleChip"), run: () => router.go("#/system/hardware") },
+    // Phase 03: read-only system navigation (native = live data; browser prototype = labelled demo)
+    ...(isNative ? [
+      { id: "i.cpu", group: "cmd.group.intel", icon: "system", label: t("cmd.i.cpu"), sub: cmdSub("cpu"), keywords: "cpu islemci processor kullanim", run: () => router.go("#/system/hardware/cpu") },
+      { id: "i.ram", group: "cmd.group.intel", icon: "system", label: t("cmd.i.ram"), sub: cmdSub("ram"), keywords: "ram bellek memory", run: () => router.go("#/system/hardware/ram") },
+      { id: "i.ports", group: "cmd.group.intel", icon: "app", label: t("cmd.i.ports"), sub: t("cmd.live"), keywords: "port dinleyen listening", run: () => router.go("#/system/ports") },
+      { id: "i.wsl", group: "cmd.group.intel", icon: "command", label: t("cmd.i.wsl"), sub: t("cmd.live"), keywords: "wsl linux dagitim distro", run: () => router.go("#/system/wsl") },
+      { id: "i.services", group: "cmd.group.intel", icon: "automations", label: t("cmd.i.services"), sub: t("cmd.live"), keywords: "servis service", run: () => router.go("#/system/services") },
+      { id: "i.network", group: "cmd.group.intel", icon: "sparkline", label: t("cmd.i.network"), sub: t("cmd.live"), keywords: "ag network wifi ethernet", run: () => router.go("#/system/network") },
+    ] as Cmd[] : []),
+    { id: "i.procs", group: "cmd.group.intel", icon: "timeline", label: t("cmd.i.procs"), sub: isNative ? t("cmd.live") : t("app.demoData"), run: () => router.go("#/system/processes") },
+    { id: "i.docker", group: "cmd.group.intel", icon: "cube", label: t("cmd.i.docker"), sub: isNative ? t("cmd.live") : t("app.demoData"), run: () => router.go("#/system/docker") },
+    { id: "i.explode", group: "cmd.group.intel", icon: "system", label: t("cmd.i.hardware"), sub: isNative ? t("sys.live.chip") : t("sys.hw.sampleChip"), run: () => router.go("#/system/hardware") },
     { id: "i.clean", group: "cmd.group.intel", icon: "storage", label: t("cmd.i.clean"), sub: t("st.dlgNote"), run: () => router.go("#/storage/clean") },
     { id: "i.map", group: "cmd.group.intel", icon: "storage", label: t("cmd.i.map"), run: () => router.go("#/storage/map") },
     { id: "i.office", group: "cmd.group.intel", icon: "ai", label: t("cmd.i.office"), sub: t("ai.demoScenario"), run: () => router.go("#/ai/office") },

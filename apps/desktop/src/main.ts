@@ -19,7 +19,8 @@ import { mountHome } from "./screens/home";
 import { mountProjects } from "./screens/projects";
 import { mountProject } from "./screens/project";
 import { mountWorkspaces } from "./screens/workspaces";
-import { mountSystem } from "./screens/system";
+import { mountSystem } from "./screens/systemDemo";
+import "./core/i18n-sys";
 import { mountStorage } from "./screens/storage";
 import { mountAI } from "./screens/ai";
 import { mountKnowledge } from "./screens/knowledge";
@@ -82,15 +83,16 @@ const LAZY: Record<ProdName, () => Promise<Mount>> = {
   assistant: () => import("./screens/assistant").then((m) => m.mountAssistant),
   settings: () => import("./screens/settings").then((m) => m.mountSettings),
 };
+const LIVE_SYSTEM = () => import("./screens/system/index").then((m) => m.mountSystemLive);
 let navToken = 0;
-function mountLazy(name: ProdName, r: Route): Handle {
+function mountLazy(name: ProdName, r: Route, load: () => Promise<Mount> = LAZY[name as keyof typeof LAZY]): Handle {
   const my = ++navToken; let latest = r; let real: Handle | null = null; let dead = false;
   view.innerHTML = `<div class="lstate lstate--boot" role="status" aria-busy="true"><div class="skel"><i></i><i></i><i></i></div><p class="sr-only">${esc(t("ls.loading"))}</p></div>`;
-  LAZY[name]().then((mount) => { if (dead || my !== navToken) return; view.innerHTML = ""; real = mount(view, latest); if (!view.contains(document.activeElement) && !commandOpen()) view.focus({ preventScroll: true }); })
+  load().then((mount) => { if (dead || my !== navToken) return; view.innerHTML = ""; real = mount(view, latest); if (!view.contains(document.activeElement) && !commandOpen()) view.focus({ preventScroll: true }); })
     .catch(() => { if (!dead) view.innerHTML = `<div class="lstate lstate--error" role="alert"><h3>${esc(t("ls.error"))}</h3><p>${esc(t("ls.error.d", { what: t(TITLES[name]) }))}</p></div>`; });
   return { update: (nr) => { latest = nr; real?.update?.(nr); }, destroy: () => { dead = true; real?.destroy(); } };
 }
-document.addEventListener("pointerover", (e) => { const id = (e.target as Element).closest?.(".dock__item[data-id]")?.getAttribute("data-id") as ProdName | undefined; if (id && id in LAZY) void LAZY[id]().catch(() => {}); });
+document.addEventListener("pointerover", (e) => { const id = (e.target as Element).closest?.(".dock__item[data-id]")?.getAttribute("data-id") as string | undefined; if (id && id in LAZY) void LAZY[id as ProdName]().catch(() => {}); else if (id === "system" && isNative) void LIVE_SYSTEM().catch(() => {}); });
 let nativeTitle: ((title: string) => void) | null = null;
 function setTitle(r: Route | null) { if (r) { document.title = `S · ${t(TITLES[r.name])}`; nativeTitle?.(document.title); } }
 
@@ -98,6 +100,8 @@ function show(r: Route) {
   setTitle(r);
   // project covers are dark artwork in both themes: keep the brand line legible above them
   const bl = document.getElementById("brandline")!; if (r.name === "project") bl.dataset.theme = "dark"; else delete bl.dataset.theme;
+  // native System screen shows real data (its own "live" chip): the global demo chip would be misleading there
+  bl.toggleAttribute("data-live", isNative && r.name === "system");
   if (handle && mounted === r.name && handle.update) { handle.update(r); return; }
   handle?.destroy(); handle = null; mounted = r.name;
   view.innerHTML = "";
@@ -105,7 +109,8 @@ function show(r: Route) {
   else if (r.name === "projects") { const off = mountProjects(view); handle = { destroy: off }; }
   else if (r.name === "project") handle = mountProject(view, r);
   else if (r.name === "workspaces") handle = mountWorkspaces(view, r);
-  else if (r.name === "system") handle = mountSystem(view, r);
+  // native: live React screen (Phase 03, real data only); browser prototype: the labelled demo screen
+  else if (r.name === "system") handle = isNative ? mountLazy("system" as ProdName, r, LIVE_SYSTEM) : mountSystem(view, r);
   else if (r.name === "storage") handle = mountStorage(view, r);
   else if (r.name === "ai") handle = mountAI(view, r);
   else if (r.name === "knowledge") handle = mountKnowledge(view, r);

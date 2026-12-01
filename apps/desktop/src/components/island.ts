@@ -1,4 +1,6 @@
 import { store, type IslandScenario } from "../core/store";
+import { isNative } from "../platform/native";
+import { islandWarning } from "../system/glance";
 import { t, fmtNum } from "../core/i18n";
 import { $, esc } from "../core/dom";
 import { flipSize } from "../core/motion";
@@ -24,6 +26,8 @@ function value(s: IslandScenario) {
   if (s === "focus") return focus.fmt();
   if (s === "background") return t("isl.background.v", { p: fmtNum(bg) });
   if (s === "automation") { const r = live.run(); return r ? (r.status === "running" ? t("isl.automation.v", { s: r.step, n: r.total }) : t(`au.rs.${r.status}`)) : t("isl.automation.idle"); }
+  // native: the warning capsule reads the shared telemetry state (real alerts only; Phase 13 builds the real Island)
+  if (s === "warning" && isNative) return islandWarning()?.v ?? t("sys.h.none");
   return t(`isl.${s}.v`);
 }
 

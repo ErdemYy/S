@@ -69,18 +69,19 @@ fn failed_migration_rolls_back_and_keeps_data() {
     let conn = Connection::open(&path).unwrap();
     let steps: Vec<(i64, &str)> = vec![
         (1, "SELECT 1"),
-        (2, "CREATE TABLE extra (a INTEGER); INSERT INTO no_such_table VALUES (1);"),
+        (2, "SELECT 1"),
+        (3, "CREATE TABLE extra (a INTEGER); INSERT INTO no_such_table VALUES (1);"),
     ];
     let err = run(&conn, &path, true, "0.3.0", &steps).unwrap_err();
-    assert!(matches!(err, PersistError::Migration { version: 2, .. }), "{err:?}");
+    assert!(matches!(err, PersistError::Migration { version: 3, .. }), "{err:?}");
     let v: i64 = conn.query_row("PRAGMA user_version", [], |r| r.get(0)).unwrap();
-    assert_eq!(v, 1, "version unchanged after failed step");
+    assert_eq!(v, LATEST_VERSION, "version unchanged after failed step");
     let extra: i64 = conn.query_row("SELECT count(*) FROM sqlite_master WHERE name = 'extra'", [], |r| r.get(0)).unwrap();
     assert_eq!(extra, 0, "partial DDL rolled back");
     let doc: String = conn.query_row("SELECT document FROM preferences", [], |r| r.get(0)).unwrap();
     assert_eq!(doc, r#"{"theme":"dark"}"#);
     // a backup was taken before attempting the upgrade
-    assert!(path.with_extension("v1.bak").exists());
+    assert!(path.with_extension(format!("v{LATEST_VERSION}.bak")).exists());
     drop(conn);
     let _ = fs::remove_dir_all(dir);
 }
@@ -111,4 +112,56 @@ fn garbage_file_is_not_a_database_and_is_left_alone() {
     assert!(Db::open(&path, "0.2.0").is_err());
     assert_eq!(fs::read(&path).unwrap(), junk.to_vec(), "no automatic reset");
     let _ = fs::remove_dir_all(dir);
+}
+
+#[test]
+fn history_buckets_merge_prune_and_clear() {
+    let db = Db::open_in_memory("test").unwrap();
+    let row = |b: i64, avg: f64| HistoryRow { metric: "cpu".into(), res_s: 300, bucket: b, avg, min: avg, max: avg, n: 1 };
+    db.history_put(&[row(600, 10.0), row(900, 20.0)]).unwrap();
+    db.history_put(&[row(900, 40.0)]).unwrap(); // flushed twice: merged, not duplicated
+    let got = db.history_get("cpu", 300, 0, 100).unwrap();
+    assert_eq!(got.len(), 2);
+    assert_eq!(got[1].n, 2);
+    assert!((got[1].avg - 30.0).abs() < 1e-9);
+    assert_eq!((got[1].min, got[1].max), (20.0, 40.0));
+    // retention by age
+    assert_eq!(db.history_prune(700, 1000).unwrap(), 1);
+    // size cap keeps the newest rows only
+    db.history_put(&[row(1200, 1.0), row(1500, 1.0), row(1800, 1.0)]).unwrap();
+    db.history_prune(0, 2).unwrap();
+    let left: Vec<i64> = db.history_get("cpu", 300, 0, 100).unwrap().iter().map(|r| r.bucket).collect();
+    assert_eq!(left, vec![1500, 1800]);
+    assert_eq!(db.history_stats().unwrap(), (2, Some(1500)));
+    assert_eq!(db.history_clear().unwrap(), 2);
+    assert_eq!(db.history_stats().unwrap(), (0, None));
+}
+
+#[test]
+fn audit_log_is_bounded() {
+    let db = Db::open_in_memory("test").unwrap();
+    for i in 0..15 {
+        db.audit_append("permission", "docker", &format!("{i}"), 10).unwrap();
+    }
+    let rows = db.audit_list(100).unwrap();
+    assert_eq!(rows.len(), 10);
+    assert_eq!(rows[0].detail, "14");
+}
+
+#[test]
+fn v1_database_upgrades_to_v2_with_backup_and_keeps_data() {
+    let dir = tmp_dir("v1to2");
+    let path = dir.join("s.db");
+    {
+        let conn = Connection::open(&path).unwrap();
+        run(&conn, &path, false, "0.2.0", &crate::migrations::MIGRATIONS_FOR_TEST[..1]).unwrap();
+        conn.execute("INSERT INTO preferences (id, schema_version, document, updated_at) VALUES (1, 2, '{\"a\":1}', 0)", []).unwrap();
+    }
+    let (db, rep) = Db::open(&path, "0.3.0").unwrap();
+    assert_eq!((rep.from_version, rep.to_version), (1, 2));
+    assert!(rep.backup.is_some() && path.with_extension("v1.bak").exists());
+    assert_eq!(db.prefs_get().unwrap().unwrap().1, r#"{"a":1}"#);
+    assert_eq!(db.history_stats().unwrap().0, 0);
+    drop(db);
+    let _ = fs::remove_dir_all(&dir);
 }

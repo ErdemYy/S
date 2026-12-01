@@ -45,6 +45,7 @@ pub fn create_main(app: &AppHandle) -> tauri::Result<WebviewWindow> {
         w.maximize()?;
     }
     w.set_focus()?;
+    st.system.set_visibility(s_system::sampler::Visibility::Visible);
     Ok(w)
 }
 
@@ -56,6 +57,7 @@ pub fn show_main(app: &AppHandle, route: Option<&str>) {
         let _ = w.unminimize();
         let _ = w.show();
         let _ = w.set_focus();
+        app.state::<AppState>().system.set_visibility(s_system::sampler::Visibility::Visible);
         return;
     }
     if let Some(r) = route {
@@ -85,6 +87,10 @@ pub fn hide_main(app: &AppHandle) {
         save_geometry(app, &w);
         let _ = w.destroy();
     }
+    // the WebView (and every UI subscription) is gone: only the optional background baseline remains
+    let st = app.state::<AppState>();
+    st.system.unsubscribe_all();
+    st.system.set_visibility(s_system::sampler::Visibility::Hidden);
 }
 
 pub fn quit(app: &AppHandle) {
@@ -96,6 +102,7 @@ pub fn quit(app: &AppHandle) {
     if let Some(db) = &st.db {
         let _ = db.meta_set("last_exit", &s_persistence::now_ms().to_string());
     }
+    st.system.shutdown();
     app.exit(0);
 }
 
@@ -122,12 +129,16 @@ pub fn on_window_event(w: &tauri::Window, ev: &WindowEvent) {
     let st = app.state::<AppState>();
     match ev {
         WindowEvent::Moved(_) | WindowEvent::Resized(_) => {
-            if let Some(ww) = app.get_webview_window(MAIN)
-                && let Some(g) = geometry::capture(&ww)
-            {
-                *lock(&st.normal_geom) = Some(g);
+            if let Some(ww) = app.get_webview_window(MAIN) {
+                if let Some(g) = geometry::capture(&ww) {
+                    *lock(&st.normal_geom) = Some(g);
+                }
+                // minimise / restore drives the sampler: no UI sampling while minimised
+                let v = if ww.is_minimized().unwrap_or(false) { s_system::sampler::Visibility::Minimized } else { s_system::sampler::Visibility::Visible };
+                st.system.set_visibility(v);
             }
         }
+        WindowEvent::Focused(true) => st.system.set_visibility(s_system::sampler::Visibility::Visible),
         WindowEvent::CloseRequested { api, .. } => {
             if st.quitting.load(Ordering::SeqCst) {
                 return;
@@ -155,6 +166,8 @@ pub fn on_window_event(w: &tauri::Window, ev: &WindowEvent) {
         WindowEvent::ThemeChanged(_) => crate::tray::refresh(app),
         WindowEvent::Destroyed => {
             *lock(&st.close_pending) = None;
+            st.system.unsubscribe_all();
+            st.system.set_visibility(s_system::sampler::Visibility::Hidden);
         }
         _ => {}
     }

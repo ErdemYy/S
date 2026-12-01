@@ -5,7 +5,7 @@ use serde::Serialize;
 use serde_json::Value;
 use specta::Type;
 use std::sync::atomic::AtomicBool;
-use std::sync::{Mutex, MutexGuard};
+use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Instant;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Type)]
@@ -29,7 +29,10 @@ pub enum DbInfo {
 }
 
 pub struct AppState {
-    pub db: Option<Db>,
+    pub db: Option<Arc<Db>>,
+    /// Phase 03 native system engine (read-only telemetry, sampler threads)
+    pub system: s_system::sampler::Engine,
+    pub audit: s_security::audit::Audit,
     pub db_info: DbInfo,
     pub prefs: Mutex<Value>,
     pub load: Mutex<(LoadStatus, Vec<String>)>,

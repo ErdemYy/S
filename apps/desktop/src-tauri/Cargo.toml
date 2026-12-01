@@ -31,7 +31,9 @@ tauri-specta = { version = "=2.0.0-rc.29", features = ["derive", "typescript"] }
 specta-typescript = "=0.0.15"
 s-core.workspace = true
 s-persistence.workspace = true
+s-security.workspace = true
+s-system.workspace = true
 
 [target.'cfg(windows)'.dependencies]
 # Read-only: HKCU ...\Themes\Personalize\SystemUsesLightTheme → pick the white or black official tray icon.
-windows-registry = "0.6"
+windows-registry.workspace = true

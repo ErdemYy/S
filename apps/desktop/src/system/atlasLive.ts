@@ -1,0 +1,59 @@
+// System Atlas — live layer (native only). Lists only relations S can verify on this computer right now:
+// Computer → hardware / network adapter, Process → Application (file description), Process → Port (owning PID),
+// Service → Process (SCM PID), Container → Published port (Docker API). Project links stay UNKNOWN until the
+// Phase 04 discovery engine exists; demo projects are never connected to real processes.
+import { t, lang } from "../core/i18n";
+import { esc } from "../core/dom";
+import { subscribe, live } from "./telemetry";
+import { bytes, type Lang } from "./format";
+import type { LiveState } from "./types";
+
+export interface Rel { from: string; verb: string; to: string; href?: string; evidence: "observed" }
+
+/** Pure: derive verifiable relations from the shared live state (unit-tested). */
+export function relations(s: LiveState, l: Lang = "tr"): Record<string, Rel[]> {
+  const out: Record<string, Rel[]> = { hardware: [], ports: [], services: [], containers: [], apps: [] };
+  const inv = s.inventory;
+  const pc = inv?.computer.model ?? "PC";
+  if (inv) {
+    if (inv.cpu.model) out.hardware.push({ from: pc, verb: "at.live.has", to: inv.cpu.model, href: "#/system/hardware/cpu", evidence: "observed" });
+    for (const g of inv.gpus) out.hardware.push({ from: pc, verb: "at.live.has", to: g.name, href: "#/system/hardware/gpu", evidence: "observed" });
+    for (const d of inv.disks) out.hardware.push({ from: pc, verb: "at.live.has", to: `${d.model ?? `Disk ${d.index}`}${d.sizeBytes != null ? ` · ${bytes(d.sizeBytes, l, 0)}` : ""}`, href: "#/system/hardware/ssd", evidence: "observed" });
+  }
+  for (const a of s.network?.adapters ?? []) out.hardware.push({ from: pc, verb: "at.live.adapter", to: a.name, href: "#/system/network", evidence: "observed" });
+  const procs = new Map((s.processes?.procs ?? []).map((p) => [p.pid, p]));
+  for (const p of (s.ports?.ports ?? []).filter((x) => x.proto === "tcp")) {
+    const pr = procs.get(p.pid);
+    out.ports.push({ from: pr ? `${pr.name} (${p.pid})` : `PID ${p.pid}`, verb: "at.live.listens", to: `${p.addr}:${p.port}`, href: `#/system/ports/${p.port}`, evidence: "observed" });
+  }
+  for (const sv of (s.services?.services ?? []).filter((x) => x.pid != null)) {
+    const pr = procs.get(sv.pid!);
+    out.services.push({ from: sv.display, verb: "at.live.runsIn", to: pr ? `${pr.name} (${sv.pid})` : `PID ${sv.pid}`, href: `#/system/processes/${sv.pid}`, evidence: "observed" });
+  }
+  for (const c of s.docker?.containers ?? []) for (const pm of c.ports.filter((x) => x.public != null)) {
+    out.containers.push({ from: c.name, verb: "at.live.publishes", to: `${pm.public}/${pm.proto} → ${pm.private}`, href: `#/system/ports/${pm.public}`, evidence: "observed" });
+  }
+  const groups = new Map<string, number>();
+  for (const p of procs.values()) groups.set(p.group, (groups.get(p.group) ?? 0) + 1);
+  for (const [g, n] of [...groups].sort((a, b) => b[1] - a[1]).slice(0, 40)) out.apps.push({ from: g, verb: "at.live.procs", to: String(n), evidence: "observed" });
+  return out;
+}
+
+function html(): string {
+  const r = relations(live(), lang() as Lang);
+  const sec = (k: string, list: Rel[]) => `<section class="at-live__sec"><h3 class="h-sec">${esc(t(`at.live.g.${k}`))} <span class="muted">· ${list.length}</span></h3>${list.length
+    ? `<ul class="at-live__list">${list.slice(0, 80).map((x) => `<li><span>${esc(x.from)}</span><span class="muted">${esc(t(x.verb, { n: x.to }))}</span>${x.verb === "at.live.procs" ? "" : x.href ? `<a href="${x.href}">${esc(x.to)}</a>` : `<span>${esc(x.to)}</span>`}<small class="at-live__ev">${esc(t("at.ev.observed"))}</small></li>`).join("")}</ul>`
+    : `<p class="muted">${esc(t("at.live.none"))}</p>`}</section>`;
+  return `<div class="at-live"><p class="at-live__note"><span class="proto-chip proto-chip--live">${esc(t("sys.live.chip"))}</span> ${esc(t("at.live.note"))}</p>
+    ${sec("hardware", r.hardware)}${sec("services", r.services)}${sec("ports", r.ports)}${sec("containers", r.containers)}${sec("apps", r.apps)}
+    <p class="muted">${esc(t("at.live.projects"))}</p></div>`;
+}
+
+/** Render into `host` and keep it current; returns the disposer (unsubscribes). */
+export function mountAtlasLive(host: HTMLElement): () => void {
+  let pending = 0;
+  const paint = () => { pending = 0; host.innerHTML = html(); };
+  paint();
+  const off = subscribe("atlas", ["inventory", "network", "processes", "services", "ports", "docker"], "slow", () => { if (!pending) pending = window.setTimeout(paint, 250); });
+  return () => { clearTimeout(pending); off(); };
+}

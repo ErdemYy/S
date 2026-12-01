@@ -116,3 +116,15 @@ Her engine işlemi derleme zamanında bir risk seviyesiyle etiketlenir (`#[s_com
 | Test bağlantısı | Native QA, WebView2'ye yalnız test sürecinin ortam değişkeniyle (`WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port`) bağlanır; ürün yapılandırmasında uzaktan hata ayıklama yok. |
 | Bilinçli istisna | `window.__sqa` (salt okunur tanı + Focus komutları) ve `window.__s3d` (render sayaçları) prototipten korundu; IPC'ye ek erişim vermezler. Phase 03'te yalnız dev/test derlemesine alınması önerilir. |
 | s-security | Phase 02'de yol, onay jetonu veya dış komut kullanan işlem olmadığından crate oluşturulmadı; ilk kullanıcısıyla (Phase 03/04) gelir. |
+
+## 14. Phase 03 uygulaması (2026-12-01)
+- **`s-security` crate'i oluşturuldu** (bu fazın ihtiyacı kadar): `command` (SafeCommand), `policy` (veri kaynakları), `audit` (sınırlı), `redact`.
+- **SafeCommand:** tek varyant `WslListRunning` → `GetSystemDirectoryW()\wsl.exe --list --running --quiet`. Program PATH veya ortam değişkeninden değil gerçek System32'den çözülür; argümanlar sabit; stdin kapalı; konsol penceresi yok; stdout ≤ 64 KiB; 6 sn zaman aşımında süreç sonlandırılır. Serbest metin alan varyant yok.
+- **Veri kaynağı politikası (İzin Merkezi temel sürümü):** 8 kaynak (donanım, NVIDIA kütüphanesi, süreçler, servisler, portlar, Docker, WSL, geçmiş); hepsi READ_ONLY ve kapatılabilir (donanım = ana anahtar). Örnekleyici her toplamadan önce `policy::allowed()` sorar; kapalı kaynağa hiç dokunulmaz, abone açık bir "kapalı" durumu alır (demo veriye dönülmez). Settings › Sistem neyin, neden ve hangi Windows mekanizmasıyla okunduğunu listeler.
+- **Audit log:** `audit_log` tablosu, en fazla 500 kayıt: izin/kaynak değişiklikleri, saklama süresi değişikliği, geçmiş silme, ayar sıfırlama ve bir kaynağın oturumdaki **ilk** erişim hatası. Saniyelik ölçümler kaydedilmez; ayrıntılar redakte (`%USERPROFILE%`).
+- **Toplanmayanlar:** süreç komut satırları, ortam değişkenleri, süreç belleği, pencere başlıkları, ağ paket içeriği, uzak IP adresleri, Docker birim içerikleri, `~/.docker/config.json` (kimlik bilgisi içerebilir), WSL içi komutlar.
+- **Docker:** yalnız yerel `\\.\pipe\docker_engine`; 4 sabit GET yolu; POST/DELETE fonksiyonu yok; Docker başlatılmaz; uzak bağlamlara bağlanılmaz (DOCKER_HOST/DOCKER_CONTEXT tanımlıysa UI'da belirtilir).
+- **NVML:** yalnız `LOAD_LIBRARY_SEARCH_SYSTEM32` ile yüklenir (geçerli/uygulama dizini aranmaz); yalnız okuma fonksiyonları çözülür; fan, güç limiti veya saat ayarı yok.
+- **Diskler:** `\\.\PhysicalDriveN` ve birimler 0 erişim hakkıyla açılır (yalnız IOCTL sorgusu); okuma/yazma/benchmark yok; ağ sürücüleri sorgulanmaz.
+- **Yetki:** `asInvoker` değişmedi; UAC yok; Windows güvenlik ayarlarına dokunulmadı; dışarıya telemetri yok.
+- **Önceki istisna sürüyor:** `window.__sqa` / `__s3d` tanı kancaları üretim derlemesinde (yetki taşımıyorlar); test derlemesine alınması ertelendi.

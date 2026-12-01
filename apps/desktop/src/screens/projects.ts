@@ -87,6 +87,9 @@ export function mountProjects(view: HTMLElement) {
     ], at ?? { x: r.left + 16, y: r.top + 40 }, card);
   };
 
+  // Phase 03 fix: every listener on the shared #view is removed on destroy (they leaked before and handled
+  // input/clicks of later screens — e.g. the System search, which also uses id="pq")
+  const ac = new AbortController(); const sig = { signal: ac.signal };
   view.addEventListener("click", (e) => {
     const el = e.target as Element;
     const fav = el.closest("[data-fav]") as HTMLElement | null; if (fav) { e.preventDefault(); e.stopPropagation(); toggleFav(fav.dataset.fav!); return; }
@@ -94,10 +97,10 @@ export function mountProjects(view: HTMLElement) {
     const v = el.closest("[data-view]") as HTMLElement | null; if (v) { store.set({ projectsView: v.dataset.view as "gallery" | "list" }); return; }
     if (el.closest("[data-clear]")) { filter.q = ""; filter.tech.clear(); filter.status = ""; render(); ($("#pq", view) as HTMLElement | null)?.focus(); return; }
     const card = el.closest(".poster") as HTMLElement | null; if (card) open(card.dataset.id!, card);
-  });
-  view.addEventListener("contextmenu", (e) => { const card = (e.target as Element).closest(".poster") as HTMLElement | null; if (card) { e.preventDefault(); menu(card, { x: e.clientX, y: e.clientY }); } });
-  view.addEventListener("input", (e) => { const i = e.target as HTMLInputElement; if (i.id === "pq") { filter.q = i.value; const pos = i.selectionStart; render(); const n = $("#pq", view) as HTMLInputElement; n.focus(); n.setSelectionRange(pos, pos); } });
-  view.addEventListener("change", (e) => { const s = e.target as HTMLSelectElement; if (s.id === "pstatus") { filter.status = s.value as Status | ""; render(); ($("#pstatus", view) as HTMLElement).focus(); } if (s.id === "psort") { filter.sort = s.value as Filter["sort"]; render(); ($("#psort", view) as HTMLElement).focus(); } });
+  }, sig);
+  view.addEventListener("contextmenu", (e) => { const card = (e.target as Element).closest(".poster") as HTMLElement | null; if (card) { e.preventDefault(); menu(card, { x: e.clientX, y: e.clientY }); } }, sig);
+  view.addEventListener("input", (e) => { const i = e.target as HTMLInputElement; if (i.id === "pq") { filter.q = i.value; const pos = i.selectionStart; render(); const n = $("#pq", view) as HTMLInputElement; n.focus(); n.setSelectionRange(pos, pos); } }, sig);
+  view.addEventListener("change", (e) => { const s = e.target as HTMLSelectElement; if (s.id === "pstatus") { filter.status = s.value as Status | ""; render(); ($("#pstatus", view) as HTMLElement).focus(); } if (s.id === "psort") { filter.sort = s.value as Filter["sort"]; render(); ($("#psort", view) as HTMLElement).focus(); } }, sig);
   view.addEventListener("keydown", (e) => {
     const card = (e.target as Element).closest(".poster") as HTMLElement | null; if (!card) return;
     if (e.key === "Enter") { e.preventDefault(); open(card.dataset.id!, card); return; }
@@ -109,7 +112,7 @@ export function mountProjects(view: HTMLElement) {
     if (n === -2) return;
     e.preventDefault();
     if (n >= 0 && n < items.length) { items.forEach((x) => (x.tabIndex = -1)); items[n].tabIndex = 0; items[n].focus(); }
-  });
+  }, sig);
   const off = store.subscribe((_s, ch) => { if (ch.includes("favorites") || ch.includes("projectsView") || ch.includes("lang")) render((document.activeElement as HTMLElement)?.closest?.(".poster")?.getAttribute("data-id") ?? undefined); });
-  return () => off();
+  return () => { off(); ac.abort(); };
 }

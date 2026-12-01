@@ -9,12 +9,12 @@ addDict({
   "nat.close.ask": "Her seferinde sor", "nat.close.tray": "Tepside çalış", "nat.close.quit": "Uygulamadan çık", "nat.desktopOnly": "Masaüstü uygulamasında",
   "nat.local": "Bu bilgisayarda saklanır",
   "nat.g.storage": "Yerel veri tabanı", "nat.db": "Konum", "nat.db.schema": "Şema", "nat.db.off": "Kalıcılık kullanılamıyor; değişiklikler S kapanana kadar geçerli. Veri dosyasına dokunulmadı.",
-  "nat.g.sources": "Veri kaynakları", "nat.sources.d": "Bu sürümde yalnız tercihler bu bilgisayardan gerçek olarak okunur ve yazılır. Diğer ekranlar etiketli demo verisi gösterir; gerçek motorlar ilgili fazlarda gelir.",
+  "nat.g.sources": "Veri kaynakları", "nat.sources.d": "Tercihler ve sistem verileri (donanım, işlemler, servisler, portlar, Docker, WSL) bu bilgisayardan gerçek olarak okunur. Diğer ekranlar etiketli demo verisi gösterir; gerçek motorlar ilgili fazlarda gelir.",
   "nat.col.source": "Kaynak", "nat.col.mode": "Durum", "nat.col.phase": "Gerçek veri",
   "nat.mode.native": "Gerçek (bu bilgisayar)", "nat.mode.fixture": "Demo verisi", "nat.mode.unavailable": "Kullanılamıyor",
   "nat.src.preferences": "Tercihler", "nat.src.system": "Sistem", "nat.src.project": "Projeler", "nat.src.workspace": "Çalışma alanları", "nat.src.storage": "Depolama",
   "nat.src.ai": "AI araçları", "nat.src.knowledge": "Bilgi", "nat.src.automation": "Otomasyonlar", "nat.src.activity": "Etkinlik",
-  "nat.persistErr": "Değişiklik kaydedilemedi. Uygulama çalışmaya devam ediyor.", "nat.phase": "Phase 02 · Native Desktop",
+  "nat.persistErr": "Değişiklik kaydedilemedi. Uygulama çalışmaya devam ediyor.", "nat.phase": "Phase 03 · Native System Engine",
 }, {
   "win.min": "Minimise", "win.max": "Maximise", "win.restore": "Restore down", "win.close": "Close", "win.controls": "Window controls",
   "close.title": "Close S?", "close.body": "S can keep running in the tray: the main window closes and rendering stops. Or it can quit completely.",
@@ -23,12 +23,12 @@ addDict({
   "nat.close.ask": "Ask every time", "nat.close.tray": "Keep running in the tray", "nat.close.quit": "Quit the app", "nat.desktopOnly": "In the desktop app",
   "nat.local": "Stored on this computer",
   "nat.g.storage": "Local database", "nat.db": "Location", "nat.db.schema": "Schema", "nat.db.off": "Persistence is unavailable; changes last until S exits. The data file was not touched.",
-  "nat.g.sources": "Data sources", "nat.sources.d": "In this version only preferences are really read from and written to this computer. Other screens show labelled demo data; the real engines arrive in their phases.",
+  "nat.g.sources": "Data sources", "nat.sources.d": "Preferences and system data (hardware, processes, services, ports, Docker, WSL) are really read from this computer. Other screens show labelled demo data; their engines arrive in later phases.",
   "nat.col.source": "Source", "nat.col.mode": "State", "nat.col.phase": "Real data",
   "nat.mode.native": "Real (this computer)", "nat.mode.fixture": "Demo data", "nat.mode.unavailable": "Unavailable",
   "nat.src.preferences": "Preferences", "nat.src.system": "System", "nat.src.project": "Projects", "nat.src.workspace": "Workspaces", "nat.src.storage": "Storage",
   "nat.src.ai": "AI tools", "nat.src.knowledge": "Knowledge", "nat.src.automation": "Automations", "nat.src.activity": "Activity",
-  "nat.persistErr": "A change could not be saved. The app keeps running.", "nat.phase": "Phase 02 · Native Desktop",
+  "nat.persistErr": "A change could not be saved. The app keeps running.", "nat.phase": "Phase 03 · Native System Engine",
 });
 
 // Desktop app only: statements about where data lives / what "prototype" means must be true here.

@@ -86,3 +86,22 @@ Yöntem: release `S.exe` (gerçek WebView2 158.0.4370.45, RTX 4050), `apps/deskt
 | PERF-11 (yeni, faz kapanışında açıldı) | **NOT_RUN** | Gerçek soğuk başlangıç (yeniden başlatma sonrası, OS önbelleği soğuk) ölçülmedi; 0,8 sn sıcak açılıştır. |
 | VIS-02 (yeni, faz kapanışında açıldı) | **AÇIK** | Açık tema native↔prototip görsel karşılaştırması geçersizdi (2560 vs 1920, %31,6); doğru pencere boyutunda yeniden yapılmalı. |
 | QA-FLAKY-02 (yeni) | **KIRILGAN (test)** | 01B.1 `qa.mjs` üretim frontend'inde bir koşuda `theme/lang … projects` 141/142, tekrarında 142/142. Neden: üretim girişi `boot.ts` ana modülü dinamik yükler (native'de ayarlar önce Rust'tan okunur); dinamik import `load` olayını beklemez, test ise `load` + 500 ms bekler. Ürün kusuru değil; Playwright'a taşınırken koşul beklemesine çevrilmeli. |
+
+## Phase 03 — Native System Engine (2026-12-01)
+
+Yöntem: release `S.exe`, `tests/qa-system.mjs` (gerçek donanım, Windows araçlarıyla karşılaştırma), `tests/perf-system.mjs`, `cargo test --workspace`, `node --test tests/unit/`. Tarayıcı paketleri native test sayılmadı.
+
+| No | Durum | Not |
+|---|---|---|
+| PERF-07, PERF-08, PERF-09 | **değişmedi** | Bu fazda etkilenmedi (Automations, Settings › Performans, AI ofis). Yeniden test edilmedi. |
+| PERF-10 (tepsiden açılma) | **AÇIK** | Bu fazda yeniden ölçülmedi; tepside örnekleyici varsayılan olarak boşta (0 aralık) olduğundan etkilenmesi beklenmez. |
+| PERF-11 (soğuk başlangıç) | **NOT_RUN** | Yeniden başlatma yapılmadı; ölçülen değerler sıcak başlangıçtır. |
+| VIS-02 (açık tema karşılaştırması) | **AÇIK** | Canlı System ekranı açık temada doğru pencere boyutunda çekildi (`tests/out/phase03/`), fakat prototiple piksel karşılaştırması anlamlı değil (veriler gerçek). Kullanıcı görsel onayı manuel listede. |
+| QA-FLAKY-02 | **KIRILGAN (test)** | Değişmedi. |
+| QA-FLAKY-03 (yeni) | **KIRILGAN (test, tarihe bağlı)** | 01B.3 `qa-prod.mjs` "month calendar marks empty and missing-data days" ayın 1. günü başarısız: takvimde yalnız bugün (verili) var, boş/eksik gün hücresi yok. Timeline koduna dokunulmadı; test sabit bir tarihe/aya bağlanmalı. 2026-12-01 koşusu 200/201. |
+| BUG-P03-1 (yeni, düzeltildi) | **KAPANDI** | Projeler ve Proje Ayrıntıları ekranları `#view` üzerindeki dinleyicilerini kaldırmıyordu (prototipten gelen sızıntı). Projeler ziyaret edildikten sonra System › İşlemler aramasına (`id="pq"`) yazmak Projeler ekranını yeniden çiziyordu; Proje Ayrıntıları'nın sızan `data-go` işleyicisi Atlas bağlantılarını `#/projects/…`'e yönlendirebiliyordu. `AbortController` ile düzeltildi; qa-system ile doğrulandı. |
+| BUG-P03-2 (yeni, düzeltildi) | **KAPANDI** | Telemetri kapatılıp açıldığında ön yüzdeki "kapalı" bayrağı abonelik olmadığından hiç temizlenmiyordu. Bayrak artık tercihten de türetiliyor; qa-system ile doğrulandı. |
+| HW-01 (yeni) | **BİLİNÇLİ SINIR** | CPU sıcaklığı, fan hızı, PSU yükü: güvenli kaynak yok → UNSUPPORTED (yönetici yetkisi / çekirdek sürücüsü istenmez). |
+| HW-02 (yeni) | **BİLGİ** | NVIDIA ayrıntıları (sıcaklık/güç/saat) yalnız System › Donanım açıkken okunur; hibrit dizüstülerde ayrık GPU'yu uyandırabilir. Kapatılabilir (Ayarlar › Sistem). Güç etkisi ölçülmedi (NOT_RUN). |
+| DOCKER-01 (yeni) | **BİLİNÇLİ SINIR** | Kapsayıcı kaynak kullanımı ve birim boyutları okunmuyor (kapsayıcı başına yavaş istek). |
+| A11Y-10 (yeni) | **NOT_RUN** | Canlı System ekranı ekran okuyucuyla dinlenmedi (A11Y-01 ile birlikte manuel). Değerler `aria-live` ile anons edilmez (saniyelik gürültü önlenir); durumlar metin + ikon ile verilir. |

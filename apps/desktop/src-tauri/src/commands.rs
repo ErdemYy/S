@@ -38,6 +38,18 @@ pub const COMMAND_RISK: &[(&str, Risk)] = &[
     ("state_remove", Risk::LowRisk),
     ("state_clear", Risk::LowRisk),
     ("window_get_state", Risk::ReadOnly),
+    // Phase 03 — system telemetry: every system access is READ_ONLY
+    ("system_subscribe", Risk::ReadOnly),
+    ("system_unsubscribe", Risk::ReadOnly),
+    ("system_refresh", Risk::ReadOnly),
+    ("system_get_process", Risk::ReadOnly),
+    ("system_get_history", Risk::ReadOnly),
+    ("system_get_history_stats", Risk::ReadOnly),
+    // deletes S's own downsampled history only (confirmed in the UI first); never touches system state
+    ("system_clear_history", Risk::LowRisk),
+    ("system_get_status", Risk::ReadOnly),
+    ("security_list_sources", Risk::ReadOnly),
+    ("security_list_audit", Risk::ReadOnly),
 ];
 
 // ── types ──
@@ -192,6 +204,7 @@ pub fn apply_settings(st: &AppState, document: &Value) -> Result<(SettingsSnapsh
         let text = serde_json::to_string(&v.state).map_err(|_| SError::internal("errors.settings.serialize"))?;
         db.prefs_put(prefs::SCHEMA as i64, &text).map_err(store_err)?;
     }
+    st.system.configure(prefs::system(&v.state));
     let lang_changed = {
         let mut cur = lock(&st.prefs);
         let changed = prefs::lang(&cur) != prefs::lang(&v.state);
@@ -207,6 +220,8 @@ pub fn reset_settings(st: &AppState) -> Result<SettingsSnapshot, SError> {
         db.prefs_delete().map_err(store_err)?;
     }
     *lock(&st.prefs) = prefs::default_state();
+    st.system.configure(prefs::system(&prefs::default_state()));
+    st.audit.record("settings_reset", "Preferences", "defaults restored");
     *lock(&st.load) = (LoadStatus::Fresh, vec![]);
     Ok(snapshot(st))
 }
@@ -231,11 +246,11 @@ pub fn set_close_action(st: &AppState, choice: CloseChoice) -> Result<(), SError
 }
 
 pub fn providers(native_prefs: bool) -> Vec<ProviderStatus> {
-    // NATIVE_HANDOFF §4. Only preferences are native in Phase 02; everything else is labelled demo data.
+    // NATIVE_HANDOFF §4. Phase 03: preferences + system are native; everything else is labelled demo data.
     let p = |id: &str, mode, native_phase| ProviderStatus { id: id.to_owned(), mode, native_phase };
     vec![
         p("preferences", if native_prefs { ProviderMode::Native } else { ProviderMode::Unavailable }, 2),
-        p("system", ProviderMode::Fixture, 3),
+        p("system", ProviderMode::Native, 3),
         p("project", ProviderMode::Fixture, 4),
         p("workspace", ProviderMode::Fixture, 5),
         p("storage", ProviderMode::Fixture, 6),
@@ -409,8 +424,15 @@ mod tests {
     use std::time::Instant;
 
     fn st(with_db: bool) -> AppState {
+        let db = if with_db { Some(std::sync::Arc::new(Db::open_in_memory("test").unwrap())) } else { None };
+        let mut sp = prefs::system(&prefs::default_state());
+        sp.history = false;
+        sp.alerts = false;
+        let audit = s_security::audit::Audit::new(db.clone());
         AppState {
-            db: if with_db { Some(Db::open_in_memory("test").unwrap()) } else { None },
+            system: s_system::sampler::Engine::start(sp, db.clone(), audit.clone()),
+            audit,
+            db,
             db_info: DbInfo::Unavailable("test"),
             prefs: Mutex::new(prefs::default_state()),
             load: Mutex::new((LoadStatus::Fresh, vec![])),
@@ -522,11 +544,12 @@ mod tests {
     }
 
     #[test]
-    fn only_preferences_are_native_in_phase_02() {
+    fn preferences_and_system_are_native_in_phase_03() {
         let p = providers(true);
         assert_eq!(p.len(), 9);
         assert!(matches!(p[0].mode, ProviderMode::Native));
-        assert!(p[1..].iter().all(|x| matches!(x.mode, ProviderMode::Fixture)));
+        assert!(matches!(p[1].mode, ProviderMode::Native));
+        assert!(p[2..].iter().all(|x| matches!(x.mode, ProviderMode::Fixture)));
         assert!(matches!(providers(false)[0].mode, ProviderMode::Unavailable));
     }
 }

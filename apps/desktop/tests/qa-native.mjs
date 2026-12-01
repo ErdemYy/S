@@ -66,10 +66,10 @@ try {
   group = "start";
   let { pid, page } = await start("fresh profile");
   const caps = await invoke(page, "app_get_capabilities");
-  check("fresh database created (migration v1)", caps.persistence.state === "available" && caps.persistence.value.createdThisLaunch && caps.persistence.value.schemaVersion === 1);
-  check("only preferences are native; 8 providers labelled demo", caps.providers[0].mode === "native" && caps.providers.slice(1).every((x) => x.mode === "fixture"));
+  check("fresh database created (migrations v1+v2)", caps.persistence.state === "available" && caps.persistence.value.createdThisLaunch && caps.persistence.value.schemaVersion === 2);
+  check("preferences + system are native; 7 providers labelled demo (Phase 03)", caps.providers[0].mode === "native" && caps.providers[1].id === "system" && caps.providers[1].mode === "native" && caps.providers.slice(2).every((x) => x.mode === "fixture"));
   const tables = dbSnapshot((d) => d.prepare("SELECT name FROM sqlite_master WHERE type='table' ORDER BY name").all().map((r) => r.name));
-  check("schema has only Phase 02 tables", JSON.stringify(tables) === JSON.stringify(["app_meta", "local_state", "preferences", "schema_migrations", "window_state"]), tables.join(","));
+  check("schema has only Phase 02 + Phase 03 tables", JSON.stringify(tables) === JSON.stringify(["app_meta", "audit_log", "local_state", "metric_history", "preferences", "schema_migrations", "sqlite_sequence", "window_state"]), tables.join(","));
 
   group = "screens";
   const SCREENS = [["#/home", "S · Ana alan"], ["#/projects", "Projeler"], ["#/projects/s", "Projeler"], ["#/workspaces", "Çalışma alanları"], ["#/system", "Sistem"], ["#/storage", "Depolama"], ["#/ai", "AI"], ["#/knowledge", "Bilgi"], ["#/atlas", "Atlas"], ["#/automations", "Otomasyon"], ["#/timeline", "Zaman"], ["#/focus", "Odak"], ["#/assistant", "Asistan"], ["#/settings", "Ayarlar"]];

@@ -2861,6 +2861,8 @@ version = "0.2.0"
 dependencies = [
  "s-core",
  "s-persistence",
+ "s-security",
+ "s-system",
  "serde",
  "serde_json",
  "specta",
@@ -2879,6 +2881,32 @@ dependencies = [
  "rusqlite",
  "serde_json",
  "thiserror 2.0.21",
+]
+
+[[package]]
+name = "s-security"
+version = "0.2.0"
+dependencies = [
+ "s-core",
+ "s-persistence",
+ "serde",
+ "serde_json",
+ "specta",
+ "windows",
+]
+
+[[package]]
+name = "s-system"
+version = "0.2.0"
+dependencies = [
+ "s-core",
+ "s-persistence",
+ "s-security",
+ "serde",
+ "serde_json",
+ "specta",
+ "windows",
+ "windows-registry",
 ]
 
 [[package]]

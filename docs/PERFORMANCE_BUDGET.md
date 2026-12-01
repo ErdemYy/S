@@ -33,10 +33,10 @@ Ek olarak "düşük seviye profil" (ör. 4 çekirdek, 8 GB, yalnız iGPU) için 
 | PB-10 | Uzun liste (10.000 süreç/dosya satırı) kaydırma | 60 FPS | Sanallaştırma + DevTools | NOT_RUN |
 | PB-11 | 3D sahne (uygun donanım) | 60 FPS; görünmezken 0 frame | R3F `useFrame` sayaç, GPU sayaçları | **PASS (RTX 4050)** — 136–144 FPS, p95 7,6–11,6 ms; küçültülmüş/tepside 0 render |
 | PB-12 | IPC gidiş-dönüş (küçük yük) | ≤ 2 ms p95 | Benchmark komutu | NOT_RUN |
-| PB-13 | Metrik akışı yükü (System ekranı, 1 sn örnekleme) | S süreç ağacı CPU < %2 | PDH | NOT_RUN |
+| PB-13 | Metrik akışı yükü (System ekranı, 1 sn örnekleme) | S süreç ağacı CPU < %2 | PDH | **PASS (GERÇEK)** — System Donanım (3D + 1 sn) %0,204; İşlemler %0,242; Ağ %0,095 (60 sn, §8) |
 | PB-14 | Disk tarama (SSD, 1M dosya) | UI donmaz; iptal ≤ 500 ms içinde etkili | Entegrasyon testi | NOT_RUN |
 | PB-15 | Kurulum boyutu | ≤ 25 MB (3D varlıklar hariç) | Paket boyutu | NOT_RUN |
-| PB-16 | Veritabanı büyümesi (30 gün metrik geçmişi) | ≤ 50 MB | Dosya boyutu | NOT_RUN |
+| PB-16 | Veritabanı büyümesi (30 gün metrik geçmişi) | ≤ 50 MB | Dosya boyutu | **PASS (hesap + ölçüm)** — 5 dk kovalar; 30 gün üst sınırı ≈ 4,4 MB (8 seri); 5 dk'da +4 KB (§8) |
 
 ## 3. Bilinen gerçekçilik notları
 
@@ -79,3 +79,28 @@ Sınırlamalar: "İlk" çalıştırma derlemeden hemen sonradır, yeniden başla
 ## 7. Phase 02 native ölçümü (2026-11-30, ürün kabuğu)
 
 Release `S.exe` (LTO, strip, 7,78 MiB), WebView2 158.0.4370.45, ANGLE D3D11 RTX 4050, 16 mantıksal çekirdek, 1920×1080 @100 %. Betik `apps/desktop/tests/perf-native.mjs`; tam veriler raporda (`PHASE_02_REPORT.md` §11). CPU = süreç ağacı CPU zamanı farkı / duvar süresi / çekirdek sayısı; RAM = Private Working Set toplamı; GPU = `Win32_PerfFormattedData_GPUPerformanceCounters_GPUEngine` (sayaç yolu Türkçe Windows'ta yerelleştirildiği için WMI sınıfı). Sınırlar: tek makine, kısa pencereler (PB-03 için 5 dk yerine 120 sn), kullanıcı oturumu açık (arka planda başka uygulamalar olabilir), gerçek soğuk başlangıç (yeniden başlatma sonrası) ölçülmedi.
+
+## 8. Phase 03 native ölçümü (2026-12-01, System Engine)
+Ortam: release `S.exe` (9 271 296 bayt), WebView2, RTX 4050 + Radeon iGPU, Ryzen 7 7735HS (16 mantıksal), Windows 26H2. Betik: `apps/desktop/tests/perf-system.mjs` (kullanıcı DB'si yedeklenip geri yüklenir). CPU = süreç ağacı CPU zamanı farkı / süre / 16; bellek: özel çalışma kümesi (pWS), çalışma kümesi (WS) ve commit ayrı.
+
+| Senaryo | Süre | Ağaç CPU | S.exe CPU | Ağaç pWS | S.exe pWS / WS / commit | WebView2 (6 süreç) pWS / commit |
+|---|---|---|---|---|---|---|
+| Home, canlı satır (3 sn) | 120 sn | **%0,082** | %0,010 | **113,7 MB** | 12,1 / 37,3 / 14,7 MB | 101,6 / 220,9 MB |
+| System Donanım (3D boşta + 1 sn) | 60 sn | **%0,204** | %0,075 | 159,0 MB | 25,0 / 52,4 / 27,4 MB | 134,0 / 360,4 MB |
+| İşlemler (2 sn liste) | 60 sn | %0,242 | %0,035 | 156,4 MB | 25,1 / 52,6 / 28,2 MB | 131,3 / 283,2 MB |
+| Ağ | 60 sn | %0,095 | %0,034 | 130,7 MB | 12,0 / 40,3 / 28,3 MB | 118,6 / 296,5 MB |
+| UI abonesi yok, geçmiş tabanı 5 sn | 60 sn | %0,035 | %0,006 | 134,8 MB | 11,1 / 39,4 / 27,4 MB | — |
+| Geçmiş + uyarılar kapalı | 60 sn | %0,011 | %0,006 | 135,4 MB | — | — |
+| Telemetri kapalı, Home | 60 sn | %0,234* | %0,018 | 138,4 MB | — | — |
+| Küçültülmüş (System üzerinde) | 30 sn | %0,082 | %0,019 | 181,8 MB | — | — |
+| Home uzun koşu | 300 sn | **%0,096** | %0,018 | 169,1 MB | commit farkı −0,1 MB | DB +4 120 bayt (17 satır) |
+| Tepside (WebView yok, arka plan ölçümü kapalı) | 60 sn | **%0,000** | %0,000 | 23,1 MB | 23,1 / 52,0 / 26,2 MB | 0 süreç |
+
+\* Telemetri kapalıyken S.exe %0,018; ağaçtaki %0,23, WebView2'nin önceki ekran geçişinden kalan işidir (ölçüm penceresi geçişten 3 sn sonra başladı).
+
+- **Gizli 3D:** System Donanım boşta 60 sn'de **0 kare** (canlı etiket/veri sayfası güncellemesi render tetiklemez); küçültülmüşken 0 kare.
+- **Montaj döngüsü:** 10 × (Donanım → İşlemler → Projeler): JS heap 10,6 → 9,5 MB, DOM 472 → 472, canvas 0 → 0, S.exe tanıtıcı 447 → 446, iş parçacığı 27 → 27, kalan abonelik 0.
+- **Sıcak açılış:** pencere ~400 ms (Phase 02 ile aynı); ilk ekran medyan **845 ms** (6 koşu, 820–1286; Phase 02: 783–805). Fark ~+40–60 ms (ana JS 90,5 → 106,4 kB gzip: canlı i18n + telemetri katmanı). Gerçek soğuk başlangıç NOT_RUN.
+- **Tepsi RAM yorumu:** Phase 02'deki 3,7–4,6 MB değeri yalnız çalışma kümesiydi. Phase 03'te S.exe tepside **commit 26,2 MB** (gerçek özel bellek); sampler iş parçacıkları ve önceki oturumdan kalan collector'lar (60 sn sonra serbest) içinde. PB-06 hedefi (≤ 40 MB) commit ile de karşılanıyor.
+- **Collector maliyeti (tek tur):** CPU 0,5–2,7 ms, bellek 0,2–0,5 ms, GPU 1–8 ms (motor örneği sayısına bağlı), disk 0,2 ms, ağ 1,3–2,5 ms, süreç listesi 8–12 ms, portlar 1,4 ms, servisler 9–17 ms, Docker 210–290 ms (yavaş iş parçacığı), WSL 77 ms.
+- **Gözlem:** bir ölçüm anında örnekleyici durumu `minimized` raporladı; ayrı tanı koşusunda yeniden üretilemedi (pencere ölçüm sırasında masaüstünde etkileşime girmiş olabilir). Geri yüklemede 1 sn örnekleme native QA'da doğrulandı.

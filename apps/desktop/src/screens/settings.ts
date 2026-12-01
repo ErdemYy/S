@@ -14,10 +14,14 @@ import "../core/i18n-native";
 import { kv } from "../platform/kv";
 import { isNative } from "../platform/native";
 import { runtime } from "../platform/runtime";
+import "../core/i18n-sys";
+import "../styles/system-live.css";
+import * as tel from "../system/telemetry";
+import { bytes as fmtBytes } from "../system/format";
 
-const SECTIONS = ["general", "appearance", "dock", "island", "keyboard", "performance", "privacy", "providers", "about"] as const;
+const SECTIONS = ["general", "appearance", "dock", "island", "keyboard", "performance", "system", "privacy", "providers", "about"] as const;
 type Section = (typeof SECTIONS)[number];
-const ICON: Record<Section, string> = { general: "settings", appearance: "eye", dock: "grid", island: "island", keyboard: "command", performance: "system", privacy: "permission", providers: "ai", about: "info" };
+const ICON: Record<Section, string> = { general: "settings", appearance: "eye", dock: "grid", island: "island", keyboard: "command", performance: "sparkline", system: "system", privacy: "permission", providers: "ai", about: "info" };
 const MODS = ["home", "projects", "workspaces", "system", "storage", "ai", "knowledge", "atlas", "automations", "timeline", "focus", "assistant", "command", "island"];
 const ICONS: Record<string, string> = { home: "home", projects: "projects", workspaces: "workspaces", system: "system", storage: "storage", ai: "ai", knowledge: "knowledge", atlas: "atlas", automations: "automations", timeline: "timeline", focus: "focus", assistant: "assistant", command: "command", island: "island", settings: "settings" };
 const PROVIDERS = [["claude", "Claude"], ["codex", "Codex"], ["chatgpt", "ChatGPT"], ["gemini", "Gemini"], ["deepseek", "DeepSeek"], ["local", "Local AI"]] as const;
@@ -109,6 +113,22 @@ export function mountSettings(view: HTMLElement, route: Route) {
             row(t("se.effects"), t("se.effects.d"), sw("perf.effects", pf.effects, t("se.effects")), applied()), t("se.3dNote")) +
           group(t("se.g.bg"), row(t("se.bg"), t("se.bg.d"), seg("background", t("se.bg"), [["pause", t("se.bg.pause")], ["reduce", t("se.bg.reduce")]], pf.background), pf.background === "pause" ? applied() : future("02")), t("se.perfNote"));
       }
+      case "system": {
+        // Phase 03: every switch here changes native behaviour immediately (Rust re-validates and reconfigures the sampler)
+        if (!isNative) return h + `<p class="se-lede">${esc(t("nat.desktopOnly"))}</p>`;
+        const y = p.system; const th = (id: string, label: string, cur: number) => seg(id, label, [["80", "%80"], ["90", "%90"], ["95", "%95"]], String(cur));
+        return h + group(t("set.g.system"), row(t("set.sys.enabled"), t("set.sys.enabled.d"), sw("sys.enabled", y.enabled, t("set.sys.enabled")), applied()) +
+            row(t("set.sys.profile"), "", seg("sysProfile", t("set.sys.profile"), [["balanced", t("set.sys.p.balanced")], ["economy", t("set.sys.p.economy")], ["detailed", t("set.sys.p.detailed")]], y.profile), applied()) +
+            row(t("set.sys.background"), t("set.sys.background.d"), sw("sys.background", y.background, t("set.sys.background")), applied())) +
+          group(t("sys.hist.title"), row(t("set.sys.history"), t("set.sys.history.d"), sw("sys.history", y.history, t("set.sys.history")), applied()) +
+            row(t("set.sys.days"), "", seg("sysDays", t("set.sys.days"), [["1", t("set.sys.days.v", { n: 1 })], ["7", t("set.sys.days.v", { n: 7 })], ["30", t("set.sys.days.v", { n: 30 })]], String(y.historyDays)), applied()) +
+            `<p class="se-note" id="sys-hstats" role="status">…</p><div class="se-acts"><button type="button" class="btn btn--sm btn--danger" data-sysclear>${esc(t("set.sys.clear"))}</button></div>`) +
+          group(t("set.sys.alerts"), row(t("set.sys.alerts"), "", sw("sys.alerts", y.alerts.enabled, t("set.sys.alerts")), applied()) +
+            row(t("set.sys.th.cpu"), "", th("sysCpu", t("set.sys.th.cpu"), y.alerts.cpuPct), applied()) + row(t("set.sys.th.ram"), "", th("sysRam", t("set.sys.th.ram"), y.alerts.ramPct), applied()) +
+            row(t("set.sys.th.disk"), "", th("sysDisk", t("set.sys.th.disk"), y.alerts.diskPct), applied())) +
+          group(t("perm.title"), `<p class="se-note">${esc(t("perm.d"))}</p><div id="sys-perm" aria-busy="true"></div>`) +
+          group(t("perm.audit"), `<p class="se-note">${esc(t("perm.audit.d"))}</p><div id="sys-audit" aria-busy="true"></div>`);
+      }
       case "privacy": {
         const pr = p.privacy; const keys = storedKeys();
         return h + group(t("se.g.files"), `<ul class="se-roots" role="list"><li><code>C:/Proje</code><span>${esc(t("se.root.rw"))}</span></li><li><code>%USERPROFILE%/Downloads</code><span>${esc(t("se.root.ro"))}</span></li></ul>`, t("se.filesNote")) +
@@ -146,7 +166,21 @@ export function mountSettings(view: HTMLElement, route: Route) {
     return `<div class="se-preview"><p class="overline">${esc(t("se.logsPreview"))}</p>${ev.length ? `<ol>${ev.map((e) => `<li><span class="num">${new Date(e.start).toLocaleTimeString(lang() === "tr" ? "tr-TR" : "en-GB", { hour: "2-digit", minute: "2-digit" })}</span> ${esc(e.title[lang()])}</li>`).join("")}</ol>` : `<p class="muted">${esc(t("se.logsEmpty"))}</p>`}</div>`;
   }
 
-  function refresh(focusSel?: string) { const m = $("#se-main", view); if (!m) return; m.innerHTML = section(); if (focusSel) ($(focusSel, view) as HTMLElement | null)?.focus(); }
+  function refresh(focusSel?: string) { const m = $("#se-main", view); if (!m) return; m.innerHTML = section(); if (focusSel) ($(focusSel, view) as HTMLElement | null)?.focus(); void fillSystem(); }
+  // Settings › System: data from the native engine (sources, audit, history size). Rendered after the static rows.
+  let fillToken = 0;
+  async function fillSystem() {
+    if (sec !== "system" || !isNative) return;
+    const my = ++fillToken; const l = lang();
+    try {
+      const [src, audit, st] = await Promise.all([tel.sources(), tel.auditLog(20), tel.historyStats()]);
+      if (my !== fillToken) return;
+      const hs = $("#sys-hstats", view); if (hs) hs.textContent = st.rows ? t("set.sys.stats", { rows: Math.round(st.rows ?? 0), oldest: st.oldest ? new Date(st.oldest).toLocaleDateString(l === "tr" ? "tr-TR" : "en-GB") : "—", max: fmtBytes(st.estMaxBytes ?? 0, l as "tr" | "en") }) : t("set.sys.statsNone");
+      const swId: Record<string, string> = { hardware: "sys.enabled", gpuVendor: "src.gpuVendor", processes: "src.processes", services: "src.services", ports: "src.ports", docker: "src.docker", wsl: "src.wsl", history: "sys.history" };
+      const pm = $("#sys-perm", view); if (pm) { pm.removeAttribute("aria-busy"); pm.innerHTML = `<table class="dtable se-perm"><thead><tr><th>${esc(t("nat.col.source"))}</th><th>${esc(t("perm.mech"))}</th><th>${esc(t("nat.col.mode"))}</th></tr></thead><tbody>${src.map((x) => `<tr data-src="${esc(x.id)}"><td><b>${esc(t(x.whatKey))}</b><small class="muted">${esc(t(x.whyKey))}</small></td><td><small class="mono">${esc(x.mechanisms.join(" · "))}</small></td><td><span class="tag">${esc(t(`perm.access.${x.access}`))}</span> ${x.id === "hardware" || x.id === "history" ? `<span class="muted">${esc(t(x.enabled ? "perm.on" : "perm.off"))}</span>` : sw(swId[x.id], x.enabled, t(x.whatKey), !P().system.enabled)}</td></tr>`).join("")}</tbody></table>`; }
+      const au = $("#sys-audit", view); if (au) { au.removeAttribute("aria-busy"); au.innerHTML = audit.length ? `<ol class="se-audit">${audit.map((a) => `<li><span class="num">${new Date(a.at ?? 0).toLocaleString(l === "tr" ? "tr-TR" : "en-GB")}</span> <code>${esc(a.kind)}</code> ${esc(a.subject)} <span class="muted">${esc(a.detail)}</span></li>`).join("")}</ol>` : `<p class="muted">${esc(t("perm.audit.none"))}</p>`; }
+    } catch { /* engine unavailable: the static rows still say what each switch does */ }
+  }
   const applySeg = (id: string, v: string) => {
     const p = P(), s = S(); const d = s.dock;
     const perfPreset: Record<string, Partial<Prefs["perf"]>> = { low: { quality: "low", renderScale: 1, effects: false }, standard: { quality: "medium", renderScale: 1.75, effects: true }, high: { quality: "high", renderScale: 2, effects: true } };
@@ -163,6 +197,11 @@ export function mountSettings(view: HTMLElement, route: Route) {
       case "quality": set({ perf: { ...p.perf, profile: "custom", quality: v as Prefs["perf"]["quality"] } }); break;
       case "renderScale": set({ perf: { ...p.perf, profile: "custom", renderScale: +v as Prefs["perf"]["renderScale"] } }); break;
       case "background": set({ perf: { ...p.perf, background: v as Prefs["perf"]["background"] } }); break;
+      case "sysProfile": set({ system: { ...p.system, profile: v as Prefs["system"]["profile"] } }); break;
+      case "sysDays": set({ system: { ...p.system, historyDays: +v as Prefs["system"]["historyDays"] } }); break;
+      case "sysCpu": set({ system: { ...p.system, alerts: { ...p.system.alerts, cpuPct: +v } } }); break;
+      case "sysRam": set({ system: { ...p.system, alerts: { ...p.system.alerts, ramPct: +v } } }); break;
+      case "sysDisk": set({ system: { ...p.system, alerts: { ...p.system.alerts, diskPct: +v } } }); break;
       case "activity": set({ privacy: { ...p.privacy, activity: v as Prefs["privacy"]["activity"] } }); break; case "aiShare": set({ privacy: { ...p.privacy, aiShare: v as Prefs["privacy"]["aiShare"] } }); break;
     }
   };
@@ -174,10 +213,13 @@ export function mountSettings(view: HTMLElement, route: Route) {
     if (a === "island") return set({ island: { ...p.island, [b === "startup2" ? "startup" : b]: on } });
     if (a === "perf") return set({ perf: { ...p.perf, profile: "custom", effects: on } });
     if (a === "privacy") return set({ privacy: { ...p.privacy, [b]: on } });
+    if (a === "sys") { const y = p.system; if (b === "alerts") return set({ system: { ...y, alerts: { ...y.alerts, enabled: on } } }); return set({ system: { ...y, [b]: on } }); }
+    if (a === "src") return set({ system: { ...p.system, sources: { ...p.system.sources, [b]: on } } });
   };
 
   const onClick = async (e: Event) => {
-    const b = (e.target as Element).closest("[data-seg] button,[data-up],[data-down],[data-resetall],[data-resetkeys],[data-wipe]") as HTMLElement | null; if (!b) return;
+    const b = (e.target as Element).closest("[data-seg] button,[data-up],[data-down],[data-resetall],[data-resetkeys],[data-wipe],[data-sysclear]") as HTMLElement | null; if (!b) return;
+    if (b.hasAttribute("data-sysclear")) { const ok = await confirmDialog({ title: t("set.sys.clearTitle"), body: `<p>${esc(t("set.sys.clearBody"))}</p>`, confirm: t("set.sys.clear"), danger: true }); if (!ok) return; const n = await tel.clearHistory().catch(() => 0); toast(t("set.sys.cleared", { n })); void fillSystem(); return; }
     const segEl = b.closest("[data-seg]") as HTMLElement | null;
     if (segEl) { const id = segEl.dataset.seg!; applySeg(id, b.dataset.v!); refresh(`[data-seg="${id}"] [data-v="${b.dataset.v}"]`); return; }
     if (b.dataset.up || b.dataset.down) { const id = (b.dataset.up || b.dataset.down)!; const d = S().dock; const order = [...d.order]; const i = order.indexOf(id); const j = i + (b.dataset.up ? -1 : 1); if (j >= 0 && j < order.length) { [order[i], order[j]] = [order[j], order[i]]; store.set({ dock: { ...d, order } }); } refresh(`[data-${b.dataset.up ? "up" : "down"}="${id}"]`); return; }
@@ -206,9 +248,9 @@ export function mountSettings(view: HTMLElement, route: Route) {
   };
   view.addEventListener("click", onClick); view.addEventListener("change", onChange); view.addEventListener("input", onInput); view.addEventListener("keydown", onKey);
   const off = store.subscribe((_s, ch) => { if (ch.includes("lang")) shell(); });
-  shell();
+  shell(); void fillSystem();
   return {
-    update(r: Route) { const n = (SECTIONS as readonly string[]).includes(r.params.view) ? (r.params.view as Section) : "general"; if (n !== sec) { sec = n; shell(); ($(`.se-navitem[aria-current="page"]`, view) as HTMLElement | null)?.focus(); } },
+    update(r: Route) { const n = (SECTIONS as readonly string[]).includes(r.params.view) ? (r.params.view as Section) : "general"; if (n !== sec) { sec = n; shell(); void fillSystem(); ($(`.se-navitem[aria-current="page"]`, view) as HTMLElement | null)?.focus(); } },
     destroy() { view.removeEventListener("click", onClick); view.removeEventListener("change", onChange); view.removeEventListener("input", onInput); view.removeEventListener("keydown", onKey); off(); },
   };
 }

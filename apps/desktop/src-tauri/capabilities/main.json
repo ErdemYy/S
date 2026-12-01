@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "main",
-  "description": "Main window only. Typed S commands + the minimum window/event permissions the custom title bar needs. No shell, fs, sql, http or opener plugin.",
+  "description": "Main window only. Typed S commands (Phase 03 system commands: READ_ONLY, except clearing S's own history) + the minimum window/event permissions the custom title bar needs. No shell, fs, sql, http or opener plugin.",
   "windows": ["main"],
   "permissions": [
     "core:event:allow-listen",
@@ -26,6 +26,16 @@
     "allow-state-set",
     "allow-state-remove",
     "allow-state-clear",
-    "allow-window-get-state"
+    "allow-window-get-state",
+    "allow-system-subscribe",
+    "allow-system-unsubscribe",
+    "allow-system-refresh",
+    "allow-system-get-process",
+    "allow-system-get-history",
+    "allow-system-get-history-stats",
+    "allow-system-clear-history",
+    "allow-system-get-status",
+    "allow-security-list-sources",
+    "allow-security-list-audit"
   ]
 }

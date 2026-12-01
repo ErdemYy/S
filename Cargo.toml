@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["apps/desktop/src-tauri", "crates/s-core", "crates/s-persistence"]
+members = ["apps/desktop/src-tauri", "crates/s-core", "crates/s-persistence", "crates/s-security", "crates/s-system"]
 
 [workspace.package]
 version = "0.2.0"
@@ -16,6 +16,32 @@ thiserror = "2"
 specta = { version = "=2.0.0-rc.28", features = ["derive", "serde_json"] }
 s-core = { path = "crates/s-core" }
 s-persistence = { path = "crates/s-persistence" }
+s-security = { path = "crates/s-security" }
+s-system = { path = "crates/s-system" }
+# Read-only registry access (Microsoft windows-rs family, MIT/Apache-2.0); already used by the shell.
+windows-registry = "0.6"
+# Microsoft windows-rs (MIT/Apache-2.0). Same version Tauri already pulls in; features are opted in per crate.
+windows = { version = "0.62", features = [
+    "Win32_Foundation",
+    "Win32_Security",
+    "Win32_System_SystemInformation",
+    "Win32_System_Threading",
+    "Win32_System_ProcessStatus",
+    "Win32_System_Performance",
+    "Win32_System_LibraryLoader",
+    "Win32_System_IO",
+    "Win32_System_Ioctl",
+    "Win32_System_Pipes",
+    "Win32_System_Services",
+    "Win32_System_Time",
+    "Win32_Storage_FileSystem",
+    "Win32_Graphics_Dxgi",
+    "Win32_Graphics_Dxgi_Common",
+    "Win32_NetworkManagement_IpHelper",
+    "Win32_NetworkManagement_Ndis",
+    "Win32_Networking_WinSock",
+    "Wdk_System_SystemInformation",
+] }
 
 [profile.release]
 codegen-units = 1

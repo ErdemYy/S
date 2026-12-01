@@ -5,12 +5,13 @@ mod geometry;
 mod keys;
 mod lifecycle;
 mod state;
+mod system_cmd;
 mod theme;
 mod tray;
 
 use s_persistence::{Db, PersistError};
 use state::{AppState, DbInfo, LoadStatus};
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Instant;
 use tauri::{Manager, RunEvent};
@@ -30,6 +31,16 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
         commands::state_remove,
         commands::state_clear,
         commands::window_get_state,
+        system_cmd::system_subscribe,
+        system_cmd::system_unsubscribe,
+        system_cmd::system_refresh,
+        system_cmd::system_get_process,
+        system_cmd::system_get_history,
+        system_cmd::system_get_history_stats,
+        system_cmd::system_clear_history,
+        system_cmd::system_get_status,
+        system_cmd::security_list_sources,
+        system_cmd::security_list_audit,
     ])
 }
 
@@ -57,7 +68,7 @@ fn setup(app: &mut tauri::App, started: Instant) -> Result<(), Box<dyn std::erro
     let dir = app.path().app_data_dir()?;
     std::fs::create_dir_all(&dir)?;
     let (db, db_info) = match Db::open(&dir.join("s.db"), &version) {
-        Ok((db, rep)) => (Some(db), DbInfo::Ready(rep)),
+        Ok((db, rep)) => (Some(Arc::new(db)), DbInfo::Ready(rep)),
         Err(e) => {
             // the file is left exactly as it was; S runs with defaults and says so in Settings
             let r = reason(&e);
@@ -65,7 +76,7 @@ fn setup(app: &mut tauri::App, started: Instant) -> Result<(), Box<dyn std::erro
             (None, DbInfo::Unavailable(r))
         }
     };
-    let (doc, status, repaired) = state::load_prefs(db.as_ref());
+    let (doc, status, repaired) = state::load_prefs(db.as_deref());
     if let Some(db) = &db {
         let n = db.meta_get("launch_count").ok().flatten().and_then(|v| v.parse::<u64>().ok()).unwrap_or(0) + 1;
         let _ = db.meta_set("launch_count", &n.to_string());
@@ -78,7 +89,12 @@ fn setup(app: &mut tauri::App, started: Instant) -> Result<(), Box<dyn std::erro
     if status == LoadStatus::Corrupt {
         eprintln!("[S] stored preferences were unusable; defaults in use (raw record kept)");
     }
+    // Phase 03: the sampler idles unless a subscriber or the history baseline needs data
+    let audit = s_security::audit::Audit::new(db.clone());
+    let system = s_system::sampler::Engine::start(s_core::prefs::system(&doc), db.clone(), audit.clone());
     app.manage(AppState {
+        system,
+        audit,
         db,
         db_info,
         prefs: Mutex::new(doc),
@@ -111,6 +127,10 @@ pub fn run() {
         .build(tauri::generate_context!())
         .expect("S could not start");
     app.run(|app, ev| {
+        if let RunEvent::Exit = ev {
+            // stop sampler threads and flush the open history buckets
+            app.state::<AppState>().system.shutdown();
+        }
         // closing/destroying the last window keeps S in the tray; only an explicit quit (code set) exits
         if let RunEvent::ExitRequested { code: None, api, .. } = ev
             && !app.state::<AppState>().quitting.load(Ordering::SeqCst)

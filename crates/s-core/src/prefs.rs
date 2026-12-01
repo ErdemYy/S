@@ -40,7 +40,12 @@ pub fn default_prefs() -> Value {
         "perf": { "profile": "standard", "quality": "medium", "renderScale": 1.75, "effects": true, "background": "pause" },
         "privacy": { "activity": "off", "aiShare": "ask", "telemetry": false, "logs": true },
         "focus": { "preset": "25/5", "customMin": 40, "breakMin": 8, "ambient": "silent", "hideDock": true, "goal": "" },
-        "app": { "closeAction": "ask" }
+        "app": { "closeAction": "ask" },
+        "system": {
+            "enabled": true, "profile": "balanced", "history": true, "historyDays": 7, "background": false,
+            "sources": { "gpuVendor": true, "processes": true, "services": true, "ports": true, "docker": true, "wsl": true },
+            "alerts": { "enabled": true, "cpuPct": 90, "ramPct": 90, "diskPct": 90 }
+        }
     })
 }
 
@@ -128,6 +133,9 @@ pub fn validate_prefs(raw: Option<&Value>) -> Value {
     let pr = obj(g(&r, "privacy"));
     let f = obj(g(&r, "focus"));
     let a = obj(g(&r, "app"));
+    let sy = obj(g(&r, "system"));
+    let sys_src = obj(g(&sy, "sources"));
+    let sys_al = obj(g(&sy, "alerts"));
 
     let mut go = Map::new();
     for (id, def) in GO_DEFAULT {
@@ -195,6 +203,27 @@ pub fn validate_prefs(raw: Option<&Value>) -> Value {
             "goal": goal,
         },
         "app": { "closeAction": one(g(&a, "closeAction"), &["ask", "tray", "quit"], &dd(&["app", "closeAction"])) },
+        "system": {
+            "enabled": boolean(g(&sy, "enabled"), &dd(&["system", "enabled"])),
+            "profile": one(g(&sy, "profile"), &["balanced", "economy", "detailed"], &dd(&["system", "profile"])),
+            "history": boolean(g(&sy, "history"), &dd(&["system", "history"])),
+            "historyDays": one_num(g(&sy, "historyDays"), &[1.0, 7.0, 30.0], &dd(&["system", "historyDays"])),
+            "background": boolean(g(&sy, "background"), &dd(&["system", "background"])),
+            "sources": {
+                "gpuVendor": boolean(g(&sys_src, "gpuVendor"), &dd(&["system", "sources", "gpuVendor"])),
+                "processes": boolean(g(&sys_src, "processes"), &dd(&["system", "sources", "processes"])),
+                "services": boolean(g(&sys_src, "services"), &dd(&["system", "sources", "services"])),
+                "ports": boolean(g(&sys_src, "ports"), &dd(&["system", "sources", "ports"])),
+                "docker": boolean(g(&sys_src, "docker"), &dd(&["system", "sources", "docker"])),
+                "wsl": boolean(g(&sys_src, "wsl"), &dd(&["system", "sources", "wsl"])),
+            },
+            "alerts": {
+                "enabled": boolean(g(&sys_al, "enabled"), &dd(&["system", "alerts", "enabled"])),
+                "cpuPct": int(g(&sys_al, "cpuPct"), 50, 99, &dd(&["system", "alerts", "cpuPct"])),
+                "ramPct": int(g(&sys_al, "ramPct"), 50, 99, &dd(&["system", "alerts", "ramPct"])),
+                "diskPct": int(g(&sys_al, "diskPct"), 50, 99, &dd(&["system", "alerts", "diskPct"])),
+            },
+        },
     })
 }
 
@@ -299,6 +328,50 @@ pub fn close_action(state: &Value) -> CloseAction {
     }
 }
 
+/// Phase 03 system-telemetry preferences (already validated by `validate_prefs`).
+#[derive(Debug, Clone, PartialEq)]
+pub struct SystemPrefs {
+    pub enabled: bool,
+    pub profile: String,
+    pub history: bool,
+    pub history_days: u32,
+    pub background: bool,
+    pub gpu_vendor: bool,
+    pub processes: bool,
+    pub services: bool,
+    pub ports: bool,
+    pub docker: bool,
+    pub wsl: bool,
+    pub alerts: bool,
+    pub cpu_pct: f64,
+    pub ram_pct: f64,
+    pub disk_pct: f64,
+}
+
+pub fn system(state: &Value) -> SystemPrefs {
+    let s = &state["prefs"]["system"];
+    let d = &default_prefs()["system"];
+    let b = |v: &Value, dv: &Value| v.as_bool().or(dv.as_bool()).unwrap_or(false);
+    let n = |v: &Value, dv: &Value| v.as_f64().or(dv.as_f64()).unwrap_or(0.0);
+    SystemPrefs {
+        enabled: b(&s["enabled"], &d["enabled"]),
+        profile: s["profile"].as_str().unwrap_or("balanced").to_owned(),
+        history: b(&s["history"], &d["history"]),
+        history_days: n(&s["historyDays"], &d["historyDays"]) as u32,
+        background: b(&s["background"], &d["background"]),
+        gpu_vendor: b(&s["sources"]["gpuVendor"], &d["sources"]["gpuVendor"]),
+        processes: b(&s["sources"]["processes"], &d["sources"]["processes"]),
+        services: b(&s["sources"]["services"], &d["sources"]["services"]),
+        ports: b(&s["sources"]["ports"], &d["sources"]["ports"]),
+        docker: b(&s["sources"]["docker"], &d["sources"]["docker"]),
+        wsl: b(&s["sources"]["wsl"], &d["sources"]["wsl"]),
+        alerts: b(&s["alerts"]["enabled"], &d["alerts"]["enabled"]),
+        cpu_pct: n(&s["alerts"]["cpuPct"], &d["alerts"]["cpuPct"]),
+        ram_pct: n(&s["alerts"]["ramPct"], &d["alerts"]["ramPct"]),
+        disk_pct: n(&s["alerts"]["diskPct"], &d["alerts"]["diskPct"]),
+    }
+}
+
 pub fn lang(state: &Value) -> &str {
     if state["lang"].as_str() == Some("en") { "en" } else { "tr" }
 }
@@ -381,6 +454,24 @@ mod tests {
         assert!(v.state.get("apiKey").is_none());
         let goal = v.state["prefs"]["focus"]["goal"].as_str().unwrap();
         assert!(goal.starts_with("ab") && goal.chars().count() == 120);
+    }
+
+    #[test]
+    fn system_prefs_validate_and_parse() {
+        let mut st = default_state();
+        let sp = system(&st);
+        assert!(sp.enabled && sp.history && !sp.background && sp.docker);
+        assert_eq!((sp.history_days, sp.cpu_pct), (7, 90.0));
+        st["prefs"]["system"]["historyDays"] = json!(3); // not an allowed value
+        st["prefs"]["system"]["alerts"]["cpuPct"] = json!(250);
+        st["prefs"]["system"]["sources"]["docker"] = json!(false);
+        st["prefs"]["system"]["profile"] = json!("turbo");
+        let v = validate_state(&st).state;
+        let sp = system(&v);
+        assert_eq!(sp.history_days, 7);
+        assert_eq!(sp.cpu_pct, 99.0);
+        assert!(!sp.docker);
+        assert_eq!(sp.profile, "balanced");
     }
 
     #[test]

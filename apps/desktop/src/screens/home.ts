@@ -1,4 +1,6 @@
 import { store, type HomeState } from "../core/store";
+import { isNative } from "../platform/native";
+import { homeLine, mountHomeLine } from "../system/glance";
 import { t, locale, ago, fmtNum } from "../core/i18n";
 import { esc, $, $$ } from "../core/dom";
 import { router } from "../core/router";
@@ -69,6 +71,8 @@ function continuing(state: HomeState) {
 }
 
 function sysline(state: HomeState) {
+  // native: live values from this computer (Phase 03); the browser prototype keeps its labelled demo line
+  if (isNative) return `<div class="sysline" id="home-sys" aria-live="off" aria-label="${esc(t("home.sys.label"))} (${esc(t("home.sys.liveChip"))})">${homeLine()}</div>`;
   const n = (v: number, d = 0) => fmtNum(v, d);
   const parts = [`<b>${esc(t("home.sys.label"))}</b>`, `${esc(t("home.sys.cpu"))} %${n(state === "gamedev" ? 38 : 12)}`, `${esc(t("home.sys.ram"))} %${n(state === "gamedev" ? 61 : 44)}`];
   if (state === "gamedev") parts.push(`${esc(t("home.sys.gpu"))} %${n(57)}`);
@@ -114,6 +118,7 @@ export function mountHome(view: HTMLElement) {
       ${sysline(state)}</div>`;
   };
   render();
+  const offSys = isNative ? mountHomeLine(view) : () => {};
   // clock: update on minute boundaries only (no per-frame work)
   const schedule = () => { clockTimer = window.setTimeout(() => { const c = $("#clock", view); if (c) c.innerHTML = clock(); schedule(); }, 60000 - (Date.now() % 60000) + 20); };
   schedule();
@@ -153,5 +158,5 @@ export function mountHome(view: HTMLElement) {
     const ring = $(".focus__ring", view); if (ring) { ring.setAttribute("aria-valuenow", String(Math.round(f.progress * 100))); (ring.firstElementChild as HTMLElement).style.setProperty("--p", `${f.progress * 100}%`); }
     const tb = $('[data-f="toggle"]', view); if (tb) tb.textContent = t(f.running ? "home.focus.pause" : f.left < f.total ? "home.focus.resume" : "home.focus.start");
   });
-  return () => { clearTimeout(clockTimer); view.removeEventListener("click", onClick); view.removeEventListener("keydown", onKey); offStore(); offFocus(); delete root.dataset.home; };
+  return () => { clearTimeout(clockTimer); view.removeEventListener("click", onClick); view.removeEventListener("keydown", onKey); offStore(); offFocus(); offSys(); delete root.dataset.home; };
 }

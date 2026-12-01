@@ -15,6 +15,16 @@ fn main() {
         "state_remove",
         "state_clear",
         "window_get_state",
+        "system_subscribe",
+        "system_unsubscribe",
+        "system_refresh",
+        "system_get_process",
+        "system_get_history",
+        "system_get_history_stats",
+        "system_clear_history",
+        "system_get_status",
+        "security_list_sources",
+        "security_list_audit",
     ];
     tauri_build::try_build(tauri_build::Attributes::new().app_manifest(tauri_build::AppManifest::new().commands(commands)))
         .expect("tauri-build failed");

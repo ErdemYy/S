@@ -10,6 +10,10 @@ import { pageHead, stateSwitch, stateView } from "../components/intel";
 import { panzoom, type PanZoom } from "../components/panzoom";
 import { atlas, WS_OF, services, processes, sessions, containers, type AEntity, type AType, type ARel, type LoadState } from "../data/world";
 import { projects } from "../data/projects";
+import { isNative } from "../platform/native";
+import { mountAtlasLive } from "../system/atlasLive";
+import "../core/i18n-sys";
+import "../styles/system-live.css";
 
 const S = 1000, C = S / 2;
 const RING: Record<AType, number> = { computer: 0, workspace: 120, storage: 120, project: 215, application: 215, service: 320, process: 320, container: 320, ai: 395, port: 450 };
@@ -61,12 +65,13 @@ const target = (e: AEntity): string | null => {
   }
 };
 
-let mode: "map" | "list" = "map";
+let mode: "map" | "list" | "live" = "map";
 const fa = { project: "", type: "" as AType | "", passive: true };
 
 export function mountAtlas(view: HTMLElement, route: Route) {
   const { E, R } = atlas(); const pos = place(E, R);
-  let sel = route.params.sel || ""; let load: LoadState = "available"; let pz: PanZoom | null = null;
+  if (route.params.view === "list" || route.params.view === "map" || (route.params.view === "live" && isNative)) mode = route.params.view;
+  let sel = route.params.sel || ""; let load: LoadState = "available"; let pz: PanZoom | null = null; let offLive: () => void = () => {};
   const name = (e: AEntity) => (e.type === "workspace" ? t(`ws.${e.ref}`) : e.type === "computer" ? t("at.pc") : e.name);
   const visible = (e: AEntity) => (fa.passive || e.active || e.id === sel) && (!fa.type || e.type === fa.type || e.type === "computer") && (!fa.project || e.type === "computer" || chain(`p:${fa.project}`, R).has(e.id));
 
@@ -76,13 +81,15 @@ export function mountAtlas(view: HTMLElement, route: Route) {
         <label class="field"><span class="sr-only">${esc(t("kn.project"))}</span><select id="aproj"><option value="">${esc(t("kn.allProjects"))}</option>${projects.map((p) => `<option value="${p.id}" ${p.id === fa.project ? "selected" : ""}>${esc(p.name)}</option>`).join("")}</select></label>
         <label class="field"><span class="sr-only">${esc(t("at.type"))}</span><select id="atype"><option value="">${esc(t("at.allTypes"))}</option>${(["service", "process", "container", "port", "ai", "application", "project", "workspace", "storage"] as AType[]).map((x) => `<option value="${x}" ${x === fa.type ? "selected" : ""}>${esc(t(`at.t.${x}`))}</option>`).join("")}</select></label>
         <label class="chk"><input type="checkbox" id="apass" ${fa.passive ? "checked" : ""}> ${esc(t("at.showPassive"))}</label>
-        <div class="seg" role="radiogroup" aria-label="${esc(t("ws.viewMode"))}"><button type="button" role="radio" data-amode="map" aria-checked="${mode === "map"}">${esc(t("at.map"))}</button><button type="button" role="radio" data-amode="list" aria-checked="${mode === "list"}">${esc(t("kn.list"))}</button></div></div>
+        <div class="seg" role="radiogroup" aria-label="${esc(t("ws.viewMode"))}"><button type="button" role="radio" data-amode="map" aria-checked="${mode === "map"}">${esc(t("at.map"))}</button><button type="button" role="radio" data-amode="list" aria-checked="${mode === "list"}">${esc(t("kn.list"))}</button>${isNative ? `<button type="button" role="radio" data-amode="live" aria-checked="${mode === "live"}">${esc(t("at.live.mode"))}</button>` : ""}</div></div>
       <ul class="at-key" aria-label="${esc(t("at.key"))}">${(["declared", "observed", "inferred"] as const).map((ev) => `<li><svg viewBox="0 0 28 8" aria-hidden="true"><line x1="1" y1="4" x2="27" y2="4" class="al al--${ev}"/></svg>${esc(t(`at.ev.${ev}`))}<small>${esc(t(`at.evd.${ev}`))}</small></li>`).join("")}<li><span class="at-dot at-dot--off" aria-hidden="true"></span>${esc(t("at.passive"))}</li></ul>
       <div id="at-main"></div></div>`;
     renderMain();
   }
   function renderMain() {
-    const m = $("#at-main", view)!; pz?.destroy(); pz = null;
+    const m = $("#at-main", view)!; pz?.destroy(); pz = null; offLive(); offLive = () => {};
+    // live layer: real, verifiable relations only — kept apart from the demo map
+    if (mode === "live" && isNative) { offLive = mountAtlasLive(m); return; }
     if (load !== "available") { m.innerHTML = stateView(load, t("at.title")); return; }
     m.innerHTML = mode === "map" ? map() : list();
     if (mode === "map") { const svg = $("#at-svg", m) as unknown as SVGSVGElement; pz = panzoom(svg, svg.querySelector("#at-world") as SVGGElement, { min: 0.6, max: 3 }); }
@@ -151,7 +158,7 @@ export function mountAtlas(view: HTMLElement, route: Route) {
   shell();
   const off = store.subscribe((_s, ch) => { if (ch.includes("lang")) shell(); });
   return {
-    update(r: Route) { if (r.params.view === "list" || r.params.view === "map") mode = r.params.view; sel = r.params.sel || ""; shell(); },
-    destroy() { pz?.destroy(); view.removeEventListener("click", onClick); view.removeEventListener("keydown", onKey); view.removeEventListener("change", onChange); off(); },
+    update(r: Route) { if (r.params.view === "list" || r.params.view === "map" || (r.params.view === "live" && isNative)) mode = r.params.view; sel = r.params.sel || ""; shell(); },
+    destroy() { offLive(); pz?.destroy(); view.removeEventListener("click", onClick); view.removeEventListener("keydown", onKey); view.removeEventListener("change", onChange); off(); },
   };
 }

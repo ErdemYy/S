@@ -120,3 +120,25 @@ Kaynak: `apps/desktop/src-tauri/src/commands.rs`; TS bağları `apps/desktop/src
 **Olaylar (Rust → main pencere, `emit_to("main", …)`):** `app://close-requested` (`"ask"|"tray"|"quit"`), `app://quit-requested`, `app://navigate` (`#/…`; frontend biçimi ayrıca doğrular).
 
 **Pencere izinleri (core, minimum):** `core:event:allow-listen/unlisten`, `core:window:allow-minimize/toggle-maximize/internal-toggle-maximize/is-maximized/is-minimized/close/start-dragging/set-title` — özel başlık çubuğu için gereken en küçük küme.
+
+## 10. Phase 03 — sistem ve güvenlik komutları (gerçek durum, 2026-12-01)
+Toplam **23** tipli komut (13 Phase 02 + 10 Phase 03). Yeni komutlar `system_` / `security_` ön eklidir; sistem üzerinde **hiçbiri yazma yapmaz**.
+
+| Komut | Risk | Girdi doğrulama (Rust) | Negatif test |
+|---|---|---|---|
+| `system_subscribe(client, topics[], rate, channel)` | READ_ONLY | `Client`/`Topic`/`Rate` serde enum (bilinmeyen dize ret), konu listesi boş değil, ≤ 24, tekilleştirilir; abonelik ≤ 16 | birim (`topics_are_validated`) + native (bilinmeyen konu/oran/istemci, boş liste) |
+| `system_unsubscribe(id)` | READ_ONLY | u32 (idempotent) | — |
+| `system_refresh(topic)` | READ_ONLY | `Topic` enum | serde |
+| `system_get_process(pid, start)` | READ_ONLY | pid 1…2³¹−1, `start` sonlu > 0; start listedeki oluşturma zamanıyla ±1 ms eşleşmezse **NOT_FOUND** (PID yeniden kullanımı) | birim + native (pid 0, negatif start, yanlış start) |
+| `system_get_history(metric, range)` | READ_ONLY | metrik allowlist: `cpu`, `mem`, `disk.read/write`, `net.rx/tx`, `gpu0–3`, `gpu0–3.temp`; `HistoryRange` enum | birim + native (SQL biçimli dize ret) |
+| `system_get_history_stats()` | READ_ONLY | — | — |
+| `system_clear_history()` | LOW_RISK | yalnız S'nin `metric_history` tablosu; UI'da onay diyaloğu; audit'e yazılır | native |
+| `system_get_status()` | READ_ONLY | — | — |
+| `security_list_sources()` | READ_ONLY | — | — |
+| `security_list_audit(limit)` | READ_ONLY | 1…200 | birim + native (5000 ret) |
+
+**Akış:** `system_subscribe` bir `Channel<Frame>` alır. `Frame { seq, at, disabled, cpu?, memory?, gpu?, disk?, network?, processes?, services?, ports?, docker?, wsl?, inventory?, health? }` — yalnız istenen ve değişen konular doludur. Her ölçüm `s-core::Metric` ile taşınır; `value` yalnız `AVAILABLE` / `STALE` durumunda doludur.
+
+**Hız → aralık (dengeli profil):** live: hızlı metrikler 1 sn, süreçler 2 sn, portlar 5 sn, Docker 15 sn · normal (Home): 3 sn / 5 sn · slow (Atlas): 10 sn. Servisler 30 sn, WSL 60 sn, envanter talep üzerine (10 dk önbellek). "Tasarruflu" ×2; "Ayrıntılı" süreçler 1 sn.
+
+**ACL:** `capabilities/main.json` yalnız bu 23 komutu verir; `shell/fs/sql/http/opener/process` eklentisi yok (Rust testi). Native QA'da `plugin:shell|execute`, `plugin:fs|read_file`, `plugin:process|kill`, `system_kill_process`, `system_run_command`, `docker_exec` reddedildi.

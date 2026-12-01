@@ -1,0 +1,20 @@
+[package]
+name = "s-security"
+description = "S security layer (MODULE_CATALOG layer 2): SafeCommand allowlist, data-source permission policy, bounded audit log, redaction."
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[dependencies]
+serde.workspace = true
+specta.workspace = true
+s-core.workspace = true
+s-persistence.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+# GetSystemDirectoryW: SafeCommand resolves programs from the real System32, never from PATH or env vars.
+windows = { workspace = true }
+
+[dev-dependencies]
+serde_json.workspace = true
