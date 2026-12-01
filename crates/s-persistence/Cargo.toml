@@ -1,0 +1,15 @@
+[package]
+name = "s-persistence"
+description = "S persistence: SQLite connection, versioned migrations, typed repositories. No business rules."
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[dependencies]
+# ADR-0004: rusqlite with bundled SQLite (no system DLL, JSON1 included). MIT.
+rusqlite = { version = "0.43", features = ["bundled"] }
+thiserror.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true

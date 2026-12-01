@@ -1,0 +1,31 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "main",
+  "description": "Main window only. Typed S commands + the minimum window/event permissions the custom title bar needs. No shell, fs, sql, http or opener plugin.",
+  "windows": ["main"],
+  "permissions": [
+    "core:event:allow-listen",
+    "core:event:allow-unlisten",
+    "core:window:allow-minimize",
+    "core:window:allow-toggle-maximize",
+    "core:window:allow-internal-toggle-maximize",
+    "core:window:allow-is-maximized",
+    "core:window:allow-is-minimized",
+    "core:window:allow-close",
+    "core:window:allow-start-dragging",
+    "core:window:allow-set-title",
+    "allow-app-get-info",
+    "allow-app-get-capabilities",
+    "allow-app-take-pending-route",
+    "allow-app-close-main",
+    "allow-app-quit",
+    "allow-settings-get",
+    "allow-settings-set",
+    "allow-settings-reset",
+    "allow-state-get-all",
+    "allow-state-set",
+    "allow-state-remove",
+    "allow-state-clear",
+    "allow-window-get-state"
+  ]
+}

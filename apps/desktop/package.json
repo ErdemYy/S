@@ -1,0 +1,25 @@
+{
+  "name": "s-desktop",
+  "private": true,
+  "version": "0.2.0",
+  "description": "S — Personal Command Center (native Windows app, Tauri 2). Frontend promoted from design/experience (ADR-0012).",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "typecheck": "tsc --noEmit",
+    "tauri": "tauri",
+    "app:dev": "tauri dev",
+    "app:build": "tauri build --no-bundle"
+  },
+  "dependencies": {
+    "@tauri-apps/api": "2.13.0",
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "2.12.6",
+    "@types/three": "0.187.0",
+    "typescript": "~6.0.3",
+    "vite": "8.4.0"
+  }
+}

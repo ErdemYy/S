@@ -1,0 +1,57 @@
+/* S — Phase 01B.3 always-loaded styles: applied preferences, Dock overflow, Home focus line, shared risk/step tags.
+   Screen styles are lazy (styles/{automations,timeline,focus,assistant,settings}.css). Tokens only. */
+/* ── preferences (Settings) ── */
+body { zoom: var(--ui-scale, 1); }
+:root[data-island-off="true"] .island { display: none; }
+:root[data-island-size="s"] .island { min-width: 180px; max-width: min(380px, calc(100vw - 32px)); }
+:root[data-island-size="s"] .island[data-open="true"] { width: 360px; }
+:root[data-island-size="l"] .island { min-width: 260px; max-width: min(540px, calc(100vw - 32px)); }
+:root[data-island-size="l"] .island[data-open="true"] { width: 500px; }
+:root[data-island-size="l"] .island__cap { height: 50px; }
+:root[data-glass="false"] :is(.dock, .island, .cmd, .dock-popover, .glassbar, .tip, .cmenu, .home__quick) { -webkit-backdrop-filter: none; backdrop-filter: none; background: var(--s-surface-elevated); }
+:root[data-accent="graphite"] { --s-accent: var(--s-text-primary); --s-accent-hover: var(--s-text-secondary); --s-accent-subtle: var(--s-hover-overlay); --s-accent-text: var(--s-text-primary); --s-focus-ring: var(--s-text-primary); --s-selection-indicator: var(--s-text-primary); --s-text-on-accent: var(--s-bg-primary); }
+:root[data-density="compact"] .dtable :is(th, td) { padding: 5px 10px; }
+:root[data-density="spacious"] .dtable :is(th, td) { padding: 13px 14px; }
+:root[data-density="compact"] .set-group__row { padding-block: 7px; }
+:root[data-density="spacious"] .set-group__row { padding-block: 16px; }
+:root[data-effects="false"] .fo-atm, :root[data-effects="false"] .fo-atm * { animation: none !important; }
+:root[data-effects="false"]::view-transition-group(*) { animation-duration: 0s !important; }
+.lstate--boot { min-height: 50vh; background: transparent; box-shadow: none; }
+
+
+
+/* ── Dock overflow + Home focus chip ── */
+.dock__item.is-overflow-current::after { content: ""; position: absolute; bottom: 3px; left: 50%; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%; background: var(--s-accent); }
+.set-foot { display: flex; gap: 6px; justify-content: space-between; margin-top: 10px; }
+.home__focus { display: inline-flex; align-items: center; gap: 10px; margin-top: 12px; padding: 6px 12px 6px 10px; border-radius: 999px; text-decoration: none; color: var(--s-text-secondary); font-size: 13px; background: var(--s-hover-overlay); box-shadow: inset 0 0 0 1px var(--s-border-subtle); }
+.home__focus b { color: var(--s-text-primary); font-weight: 600; font-variant-numeric: tabular-nums; }
+.home__focus:hover { color: var(--s-text-primary); }
+.clock__ampm { margin-left: .2em; font-size: .28em; letter-spacing: 0; color: var(--s-text-muted); }
+
+/* ── shared: risk classes and run steps (Automations, Assistant, Settings, Timeline) ── */
+.au-bad { color: var(--s-error); }
+.au-risk { display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 7px; border-radius: 6px; font-size: 11px; font-weight: 500; color: var(--s-text-secondary); background: var(--s-hover-overlay); white-space: nowrap; }
+.au-risk .i { --i: 12px; }
+.au-risk--confirm { color: var(--s-warning); background: color-mix(in srgb, var(--s-warning) 12%, transparent); }
+.au-risk--privileged { color: var(--s-error); background: var(--s-error-subtle); }
+.au-risk--read { color: var(--s-text-secondary); } /* 01C/D: muted on overlay measured 4.08:1 at 11 px */
+.au-rs { display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; font-weight: 600; }
+.au-rs::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--s-text-muted); }
+.au-rs--succeeded::before { background: var(--s-success); } .au-rs--failed::before, .au-rs--blocked::before { background: var(--s-error); border-radius: 1px; }
+.au-rs--running::before { background: var(--s-accent); } .au-rs--stopped::before { background: var(--s-text-muted); border-radius: 1px; }
+.au-step { display: grid; grid-template-columns: 82px minmax(0, 1fr); column-gap: 8px; padding: 5px 0; font-size: 12px; border-top: 1px solid var(--s-border-subtle); }
+.au-step b { font-weight: 600; } .au-step > span:last-child { grid-column: 2; color: var(--s-text-muted); }
+.au-step--ok .au-step__st { color: var(--s-success); } .au-step--failed .au-step__st, .au-step--blocked .au-step__st { color: var(--s-error); }
+.au-step--running .au-step__st { color: var(--s-accent-text); } .au-step--skipped, .au-step--stopped, .au-step--pending { opacity: .7; }
+
+/* ── Windows High Contrast / forced colors (Phase 01C/D, A11Y-03). Normal themes are unaffected. ──
+   box-shadow is dropped in forced colors, so focus and selection get system-colour outlines. */
+@media (forced-colors: active) {
+  :focus-visible { outline: 2px solid CanvasText !important; outline-offset: 2px !important; }
+  [aria-checked="true"], [aria-current="page"], [aria-pressed="true"], [aria-selected="true"], .is-sel, .is-picked, .au-flow[aria-current="true"] { outline: 2px solid Highlight; outline-offset: -2px; }
+  .btn, .seg, .field, .chip, .tl-kchip, .au-node, .tl-ev, .tl-wb, .tl-mcell, .set-group, .au-canvas, .dock, .island, .dlg, .cmd { border: 1px solid CanvasText; }
+  .btn--primary, .btn--danger { border: 2px solid ButtonText; }
+  .live-dot, .meter i, .tl-bars li i, .tl-mbar, .as-rows li i, .tl-stack i { forced-color-adjust: none; background: CanvasText; }
+  .au-edge__line, .fo-prog, .fo-track { stroke: CanvasText; }
+  .au-edge.is-sel .au-edge__line, .fo[data-status="running"] .fo-prog { stroke: Highlight; }
+}

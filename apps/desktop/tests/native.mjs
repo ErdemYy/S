@@ -1,0 +1,97 @@
+// Native QA driver: starts the REAL release S.exe and attaches to its WebView2 over the DevTools protocol.
+// The debugging port exists only for this test run (WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS is set on the child
+// process environment); the shipped app has no remote debugging. No dependencies; Node >= 22.
+// Process tree, memory and CPU come from Windows (CIM) — read-only.
+import { spawn, execFileSync } from "node:child_process";
+import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+
+export const ROOT = resolve(import.meta.dirname, "../../..");
+export const EXE = join(ROOT, "target", "release", "S.exe");
+export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+export function ps(script) {
+  // force UTF-8 output: with the console code page "S · Home" arrives as "S � Home" and title checks fail at random
+  return execFileSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", `[Console]::OutputEncoding = [Text.Encoding]::UTF8; ${script}`], { encoding: "utf8" }).trim();
+}
+
+/** All processes of the S tree (S.exe + msedgewebview2 children), with private working set and CPU time. */
+export function tree(rootPid) {
+  const out = ps(`$all = Get-CimInstance Win32_Process | Select-Object ProcessId,ParentProcessId,Name,KernelModeTime,UserModeTime;
+$ids = New-Object System.Collections.Generic.HashSet[int]; [void]$ids.Add(${rootPid}); $changed = $true
+while ($changed) { $changed = $false; foreach ($p in $all) { if ($ids.Contains([int]$p.ParentProcessId) -and -not $ids.Contains([int]$p.ProcessId)) { [void]$ids.Add([int]$p.ProcessId); $changed = $true } } }
+$perf = @{}; Get-CimInstance Win32_PerfRawData_PerfProc_Process | ForEach-Object { $perf[[int]$_.IDProcess] = $_.WorkingSetPrivate }
+$all | Where-Object { $ids.Contains([int]$_.ProcessId) } | ForEach-Object { [pscustomobject]@{ pid = [int]$_.ProcessId; name = $_.Name; priv = [int64]$perf[[int]$_.ProcessId]; cpu100ns = [int64]$_.KernelModeTime + [int64]$_.UserModeTime } } | ConvertTo-Json -Compress`);
+  if (!out) return [];
+  const j = JSON.parse(out); return Array.isArray(j) ? j : [j];
+}
+export const mb = (b) => Math.round((b / 1048576) * 10) / 10;
+
+/** Launch S.exe with an isolated app-data root? No: S always uses %APPDATA%\app.s.desktop (the real location).
+ *  `debugPort` enables CDP for this run only. Returns { proc, pid, close }. */
+export function launch({ debugPort = 0, env = {} } = {}) {
+  if (!existsSync(EXE)) throw new Error(`release build missing: ${EXE}`);
+  const e = { ...process.env, ...env };
+  if (debugPort) e.WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = `--remote-debugging-port=${debugPort} --remote-debugging-address=127.0.0.1`;
+  const t0 = performance.now();
+  const proc = spawn(EXE, [], { env: e, stdio: "ignore", detached: false });
+  return { proc, pid: proc.pid, t0 };
+}
+
+/** Wait until the main window title starts with "S · " (set by the frontend after the first screen rendered). */
+export async function waitTitle(pid, prefix = "S · ", timeoutMs = 15000) {
+  const t = performance.now();
+  while (performance.now() - t < timeoutMs) {
+    const title = ps(`(Get-Process -Id ${pid} -ErrorAction SilentlyContinue).MainWindowTitle`);
+    if (title.startsWith(prefix)) return { title, ms: performance.now() - t };
+    await sleep(25);
+  }
+  throw new Error("main window title did not appear");
+}
+
+export async function attach(port, timeoutMs = 15000) {
+  let target; const t = performance.now();
+  while (!target && performance.now() - t < timeoutMs) {
+    try { target = (await (await fetch(`http://127.0.0.1:${port}/json/list`)).json()).find((x) => x.type === "page" && /tauri\.localhost|127\.0\.0\.1:1420/.test(x.url)); } catch { /* not up yet */ }
+    if (!target) await sleep(100);
+  }
+  if (!target) throw new Error("WebView2 DevTools target not found");
+  const ws = new WebSocket(target.webSocketDebuggerUrl);
+  await new Promise((res, rej) => { ws.onopen = res; ws.onerror = rej; });
+  let id = 0; const pending = new Map(); const listeners = new Map();
+  ws.onmessage = (ev) => {
+    const msg = JSON.parse(ev.data);
+    if (msg.id && pending.has(msg.id)) { const { resolve, reject } = pending.get(msg.id); pending.delete(msg.id); msg.error ? reject(new Error(msg.error.message)) : resolve(msg.result); }
+    else if (msg.method && listeners.has(msg.method)) for (const fn of listeners.get(msg.method)) fn(msg.params);
+  };
+  ws.onclose = () => { for (const { reject } of pending.values()) reject(new Error("CDP connection closed")); pending.clear(); };
+  const send = (method, params = {}) => new Promise((resolve, reject) => { const i = ++id; pending.set(i, { resolve, reject }); ws.send(JSON.stringify({ id: i, method, params })); });
+  const on = (m, fn) => { if (!listeners.has(m)) listeners.set(m, []); listeners.get(m).push(fn); };
+  await send("Runtime.enable"); await send("Page.enable"); await send("Log.enable");
+  const page = {
+    url: target.url, send, on,
+    async eval(expression, awaitPromise = false) {
+      const r = await send("Runtime.evaluate", { expression, awaitPromise, returnByValue: true });
+      if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text);
+      return r.result.value;
+    },
+    async screenshot() { const r = await send("Page.captureScreenshot", { format: "png" }); return Buffer.from(r.data, "base64"); },
+    async key(key, { code = key, modifiers = 0, keyCode = 0, text } = {}) {
+      const base = { key, code, modifiers, windowsVirtualKeyCode: keyCode, nativeVirtualKeyCode: keyCode };
+      await send("Input.dispatchKeyEvent", { type: text ? "keyDown" : "rawKeyDown", ...base, ...(text ? { text } : {}) });
+      await send("Input.dispatchKeyEvent", { type: "keyUp", ...base }); await sleep(60);
+    },
+    async click(x, y) {
+      for (const type of ["mousePressed", "mouseReleased"]) await send("Input.dispatchMouseEvent", { type, x, y, button: "left", clickCount: 1 });
+      await sleep(80);
+    },
+    close() { try { ws.close(); } catch { /* ignore */ } },
+  };
+  return page;
+}
+
+export function alive(pids) { const s = ps(`$ids = @(${pids.join(",")}); Get-Process | Where-Object { $ids -contains $_.Id } | Select-Object -ExpandProperty Id`); return s ? s.split(/\s+/).map(Number) : []; }
+
+export function tmpCopyDir(prefix) { return mkdtempSync(join(tmpdir(), prefix)); }
+export function rmDir(d) { try { rmSync(d, { recursive: true, force: true }); } catch { /* ignore */ } }

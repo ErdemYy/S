@@ -70,3 +70,9 @@ design/references/**
 
 # Phase 01B.1 prototype (review studio; not product architecture)
 design/experience/
+
+# Phase 02 native app: scan production source only (crates/, apps/desktop/src, apps/desktop/src-tauri/src)
+apps/desktop/tests/out/
+apps/desktop/dist/
+**/*.webp
+*.bak

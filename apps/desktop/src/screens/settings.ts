@@ -1,0 +1,214 @@
+// Settings — Control Preferences. A plain, sectioned settings centre (standard interactions on purpose).
+// Every control either really applies in this prototype, or is labelled as a future native preference
+// (stored, not yet applied). Preferences are versioned and validated (core/store.ts, schema 2).
+import "../core/i18n-se";
+import "../styles/settings.css";
+import { store, DEFAULT_PREFS, GO_DEFAULT, loadReport, type Prefs, type State } from "../core/store";
+import { t, lang } from "../core/i18n";
+import { esc, $, $$ } from "../core/dom";
+import { router, type Route } from "../core/router";
+import { live } from "../core/live";
+import { logoSvg, toast } from "../components/ui";
+import { confirmDialog } from "../components/intel";
+import "../core/i18n-native";
+import { kv } from "../platform/kv";
+import { isNative } from "../platform/native";
+import { runtime } from "../platform/runtime";
+
+const SECTIONS = ["general", "appearance", "dock", "island", "keyboard", "performance", "privacy", "providers", "about"] as const;
+type Section = (typeof SECTIONS)[number];
+const ICON: Record<Section, string> = { general: "settings", appearance: "eye", dock: "grid", island: "island", keyboard: "command", performance: "system", privacy: "permission", providers: "ai", about: "info" };
+const MODS = ["home", "projects", "workspaces", "system", "storage", "ai", "knowledge", "atlas", "automations", "timeline", "focus", "assistant", "command", "island"];
+const ICONS: Record<string, string> = { home: "home", projects: "projects", workspaces: "workspaces", system: "system", storage: "storage", ai: "ai", knowledge: "knowledge", atlas: "atlas", automations: "automations", timeline: "timeline", focus: "focus", assistant: "assistant", command: "command", island: "island", settings: "settings" };
+const PROVIDERS = [["claude", "Claude"], ["codex", "Codex"], ["chatgpt", "ChatGPT"], ["gemini", "Gemini"], ["deepseek", "DeepSeek"], ["local", "Local AI"]] as const;
+export const BUILD = { version: "0.2.0", mode: import.meta.env.MODE };
+
+export function mountSettings(view: HTMLElement, route: Route) {
+  let sec: Section = (SECTIONS as readonly string[]).includes(route.params.view) ? (route.params.view as Section) : "general";
+  const P = () => store.get().prefs; const S = () => store.get();
+  const set = (patch: Partial<Prefs>) => store.setPrefs(patch);
+
+  // ── control builders (standard, accessible) ──
+  const seg = (id: string, label: string, opts: [string, string][], cur: string) => `<div class="seg" role="radiogroup" aria-label="${esc(label)}" data-seg="${id}">${opts.map(([v, l]) => `<button type="button" role="radio" data-v="${esc(v)}" aria-checked="${v === cur}" tabindex="${v === cur ? 0 : -1}">${esc(l)}</button>`).join("")}</div>`;
+  const sw = (id: string, on: boolean, label: string, disabled = false) => `<input class="switch" type="checkbox" id="${id}" data-sw="${id}" ${on ? "checked" : ""} ${disabled ? "disabled" : ""} aria-label="${esc(label)}">`;
+  const sel = (id: string, label: string, opts: [string, string][], cur: string) => `<label class="field se-sel"><span class="sr-only">${esc(label)}</span><select id="${id}" data-sel="${id}" aria-label="${esc(label)}">${opts.map(([v, l]) => `<option value="${esc(v)}" ${v === cur ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></label>`;
+  const future = (phase: string) => `<span class="se-future" data-tip="${esc(t("se.futureTip"))}" tabindex="0">${esc(t("se.future", { p: phase }))}</span>`;
+  const applied = () => `<span class="se-live">${esc(t("se.applied"))}</span>`;
+  const row = (title: string, desc: string, control: string, tag = "") => `<div class="set-group__row"><div class="se-txt"><b>${esc(title)}${tag ? ` ${tag}` : ""}</b>${desc ? `<span>${esc(desc)}</span>` : ""}</div><div class="se-ctl">${control}</div></div>`;
+  const group = (title: string, body: string, note = "") => `<section class="set-group"><h3>${esc(title)}</h3>${body}${note ? `<p class="se-note">${esc(note)}</p>` : ""}</section>`;
+
+  function shell() {
+    view.innerHTML = `<div class="se"><header class="se-head"><p class="overline">${esc(t("se.kicker"))}</p><h1>${esc(t("nav.settings"))}</h1><p class="in-head__sub">${esc(t("se.sub"))}</p></header>
+      <div class="se-body"><nav class="se-nav" aria-label="${esc(t("se.sections"))}"><ul role="list">${SECTIONS.map((s) => `<li><a href="#/settings/${s}" class="se-navitem" ${s === sec ? 'aria-current="page"' : ""}><svg class="i" aria-hidden="true"><use href="#i-${ICON[s]}"/></svg>${esc(t(`se.s.${s}`))}</a></li>`).join("")}</ul>
+        <div class="se-nav__foot">${loadNote()}<button type="button" class="btn btn--ghost btn--sm" data-resetall>${esc(t("se.resetAll"))}</button></div></nav>
+      <section class="se-main" id="se-main" aria-labelledby="se-h">${section()}</section></div></div>`;
+  }
+  const loadNote = () => loadReport.status === "ok" || loadReport.status === "fresh" ? `<p class="se-status"><svg class="i" aria-hidden="true"><use href="#i-ok"/></svg>${esc(t(`se.load.${loadReport.status}`))}</p>` : `<p class="se-status se-status--warn" role="status"><svg class="i" aria-hidden="true"><use href="#i-warning"/></svg>${esc(t(`se.load.${loadReport.status}`, { k: loadReport.repaired.join(", ") }))}</p>`;
+  function section(): string {
+    const p = P(), s = S(); const h = `<h2 id="se-h">${esc(t(`se.s.${sec}`))}</h2>`;
+    switch (sec) {
+      case "general": return h + group(t("se.g.lang"), row(t("se.lang"), t("se.lang.d"), seg("lang", t("se.lang"), [["tr", "Türkçe"], ["en", "English"]], s.lang), applied()) +
+          row(t("se.start"), t("se.start.d"), sel("startScreen", t("se.start"), (["home", "projects", "workspaces", "focus", "timeline", "assistant"] as const).map((x) => [x, t(`nav.${x}`)]), p.startScreen), applied()) +
+          row(t("se.clock"), t("se.clock.d"), seg("clock", t("se.clock"), [["24h", "14:30"], ["12h", "2:30 PM"]], p.clock), applied()) +
+          row(t("se.date"), t("se.date.d"), seg("dateFmt", t("se.date"), [["long", new Date().toLocaleDateString(lang() === "tr" ? "tr-TR" : "en-GB", { day: "numeric", month: "long" })], ["numeric", new Date().toLocaleDateString(lang() === "tr" ? "tr-TR" : "en-GB")], ["iso", new Date().toISOString().slice(0, 10)]], p.dateFmt), applied())) +
+        group(t("se.g.notify"), row(t("se.n.system"), t("se.n.system.d"), sw("notify.system", p.notify.system, t("se.n.system")), future("12")) + row(t("se.n.ai"), t("se.n.ai.d"), sw("notify.ai", p.notify.ai, t("se.n.ai")), future("09")) +
+          row(t("se.n.auto"), t("se.n.auto.d"), sw("notify.automations", p.notify.automations, t("se.n.auto")), applied()) + row(t("se.n.quiet"), t("se.n.quiet.d"), sw("notify.quietInFocus", p.notify.quietInFocus, t("se.n.quiet")), applied()), t("se.notifyNote")) +
+        group(t("se.g.startup"), `<div class="se-preview"><p class="overline">${esc(t("se.startupPreview"))}</p><ol>${["1", "2", "3", "4"].map((n) => `<li>${esc(t(`se.startup.${n}`, { s: t(`nav.${p.startScreen}`) }))}</li>`).join("")}</ol></div>` +
+          row(t("se.autostart"), t("se.autostart.d"), sw("island.startup", p.island.startup, t("se.autostart")), future("13"))) +
+        group(t("nat.g.window"), row(t("nat.close"), t("nat.close.d"), sel("closeAction", t("nat.close"), [["ask", t("nat.close.ask")], ["tray", t("nat.close.tray")], ["quit", t("nat.close.quit")]], p.app.closeAction), isNative ? applied() : `<span class="se-fixed">${esc(t("nat.desktopOnly"))}</span>`));
+      case "appearance": {
+        const dark = matchMedia("(prefers-color-scheme: dark)").matches;
+        return h + group(t("se.g.theme"), row(t("set.theme"), t("se.theme.d"), seg("theme", t("set.theme"), [["system", t("set.system")], ["dark", t("set.dark")], ["light", t("set.light")]], s.theme), applied()) +
+            `<div class="se-themes" aria-hidden="true"><div class="se-tp se-tp--dark ${s.theme === "dark" || (s.theme === "system" && dark) ? "is-on" : ""}"><i></i><i></i><i></i><span>${esc(t("set.dark"))}</span></div><div class="se-tp se-tp--light ${s.theme === "light" || (s.theme === "system" && !dark) ? "is-on" : ""}"><i></i><i></i><i></i><span>${esc(t("set.light"))}</span></div></div>
+            <p class="se-note">${esc(t("se.systemNow", { m: t(dark ? "set.dark" : "set.light") }))}</p>` +
+            row(t("se.accent"), t("se.accent.d"), seg("accent", t("se.accent"), [["signal", t("se.accent.signal")], ["graphite", t("se.accent.graphite")]], p.accent), applied())) +
+          group(t("se.g.layout"), row(t("se.density"), t("se.density.d"), seg("density", t("se.density"), [["compact", t("se.d.compact")], ["comfortable", t("se.d.comfortable")], ["spacious", t("se.d.spacious")]], p.density), applied()) +
+            row(t("se.text"), t("se.text.d"), seg("textScale", t("se.text"), [["100", "100%"], ["110", "110%"], ["125", "125%"]], String(p.textScale)), applied())) +
+          group(t("se.g.motion"), row(t("set.motion"), t("se.motion.d"), seg("motion", t("set.motion"), [["system", t("set.system")], ["full", t("set.full")], ["reduced", t("set.reduced")]], s.motion), applied()) +
+            row(t("se.effects"), t("se.effects.d"), sw("perf.effects", p.perf.effects, t("se.effects")), applied()) + row(t("se.glass"), t("se.glass.d"), sw("glass", p.glass, t("se.glass")), applied()));
+      }
+      case "dock": {
+        const d = s.dock; const hide = p.dockAlwaysHide ? "always" : d.autoHideInFocus ? "focus" : "never";
+        return h + group(t("se.g.dockLayout"), row(t("set.dock"), t("se.dockPos.d"), seg("dockPos", t("set.dock"), [["bottom", t("set.bottom")], ["left", t("set.left")]], d.position), applied()) +
+            row(t("se.iconSize"), "", seg("iconSize", t("se.iconSize"), [["normal", t("se.normal")], ["compact", t("set.compact")]], d.compact ? "compact" : "normal"), applied()) +
+            row(t("se.autoHide"), t("se.autoHide.d"), seg("dockHide", t("se.autoHide"), [["never", t("se.never")], ["focus", t("se.inFocus")], ["always", t("se.always")]], hide), applied()) +
+            row(t("se.tips"), t("se.tips.d"), seg("dockTips", t("se.tips"), [["on", t("se.on")], ["delay", t("se.delayed")], ["off", t("se.off")]], p.dockTips), applied())) +
+          group(t("se.g.dockMods"), `<p class="se-note">${esc(t("se.dockMods.d"))}</p><ul class="se-mods" role="list">${d.order.filter((id) => MODS.includes(id)).map((id, i, arr) => `<li><svg class="i" aria-hidden="true"><use href="#i-${ICONS[id]}"/></svg><span>${esc(t(id === "command" ? "nav.command" : id === "island" ? "nav.island" : `nav.${id}`))}</span>
+            <button type="button" class="btn btn--ghost btn--sm btn--icon" data-up="${id}" aria-label="${esc(t("dock.moveUp"))}: ${esc(t(`nav.${id}`))}" ${i === 0 ? "disabled" : ""}><svg class="i" aria-hidden="true"><use href="#i-chev-left" transform="rotate(90 10 10)"/></svg></button>
+            <button type="button" class="btn btn--ghost btn--sm btn--icon" data-down="${id}" aria-label="${esc(t("dock.moveDown"))}: ${esc(t(`nav.${id}`))}" ${i === arr.length - 1 ? "disabled" : ""}><svg class="i" aria-hidden="true"><use href="#i-chev-right" transform="rotate(90 10 10)"/></svg></button>
+            ${sw(`pin.${id}`, d.pinned.includes(id), `${t("dock.pin")}: ${t(`nav.${id}`)}`)}</li>`).join("")}</ul>`);
+      }
+      case "island": {
+        const i = p.island;
+        return h + `<div class="se-isl" aria-label="${esc(t("se.islPreview"))}" role="img"><div class="se-islp se-islp--${i.size}"><span class="se-islp__k">${esc(t("se.isl.idle"))}</span><i class="se-cap se-cap--idle"></i></div><div class="se-islp se-islp--${i.size}"><span class="se-islp__k">${esc(t("se.isl.compact"))}</span><i class="se-cap se-cap--compact"><b></b><em>24:12</em></i></div><div class="se-islp se-islp--${i.size}"><span class="se-islp__k">${esc(t("se.isl.expanded"))}</span><i class="se-cap se-cap--expanded"><b></b><em>24:12</em><u></u><u></u></i></div></div>` +
+          group(t("se.g.islBasic"), row(t("se.isl.enabled"), t("se.isl.enabled.d"), sw("island.enabled", i.enabled, t("se.isl.enabled")), applied()) +
+            row(t("se.isl.pos"), t("se.isl.pos.d"), `<span class="se-fixed">${esc(t("se.isl.topCenter"))}</span>`) +
+            row(t("se.isl.expand"), t("se.isl.expand.d"), seg("islExpand", t("se.isl.expand"), [["click", t("se.click")], ["hover", t("se.hover")]], i.expand), applied()) +
+            row(t("se.isl.size"), "", seg("islSize", t("se.isl.size"), [["s", t("se.small")], ["m", t("se.medium")], ["l", t("se.large")]], i.size), applied())) +
+          group(t("se.g.islContent"), row(t("se.isl.ai"), "", sw("island.ai", i.ai, t("se.isl.ai")), applied()) + row(t("se.isl.focus"), t("se.isl.focus.d"), sw("island.focus", i.focus, t("se.isl.focus")), applied()) +
+            row(t("se.isl.system"), "", sw("island.system", i.system, t("se.isl.system")), applied()) + row(t("se.isl.auto"), "", sw("island.automations", i.automations, t("se.isl.auto")), applied()) +
+            row(t("se.isl.media"), t("se.isl.media.d"), sw("island.media", i.media, t("se.isl.media")), future("13"))) +
+          group(t("se.g.islNative"), row(t("se.isl.fullscreen"), t("se.isl.fullscreen.d"), sw("island.hideFullscreen", i.hideFullscreen, t("se.isl.fullscreen")), future("13")) +
+            row(t("se.isl.monitor"), t("se.isl.monitor.d"), sel("islMonitor", t("se.isl.monitor"), [["primary", t("se.mon.primary")], ["active", t("se.mon.active")], ["cursor", t("se.mon.cursor")]], i.monitor), future("13")) +
+            row(t("se.autostart"), t("se.autostart.d"), sw("island.startup2", i.startup, t("se.autostart")), future("13")), t("se.islNativeNote"));
+      }
+      case "keyboard": {
+        const go = p.keys.go; const dup = conflicts(go);
+        return h + group(t("se.g.cmdKey"), row(t("se.cmdKey"), t("se.cmdKey.d"), seg("cmdKey", t("se.cmdKey"), [["Ctrl+K", "Ctrl K"], ["Ctrl+Space", "Ctrl Space"], ["Alt+Space", "Alt Space"]], p.keys.command), applied()) +
+            row(t("se.globalKey"), t("se.globalKey.d"), `<kbd>Win</kbd><kbd>Alt</kbd><kbd>S</kbd>`, future("13"))) +
+          group(t("se.g.goKeys"), `<p class="se-note">${esc(t("se.goKeys.d"))}</p>${dup.size ? `<p class="se-conflict" role="alert"><svg class="i" aria-hidden="true"><use href="#i-warning"/></svg>${esc(t("se.conflict", { k: [...dup].map((x) => `G ${x.toUpperCase()}`).join(", ") }))}</p>` : ""}
+            <table class="dtable se-keys"><caption class="sr-only">${esc(t("se.g.goKeys"))}</caption><thead><tr><th>${esc(t("se.col.module"))}</th><th>${esc(t("se.col.key"))}</th><th>${esc(t("se.col.state"))}</th></tr></thead><tbody>
+            ${Object.keys(GO_DEFAULT).map((id) => `<tr ${dup.has(go[id]) ? 'class="is-conflict"' : ""}><td><svg class="i" aria-hidden="true"><use href="#i-${ICONS[id]}"/></svg> ${esc(t(`nav.${id}`))}</td><td><span class="se-chord"><kbd>G</kbd><input class="se-key" data-key="${id}" value="${esc(go[id].toUpperCase())}" maxlength="1" aria-label="${esc(t("se.keyFor", { m: t(`nav.${id}`) }))}" ${dup.has(go[id]) ? 'aria-invalid="true"' : ""}></span></td><td>${dup.has(go[id]) ? `<span class="au-bad">${esc(t("se.conflictShort"))}</span>` : go[id] !== GO_DEFAULT[id] ? esc(t("se.changed")) : `<span class="muted">${esc(t("se.default"))}</span>`}</td></tr>`).join("")}</tbody></table>
+            <div class="se-acts"><button type="button" class="btn btn--sm" data-resetkeys>${esc(t("se.resetKeys"))}</button></div>`);
+      }
+      case "performance": {
+        const pf = p.perf;
+        return h + group(t("se.g.profile"), row(t("se.profile"), t("se.profile.d"), seg("profile", t("se.profile"), [["low", t("se.p.low")], ["standard", t("se.p.standard")], ["high", t("se.p.high")], ...(pf.profile === "custom" ? [["custom", t("se.p.custom")] as [string, string]] : [])], pf.profile), applied())) +
+          group(t("se.g.3d"), row(t("se.quality"), t("se.quality.d"), seg("quality", t("se.quality"), [["low", t("se.q.low")], ["medium", t("se.q.medium")], ["high", t("se.q.high")]], pf.quality), applied()) +
+            row(t("se.scale"), t("se.scale.d", { dpr: String(Math.round((window.devicePixelRatio || 1) * 100) / 100) }), seg("renderScale", t("se.scale"), [["1", "1×"], ["1.25", "1,25×"], ["1.5", "1,5×"], ["1.75", "1,75×"], ["2", "2×"]], String(pf.renderScale)), applied()) +
+            row(t("se.effects"), t("se.effects.d"), sw("perf.effects", pf.effects, t("se.effects")), applied()), t("se.3dNote")) +
+          group(t("se.g.bg"), row(t("se.bg"), t("se.bg.d"), seg("background", t("se.bg"), [["pause", t("se.bg.pause")], ["reduce", t("se.bg.reduce")]], pf.background), pf.background === "pause" ? applied() : future("02")), t("se.perfNote"));
+      }
+      case "privacy": {
+        const pr = p.privacy; const keys = storedKeys();
+        return h + group(t("se.g.files"), `<ul class="se-roots" role="list"><li><code>C:/Proje</code><span>${esc(t("se.root.rw"))}</span></li><li><code>%USERPROFILE%/Downloads</code><span>${esc(t("se.root.ro"))}</span></li></ul>`, t("se.filesNote")) +
+          group(t("se.g.activity"), row(t("se.activity"), t("se.activity.d"), seg("activity", t("se.activity"), [["off", t("se.off")], ["projects", t("se.act.projects")], ["apps", t("se.act.apps")]], pr.activity), future("10")) +
+            row(t("se.aiShare"), t("se.aiShare.d"), seg("aiShare", t("se.aiShare"), [["never", t("se.never")], ["ask", t("se.ask")]], pr.aiShare), future("09")) +
+            row(t("se.telemetry"), t("se.telemetry.d"), sw("privacy.telemetry", pr.telemetry, t("se.telemetry")), future("—"))) +
+          group(t("se.g.safety"), row(t("se.confirmRisky"), t("se.confirmRisky.d"), sw("confirmRisky", true, t("se.confirmRisky"), true), `<span class="se-fixed">${esc(t("se.locked"))}</span>`) +
+            row(t("se.logs"), t("se.logs.d"), sw("privacy.logs", pr.logs, t("se.logs")), applied()) + logsPreview(pr.logs)) +
+          group(t("se.g.local"), `<p class="se-note">${esc(t("se.local.d"))}</p><table class="dtable"><thead><tr><th>${esc(t("se.col.key"))}</th><th>${esc(t("se.col.what"))}</th><th class="num">${esc(t("se.col.size"))}</th></tr></thead><tbody>${keys.map(([k, n]) => `<tr><td><code>${esc(k)}</code></td><td>${esc(t(`se.key.${k}`))}</td><td class="num">${n.toLocaleString()} B</td></tr>`).join("") || `<tr><td colspan="3" class="muted">${esc(t("se.local.none"))}</td></tr>`}</tbody></table>
+            <div class="se-acts"><button type="button" class="btn btn--sm btn--danger" data-wipe>${esc(t("se.wipe"))}</button></div>`, t("se.localNote")) + dbGroup();
+      }
+      case "providers": return h + `<p class="se-lede">${esc(t("se.prov.d"))}</p><ul class="se-provs" role="list">${PROVIDERS.map(([id, name]) => `<li class="se-prov"><b>${esc(name)}</b><span class="se-pstate se-pstate--${id === "local" ? "unavailable" : "nc"}"><svg class="i" aria-hidden="true"><use href="#i-${id === "local" ? "unknown" : "permission"}"/></svg>${esc(t(id === "local" ? "se.prov.unavailable" : "se.prov.nc"))}</span><span class="muted">${esc(t(id === "local" ? "se.prov.local.d" : "se.prov.nc.d"))}</span><button type="button" class="btn btn--sm" disabled aria-describedby="se-prov-why">${esc(t("se.prov.connect"))}</button></li>`).join("")}</ul><p class="se-note" id="se-prov-why">${esc(t("se.prov.why"))}</p>`;
+      case "about": return h + `<div class="se-about">${logoSvg("se-logo")}<div><p class="se-about__n">S</p><p class="muted">${esc(t("se.about.tag"))}</p></div></div>` +
+        group(t("se.g.build"), `<dl class="tl-dl"><dt>${esc(t("se.version"))}</dt><dd><code>${esc(BUILD.version)}</code></dd><dt>${esc(t("se.mode"))}</dt><dd><code>${esc(BUILD.mode)}</code></dd><dt>${esc(t("se.phase"))}</dt><dd>${esc(t("nat.phase"))}</dd><dt>${esc(t("se.schema"))}</dt><dd>prefs schema 2</dd>${runtime.info ? `<dt>Build</dt><dd><code>${esc(runtime.info.build)}</code> · Tauri ${esc(runtime.info.tauriVersion)}${runtime.info.webviewVersion ? ` · WebView2 ${esc(runtime.info.webviewVersion)}` : ""}</dd>` : ""}</dl>`) + sourcesGroup() +
+        group(t("se.g.tech"), `<table class="dtable"><thead><tr><th>${esc(t("se.col.tech"))}</th><th>${esc(t("se.col.use"))}</th><th>${esc(t("se.col.license"))}</th></tr></thead><tbody>${[["TypeScript 6", "se.use.lang", "Apache-2.0"], ["Vite 8", "se.use.build", "MIT"], ["three.js 0.187", "se.use.3d", "MIT"], ["Inter", "se.use.font", "OFL-1.1"], ["Space Grotesk", "se.use.font", "OFL-1.1"], ["JetBrains Mono", "se.use.font", "OFL-1.1"], ["Tauri 2", "se.use.native", "MIT / Apache-2.0"], ["Rust", "se.use.native", "MIT / Apache-2.0"], ["SQLite (rusqlite)", "se.use.native", "Public domain / MIT"]].map(([a, b, c]) => `<tr><td>${esc(a)}</td><td>${esc(t(b))}</td><td><code>${esc(c)}</code></td></tr>`).join("")}</tbody></table>`) +
+        group(t("se.g.localFirst"), `<p class="se-lede">${esc(t("se.localFirst"))}</p>`);
+    }
+  }
+  function conflicts(go: Record<string, string>) { const seen = new Map<string, number>(); Object.values(go).forEach((k) => seen.set(k, (seen.get(k) ?? 0) + 1)); const out = new Set([...seen].filter(([, n]) => n > 1).map(([k]) => k)); if (Object.values(go).includes("g")) out.add("g"); return out; }
+  const storedKeys = (): [string, number][] => kv.entries();
+  function dbGroup(): string {
+    const c = runtime.caps; if (!c) return "";
+    const pz = c.persistence;
+    const body = pz.state === "available" ? `<dl class="tl-dl"><dt>${esc(t("nat.db"))}</dt><dd><code>${esc(pz.value.location)}</code></dd><dt>${esc(t("nat.db.schema"))}</dt><dd><code>SQLite v${pz.value.schemaVersion} · prefs schema 2</code></dd></dl>`
+      : `<p class="se-status se-status--warn" role="status"><svg class="i" aria-hidden="true"><use href="#i-warning"/></svg>${esc(t("nat.db.off"))}</p>`;
+    return group(t("nat.g.storage"), body);
+  }
+  function sourcesGroup(): string {
+    const c = runtime.caps; if (!c) return "";
+    return group(t("nat.g.sources"), `<p class="se-note">${esc(t("nat.sources.d"))}</p><table class="dtable"><thead><tr><th>${esc(t("nat.col.source"))}</th><th>${esc(t("nat.col.mode"))}</th><th>${esc(t("nat.col.phase"))}</th></tr></thead><tbody>${c.providers.map((p) => `<tr><td>${esc(t(`nat.src.${p.id}`))}</td><td>${p.mode === "native" ? `<span class="se-live">${esc(t("nat.mode.native"))}</span>` : `<span class="proto-chip">${esc(t(`nat.mode.${p.mode}`))}</span>`}</td><td>Phase ${String(p.nativePhase).padStart(2, "0")}</td></tr>`).join("")}</tbody></table>`);
+  }
+  function logsPreview(on: boolean) {
+    if (!on) return `<p class="se-note">${esc(t("se.logsOff"))}</p>`;
+    const ev = live.events().slice(-5).reverse();
+    return `<div class="se-preview"><p class="overline">${esc(t("se.logsPreview"))}</p>${ev.length ? `<ol>${ev.map((e) => `<li><span class="num">${new Date(e.start).toLocaleTimeString(lang() === "tr" ? "tr-TR" : "en-GB", { hour: "2-digit", minute: "2-digit" })}</span> ${esc(e.title[lang()])}</li>`).join("")}</ol>` : `<p class="muted">${esc(t("se.logsEmpty"))}</p>`}</div>`;
+  }
+
+  function refresh(focusSel?: string) { const m = $("#se-main", view); if (!m) return; m.innerHTML = section(); if (focusSel) ($(focusSel, view) as HTMLElement | null)?.focus(); }
+  const applySeg = (id: string, v: string) => {
+    const p = P(), s = S(); const d = s.dock;
+    const perfPreset: Record<string, Partial<Prefs["perf"]>> = { low: { quality: "low", renderScale: 1, effects: false }, standard: { quality: "medium", renderScale: 1.75, effects: true }, high: { quality: "high", renderScale: 2, effects: true } };
+    switch (id) {
+      case "lang": store.set({ lang: v as State["lang"] }); break; case "theme": store.set({ theme: v as State["theme"] }); break; case "motion": store.set({ motion: v as State["motion"] }); break;
+      case "clock": set({ clock: v as Prefs["clock"] }); break; case "dateFmt": set({ dateFmt: v as Prefs["dateFmt"] }); break;
+      case "accent": set({ accent: v as Prefs["accent"] }); break; case "density": set({ density: v as Prefs["density"] }); break; case "textScale": set({ textScale: +v as Prefs["textScale"] }); break;
+      case "dockPos": store.set({ dock: { ...d, position: v as "bottom" | "left" } }); break; case "iconSize": store.set({ dock: { ...d, compact: v === "compact" } }); break;
+      case "dockHide": store.set({ dock: { ...d, autoHideInFocus: v !== "never" }, prefs: { ...p, dockAlwaysHide: v === "always" } }); break;
+      case "dockTips": set({ dockTips: v as Prefs["dockTips"] }); break;
+      case "islExpand": set({ island: { ...p.island, expand: v as "click" | "hover" } }); break; case "islSize": set({ island: { ...p.island, size: v as "s" | "m" | "l" } }); break;
+      case "cmdKey": set({ keys: { ...p.keys, command: v as Prefs["keys"]["command"] } }); break;
+      case "profile": set({ perf: { ...p.perf, profile: v as Prefs["perf"]["profile"], ...perfPreset[v] } }); break;
+      case "quality": set({ perf: { ...p.perf, profile: "custom", quality: v as Prefs["perf"]["quality"] } }); break;
+      case "renderScale": set({ perf: { ...p.perf, profile: "custom", renderScale: +v as Prefs["perf"]["renderScale"] } }); break;
+      case "background": set({ perf: { ...p.perf, background: v as Prefs["perf"]["background"] } }); break;
+      case "activity": set({ privacy: { ...p.privacy, activity: v as Prefs["privacy"]["activity"] } }); break; case "aiShare": set({ privacy: { ...p.privacy, aiShare: v as Prefs["privacy"]["aiShare"] } }); break;
+    }
+  };
+  const applySwitch = (id: string, on: boolean) => {
+    const p = P(); const [a, b] = id.split(".");
+    if (a === "pin") { const d = S().dock; const pinned = on ? [...new Set([...d.pinned, b])] : d.pinned.filter((x) => x !== b); if (!pinned.length) { toast(t("se.lastPin")); return refresh(`[data-sw="${id}"]`); } store.set({ dock: { ...d, pinned } }); return; }
+    if (a === "glass") return set({ glass: on });
+    if (a === "notify") return set({ notify: { ...p.notify, [b]: on } });
+    if (a === "island") return set({ island: { ...p.island, [b === "startup2" ? "startup" : b]: on } });
+    if (a === "perf") return set({ perf: { ...p.perf, profile: "custom", effects: on } });
+    if (a === "privacy") return set({ privacy: { ...p.privacy, [b]: on } });
+  };
+
+  const onClick = async (e: Event) => {
+    const b = (e.target as Element).closest("[data-seg] button,[data-up],[data-down],[data-resetall],[data-resetkeys],[data-wipe]") as HTMLElement | null; if (!b) return;
+    const segEl = b.closest("[data-seg]") as HTMLElement | null;
+    if (segEl) { const id = segEl.dataset.seg!; applySeg(id, b.dataset.v!); refresh(`[data-seg="${id}"] [data-v="${b.dataset.v}"]`); return; }
+    if (b.dataset.up || b.dataset.down) { const id = (b.dataset.up || b.dataset.down)!; const d = S().dock; const order = [...d.order]; const i = order.indexOf(id); const j = i + (b.dataset.up ? -1 : 1); if (j >= 0 && j < order.length) { [order[i], order[j]] = [order[j], order[i]]; store.set({ dock: { ...d, order } }); } refresh(`[data-${b.dataset.up ? "up" : "down"}="${id}"]`); return; }
+    if (b.hasAttribute("data-resetkeys")) { set({ keys: { ...DEFAULT_PREFS.keys, go: { ...GO_DEFAULT } } }); refresh("[data-resetkeys]"); toast(t("se.keysReset")); return; }
+    if (b.hasAttribute("data-resetall")) { const ok = await confirmDialog({ title: t("se.resetAll"), body: `<p>${esc(t("se.resetAll.d"))}</p>`, confirm: t("se.resetConfirm") }); if (!ok) return; const def = store.defaults(); store.set({ prefs: def.prefs, theme: def.theme, motion: def.motion, dock: def.dock }); shell(); toast(t("se.resetDone")); return; }
+    if (b.hasAttribute("data-wipe")) { const ok = await confirmDialog({ title: t("se.wipe"), body: `<p>${esc(t("se.wipe.d"))}</p>`, confirm: t("se.wipeConfirm"), danger: true }); if (!ok) return; storedKeys().forEach(([k]) => kv.remove(k)); store.reset(); toast(t("se.wiped")); router.go("#/settings/privacy", { replace: true }); shell(); }
+  };
+  const onChange = (e: Event) => {
+    const tg = e.target as HTMLInputElement | HTMLSelectElement;
+    if (tg.dataset.sw) { applySwitch(tg.dataset.sw, (tg as HTMLInputElement).checked); refresh(`[data-sw="${tg.dataset.sw}"]`); return; }
+    if (tg.dataset.sel === "startScreen") set({ startScreen: tg.value as Prefs["startScreen"] });
+    else if (tg.dataset.sel === "closeAction") set({ app: { closeAction: tg.value as Prefs["app"]["closeAction"] } });
+    else if (tg.dataset.sel === "islMonitor") set({ island: { ...P().island, monitor: tg.value as Prefs["island"]["monitor"] } });
+    if (tg.dataset.sel) refresh(`#${tg.id}`);
+  };
+  const onInput = (e: Event) => {
+    const tg = e.target as HTMLInputElement; if (!tg.dataset.key) return;
+    const v = tg.value.toLowerCase().slice(-1); if (!/^[a-z0-9,.]$/.test(v)) { tg.value = P().keys.go[tg.dataset.key].toUpperCase(); toast(t("se.keyInvalid")); return; }
+    set({ keys: { ...P().keys, go: { ...P().keys.go, [tg.dataset.key]: v } } }); refresh(`[data-key="${tg.dataset.key}"]`);
+    const n = $(`[data-key="${tg.dataset.key}"]`, view) as HTMLInputElement | null; n?.select();
+  };
+  const onKey = (e: KeyboardEvent) => {
+    const g = (e.target as Element).closest("[data-seg]") as HTMLElement | null;
+    if (g && (e.key === "ArrowRight" || e.key === "ArrowLeft")) { e.preventDefault(); const bs = $$<HTMLButtonElement>("button", g); const i = bs.indexOf(e.target as HTMLButtonElement); bs[(i + (e.key === "ArrowRight" ? 1 : bs.length - 1)) % bs.length].click(); }
+    if ((e.target as HTMLElement).dataset.key && e.key.length === 1) (e.target as HTMLInputElement).value = "";
+  };
+  view.addEventListener("click", onClick); view.addEventListener("change", onChange); view.addEventListener("input", onInput); view.addEventListener("keydown", onKey);
+  const off = store.subscribe((_s, ch) => { if (ch.includes("lang")) shell(); });
+  shell();
+  return {
+    update(r: Route) { const n = (SECTIONS as readonly string[]).includes(r.params.view) ? (r.params.view as Section) : "general"; if (n !== sec) { sec = n; shell(); ($(`.se-navitem[aria-current="page"]`, view) as HTMLElement | null)?.focus(); } },
+    destroy() { view.removeEventListener("click", onClick); view.removeEventListener("change", onChange); view.removeEventListener("input", onInput); view.removeEventListener("keydown", onKey); off(); },
+  };
+}

@@ -93,3 +93,30 @@ Kesin imzalar ilgili fazda yazılır; bu katalog sınırları ve risk seviyeleri
 
 - Rust: her komut için birim testi (geçerli, geçersiz, kapsam dışı).
 - TS: `bindings.ts` için sahte (mock) IPC katmanı — Vitest ve Playwright (Vite modu) bunu kullanır. Sahte katman **gerçek veri iddiasında bulunmaz**; geliştirme modunda ekranda "MOCK DATA" rozeti zorunludur.
+
+## 9. Phase 02 — uygulanan komutlar (gerçek durum)
+
+Kaynak: `apps/desktop/src-tauri/src/commands.rs`; TS bağları `apps/desktop/src/ipc/bindings.ts` (tauri-specta 2.0.0-rc.29 üretimi, elle düzenlenmez; `cargo test -p s-desktop export_bindings`). Her komut `build.rs` app manifest'inde listelenir ve yalnız `capabilities/main.json` içinde `allow-<komut>` olarak `main` penceresine verilir; listede olmayan hiçbir komut (ör. `plugin:fs|*`, `plugin:shell|*`, `plugin:window|set_size`) çağrılamaz — native QA'da ACL reddi doğrulandı.
+
+| Komut | Risk | Girdi doğrulaması | Not |
+|---|---|---|---|
+| `app_get_info` | RO | — | sürüm, `ipcVersion` (1), Tauri/WebView2 sürümü, build türü |
+| `app_get_capabilities` | RO | — | kalıcılık `Availability<PersistenceInfo>`, 9 sağlayıcının modu (native / fixture / unavailable) |
+| `app_take_pending_route` | RO | — | tepsi › Ayarlar gibi, pencere yeniden yaratılırken açılacak rota |
+| `app_close_main` | LOW | `CloseChoice` katı enum (`tray`/`quit`/`handling`/`cancel`) | yalnız S'nin kendisini gizler/kapatır |
+| `app_quit` | LOW | — | geometri kaydı + çıkış |
+| `settings_get` | RO | — | `SettingsSnapshot { document, status, repaired, persisted }` |
+| `settings_set` | LOW | ≤ 64 KB, nesne olmalı, Rust'ta alan bazında yeniden kurulur (`s_core::prefs`) | bilinmeyen alanlar atılır |
+| `settings_reset` | LOW | — | UI onayından sonra |
+| `state_get_all` | RO | — | |
+| `state_set` / `state_remove` | LOW | anahtar allow-list'i (`keys.rs`), kapsam Rust'ta belirlenir (user/demo), değer ≤ 256 KB, kontrol karakteri yok | |
+| `state_clear` | LOW | `ClearScope` katı enum | yalnız Ayarlar › Gizlilik › "yerel veriyi sil" onayından sonra |
+| `window_get_state` | RO | — | |
+
+**Adlandırma sapması (gerekçeli):** §5'teki `settings_get/set` korundu; `state_*` (yerel anahtar-değer), `app_*` (yaşam döngüsü) ve `window_get_state` Phase 02 kabuğu için eklendi. Önekler risk anlamını korur (`get` = RO; `set/remove/clear/close/quit` = LOW).
+
+**Hata davranışı:** bu tauri-specta sürümünde üretilen fonksiyonlar `Promise<T>` döner ve hatada `SError` nesnesi fırlatır (Result sarmalayıcısı yok). Serde'nin reddettiği girdiler (bilinmeyen enum, eksik argüman) Tauri'nin metin hatasıyla döner.
+
+**Olaylar (Rust → main pencere, `emit_to("main", …)`):** `app://close-requested` (`"ask"|"tray"|"quit"`), `app://quit-requested`, `app://navigate` (`#/…`; frontend biçimi ayrıca doğrular).
+
+**Pencere izinleri (core, minimum):** `core:event:allow-listen/unlisten`, `core:window:allow-minimize/toggle-maximize/internal-toggle-maximize/is-maximized/is-minimized/close/start-dragging/set-title` — özel başlık çubuğu için gereken en küçük küme.

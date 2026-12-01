@@ -9,10 +9,11 @@ S: Windows 11 için local-first Personal Command Center. Tauri 2 (Rust) + React/
 - Phase 01B.2: **ACCEPTED / CLOSED** (kullanıcı manuel tasarım onayı, 2026-11-30). Onaylı ekranlar: System, Storage, AI Center, Knowledge, System Atlas. QA: 173/173 (01B.2) + 142/142 (01B.1).
 - Phase 01B.3 — Productivity Experience: **ACCEPTED / CLOSED** (kullanıcı onayı, 2026-11-30; QA 201/201). Onaylı ekranlar: Automations, Timeline, Focus, Assistant, Settings.
 - Phase 01C/D — Design Consolidation & Native Handoff: **ACCEPTED / CLOSED** (kullanıcı onayı, 2026-11-30; senaryolar 41/41). Ayrıntı: `docs/NATIVE_HANDOFF.md`.
-- **Aktif faz: Phase 02 — Native Windows Desktop Application** (`docs/reports/PHASE_02_PROGRESS.md`). 14 onaylı ekran yeniden tasarlanmaz; `design/experience/` görsel referans + regresyon kaynağıdır, silinmez. Phase 02 commit'i ve Phase 03 kullanıcı onayı gerektirir; push yok.
+- Phase 02 — Native Windows Desktop Application: **ACCEPTED / CLOSED** (kullanıcı onayı, 2026-12-01; native QA 108/108 + 3 MANUAL). ADR-0012 **kabul edildi**. 14 onaylı ekran yeniden tasarlanmaz; `design/experience/` görsel referans + regresyon kaynağıdır, silinmez.
+- **Aktif faz: Phase 03 — Native System Engine & Live Hardware Intelligence** (başlangıç 2026-12-01; ilerleme `docs/reports/PHASE_03_PROGRESS.md`). Gerçek sistem erişimi **salt okunur** (süreç sonlandırma, servis/Docker/WSL kontrolü yok). React yalnız System ekranında (ADR-0012). Phase 03 commit'i ve Phase 04 kullanıcı onayı gerektirir; push yok.
 - **S Island (native karar):** ana pencereden bağımsız, frameless, üst-orta konumlu native pencere; gerçek uygulama Phase 13. Ayrıntı: `docs/PRODUCT_REQUIREMENTS.md` (S Island bölümü).
 - Kullanıcı açıkça onaylamadan bir sonraki faza geçme. Her faz `docs/reports/PHASE_NN_REPORT.md` ile kapanır.
-- Ürün kodu Phase 02'de başlar (`apps/desktop`, `crates/`); `spikes/` ürün kodu değildir.
+- Ürün kodu: `apps/desktop` (Tauri; frontend = terfi ettirilmiş prototip, ADR-0012 önerildi), `crates/s-core`, `crates/s-persistence`. Derleme: `cd apps/desktop; pnpm tauri build --no-bundle` (CARGO_BUILD_JOBS=6). Native QA: `node apps/desktop/tests/qa-native.mjs` (kullanıcı DB'sini yedekler/geri yükler). `spikes/` ürün kodu değildir.
 
 ## Önce oku
 `docs/ARCHITECTURE.md` (yapı) · `docs/MODULE_CATALOG.md` (sınırlar) · `docs/SECURITY_MODEL.md` (yasaklar) · `docs/IPC_CONTRACTS.md` · ilgili fazın `docs/ROADMAP.md` bölümü.

@@ -15,3 +15,4 @@ Biçim: Bağlam → Karar → Sonuçlar → Değerlendirilen alternatifler. Yeni
 | [0009](0009-graphify-development-knowledge-graph.md) | Graphify zorunlu geliştirme bilgi grafiği | Kabul edildi |
 | [0010](0010-windows-toolchain-msvc-vs2022.md) | Windows araç zinciri: MSVC (VS 2022 Build Tools), pnpm | Kabul edildi |
 | [0011](0011-s-island-native-window.md) | S Island ana pencereden bağımsız native penceredir | Kabul edildi |
+| [0012](0012-phase02-host-promoted-prototype-react-per-engine.md) | Phase 02 frontend: onaylı prototip terfi ettirilir; React motor fazlarında ekran ekran | Kabul edildi (2026-12-01) |

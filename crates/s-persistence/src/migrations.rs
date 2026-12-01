@@ -1,0 +1,92 @@
+//! Forward-only schema migrations, tracked with `PRAGMA user_version` + `schema_migrations`.
+//! Rules: one transaction per step; an existing database is backed up (VACUUM INTO) before its first
+//! upgrade; a database written by a newer S is refused (never downgraded) and left untouched.
+use crate::error::{OpenReport, PersistError, now_ms};
+use rusqlite::{Connection, params};
+use std::path::Path;
+
+/// v1 (Phase 02): application metadata, the validated preference document, window geometry and
+/// keyed local state (scope `user` = real user state such as the Focus timer; `demo` = prototype fixtures).
+/// No tables for future modules are created ahead of their phase.
+const MIGRATIONS: &[(i64, &str)] = &[(
+    1,
+    "CREATE TABLE schema_migrations (
+        version     INTEGER PRIMARY KEY,
+        applied_at  INTEGER NOT NULL,
+        app_version TEXT    NOT NULL
+     );
+     CREATE TABLE app_meta (
+        key        TEXT PRIMARY KEY,
+        value      TEXT    NOT NULL,
+        updated_at INTEGER NOT NULL
+     ) WITHOUT ROWID;
+     CREATE TABLE preferences (
+        id             INTEGER PRIMARY KEY CHECK (id = 1),
+        schema_version INTEGER NOT NULL,
+        document       TEXT    NOT NULL CHECK (json_valid(document)),
+        updated_at     INTEGER NOT NULL
+     );
+     CREATE TABLE window_state (
+        label      TEXT PRIMARY KEY,
+        x          INTEGER NOT NULL,
+        y          INTEGER NOT NULL,
+        width      INTEGER NOT NULL CHECK (width > 0),
+        height     INTEGER NOT NULL CHECK (height > 0),
+        maximized  INTEGER NOT NULL CHECK (maximized IN (0, 1)),
+        monitor    TEXT,
+        scale      REAL    NOT NULL DEFAULT 1.0,
+        updated_at INTEGER NOT NULL
+     ) WITHOUT ROWID;
+     CREATE TABLE local_state (
+        key        TEXT PRIMARY KEY,
+        scope      TEXT    NOT NULL CHECK (scope IN ('user', 'demo')),
+        value      TEXT    NOT NULL,
+        updated_at INTEGER NOT NULL
+     ) WITHOUT ROWID;",
+)];
+
+pub const LATEST_VERSION: i64 = 1;
+
+pub(crate) fn migrate(conn: &Connection, path: &Path, existed: bool, app_version: &str) -> Result<OpenReport, PersistError> {
+    run(conn, path, existed, app_version, MIGRATIONS)
+}
+
+pub(crate) fn run(
+    conn: &Connection,
+    path: &Path,
+    existed: bool,
+    app_version: &str,
+    steps: &[(i64, &str)],
+) -> Result<OpenReport, PersistError> {
+    let latest = steps.last().map(|s| s.0).unwrap_or(0);
+    let current: i64 = conn.query_row("PRAGMA user_version", [], |r| r.get(0))?;
+    if current > latest {
+        return Err(PersistError::NewerSchema { found: current, supported: latest });
+    }
+    let mut backup = None;
+    if existed && current > 0 && current < latest {
+        let file = path.with_extension(format!("v{current}.bak"));
+        if file.exists() {
+            return Err(PersistError::Backup(format!("{} already exists", file.display())));
+        }
+        conn.execute("VACUUM INTO ?1", params![file.to_string_lossy()]).map_err(|e| PersistError::Backup(e.to_string()))?;
+        backup = Some(file);
+    }
+    for (version, sql) in steps.iter().filter(|(v, _)| *v > current) {
+        let step = || -> rusqlite::Result<()> {
+            conn.execute_batch("BEGIN IMMEDIATE")?;
+            conn.execute_batch(sql)?;
+            conn.execute(
+                "INSERT INTO schema_migrations (version, applied_at, app_version) VALUES (?1, ?2, ?3)",
+                params![version, now_ms(), app_version],
+            )?;
+            conn.pragma_update(None, "user_version", version)?;
+            conn.execute_batch("COMMIT")
+        };
+        if let Err(e) = step() {
+            let _ = conn.execute_batch("ROLLBACK");
+            return Err(PersistError::Migration { version: *version, msg: e.to_string() });
+        }
+    }
+    Ok(OpenReport { created: !existed || current == 0, from_version: current, to_version: latest, backup })
+}

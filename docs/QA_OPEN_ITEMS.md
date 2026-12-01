@@ -63,3 +63,26 @@ Yöntem anahtarı: **GERÇEK** = gerçek donanım/oturum ölçümü · **SİM** 
 | PERF-08 | **NOT_RUN** | Düşük kaynak profilinin gerçek GPU etkisi karşılaştırmalı ölçülmedi (yalnız ayarın uygulandığı doğrulandı). |
 | PERF-09 (yeni) | **AÇIK RİSK** | System → AI ofis açılışı ~550 ms, en uzun kare donması ~500 ms → `compileAsync` + `checkShaderErrors` kapatma ile ~250–340 ms. Kalan: sahne kurulumu (geometri + birleştirme). Phase 12: parçalı kurulum veya önceden birleştirilmiş geometri. |
 | QA-FLAKY-01 | **Düzeltildi** | Sabit 150 ms bekleme → kare sayısı sabitlenene kadar koşul beklemesi. |
+
+## Phase 02 — Native Windows Desktop (2026-11-30)
+
+Yöntem: release `S.exe` (gerçek WebView2 158.0.4370.45, RTX 4050), `apps/desktop/tests/qa-native.mjs` (108 otomatik kontrol + 3 MANUAL), `perf-native.mjs`, `visual.mjs`, `narrow.mjs`. Tarayıcı testleri native test sayılmadı.
+
+| No | Durum | Not |
+|---|---|---|
+| A11Y-01 | **NOT_RUN** | Ekran okuyucu insan gerektirir. Native başlık çubuğu düğmeleri `aria-label` taşıyor (OTO). Manuel listede. |
+| A11Y-03 | **NOT_RUN (gerçek tema)** | Caption düğmeleri için `forced-colors` stili eklendi; gerçek Windows Yüksek Karşıtlık teması elle denenmedi. |
+| A11Y-05 | **DEFERRED** | Native minimum istemci 1024×640: Automations düzenleyicisinde yatay taşma 0, kırpılmış kontrol 0, tuval 415 px (kullanılabilir, sıkışık). Dar düzen önerisi açık. |
+| A11Y-06 / A11Y-08 | **NOT_RUN** | Ekran okuyucu (A11Y-01 ile). |
+| PERF-02 | **PASS (GERÇEK, native)** | Uygulamanın kendi küçültme düğmesiyle gerçek pencere küçültme: Workspaces 3D'de 3D animasyon istense bile 0 render (`paused: hidden`); WebView2 `document.hidden` küçültmede **false** kalıyor, bu yüzden `core/visibility.ts` native durumu ekliyor. Geri dönünce render sürüyor (kusur bulundu ve düzeltildi: aynı boyutta geri dönüşte `resized` gelmiyordu). Tepside WebView süreçleri tamamen kapanıyor. |
+| PERF-06 | **PASS (GERÇEK, native)** / uyku NOT_RUN | 6 sn küçültme: geçen 9,0 sn / duvar saati 9,0 sn. Tepside pencere yokken (WebView yok edilmiş) 19 sn / 19,4 sn. Home ile aynı oturum. Uyku/uyanma denenmedi. |
+| PERF-07 | **NOT_RUN** | 100+ düğüm senaryosu yok (değişmedi). |
+| PERF-08 | **NOT_RUN** | Değişmedi. |
+| PERF-09 | **AÇIK RİSK** | Native'de AI Center 3D hazır olma 828–1051 ms (Workspaces 1,3 sn ilk yükleme, System 0,45–0,53 sn). Kalan sahne kurulumu Phase 12. |
+| WIN-01 (yeni) | **MANUAL** | Başlık çubuğundan fareyle sürükleme, çift tıklamayla büyütme, Snap (Win+←/→, Win+Z), kenardan yeniden boyutlandırmanın minimumda durması. Otomatik: `ptMinTrackSize` 1040×649 (1024×640 + çerçeve), caption düğmeleri, SetWindowPos ile taşıma/boyut. Snap Layouts açılır menüsü (büyüt düğmesi üzerinde bekleyince) özel başlık çubuğunda **desteklenmiyor** (bilinen sınır). |
+| WIN-02 (yeni) | **MANUAL** | Tepsi simgesi: sol tık açar; menü Aç / Gizle / Ayarlar / Çık; koyu görev çubuğunda beyaz, açıkta siyah resmi simge. Otomatik: tepsiye gizleme, tepside yeniden açma (show_main), tek örnek, Çık. |
+| WIN-03 (yeni) | **NOT_RUN** | Gerçek Windows ölçeği %125/%150 ve ikinci monitör (makinede tek monitör, ölçek değiştirilmedi). Çoklu monitör güvenli geri yükleme kayıtlı geometriyle otomatik test edildi (birim + native). |
+| PERF-10 (yeni, faz kapanışında açıldı) | **AÇIK** | Tepsiden pencereye dönüş 871–1015 ms (ikinci süreç + tek örnek devri dahil üst sınır) > hedef 800 ms (PB-02 KISMİ). Doğrudan tepsi tıklaması yolu ayrıca ölçülmedi. |
+| PERF-11 (yeni, faz kapanışında açıldı) | **NOT_RUN** | Gerçek soğuk başlangıç (yeniden başlatma sonrası, OS önbelleği soğuk) ölçülmedi; 0,8 sn sıcak açılıştır. |
+| VIS-02 (yeni, faz kapanışında açıldı) | **AÇIK** | Açık tema native↔prototip görsel karşılaştırması geçersizdi (2560 vs 1920, %31,6); doğru pencere boyutunda yeniden yapılmalı. |
+| QA-FLAKY-02 (yeni) | **KIRILGAN (test)** | 01B.1 `qa.mjs` üretim frontend'inde bir koşuda `theme/lang … projects` 141/142, tekrarında 142/142. Neden: üretim girişi `boot.ts` ana modülü dinamik yükler (native'de ayarlar önce Rust'tan okunur); dinamik import `load` olayını beklemez, test ise `load` + 500 ms bekler. Ürün kusuru değil; Playwright'a taşınırken koşul beklemesine çevrilmeli. |

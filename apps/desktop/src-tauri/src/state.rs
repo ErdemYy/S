@@ -1,0 +1,77 @@
+//! Process-wide state held by the shell. Business rules live in crates; this only wires them together.
+use s_core::prefs;
+use s_persistence::{Db, OpenReport, WindowGeom};
+use serde::Serialize;
+use serde_json::Value;
+use specta::Type;
+use std::sync::atomic::AtomicBool;
+use std::sync::{Mutex, MutexGuard};
+use std::time::Instant;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub enum LoadStatus {
+    /// nothing stored yet: defaults in use
+    Fresh,
+    Ok,
+    /// a v1 (pre-schema) record was upgraded
+    Migrated,
+    /// some fields were invalid and fell back to their defaults
+    Repaired,
+    /// the stored record was unusable; defaults in use, the raw record was kept in app_meta
+    Corrupt,
+}
+
+pub enum DbInfo {
+    Ready(OpenReport),
+    /// `reason` is an i18n-friendly key; never a path or raw error text
+    Unavailable(&'static str),
+}
+
+pub struct AppState {
+    pub db: Option<Db>,
+    pub db_info: DbInfo,
+    pub prefs: Mutex<Value>,
+    pub load: Mutex<(LoadStatus, Vec<String>)>,
+    pub pending_route: Mutex<Option<String>>,
+    pub quitting: AtomicBool,
+    /// last non-maximised, non-minimised bounds of the main window (physical px)
+    pub normal_geom: Mutex<Option<WindowGeom>>,
+    pub restored_from_saved: AtomicBool,
+    /// time of a close request the frontend has not answered yet
+    pub close_pending: Mutex<Option<Instant>>,
+    pub data_dir_display: String,
+    pub started: Instant,
+}
+
+/// Lock helper: a poisoned mutex only means a panic happened elsewhere; the data is still usable.
+pub fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
+    m.lock().unwrap_or_else(|p| p.into_inner())
+}
+
+/// Read the stored preference document. Never writes, never deletes.
+pub fn load_prefs(db: Option<&Db>) -> (Value, LoadStatus, Vec<String>) {
+    let Some(db) = db else { return (prefs::default_state(), LoadStatus::Fresh, vec![]) };
+    match db.prefs_get() {
+        Ok(None) => (prefs::default_state(), LoadStatus::Fresh, vec![]),
+        Ok(Some((_schema, text))) => match serde_json::from_str::<Value>(&text) {
+            Ok(raw) if raw.is_object() => {
+                let v = prefs::validate_state(&raw);
+                let status = if v.migrated {
+                    LoadStatus::Migrated
+                } else if v.repaired.is_empty() {
+                    LoadStatus::Ok
+                } else {
+                    LoadStatus::Repaired
+                };
+                (v.state, status, v.repaired)
+            }
+            _ => {
+                // keep the unusable record so nothing is lost, then run with defaults
+                let _ = db.meta_set("prefs.corrupt_backup", &text);
+                (prefs::default_state(), LoadStatus::Corrupt, vec![])
+            }
+        },
+        Err(_) => (prefs::default_state(), LoadStatus::Corrupt, vec![]),
+    }
+}

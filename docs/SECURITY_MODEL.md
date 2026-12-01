@@ -98,3 +98,21 @@ Her engine işlemi derleme zamanında bir risk seviyesiyle etiketlenir (`#[s_com
 - [ ] Yeni dış komut `SafeCommand` allowlist'ine gerekçeyle eklendi.
 - [ ] Loglarda gizli bilgi yok (test ile).
 - [ ] `cargo audit` / `pnpm audit` temiz veya istisna gerekçeli.
+
+## 13. Phase 02 uygulaması (2026-11-30)
+
+| Konu | Uygulama |
+|---|---|
+| Yetki | `asInvoker` (Tauri varsayılanı; manifest değiştirilmedi). Yönetici gerektiren işlem yok. |
+| Capability | Tek dosya `apps/desktop/src-tauri/capabilities/main.json`, yalnız `main` penceresi: 13 S komutu + 10 core pencere/olay izni (gerekçeler `IPC_CONTRACTS.md` §9). `shell`, `fs`, `sql`, `http`, `opener`, `process` yok — Rust testi bunları yasaklar ve her izinli komutun risk etiketi olduğunu doğrular. |
+| Eklentiler | Yalnız `tauri-plugin-single-instance` (Rust tarafı; frontend izni yok; ikinci başlatmanın argümanları yok sayılır). Tepsi Tauri çekirdeği (`tray-icon`). |
+| CSP | `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src ipc: http://ipc.localhost; object-src 'none'; base-uri 'self'; form-action 'none'; frame-src 'none'; worker-src 'none'`. `style-src 'unsafe-inline'` onaylı ekranlardaki `style="--x:…"` öznitelikleri için gerekli (bu yüzden Tauri'nin `style-src` nonce eklemesi kapatıldı); script tarafında inline yok. |
+| Uzak içerik | WebView yalnız paketlenmiş varlıkları yükler (`http://tauri.localhost/`); native QA'da tüm ekranlarda paket dışı istek 0. Harici bağlantı açan kod yok (Phase 02'de gerekmedi). |
+| Girdi doğrulama | `s_core::text::check_text` (uzunluk, kontrol karakteri), tercih belgesi alan bazında yeniden kurulur, `state_*` anahtar allow-list'i, katı enum'lar. Negatif testler Rust birim testlerinde ve native QA'da (13 IPC reddi). |
+| Veri dizini | `%APPDATA%\app.s.desktop\s.db` (Tauri `app_data_dir`); WebView2 profili `%LOCALAPPDATA%\app.s.desktop\EBWebView`. Proje klasörü kullanılmaz. UI ve IPC yolu `%APPDATA%\…` olarak kısaltır. |
+| Loglar | Yalnız hata **türü** (ör. `errors.persistence.open_failed`); yol, değer, tercih içeriği yazılmaz. Release'te konsol yok. Frontend kalıcılık hatasında yalnız anahtar türünü ve hata kodunu yazar. |
+| Gizli bilgi | Phase 02'de API anahtarı yok; tercih belgesindeki bilinmeyen alanlar (ör. `apiKey`) Rust doğrulamasında atılır (test). |
+| Veri kaybı | Migration öncesi `VACUUM INTO` yedeği; başarısız adım geri alınır; daha yeni şema reddedilir; okunamayan dosyaya dokunulmaz; kullanılamaz tercih kaydı `app_meta`'ya yedeklenir. Otomatik sıfırlama yok. |
+| Test bağlantısı | Native QA, WebView2'ye yalnız test sürecinin ortam değişkeniyle (`WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port`) bağlanır; ürün yapılandırmasında uzaktan hata ayıklama yok. |
+| Bilinçli istisna | `window.__sqa` (salt okunur tanı + Focus komutları) ve `window.__s3d` (render sayaçları) prototipten korundu; IPC'ye ek erişim vermezler. Phase 03'te yalnız dev/test derlemesine alınması önerilir. |
+| s-security | Phase 02'de yol, onay jetonu veya dış komut kullanan işlem olmadığından crate oluşturulmadı; ilk kullanıcısıyla (Phase 03/04) gelir. |

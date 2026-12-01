@@ -1,0 +1,157 @@
+import { store, type HomeState } from "../core/store";
+import { t, locale, ago, fmtNum } from "../core/i18n";
+import { esc, $, $$ } from "../core/dom";
+import { router } from "../core/router";
+import { animate, transition } from "../core/motion";
+import * as focus from "../core/focus";
+import { byId, type Project } from "../data/projects";
+import { coverUrl } from "../data/covers";
+import { storage } from "../data/storageState";
+import { openCommand } from "../components/command";
+
+const STATES: HomeState[] = ["neutral", "development", "gamedev", "study", "focus"];
+const HERO: Partial<Record<HomeState, string>> = { development: "s", gamedev: "wrong-floor" };
+const CONT: Partial<Record<HomeState, string[]>> = { development: ["afet360", "agnobet", "nobetci"], gamedev: ["cloud-comber", "s"], study: ["s"] };
+const TODAY: Record<Exclude<HomeState, "focus">, { tr: string; en: string; meta: string }[]> = {
+  neutral: [{ tr: "Haftalık planı gözden geçir", en: "Review the weekly plan", meta: "09:30" }, { tr: "Gelen kutusunu temizle", en: "Clear the inbox", meta: "15 dk" }, { tr: "Yürüyüş molası", en: "Walk break", meta: "17:00" }],
+  development: [{ tr: "Development 3D sahnesi QA", en: "QA the Development 3D scene", meta: "S" }, { tr: "Çevrimdışı senkron kuyruğu", en: "Offline sync queue", meta: "AFET360" }, { tr: "Phase 01B.1 raporu", en: "Phase 01B.1 report", meta: "S" }],
+  gamedev: [{ tr: "4. kat bulmacası", en: "Floor 4 puzzle", meta: "Wrong Floor" }, { tr: "Asansör sesi", en: "Elevator sound", meta: "Wrong Floor" }, { tr: "Rüzgâr alanı testi", en: "Wind field test", meta: "Cloud Comber" }],
+  study: [{ tr: "BFS / DFS özet notu", en: "BFS / DFS summary note", meta: "50 dk" }, { tr: "Tekrar kartları · 34", en: "Review cards · 34", meta: "20 dk" }, { tr: "Deneme sınavı", en: "Practice exam", meta: "19:00" }],
+};
+
+const greetKey = (h: number) => (h < 5 ? "night" : h < 12 ? "morning" : h < 18 ? "day" : h < 22 ? "evening" : "night");
+
+function clock() {
+  const d = new Date();
+  if (store.get().prefs.clock === "12h") { const h = d.getHours() % 12 || 12; return `${h}<span>:</span>${String(d.getMinutes()).padStart(2, "0")}<small class="clock__ampm">${d.getHours() < 12 ? "AM" : "PM"}</small>`; }
+  const hh = String(d.getHours()).padStart(2, "0"), mm = String(d.getMinutes()).padStart(2, "0");
+  return `${hh}<span>:</span>${mm}`;
+}
+/** Phase 01B.3: the shared Focus session, shown as one quiet line while a session is active. */
+function focusChip() {
+  const f = focus.focusState(); if (f.status === "idle") return "";
+  return `<a class="home__focus" id="home-focus" href="#/focus"><span class="live-dot" aria-hidden="true"></span><span>${esc(t(`fo.chip.${f.status}`, { phase: t(`fo.ph.${f.phase}`) }))}</span><b class="num">${focus.fmt()}</b></a>`;
+}
+
+function heroBlock(p: Project, state: HomeState) {
+  const lang = store.get().lang;
+  return `<a class="hero" href="#/projects/${p.id}" data-project="${p.id}" style="--vt: cover-${p.id}" aria-label="${esc(t("home.continue"))}: ${esc(p.name)}">
+    <img class="hero__img" src="${coverUrl(p.id)}" alt="" decoding="async">
+    <div class="hero__body">
+      <p class="hero__kicker">${esc(t(state === "gamedev" ? "ws.gamedev" : "ws.development")).toUpperCase()} · ${esc(t("app.demoData"))}</p>
+      <h2 class="hero__title">${esc(p.name)}</h2>
+      <p class="hero__tag">${esc(p.tagline[lang])}</p>
+      <div class="phase-line" aria-label="${esc(t("project.phases"))}: ${p.phase + 1} / ${p.phases.length}">${p.phases.map((_, i) => `<span class="${i < p.phase ? "done" : i === p.phase ? "now" : ""}"></span>`).join("")}</div>
+      <div class="hero__actions"><span class="btn btn--primary btn--lg">${esc(t("home.continue"))}</span>
+        <span class="hero__meta">${esc(t("home.lastSession", { time: ago(p.lastWorkedMin), phase: `${t("project.phase")} ${p.phases[p.phase]}` }))}</span></div>
+    </div></a>`;
+}
+
+function rightPane(state: HomeState) {
+  if (state === "neutral") {
+    const rooms = ["development", "gamedev", "study", "creative", "gaming", "personal"];
+    return `<div class="pick"><h2>${esc(t("home.pick.title"))}</h2><p>${esc(t("home.pick.lede"))}</p>
+      <div class="rooms-mini">${rooms.map((r) => `<button type="button" class="room-mini" data-room="${r}" aria-label="${esc(t("home.pick.open", { room: t(`ws.${r}`) }))}"><img src="concepts/${r}.webp" alt="" loading="lazy" decoding="async"><span>${esc(t(`ws.${r}`))}</span></button>`).join("")}</div></div>`;
+  }
+  if (state === "study") {
+    return `<div class="plan"><p class="overline plan__sub">${esc(t("home.study.sub"))} · ${esc(t("app.demoData"))}</p><h2>${esc(t("home.study.title"))}</h2>
+      <p class="plan__next">${esc(t("home.study.next"))}</p><div class="plan__blocks" aria-hidden="true"><i class="now"></i><i></i></div>
+      <div class="plan__links"><span><svg class="i" aria-hidden="true"><use href="#i-file"/></svg>${esc(t("home.study.notes"))}</span><span><svg class="i" aria-hidden="true"><use href="#i-knowledge"/></svg>${esc(t("home.study.deck"))}</span></div></div>`;
+  }
+  const p = byId(HERO[state]!)!;
+  return heroBlock(p, state);
+}
+
+function continuing(state: HomeState) {
+  const ids = CONT[state]; if (!ids) return "";
+  const lang = store.get().lang;
+  return `<div class="continuing" aria-label="${esc(t("home.inProgress"))}">${ids.map((id) => { const p = byId(id)!; return `<a class="cont" href="#/projects/${p.id}"><img src="${coverUrl(p.id)}" alt="" loading="lazy"><div><b>${esc(p.name)}</b><span>${esc(ago(p.lastWorkedMin))} · ${esc(p.tagline[lang])}</span></div></a>`; }).join("")}</div>`;
+}
+
+function sysline(state: HomeState) {
+  const n = (v: number, d = 0) => fmtNum(v, d);
+  const parts = [`<b>${esc(t("home.sys.label"))}</b>`, `${esc(t("home.sys.cpu"))} %${n(state === "gamedev" ? 38 : 12)}`, `${esc(t("home.sys.ram"))} %${n(state === "gamedev" ? 61 : 44)}`];
+  if (state === "gamedev") parts.push(`${esc(t("home.sys.gpu"))} %${n(57)}`);
+  if (state === "development") parts.push(esc(t("home.sys.services", { n: 2 })));
+  parts.push(`${esc(t("home.sys.disk"))} ${n(Math.round(storage.freeMB() / 1024))} GB`, `${esc(t("home.sys.temp"))} <span class="na">${esc(t("home.sys.unavailable"))}</span>`, `<span class="proto-chip">${esc(t("app.demoData"))}</span>`);
+  return `<div class="sysline" aria-label="${esc(t("home.sys.label"))} (${esc(t("app.demoData"))})">${parts.join("<span aria-hidden='true'>·</span>")}</div>`;
+}
+
+function focusView() {
+  const f = focus.focusState();
+  return `<div class="focus">
+    <p class="focus__now">${esc(t("home.focus.task"))}: <b>${esc(store.get().lang === "tr" ? "Development 3D sahnesi QA" : "QA the Development 3D scene")}</b> · <span class="muted">${esc(t("app.demoData"))}</span></p>
+    <p class="focus__timer num" id="focus-timer" aria-live="off">${focus.fmt()}</p>
+    <div class="focus__ring" role="progressbar" aria-label="${esc(t("home.state.focus"))}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(f.progress * 100)}"><i style="--p:${f.progress * 100}%"></i></div>
+    <div class="focus__actions"><button type="button" class="btn btn--primary btn--lg" data-f="toggle">${esc(t(f.running ? "home.focus.pause" : f.left < f.total ? "home.focus.resume" : "home.focus.start"))}</button>
+      <button type="button" class="btn btn--lg" data-f="reset">${esc(t("home.focus.reset"))}</button>
+      <button type="button" class="btn btn--ghost btn--lg" data-f="end">${esc(t("home.focus.end"))}</button></div>
+    <p class="focus__hint">${esc(t("home.focus.hint"))}</p></div>`;
+}
+
+export function mountHome(view: HTMLElement) {
+  const root = document.documentElement;
+  let clockTimer = 0;
+  const render = () => {
+    const s = store.get(); const state = s.homeState; root.dataset.home = state;
+    const d = new Date();
+    const head = `<div class="home__head"><div class="home__states"><span class="overline" id="hs-label" data-tip="${esc(t("home.state.hint"))}" tabindex="-1">${esc(t("home.state.label"))}</span>
+      <div class="seg" role="radiogroup" aria-labelledby="hs-label">${STATES.map((x) => `<button type="button" role="radio" data-state="${x}" aria-checked="${x === state}" tabindex="${x === state ? 0 : -1}">${esc(t(`home.state.${x}`))}</button>`).join("")}</div></div>
+      <span class="proto-chip" data-tip="${esc(t("app.demoNote"))}" tabindex="0">${esc(t("app.demoData"))}</span></div>`;
+    if (state === "focus") { view.innerHTML = `<h1 class="sr-only">${esc(t("nav.home"))}</h1><div class="home">${head}${focusView()}</div>`; return; }
+    const date = d.toLocaleDateString(locale(), { weekday: "long", day: "numeric", month: "long" });
+    const heroP = HERO[state] ? byId(HERO[state]!) : null;
+    view.innerHTML = `<h1 class="sr-only">${esc(t("nav.home"))}</h1><div class="home">${head}
+      <div class="home__left">
+        <p class="home__greet">${esc(t(`home.greet.${greetKey(d.getHours())}`))} · <span class="home__date">${esc(date)}</span></p>
+        <p class="clock" id="clock" aria-label="${esc(d.toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" }))}">${clock()}</p>
+        <p class="home__ctx">${state !== "neutral" ? '<span class="live-dot" aria-hidden="true"></span>' : ""}${esc(t(`home.ctx.${state}`, { project: heroP?.name ?? "" }))}</p>${focusChip()}
+        <button type="button" class="home__quick" data-quick><svg class="i" aria-hidden="true"><use href="#i-search"/></svg><span>${esc(t("home.quick").replace(" Ctrl K", ""))}</span><kbd>Ctrl</kbd><kbd>K</kbd></button>
+        <section class="today" aria-labelledby="today-h"><p class="overline" id="today-h">${esc(t("home.today"))}</p>
+          <ol>${TODAY[state].map((x, i) => `<li><input type="checkbox" id="td-${i}"><label for="td-${i}">${esc(x[s.lang])}</label><span class="meta">${esc(x.meta)}</span></li>`).join("")}</ol></section>
+      </div>
+      <div class="home__right">${rightPane(state)}${continuing(state)}</div>
+      ${sysline(state)}</div>`;
+  };
+  render();
+  // clock: update on minute boundaries only (no per-frame work)
+  const schedule = () => { clockTimer = window.setTimeout(() => { const c = $("#clock", view); if (c) c.innerHTML = clock(); schedule(); }, 60000 - (Date.now() % 60000) + 20); };
+  schedule();
+
+  const onClick = (e: Event) => {
+    const b = (e.target as Element).closest("[data-state],[data-quick],[data-room],[data-f]") as HTMLElement | null; if (!b) return;
+    if (b.dataset.state) { setState(b.dataset.state as HomeState); return; }
+    if (b.hasAttribute("data-quick")) return openCommand(b);
+    if (b.dataset.room) { const r = b.dataset.room; if (["development", "gamedev", "study"].includes(r)) setState(r as HomeState); else router.go(`#/workspaces/${r}`); return; }
+    const f = b.dataset.f;
+    if (f === "toggle") { const st = focus.focusState(); if (st.status === "running") focus.pause(); else if (st.status === "paused") focus.resume(); else { focus.reset(); focus.start(); } }
+    else if (f === "reset") focus.reset();
+    else if (f === "end") { focus.pause(); setState("development"); }
+  };
+  const onKey = (e: KeyboardEvent) => {
+    const g = (e.target as Element).closest('[role="radiogroup"]'); if (!g || !view.contains(g)) return;
+    if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+    e.preventDefault(); const bs = $$<HTMLButtonElement>("button", g); const i = bs.indexOf(e.target as HTMLButtonElement);
+    const n = bs[(i + (e.key === "ArrowRight" ? 1 : bs.length - 1)) % bs.length]; setState(n.dataset.state as HomeState, true);
+  };
+  function setState(s: HomeState, keyboard = false) {
+    if (s === store.get().homeState) return;
+    transition(() => store.set({ homeState: s })).then(() => {
+      if (keyboard) ($(`[data-state="${s}"]`, view) as HTMLElement | null)?.focus();
+      const r = $(".home__right, .focus", view); if (r) animate(r, [{ opacity: 0, transform: "translateY(10px)" }, { opacity: 1, transform: "none" }], "smooth");
+    });
+  }
+  view.addEventListener("click", onClick); view.addEventListener("keydown", onKey);
+  const offStore = store.subscribe((_s, ch) => { if (ch.includes("homeState") || ch.includes("lang")) render(); });
+  let chipStatus = focus.focusState().status;
+  const offFocus = focus.onFocus(() => {
+    if (store.get().homeState !== "focus") {
+      const st = focus.focusState().status; if (st !== chipStatus) { chipStatus = st; render(); return; }
+      const c = $("#home-focus b", view); if (c) c.textContent = focus.fmt(); return;
+    }
+    const f = focus.focusState(); const tm = $("#focus-timer", view); if (tm) tm.textContent = focus.fmt();
+    const ring = $(".focus__ring", view); if (ring) { ring.setAttribute("aria-valuenow", String(Math.round(f.progress * 100))); (ring.firstElementChild as HTMLElement).style.setProperty("--p", `${f.progress * 100}%`); }
+    const tb = $('[data-f="toggle"]', view); if (tb) tb.textContent = t(f.running ? "home.focus.pause" : f.left < f.total ? "home.focus.resume" : "home.focus.start");
+  });
+  return () => { clearTimeout(clockTimer); view.removeEventListener("click", onClick); view.removeEventListener("keydown", onKey); offStore(); offFocus(); delete root.dataset.home; };
+}

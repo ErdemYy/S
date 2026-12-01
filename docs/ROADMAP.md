@@ -33,6 +33,7 @@ Her fazın ortak kabul kriterleri (aşağıda tekrar edilmez):
 - **Manuel QA:** Sembolü tepsi/görev çubuğu boyutunda gözle kontrol; açık/koyu tema yan yana.
 
 ## Phase 02 — Desktop Shell & Navigation
+- **Durum:** **ACCEPTED / CLOSED** (kullanıcı onayı 2026-12-01) — `docs/reports/PHASE_02_REPORT.md`. Sapmalar: React ADR-0012 ile Phase 03'e (kabul edildi); `s-security`, İzin Merkezi, Audit Log, Onboarding ve CI ilgili ilk kullanıcılarına ertelendi (rapor §16).
 - **Amaç:** Gerçek uygulama kabuğu ve güvenlik altyapısı.
 - **Alt fazlar:** 02a Monorepo iskeleti (pnpm + Cargo workspace), `s-core`, `s-persistence`, `s-security` · 02b Tauri kabuğu, pencere/tepsi/arka plan modu, tipli IPC (tauri-specta) · 02c Tasarım sistemi primitifleri (React) + Dock + boş odalar (gerçek "henüz yok" durumları) · 02d Ayarlar, İzin Merkezi, Audit Log, Onboarding, i18n · 02e CI, ölçüm betiği, E2E altyapı spike'ı.
 - **Bağımlılık:** 01. (R-01 Smart App Control engeli Phase 00A'da kapandı; native derleme doğrulandı.)
@@ -44,6 +45,7 @@ Her fazın ortak kabul kriterleri (aşağıda tekrar edilmez):
 - **Manuel QA:** Pencere kapat/tepsi/geri aç; %150 ölçek; klavye ile tüm odalar.
 
 ## Phase 03 — Native System Engine
+- **Durum (2026-12-01):** AKTİF. Kullanıcı kapsamı (Phase 03 talimatı) bu bölümün önceki taslağını daraltır: **03d süreç sonlandırma bu fazda yapılmaz** (tüm sistem erişimi salt okunur; süreç sonlandırma ileri bir faza ve ADR-0006 akışına kaldı). Batarya/güç modu kapsam dışı. Talimattaki sıra: A Telemetry Foundation · B Hardware · C Processes/Services/Ports/Docker/WSL · D React System + canlı UI · E Health & History · F güvenlik/performans/teslim.
 - **Alt fazlar:** 03a CPU/RAM/disk/ağ + adaptif örnekleyici · 03b GPU (PDH + NVML), batarya, güç modu · 03c Süreçler, servisler, portlar · 03d Süreç sonlandırma (onaylı, korumalı) · 03e Docker + WSL · 03f System UI (laboratuvar + liste) ve geçmiş.
 - **Bağımlılık:** 02.
 - **Testler:** Fake sağlayıcılarla birim; `--ignored` gerçek donanım testleri; korumalı süreç negatif testleri; PB-13 ölçümü.

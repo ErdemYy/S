@@ -150,3 +150,22 @@ S/
 ## 10. Bilinen teknik belirsizlikler
 
 [RISK_REGISTER](RISK_REGISTER.md) içinde takip edilir: WebView2 bellek tabanı, sıcaklık sensörleri, AMD GPU ayrıntıları, Playwright/WebDriver ile Tauri E2E, global kısayol çakışmaları, tam ekran algılama doğruluğu.
+
+## 11. Phase 02 gerçekleşen yapı (2026-11-30)
+
+```
+S/
+├─ Cargo.toml                    # workspace: crates/s-core, crates/s-persistence, apps/desktop/src-tauri
+├─ crates/s-core                 # SError, Availability, tercih şeması doğrulaması (I/O yok)
+├─ crates/s-persistence          # SQLite (rusqlite bundled), migration v1, tipli depolar
+├─ apps/desktop/
+│  ├─ src/                       # terfi ettirilmiş onaylı prototip (ADR-0012) + platform/ (kv, shell, runtime) + ipc/bindings.ts
+│  ├─ src-tauri/                 # IPC kabuğu: commands, lifecycle, geometry, tray, keys, theme
+│  └─ tests/                     # native QA (release S.exe + WebView2 CDP), performans, görsel regresyon
+└─ design/experience/            # dondurulmuş referans prototip (silinmez)
+```
+- **Frontend:** React henüz yok (ADR-0012, önerildi): ekranlar `mount/update/destroy` sözleşmesiyle; React ilk canlı veri ekranında (Phase 03) ekran içinde devreye girer. Zustand/Tailwind/Motion kullanılmadı (gerek olmadı).
+- **Pencereler:** yalnız `main` (özel başlık çubuğu, `decorations: false`, gölgeli). `command` ve `island` pencereleri Phase 13.
+- **Kalıcılık:** `%APPDATA%\app.s.desktop\s.db` (§8'deki `%APPDATA%\S` yerine Tauri tanımlayıcısı `app.s.desktop`). Tablolar: `schema_migrations`, `app_meta`, `preferences` (tek doğrulanmış belge, şema 2), `window_state`, `local_state` (`user`/`demo` kapsamı).
+- **Yaşam döngüsü:** kapat → "Sor / Tepside çalış / Çık" (varsayılan Sor); tepside ana WebView yok edilir; tek örnek; çıkışta geometri kaydı.
+- **Island durum sınırı:** Focus oturumu zaman damgasıyla `local_state` (`user`) içinde; Phase 13'te Island penceresi aynı kaydı Rust olayıyla paylaşır (`NATIVE_HANDOFF.md` §5).

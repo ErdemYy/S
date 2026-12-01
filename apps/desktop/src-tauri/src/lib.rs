@@ -1,0 +1,148 @@
+//! S desktop shell (ARCHITECTURE §4): window, tray, lifecycle and typed IPC. No business logic here —
+//! preference rules live in `s-core`, storage in `s-persistence`.
+mod commands;
+mod geometry;
+mod keys;
+mod lifecycle;
+mod state;
+mod theme;
+mod tray;
+
+use s_persistence::{Db, PersistError};
+use state::{AppState, DbInfo, LoadStatus};
+use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::Instant;
+use tauri::{Manager, RunEvent};
+
+pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
+    tauri_specta::Builder::<tauri::Wry>::new().commands(tauri_specta::collect_commands![
+        commands::app_get_info,
+        commands::app_get_capabilities,
+        commands::app_take_pending_route,
+        commands::app_close_main,
+        commands::app_quit,
+        commands::settings_get,
+        commands::settings_set,
+        commands::settings_reset,
+        commands::state_get_all,
+        commands::state_set,
+        commands::state_remove,
+        commands::state_clear,
+        commands::window_get_state,
+    ])
+}
+
+/// `%APPDATA%\…` instead of the user's real path (SECURITY_MODEL §10: paths are shortened in UI/logs).
+fn redact(path: &std::path::Path) -> String {
+    let p = path.to_string_lossy().to_string();
+    match std::env::var("APPDATA") {
+        Ok(base) if !base.is_empty() && p.to_lowercase().starts_with(&base.to_lowercase()) => format!("%APPDATA%{}", &p[base.len()..]),
+        _ => "<app data>".to_owned(),
+    }
+}
+
+fn reason(e: &PersistError) -> &'static str {
+    match e {
+        PersistError::Open(_) => "errors.persistence.open_failed",
+        PersistError::NewerSchema { .. } => "errors.persistence.newer_schema",
+        PersistError::Migration { .. } => "errors.persistence.migration_failed",
+        PersistError::Backup(_) => "errors.persistence.backup_failed",
+        PersistError::Sqlite(_) => "errors.persistence.sqlite",
+    }
+}
+
+fn setup(app: &mut tauri::App, started: Instant) -> Result<(), Box<dyn std::error::Error>> {
+    let version = app.package_info().version.to_string();
+    let dir = app.path().app_data_dir()?;
+    std::fs::create_dir_all(&dir)?;
+    let (db, db_info) = match Db::open(&dir.join("s.db"), &version) {
+        Ok((db, rep)) => (Some(db), DbInfo::Ready(rep)),
+        Err(e) => {
+            // the file is left exactly as it was; S runs with defaults and says so in Settings
+            let r = reason(&e);
+            eprintln!("[S] persistence unavailable: {r}");
+            (None, DbInfo::Unavailable(r))
+        }
+    };
+    let (doc, status, repaired) = state::load_prefs(db.as_ref());
+    if let Some(db) = &db {
+        let n = db.meta_get("launch_count").ok().flatten().and_then(|v| v.parse::<u64>().ok()).unwrap_or(0) + 1;
+        let _ = db.meta_set("launch_count", &n.to_string());
+        let _ = db.meta_set("last_launch", &s_persistence::now_ms().to_string());
+        let _ = db.meta_set("app_version", &version);
+        if db.meta_get("first_launch").ok().flatten().is_none() {
+            let _ = db.meta_set("first_launch", &s_persistence::now_ms().to_string());
+        }
+    }
+    if status == LoadStatus::Corrupt {
+        eprintln!("[S] stored preferences were unusable; defaults in use (raw record kept)");
+    }
+    app.manage(AppState {
+        db,
+        db_info,
+        prefs: Mutex::new(doc),
+        load: Mutex::new((status, repaired)),
+        pending_route: Mutex::new(None),
+        quitting: AtomicBool::new(false),
+        normal_geom: Mutex::new(None),
+        restored_from_saved: AtomicBool::new(false),
+        close_pending: Mutex::new(None),
+        data_dir_display: redact(&dir),
+        started,
+    });
+    tray::build(app.handle())?;
+    lifecycle::create_main(app.handle())?;
+    Ok(())
+}
+
+pub fn run() {
+    let started = Instant::now();
+    let builder = specta_builder();
+    let app = tauri::Builder::default()
+        // must be the first plugin: a second launch only focuses the running S and exits (argv is ignored)
+        .plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| lifecycle::show_main(app, None)))
+        .invoke_handler(builder.invoke_handler())
+        .setup(move |app| {
+            builder.mount_events(app);
+            setup(app, started)
+        })
+        .on_window_event(lifecycle::on_window_event)
+        .build(tauri::generate_context!())
+        .expect("S could not start");
+    app.run(|app, ev| {
+        // closing/destroying the last window keeps S in the tray; only an explicit quit (code set) exits
+        if let RunEvent::ExitRequested { code: None, api, .. } = ev
+            && !app.state::<AppState>().quitting.load(Ordering::SeqCst)
+        {
+            api.prevent_exit();
+        }
+    });
+}
+
+#[cfg(test)]
+mod tests {
+    /// Regenerates `apps/desktop/src/ipc/bindings.ts` (never edit it by hand):
+    /// `cargo test -p s-desktop export_bindings`
+    #[test]
+    fn export_bindings() {
+        let out = concat!(env!("CARGO_MANIFEST_DIR"), "/../src/ipc/bindings.ts");
+        super::specta_builder()
+            .export(
+                specta_typescript::Typescript::default()
+                    .header("// @generated by tauri-specta from apps/desktop/src-tauri — DO NOT EDIT.\n// Regenerate: cargo test -p s-desktop export_bindings\n/* eslint-disable */"),
+                out,
+            )
+            .expect("bindings export");
+    }
+
+    #[test]
+    fn redact_hides_user_path() {
+        let base = std::env::var("APPDATA").unwrap_or_default();
+        if !base.is_empty() {
+            let p = std::path::Path::new(&base).join("app.s.desktop");
+            assert_eq!(super::redact(&p), "%APPDATA%\\app.s.desktop");
+        }
+        assert_eq!(super::redact(std::path::Path::new("Z:\\elsewhere")), "<app data>");
+    }
+}

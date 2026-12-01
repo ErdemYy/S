@@ -1,0 +1,532 @@
+//! Typed IPC commands (IPC_CONTRACTS). Each command: risk label (table below) + Rust-side input validation +
+//! negative tests. Commands are synchronous on purpose: Tauri runs them on the main thread in call order, so
+//! successive preference writes can never be applied out of order. Each one is a single small SQLite statement.
+use crate::keys;
+use crate::lifecycle;
+use crate::state::{AppState, DbInfo, LoadStatus, lock};
+use crate::tray;
+use s_core::{Availability, SError, prefs};
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+use specta::Type;
+use std::sync::atomic::Ordering;
+use tauri::{AppHandle, Manager, State, WebviewWindow};
+
+pub const IPC_VERSION: u32 = 1;
+
+/// Risk label of every command (SECURITY_MODEL §3). A test checks this list against the main capability.
+#[cfg_attr(not(test), allow(dead_code))]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Risk {
+    ReadOnly,
+    LowRisk,
+}
+#[cfg_attr(not(test), allow(dead_code))]
+pub const COMMAND_RISK: &[(&str, Risk)] = &[
+    ("app_get_info", Risk::ReadOnly),
+    ("app_get_capabilities", Risk::ReadOnly),
+    ("app_take_pending_route", Risk::ReadOnly),
+    // hides S to the tray or quits it — reversible, affects only S itself
+    ("app_close_main", Risk::LowRisk),
+    ("app_quit", Risk::LowRisk),
+    ("settings_get", Risk::ReadOnly),
+    // S's own preferences only; reset is confirmed in the UI first
+    ("settings_set", Risk::LowRisk),
+    ("settings_reset", Risk::LowRisk),
+    ("state_get_all", Risk::ReadOnly),
+    ("state_set", Risk::LowRisk),
+    ("state_remove", Risk::LowRisk),
+    ("state_clear", Risk::LowRisk),
+    ("window_get_state", Risk::ReadOnly),
+];
+
+// ── types ──
+#[derive(Debug, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct AppInfo {
+    pub name: String,
+    pub version: String,
+    pub ipc_version: u32,
+    pub tauri_version: String,
+    pub webview_version: Option<String>,
+    pub build: String,
+    pub os: String,
+    pub arch: String,
+    /// milliseconds since the S process started handling setup
+    pub uptime_ms: f64,
+}
+
+#[derive(Debug, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct SettingsSnapshot {
+    /// validated preference document (the frontend's `State`); `unknown` in TS — the UI re-validates it
+    #[specta(type = specta_typescript::Unknown)]
+    pub document: Value,
+    pub schema: u32,
+    pub status: LoadStatus,
+    pub repaired: Vec<String>,
+    /// false when persistence is unavailable (changes live only until S exits)
+    pub persisted: bool,
+}
+
+/// Preference document submitted by the frontend. Untrusted: rebuilt field by field in `s_core::prefs`.
+#[derive(Debug, Clone, Deserialize, Type)]
+#[serde(transparent)]
+pub struct PrefsDocument(#[specta(type = specta_typescript::Unknown)] pub Value);
+
+#[derive(Debug, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct PersistenceInfo {
+    pub engine: String,
+    pub schema_version: u32,
+    /// redacted location (`%APPDATA%\…`)
+    pub location: String,
+    pub created_this_launch: bool,
+    pub migrated_from: u32,
+    pub backup_taken: bool,
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub enum ProviderMode {
+    /// real data from this computer
+    Native,
+    /// demo data shipped with S, always labelled in the UI
+    Fixture,
+    /// cannot be provided right now
+    Unavailable,
+}
+
+#[derive(Debug, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct ProviderStatus {
+    pub id: String,
+    pub mode: ProviderMode,
+    /// roadmap phase that brings the native implementation
+    pub native_phase: u32,
+}
+
+#[derive(Debug, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct RuntimeCapabilities {
+    pub native: bool,
+    pub platform: String,
+    pub persistence: Availability<PersistenceInfo>,
+    pub tray: bool,
+    pub single_instance: bool,
+    pub providers: Vec<ProviderStatus>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub enum StateScope {
+    User,
+    Demo,
+}
+
+#[derive(Debug, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct StateEntry {
+    pub key: String,
+    pub scope: StateScope,
+    pub value: String,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub enum ClearScope {
+    User,
+    Demo,
+    All,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub enum CloseChoice {
+    Tray,
+    Quit,
+    /// the frontend received the close request and is asking the user (keeps Rust from deciding on its own)
+    Handling,
+    /// the user cancelled the close dialog
+    Cancel,
+}
+
+#[derive(Debug, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct WindowState {
+    pub maximized: bool,
+    pub minimized: bool,
+    pub visible: bool,
+    pub focused: bool,
+    pub scale_factor: f64,
+    pub restored_from_saved: bool,
+}
+
+fn to_scope(s: s_persistence::Scope) -> StateScope {
+    match s {
+        s_persistence::Scope::User => StateScope::User,
+        s_persistence::Scope::Demo => StateScope::Demo,
+    }
+}
+fn store_err(_: s_persistence::PersistError) -> SError {
+    SError::internal("errors.persistence.write_failed")
+}
+
+// ── pure service functions (unit-tested without a window) ──
+pub fn snapshot(st: &AppState) -> SettingsSnapshot {
+    let (status, repaired) = lock(&st.load).clone();
+    SettingsSnapshot { document: lock(&st.prefs).clone(), schema: prefs::SCHEMA, status, repaired, persisted: st.db.is_some() }
+}
+
+/// Validate and store a full preference document. Returns the stored (validated) document.
+pub fn apply_settings(st: &AppState, document: &Value) -> Result<(SettingsSnapshot, bool), SError> {
+    let size = serde_json::to_vec(document).map(|v| v.len()).unwrap_or(usize::MAX);
+    if size > prefs::MAX_DOC_BYTES {
+        return Err(SError::invalid("errors.input.too_long", "document").with("max", &prefs::MAX_DOC_BYTES.to_string()));
+    }
+    if !document.is_object() {
+        return Err(SError::invalid("errors.settings.not_object", "document"));
+    }
+    let v = prefs::validate_state(document);
+    if let Some(db) = &st.db {
+        let text = serde_json::to_string(&v.state).map_err(|_| SError::internal("errors.settings.serialize"))?;
+        db.prefs_put(prefs::SCHEMA as i64, &text).map_err(store_err)?;
+    }
+    let lang_changed = {
+        let mut cur = lock(&st.prefs);
+        let changed = prefs::lang(&cur) != prefs::lang(&v.state);
+        *cur = v.state;
+        changed
+    };
+    *lock(&st.load) = (if v.repaired.is_empty() { LoadStatus::Ok } else { LoadStatus::Repaired }, v.repaired);
+    Ok((snapshot(st), lang_changed))
+}
+
+pub fn reset_settings(st: &AppState) -> Result<SettingsSnapshot, SError> {
+    if let Some(db) = &st.db {
+        db.prefs_delete().map_err(store_err)?;
+    }
+    *lock(&st.prefs) = prefs::default_state();
+    *lock(&st.load) = (LoadStatus::Fresh, vec![]);
+    Ok(snapshot(st))
+}
+
+pub fn set_state(st: &AppState, key: &str, value: &str) -> Result<(), SError> {
+    let scope = keys::scope_for(key)?;
+    keys::check_value(value)?;
+    match &st.db {
+        Some(db) => db.state_set(key, scope, value).map_err(store_err),
+        None => Err(SError::unavailable("errors.persistence.unavailable")),
+    }
+}
+
+pub fn set_close_action(st: &AppState, choice: CloseChoice) -> Result<(), SError> {
+    let mut doc = lock(&st.prefs).clone();
+    doc["prefs"]["app"]["closeAction"] = Value::from(match choice {
+        CloseChoice::Tray => "tray",
+        CloseChoice::Quit => "quit",
+        CloseChoice::Handling | CloseChoice::Cancel => return Ok(()),
+    });
+    apply_settings(st, &doc).map(|_| ())
+}
+
+pub fn providers(native_prefs: bool) -> Vec<ProviderStatus> {
+    // NATIVE_HANDOFF §4. Only preferences are native in Phase 02; everything else is labelled demo data.
+    let p = |id: &str, mode, native_phase| ProviderStatus { id: id.to_owned(), mode, native_phase };
+    vec![
+        p("preferences", if native_prefs { ProviderMode::Native } else { ProviderMode::Unavailable }, 2),
+        p("system", ProviderMode::Fixture, 3),
+        p("project", ProviderMode::Fixture, 4),
+        p("workspace", ProviderMode::Fixture, 5),
+        p("storage", ProviderMode::Fixture, 6),
+        p("ai", ProviderMode::Fixture, 7),
+        p("knowledge", ProviderMode::Fixture, 8),
+        p("automation", ProviderMode::Fixture, 9),
+        p("activity", ProviderMode::Fixture, 10),
+    ]
+}
+
+// ── commands ──
+#[tauri::command]
+#[specta::specta]
+pub fn app_get_info(app: AppHandle, state: State<'_, AppState>) -> Result<AppInfo, SError> {
+    let pi = app.package_info();
+    Ok(AppInfo {
+        name: pi.name.clone(),
+        version: pi.version.to_string(),
+        ipc_version: IPC_VERSION,
+        tauri_version: tauri::VERSION.to_owned(),
+        webview_version: tauri::webview_version().ok(),
+        build: if cfg!(debug_assertions) { "debug" } else { "release" }.to_owned(),
+        os: std::env::consts::OS.to_owned(),
+        arch: std::env::consts::ARCH.to_owned(),
+        uptime_ms: state.started.elapsed().as_secs_f64() * 1000.0,
+    })
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn app_get_capabilities(state: State<'_, AppState>) -> Result<RuntimeCapabilities, SError> {
+    let persistence = match (&state.db, &state.db_info) {
+        (Some(db), DbInfo::Ready(rep)) => Availability::available(PersistenceInfo {
+            engine: "SQLite (rusqlite, bundled)".to_owned(),
+            schema_version: db.schema_version().unwrap_or(0) as u32,
+            location: format!("{}\\s.db", state.data_dir_display),
+            created_this_launch: rep.created,
+            migrated_from: rep.from_version as u32,
+            backup_taken: rep.backup.is_some(),
+        }),
+        (_, DbInfo::Unavailable(reason)) => Availability::unavailable(reason),
+        _ => Availability::unavailable("errors.persistence.unavailable"),
+    };
+    Ok(RuntimeCapabilities {
+        native: true,
+        platform: std::env::consts::OS.to_owned(),
+        persistence,
+        tray: true,
+        single_instance: true,
+        providers: providers(state.db.is_some()),
+    })
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn app_take_pending_route(state: State<'_, AppState>) -> Result<Option<String>, SError> {
+    Ok(lock(&state.pending_route).take())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn app_close_main(app: AppHandle, state: State<'_, AppState>, action: CloseChoice, remember: bool) -> Result<(), SError> {
+    if remember {
+        set_close_action(&state, action)?;
+    }
+    *lock(&state.close_pending) = None;
+    let h = app.clone();
+    // run after this IPC reply has been sent (the window that called us is about to be destroyed)
+    let _ = app.run_on_main_thread(move || match action {
+        CloseChoice::Tray => lifecycle::hide_main(&h),
+        CloseChoice::Quit => lifecycle::quit(&h),
+        CloseChoice::Handling | CloseChoice::Cancel => {}
+    });
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn app_quit(app: AppHandle) -> Result<(), SError> {
+    let h = app.clone();
+    let _ = app.run_on_main_thread(move || lifecycle::quit(&h));
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn settings_get(state: State<'_, AppState>) -> Result<SettingsSnapshot, SError> {
+    Ok(snapshot(&state))
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn settings_set(app: AppHandle, state: State<'_, AppState>, document: PrefsDocument) -> Result<SettingsSnapshot, SError> {
+    let (snap, lang_changed) = apply_settings(&state, &document.0)?;
+    if lang_changed {
+        tray::refresh(&app);
+    }
+    Ok(snap)
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn settings_reset(app: AppHandle, state: State<'_, AppState>) -> Result<SettingsSnapshot, SError> {
+    let snap = reset_settings(&state)?;
+    tray::refresh(&app);
+    Ok(snap)
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn state_get_all(state: State<'_, AppState>) -> Result<Vec<StateEntry>, SError> {
+    let Some(db) = &state.db else { return Ok(vec![]) };
+    let rows = db.state_all().map_err(|_| SError::internal("errors.persistence.read_failed"))?;
+    Ok(rows.into_iter().map(|(key, scope, value)| StateEntry { key, scope: to_scope(scope), value }).collect())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn state_set(state: State<'_, AppState>, key: String, value: String) -> Result<(), SError> {
+    set_state(&state, &key, &value)
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn state_remove(state: State<'_, AppState>, key: String) -> Result<(), SError> {
+    keys::scope_for(&key)?;
+    match &state.db {
+        Some(db) => db.state_remove(&key).map_err(store_err),
+        None => Ok(()),
+    }
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn state_clear(state: State<'_, AppState>, scope: ClearScope) -> Result<u32, SError> {
+    let Some(db) = &state.db else { return Ok(0) };
+    let s = match scope {
+        ClearScope::User => Some(s_persistence::Scope::User),
+        ClearScope::Demo => Some(s_persistence::Scope::Demo),
+        ClearScope::All => None,
+    };
+    db.state_clear(s).map(|n| n as u32).map_err(store_err)
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn window_get_state(window: WebviewWindow, state: State<'_, AppState>) -> Result<WindowState, SError> {
+    Ok(WindowState {
+        maximized: window.is_maximized().unwrap_or(false),
+        minimized: window.is_minimized().unwrap_or(false),
+        visible: window.is_visible().unwrap_or(false),
+        focused: window.is_focused().unwrap_or(false),
+        scale_factor: window.scale_factor().unwrap_or(1.0),
+        restored_from_saved: state.restored_from_saved.load(Ordering::Relaxed),
+    })
+}
+
+/// Silence the unused-import lint when `Manager` is only needed by some cfgs.
+#[allow(dead_code)]
+fn _uses_manager(app: &AppHandle) -> bool {
+    app.get_webview_window("main").is_some()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use s_persistence::Db;
+    use serde_json::json;
+    use std::sync::Mutex;
+    use std::sync::atomic::AtomicBool;
+    use std::time::Instant;
+
+    fn st(with_db: bool) -> AppState {
+        AppState {
+            db: if with_db { Some(Db::open_in_memory("test").unwrap()) } else { None },
+            db_info: DbInfo::Unavailable("test"),
+            prefs: Mutex::new(prefs::default_state()),
+            load: Mutex::new((LoadStatus::Fresh, vec![])),
+            pending_route: Mutex::new(None),
+            quitting: AtomicBool::new(false),
+            normal_geom: Mutex::new(None),
+            restored_from_saved: AtomicBool::new(false),
+            close_pending: Mutex::new(None),
+            data_dir_display: "%APPDATA%\\app.s.desktop".into(),
+            started: Instant::now(),
+        }
+    }
+
+    #[test]
+    fn every_command_has_a_risk_label_and_a_capability_grant() {
+        let cap: Value = serde_json::from_str(include_str!("../capabilities/main.json")).unwrap();
+        let granted: Vec<String> = cap["permissions"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(|p| p.as_str())
+            .filter_map(|p| p.strip_prefix("allow-"))
+            .map(|p| p.replace('-', "_"))
+            .collect();
+        let labelled: Vec<&str> = COMMAND_RISK.iter().map(|(n, _)| *n).collect();
+        for g in &granted {
+            assert!(labelled.contains(&g.as_str()), "granted without risk label: {g}");
+        }
+        for l in &labelled {
+            assert!(granted.iter().any(|g| g == l), "labelled but not granted: {l}");
+        }
+        // no generic plugin permission may ever be granted (ADR-0003)
+        let raw = include_str!("../capabilities/main.json");
+        for banned in ["shell:", "fs:", "sql:", "http:", "opener:", "process:"] {
+            assert!(!raw.contains(banned), "{banned} must not be granted");
+        }
+    }
+
+    #[test]
+    fn settings_set_validates_and_persists() {
+        let s = st(true);
+        let mut doc = prefs::default_state();
+        doc["theme"] = json!("light");
+        doc["prefs"]["focus"]["breakMin"] = json!(-5);
+        let (snap, _) = apply_settings(&s, &doc).unwrap();
+        assert_eq!(snap.document["theme"], "light");
+        assert_eq!(snap.document["prefs"]["focus"]["breakMin"], 1);
+        assert_eq!(snap.status, LoadStatus::Repaired);
+        let (_, text) = s.db.as_ref().unwrap().prefs_get().unwrap().unwrap();
+        assert!(text.contains("\"light\""));
+    }
+
+    #[test]
+    fn settings_set_rejects_non_objects_and_oversized_documents() {
+        let s = st(true);
+        assert_eq!(apply_settings(&s, &json!([1, 2])).unwrap_err().code, s_core::ErrorCode::InvalidInput);
+        assert_eq!(apply_settings(&s, &json!("x")).unwrap_err().code, s_core::ErrorCode::InvalidInput);
+        let big = json!({ "favorites": ["x".repeat(70_000)] });
+        assert_eq!(apply_settings(&s, &big).unwrap_err().code, s_core::ErrorCode::InvalidInput);
+        assert!(s.db.as_ref().unwrap().prefs_get().unwrap().is_none(), "nothing stored after a rejected call");
+    }
+
+    #[test]
+    fn reset_restores_defaults() {
+        let s = st(true);
+        let mut doc = prefs::default_state();
+        doc["lang"] = json!("en");
+        apply_settings(&s, &doc).unwrap();
+        let snap = reset_settings(&s).unwrap();
+        assert_eq!(snap.document, prefs::default_state());
+        assert_eq!(snap.status, LoadStatus::Fresh);
+        assert!(s.db.as_ref().unwrap().prefs_get().unwrap().is_none());
+    }
+
+    #[test]
+    fn state_set_enforces_key_policy() {
+        let s = st(true);
+        assert!(set_state(&s, "s-focus-run-v1", "{\"a\":1}").is_ok());
+        assert_eq!(set_state(&s, "s-experience-v1", "{}").unwrap_err().code, s_core::ErrorCode::InvalidInput);
+        assert_eq!(set_state(&s, "api_key", "sk-1").unwrap_err().code, s_core::ErrorCode::InvalidInput);
+        assert_eq!(set_state(&s, "s-exp-note-x", "a\u{0001}").unwrap_err().code, s_core::ErrorCode::InvalidInput);
+        let rows = s.db.as_ref().unwrap().state_all().unwrap();
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].1, s_persistence::Scope::User);
+    }
+
+    #[test]
+    fn without_persistence_state_writes_report_unavailable() {
+        let s = st(false);
+        assert_eq!(set_state(&s, "s-focus-run-v1", "{}").unwrap_err().code, s_core::ErrorCode::Unavailable);
+        let (snap, _) = apply_settings(&s, &prefs::default_state()).unwrap();
+        assert!(!snap.persisted);
+    }
+
+    #[test]
+    fn close_choice_is_remembered() {
+        let s = st(true);
+        set_close_action(&s, CloseChoice::Cancel).unwrap();
+        assert_eq!(prefs::close_action(&lock(&s.prefs)), prefs::CloseAction::Ask, "cancel is never remembered");
+        set_close_action(&s, CloseChoice::Tray).unwrap();
+        assert_eq!(prefs::close_action(&lock(&s.prefs)), prefs::CloseAction::Tray);
+    }
+
+    #[test]
+    fn input_enums_are_strict() {
+        assert!(serde_json::from_value::<CloseChoice>(json!("tray")).is_ok());
+        assert!(serde_json::from_value::<CloseChoice>(json!("background")).is_err());
+        assert!(serde_json::from_value::<ClearScope>(json!("everything")).is_err());
+    }
+
+    #[test]
+    fn only_preferences_are_native_in_phase_02() {
+        let p = providers(true);
+        assert_eq!(p.len(), 9);
+        assert!(matches!(p[0].mode, ProviderMode::Native));
+        assert!(p[1..].iter().all(|x| matches!(x.mode, ProviderMode::Fixture)));
+        assert!(matches!(providers(false)[0].mode, ProviderMode::Unavailable));
+    }
+}

@@ -21,17 +21,17 @@ Ek olarak "düşük seviye profil" (ör. 4 çekirdek, 8 GB, yalnız iGPU) için 
 
 | ID | Metrik | Hedef | Ölçüm yöntemi | Durum |
 |---|---|---|---|---|
-| PB-01 | Soğuk başlangıç (çift tıklama → ilk anlamlı içerik) | ≤ 3 s | ETW/`Measure-Command` + uygulama içi `performance.mark` | NOT_RUN |
-| PB-02 | Sıcak başlangıç (tepsiden ana pencere) | ≤ 800 ms | Uygulama içi zamanlayıcı | NOT_RUN |
-| PB-03 | Boşta CPU (ana pencere açık, etkileşim yok, 5 dk ort.) | < %1 (tüm süreç ağacı) | PDH `\Process(*)\% Processor Time`, S + WebView2 alt süreçleri | NOT_RUN |
-| PB-04 | Arka plan CPU (tepside, 10 dk ort.) | < %0,5 | Aynı | NOT_RUN |
-| PB-05 | Ana pencere boşta RAM (Private Working Set, süreç ağacı toplamı) | 150–200 MB veya altı | PDH / `Get-Process` ağaç toplamı | NOT_RUN |
-| PB-06 | Arka plan RAM (WebView yok edilmiş) | ≤ 40 MB (hedef), mümkün olan en düşük | Aynı | NOT_RUN |
+| PB-01 | Soğuk başlangıç (çift tıklama → ilk anlamlı içerik) | ≤ 3 s | ETW/`Measure-Command` + uygulama içi `performance.mark` | **PASS (sıcak önbellek)** — 783–805 ms medyan (§7); yeniden başlatma sonrası gerçek soğuk NOT_RUN |
+| PB-02 | Sıcak başlangıç (tepsiden ana pencere) | ≤ 800 ms | Uygulama içi zamanlayıcı | **KISMİ** — 871–1015 ms, ikinci süreç başlatma yolu (üst sınır); tepsi tıklaması yolu ölçülmedi |
+| PB-03 | Boşta CPU (ana pencere açık, etkileşim yok, 5 dk ort.) | < %1 (tüm süreç ağacı) | PDH `\Process(*)\% Processor Time`, S + WebView2 alt süreçleri | **PASS** — %0,025–0,084 (120 sn; 5 dk değil) |
+| PB-04 | Arka plan CPU (tepside, 10 dk ort.) | < %0,5 | Aynı | **PASS** — tepside %0,000 (60 sn), küçültülmüş %0,016–0,041 (30 sn) |
+| PB-05 | Ana pencere boşta RAM (Private Working Set, süreç ağacı toplamı) | 150–200 MB veya altı | PDH / `Get-Process` ağaç toplamı | **PASS** — Home 102,8–103,1 MB; 3D sahneler sonrası 136–187 MB |
+| PB-06 | Arka plan RAM (WebView yok edilmiş) | ≤ 40 MB (hedef), mümkün olan en düşük | Aynı | **PASS** — 3,7–4,6 MB (yalnız S.exe) |
 | PB-07 | S Command açılış gecikmesi (kısayol → odaklanmış giriş) | ≤ 100 ms (ısıtılmış), ≤ 400 ms (soğuk) | Uygulama içi | NOT_RUN |
 | PB-08 | Arayüz etkileşim yanıtı (input → paint) | ≤ 50 ms p95 | Chrome DevTools / Performance API | NOT_RUN |
 | PB-09 | Ekran geçişi | ≤ 150 ms; animasyon 60 FPS | DevTools | NOT_RUN |
 | PB-10 | Uzun liste (10.000 süreç/dosya satırı) kaydırma | 60 FPS | Sanallaştırma + DevTools | NOT_RUN |
-| PB-11 | 3D sahne (uygun donanım) | 60 FPS; görünmezken 0 frame | R3F `useFrame` sayaç, GPU sayaçları | NOT_RUN |
+| PB-11 | 3D sahne (uygun donanım) | 60 FPS; görünmezken 0 frame | R3F `useFrame` sayaç, GPU sayaçları | **PASS (RTX 4050)** — 136–144 FPS, p95 7,6–11,6 ms; küçültülmüş/tepside 0 render |
 | PB-12 | IPC gidiş-dönüş (küçük yük) | ≤ 2 ms p95 | Benchmark komutu | NOT_RUN |
 | PB-13 | Metrik akışı yükü (System ekranı, 1 sn örnekleme) | S süreç ağacı CPU < %2 | PDH | NOT_RUN |
 | PB-14 | Disk tarama (SSD, 1M dosya) | UI donmaz; iptal ≤ 500 ms içinde etkili | Entegrasyon testi | NOT_RUN |
@@ -75,3 +75,7 @@ Ek olarak "düşük seviye profil" (ör. 4 çekirdek, 8 GB, yalnız iGPU) için 
 | Release ikili boyutu | 4,22 MB | Dosya boyutu |
 
 Sınırlamalar: "İlk" çalıştırma derlemeden hemen sonradır, yeniden başlatma sonrası gerçek soğuk başlangıç değildir (OS dosya önbelleği sıcak olabilir). Tek ölçüm turudur; istatistiksel güven aralığı yoktur. Ölçüm betiği Phase 02'de `scripts/measure.ps1` olarak depoya alınacaktır.
+
+## 7. Phase 02 native ölçümü (2026-11-30, ürün kabuğu)
+
+Release `S.exe` (LTO, strip, 7,78 MiB), WebView2 158.0.4370.45, ANGLE D3D11 RTX 4050, 16 mantıksal çekirdek, 1920×1080 @100 %. Betik `apps/desktop/tests/perf-native.mjs`; tam veriler raporda (`PHASE_02_REPORT.md` §11). CPU = süreç ağacı CPU zamanı farkı / duvar süresi / çekirdek sayısı; RAM = Private Working Set toplamı; GPU = `Win32_PerfFormattedData_GPUPerformanceCounters_GPUEngine` (sayaç yolu Türkçe Windows'ta yerelleştirildiği için WMI sınıfı). Sınırlar: tek makine, kısa pencereler (PB-03 için 5 dk yerine 120 sn), kullanıcı oturumu açık (arka planda başka uygulamalar olabilir), gerçek soğuk başlangıç (yeniden başlatma sonrası) ölçülmedi.

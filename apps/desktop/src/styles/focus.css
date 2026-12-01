@@ -1,0 +1,43 @@
+/* S — Phase 01B.3 (lazy with its screen chunk). Tokens only. */
+/* ── Focus (calm: fewer lines, more air) ── */
+:root[data-focus-screen="true"] main.view { padding-bottom: 32px; }
+:root[data-zen="true"] .brandline, :root[data-zen="true"] .fo-head .overline { opacity: 0; pointer-events: none; }
+:root[data-zen="true"] .fo-setup { visibility: hidden; }
+.fo { position: relative; display: grid; grid-template-rows: auto 1fr auto; min-height: calc(100vh - var(--top) - var(--dock-h) - 80px); isolation: isolate; }
+.fo-head { display: flex; justify-content: space-between; align-items: center; }
+.fo-core { display: grid; justify-items: center; align-content: center; gap: 18px; padding: 12px 0 28px; }
+.fo-phase { margin: 0; font-size: 14px; letter-spacing: .02em; color: var(--s-text-secondary); }
+.fo-dial { position: relative; display: grid; place-items: center; width: min(52vh, 520px); aspect-ratio: 1; }
+.fo-dial svg { position: absolute; inset: 0; width: 100%; height: 100%; rotate: -90deg; }
+.fo-track { fill: none; stroke: var(--s-border-subtle); stroke-width: .6; }
+.fo-prog { fill: none; stroke: var(--s-text-primary); stroke-width: 1.1; stroke-linecap: round; } /* no per-second transition: measured ~8 % GPU while running (Phase 01C/D) */
+.fo[data-status="running"] .fo-prog { stroke: var(--s-accent); }
+.fo[data-phase="break"] .fo-prog { stroke: var(--s-text-secondary); stroke-dasharray: 1 2; }
+.fo-time { position: relative; margin: 0; font: 300 clamp(72px, 11vh, 148px)/1 var(--s-font-display); letter-spacing: -.045em; font-variant-numeric: tabular-nums; }
+.fo-goal { position: absolute; bottom: 27%; max-width: 70%; margin: 0; text-align: center; font-size: 15px; color: var(--s-text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fo-ctl { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 10px; min-height: 44px; }
+.fo-done { width: 100%; margin: 0 0 4px; text-align: center; color: var(--s-text-secondary); }
+.fo-setup { display: grid; gap: 10px; width: min(880px, 100%); justify-self: center; padding: 16px 18px; border-radius: 18px; background: var(--s-surface-translucent); -webkit-backdrop-filter: blur(var(--s-blur-surface)); backdrop-filter: blur(var(--s-blur-surface)); box-shadow: inset 0 0 0 1px var(--s-border-subtle); }
+.fo-setup[data-locked] [aria-labelledby="fo-preset-l"] { opacity: .5; }
+.fo-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+.fo-lbl { min-width: 72px; font-size: 12px; font-weight: 600; color: var(--s-text-muted); }
+.fo-goalin { flex: 1; min-width: 200px; height: 34px; padding: 0 2px; border: 0; border-bottom: 1px solid var(--s-border-default); background: transparent; color: var(--s-text-primary); font-size: 15px; outline: none; }
+.fo-goalin:focus-visible { border-bottom-color: var(--s-focus-ring); }
+.fo-proj { height: 32px; width: 170px; }
+.fo-num { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--s-text-secondary); }
+.fo-num input { width: 64px; height: 30px; padding: 0 8px; border: 0; border-radius: 8px; background: var(--s-surface-raised); box-shadow: inset 0 0 0 1px var(--s-border-default); color: var(--s-text-primary); }
+.fo-sound { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: var(--s-text-muted); }
+.fo-sound .i { --i: 14px; }
+.fo-today { margin-left: auto; font-size: 12.5px; }
+/* atmospheres: CSS only, two or three slow layers; off with reduced motion / effects off */
+.fo-atm { position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; opacity: .9; }
+.fo-atm i { position: absolute; inset: -20%; }
+.fo-atm--space i:nth-child(1) { background: radial-gradient(1px 1px at 20% 30%, var(--s-text-muted), transparent 60%), radial-gradient(1px 1px at 70% 60%, var(--s-text-muted), transparent 60%), radial-gradient(1.5px 1.5px at 45% 80%, var(--s-text-secondary), transparent 60%), radial-gradient(1px 1px at 85% 20%, var(--s-text-muted), transparent 60%); background-size: 340px 340px; opacity: .55; animation: fo-drift 180s linear infinite; }
+.fo-atm--space i:nth-child(2) { background: radial-gradient(60% 50% at 50% 40%, color-mix(in srgb, var(--s-text-primary) 5%, transparent), transparent 70%); }
+.fo-atm--rain i:nth-child(1) { background: repeating-linear-gradient(100deg, transparent 0 22px, color-mix(in srgb, var(--s-text-primary) 5%, transparent) 22px 23px); animation: fo-rain 3.2s linear infinite; }
+.fo-atm--rain i:nth-child(2) { background: linear-gradient(to bottom, transparent, color-mix(in srgb, var(--s-text-primary) 4%, transparent)); }
+.fo-atm--workspace i:nth-child(1) { background: radial-gradient(50% 40% at 80% 100%, color-mix(in srgb, var(--s-accent) 7%, transparent), transparent 70%), radial-gradient(40% 40% at 10% 10%, color-mix(in srgb, var(--s-text-primary) 4%, transparent), transparent 70%); }
+@keyframes fo-drift { to { transform: translate(-340px, -170px); } }
+@keyframes fo-rain { to { transform: translate(-60px, 340px); } }
+:root[data-motion="reduced"] .fo-atm i { animation: none; }
+@media (prefers-reduced-motion: reduce) { :root:not([data-motion="full"]) .fo-atm i { animation: none; } }

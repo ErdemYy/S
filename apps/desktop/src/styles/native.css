@@ -1,0 +1,22 @@
+/* Phase 02 — native window chrome. Only present in the desktop app (`:root[data-native]`).
+   Tokens only. Caption buttons follow Windows 11 geometry (46 × 32 px) and use the system caption glyph font. */
+.titlebar { position: fixed; z-index: 40; top: 0; left: 0; right: 0; height: 32px; }
+.wincaps { position: fixed; z-index: calc(var(--s-z-toast) + 1); top: 0; right: 0; display: flex; height: 32px; }
+.wincap { display: grid; place-items: center; width: 46px; height: 32px; padding: 0; border: 0; border-radius: 0; background: transparent; cursor: default;
+  color: var(--s-text-secondary); font: 10px/1 "Segoe Fluent Icons", "Segoe MDL2 Assets"; transition: background var(--t-xs), color var(--t-xs); }
+.wincap:hover { background: var(--s-hover-overlay); color: var(--s-text-primary); }
+.wincap:active { background: var(--s-pressed-overlay, var(--s-hover-overlay)); }
+.wincap--close:hover, .wincap--close:active { background: var(--s-error); color: var(--s-p-pearl); }
+.wincap:focus-visible { outline: 2px solid var(--s-focus-ring, var(--s-accent)); outline-offset: -2px; }
+:root[data-maximized="true"] .wincaps { top: 0; }
+/* Project details: covers are dark artwork in both themes (the brand line already switches to dark there) */
+:root[data-native] .view:has(.mission) ~ .titlebar .wincap { color: var(--s-p-pearl); }
+
+.dlg__remember { display: flex; align-items: flex-start; gap: 8px; margin: 4px 0 0; font-size: var(--s-type-label-size); color: var(--s-text-secondary); }
+.dlg__remember input { margin-top: 2px; accent-color: var(--s-accent); }
+
+@media (forced-colors: active) {
+  .wincap { color: ButtonText; forced-color-adjust: none; }
+  .wincap:hover, .wincap:focus-visible { background: Highlight; color: HighlightText; outline: 2px solid ButtonText; }
+  .wincap--close:hover { background: Highlight; color: HighlightText; }
+}
