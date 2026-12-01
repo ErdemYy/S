@@ -1,0 +1,98 @@
+# SPDX-License-Identifier: Apache-2.0
+# S continuous integration. Windows-only product → Windows runner for build/test.
+# Third-party actions are pinned to full commit SHAs (tag in the trailing comment).
+# CI never builds or publishes binaries/installers (S releases are source-only until code signing exists).
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+  PNPM_VERSION: "12.23.0"
+
+jobs:
+  build-test:
+    name: Build & test (Windows)
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "26"
+
+      - name: Install pnpm
+        run: npm install --global "pnpm@${{ env.PNPM_VERSION }}"
+
+      - name: Rust toolchain (stable + rustfmt + clippy)
+        run: |
+          rustup update stable --no-self-update
+          rustup default stable
+          rustup component add rustfmt clippy
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            target
+          key: cargo-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}
+          restore-keys: cargo-${{ runner.os }}-
+
+      - name: Version consistency
+        run: node scripts/check-version.mjs
+
+      - name: Frontend install (frozen lockfile)
+        working-directory: apps/desktop
+        run: pnpm install --frozen-lockfile
+
+      - name: Frontend typecheck + build
+        working-directory: apps/desktop
+        run: pnpm build
+
+      - name: Frontend unit tests
+        working-directory: apps/desktop
+        run: pnpm test:unit
+
+      - name: npm audit (shipped dependencies)
+        working-directory: apps/desktop
+        run: pnpm audit --prod
+
+      - name: cargo fmt
+        run: cargo fmt --all -- --check
+
+      - name: cargo clippy
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+
+      - name: cargo test
+        run: cargo test --workspace --locked
+
+  cargo-deny:
+    name: Licenses, advisories, sources (cargo-deny)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # v2.1.5
+        with:
+          command: check

@@ -1,0 +1,27 @@
+name: Feature request
+description: Suggest an idea or improvement for S
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem would this solve?
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: Proposed solution
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+  - type: checkboxes
+    id: principles
+    attributes:
+      label: S principles
+      options:
+        - label: Works local-first, without sending data to a third party by default
+        - label: Needs no administrator rights (or I explained why it would)

@@ -1,0 +1,16 @@
+S — Personal Command Center
+Copyright 2026 ErdemYy
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+This product includes third-party software and fonts that remain under their own
+licenses. They are listed, with their license identifiers, in THIRD_PARTY_NOTICES.md:
+  - Inter, Space Grotesk and JetBrains Mono fonts: SIL Open Font License 1.1
+    (license texts in design/fonts/*/OFL.txt)
+  - Rust crates and npm packages resolved by Cargo.lock / pnpm-lock.yaml
+    (MIT, Apache-2.0, BSD, ISC, Zlib, Unicode-3.0, Unlicense, MPL-2.0, ...)
+
+The names "S" and "S — Personal Command Center", the S logo and the brand assets in
+design/brand/ identify this project. The Apache License does not grant permission to
+use them as trademarks (Apache-2.0, section 6). S is an independent project and is not
+developed, endorsed or sponsored by the Apache Software Foundation.

@@ -45,7 +45,16 @@ S: Windows 11 için local-first Personal Command Center. Tauri 2 (Rust) + React/
 - Yeni kabukta `cargo` PATH'te yoksa: `$env:Path = "$env:USERPROFILE\.cargo\bin;$env:Path"`.
 - Smart App Control açıksa Rust derlemesi `os error 4551` ile engellenir (docs/ENVIRONMENT.md §4). Bunu kod sorunu sanma; kullanıcıya bildir, ayarı kendin değiştirme. Windows güvenlik ayarlarına (SAC, Defender, SmartScreen, güvenlik duvarı) dokunma.
 - Makineye özel Claude ayarları (mutlak yollu hook'lar) yalnız `.claude/settings.local.json` içine (gitignore'lu). `graphify claude install` yeniden çalıştırılırsa `.claude/settings.json` oluşturup oluşturmadığını kontrol et ve içeriği local'e taşı.
-- Git: global ayarları değiştirme; kimlik yalnız depo kapsamında. Otomatik push yok; commit yalnız kullanıcı isteyince.
+- Git: global ayarları değiştirme; kimlik yalnız depo kapsamında. Otomatik push yok; commit yalnız kullanıcı isteyince (bkz. "Faz akışı, commit ve push").
+
+## Faz akışı, commit ve push (Phase 03R+; public depo `ErdemYy/S`)
+- Depo **public**: her commit dünyaya açıktır. Commit/push yalnız kullanıcı isteyince veya faz kapanış onayıyla.
+- Faz başına mantıksal commit'ler; kapanış commit'i `S: Phase NN <ad> — accepted and closed` biçiminde, ancak kullanıcı fazı **ACCEPTED** dedikten sonra.
+- Commit öncesi zorunlu: `cargo fmt --all -- --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace`, `pnpm build` + `pnpm test:unit` (apps/desktop), `node scripts/check-version.mjs`; bağımlılık değiştiyse `cargo deny check` + `pnpm audit --prod` + `python scripts/third-party-notices.py`.
+- Commit öncesi gizlilik taraması (staged): sır/token/özel anahtar, kişisel e-posta, makine/kullanıcı adı, mutlak `C:\Users\...` yolları, seri no./MAC/UUID/IP, gerçek kullanıcı verisi, ekran görüntüsünde kişisel veri yok. Commit kimliği yalnız noreply (`164405649+ErdemYy@users.noreply.github.com`).
+- Push: yalnız `git push origin main` (ve etiket için `git push origin <tag>`) — ref'ler açıkça adlandırılır. `--all`, `--mirror`, `--force`/`--force-with-lease` **yasak**. `backup/*` dalları yereldir, asla push edilmez.
+- Push sonrası gerçek CI sonucu (`gh run list/watch`) doğrulanır ve faz raporuna yazılır; kırmızı CI ile faz kapanmaz.
+- Sürümler: tek kaynak Cargo workspace `version`; etiket `vX.Y.Z[-pre]`, `node scripts/check-version.mjs <tag>` geçmeli. İmzasız EXE/installer yayınlanmaz; kod imzalama gelene dek release'ler yalnız kaynak koddur.
 
 ## Graphify (zorunlu)
 - Mimari/ilişki sorularında önce grafiği sorgula: `graphify query "<soru>"`, `graphify explain "<düğüm>"`, `graphify path "A" "B"`, `graphify cycles`. Ayrıntı: `docs/GRAPHIFY.md`.

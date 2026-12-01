@@ -1,0 +1,48 @@
+name: Bug report
+description: Something in S does not work as expected
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting! **Security problems:** do not use this form — see SECURITY.md (private reporting).
+        **Privacy:** remove personal data (user names, paths, process lists, network names) from logs and screenshots.
+  - type: input
+    id: version
+    attributes:
+      label: S version or commit
+      placeholder: v0.1.0-alpha.1 or a commit hash
+    validations:
+      required: true
+  - type: input
+    id: windows
+    attributes:
+      label: Windows version
+      placeholder: "Windows 11 24H2 (build 26100), x64"
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options: [System Engine (hardware / processes / services / ports / Docker / WSL), Window, tray or start-up, Settings or Permission Center, Home / Dock / S Command, A prototype screen (demo data), Build or tests, Other]
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: "1. … 2. … 3. …"
+    validations:
+      required: true
+  - type: textarea
+    id: extra
+    attributes:
+      label: Hardware / environment details that matter (optional)
+      description: e.g. GPU vendor, Docker Desktop running or not, display scaling. No serial numbers or personal paths.
