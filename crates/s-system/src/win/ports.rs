@@ -7,8 +7,8 @@ use s_core::MetricStatus;
 use std::collections::HashMap;
 use std::net::{Ipv4Addr, Ipv6Addr};
 use windows::Win32::NetworkManagement::IpHelper::{
-    GetExtendedTcpTable, GetExtendedUdpTable, MIB_TCP6ROW_OWNER_PID, MIB_TCPROW_OWNER_PID, MIB_UDP6ROW_OWNER_PID, MIB_UDPROW_OWNER_PID,
-    TCP_TABLE_OWNER_PID_ALL, UDP_TABLE_OWNER_PID,
+    GetExtendedTcpTable, GetExtendedUdpTable, MIB_TCP6ROW_OWNER_PID, MIB_TCPROW_OWNER_PID,
+    MIB_UDP6ROW_OWNER_PID, MIB_UDPROW_OWNER_PID, TCP_TABLE_OWNER_PID_ALL, UDP_TABLE_OWNER_PID,
 };
 
 const AF_INET: u32 = 2;
@@ -55,7 +55,8 @@ fn table(tcp: bool, af: u32) -> Option<Vec<u64>> {
 
 unsafe fn rows<T>(buf: &[u64]) -> &[T] {
     let n = buf[0] as u32 as usize;
-    let p = unsafe { (buf.as_ptr() as *const u8).add(std::mem::align_of::<T>().max(4)) } as *const T;
+    let p =
+        unsafe { (buf.as_ptr() as *const u8).add(std::mem::align_of::<T>().max(4)) } as *const T;
     unsafe { std::slice::from_raw_parts(p, n) }
 }
 
@@ -70,7 +71,10 @@ pub fn list(names: &HashMap<u32, String>) -> Result<Vec<PortRow>, (MetricStatus,
         if proto == "tcp" && state != LISTEN {
             return;
         }
-        if !out.iter().any(|r| r.proto == proto && r.addr == addr && r.port == port && r.pid == pid) {
+        if !out
+            .iter()
+            .any(|r| r.proto == proto && r.addr == addr && r.port == port && r.pid == pid)
+        {
             out.push(PortRow {
                 proto: proto.into(),
                 ipv6: v6,
@@ -88,25 +92,53 @@ pub fn list(names: &HashMap<u32, String>) -> Result<Vec<PortRow>, (MetricStatus,
     if let Some(b) = table(true, AF_INET) {
         any = true;
         for r in unsafe { rows::<MIB_TCPROW_OWNER_PID>(&b) } {
-            push("tcp", false, Ipv4Addr::from(r.dwLocalAddr.to_ne_bytes()).to_string(), port_of(r.dwLocalPort), r.dwState, r.dwOwningPid);
+            push(
+                "tcp",
+                false,
+                Ipv4Addr::from(r.dwLocalAddr.to_ne_bytes()).to_string(),
+                port_of(r.dwLocalPort),
+                r.dwState,
+                r.dwOwningPid,
+            );
         }
     }
     if let Some(b) = table(true, AF_INET6) {
         any = true;
         for r in unsafe { rows::<MIB_TCP6ROW_OWNER_PID>(&b) } {
-            push("tcp", true, Ipv6Addr::from(r.ucLocalAddr).to_string(), port_of(r.dwLocalPort), r.dwState, r.dwOwningPid);
+            push(
+                "tcp",
+                true,
+                Ipv6Addr::from(r.ucLocalAddr).to_string(),
+                port_of(r.dwLocalPort),
+                r.dwState,
+                r.dwOwningPid,
+            );
         }
     }
     if let Some(b) = table(false, AF_INET) {
         any = true;
         for r in unsafe { rows::<MIB_UDPROW_OWNER_PID>(&b) } {
-            push("udp", false, Ipv4Addr::from(r.dwLocalAddr.to_ne_bytes()).to_string(), port_of(r.dwLocalPort), 0, r.dwOwningPid);
+            push(
+                "udp",
+                false,
+                Ipv4Addr::from(r.dwLocalAddr.to_ne_bytes()).to_string(),
+                port_of(r.dwLocalPort),
+                0,
+                r.dwOwningPid,
+            );
         }
     }
     if let Some(b) = table(false, AF_INET6) {
         any = true;
         for r in unsafe { rows::<MIB_UDP6ROW_OWNER_PID>(&b) } {
-            push("udp", true, Ipv6Addr::from(r.ucLocalAddr).to_string(), port_of(r.dwLocalPort), 0, r.dwOwningPid);
+            push(
+                "udp",
+                true,
+                Ipv6Addr::from(r.ucLocalAddr).to_string(),
+                port_of(r.dwLocalPort),
+                0,
+                r.dwOwningPid,
+            );
         }
     }
     if !any {
@@ -139,7 +171,23 @@ mod tests {
         let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
         let port = l.local_addr().unwrap().port();
         let rows = list(&HashMap::new()).unwrap();
-        let r = rows.iter().find(|r| r.port == port && r.proto == "tcp").expect("own listener visible");
+        let r = rows
+            .iter()
+            .find(|r| r.port == port && r.proto == "tcp")
+            .expect("own listener visible");
         assert_eq!((r.bind.as_str(), r.pid), ("loopback", std::process::id()));
+    }
+
+    /// `cargo test -p s-system dump_tcp_listeners -- --ignored --nocapture` → "addr|port|pid" lines (diagnostics)
+    #[test]
+    #[ignore]
+    fn dump_tcp_listeners() {
+        for r in list(&HashMap::new())
+            .unwrap()
+            .iter()
+            .filter(|r| r.proto == "tcp")
+        {
+            println!("TCP {}|{}|{}", r.addr, r.port, r.pid);
+        }
     }
 }

@@ -15,7 +15,12 @@ pub fn counter_rate(prev: Option<(u64, f64)>, cur: u64, now_ms: f64) -> Option<f
 
 /// CPU share of one process over an interval, normalised to all logical processors (0–100).
 /// `cpu_100ns` = kernel+user time in 100 ns units; `wall_100ns` = elapsed wall time in 100 ns units.
-pub fn process_cpu_pct(prev_cpu_100ns: u64, cur_cpu_100ns: u64, wall_100ns: u64, logical: u32) -> Option<f64> {
+pub fn process_cpu_pct(
+    prev_cpu_100ns: u64,
+    cur_cpu_100ns: u64,
+    wall_100ns: u64,
+    logical: u32,
+) -> Option<f64> {
     if wall_100ns == 0 || logical == 0 {
         return None;
     }
@@ -31,7 +36,9 @@ pub fn gpu_busiest(engines: &[(String, f64)]) -> (f64, Vec<(String, f64)>) {
     let mut per_engine: BTreeMap<&str, (String, f64)> = BTreeMap::new();
     for (key, v) in engines {
         let (eng, kind) = key.split_once('|').unwrap_or((key.as_str(), key.as_str()));
-        let e = per_engine.entry(eng).or_insert_with(|| (kind.to_owned(), 0.0));
+        let e = per_engine
+            .entry(eng)
+            .or_insert_with(|| (kind.to_owned(), 0.0));
         e.1 += v.max(0.0);
     }
     let mut by_kind: BTreeMap<String, f64> = BTreeMap::new();
@@ -57,7 +64,15 @@ pub fn parse_gpu_engine(inst: &str) -> Option<(String, String, String)> {
     let t = after.find("_engtype_")?;
     let eng = after[..t].to_owned();
     let kind = after[t + 9..].to_owned();
-    Some((luid.to_lowercase(), eng, if kind.is_empty() { "Other".into() } else { kind }))
+    Some((
+        luid.to_lowercase(),
+        eng,
+        if kind.is_empty() {
+            "Other".into()
+        } else {
+            kind
+        },
+    ))
 }
 
 /// `luid_0x00000000_0x0000D1C2_phys_0` → "0x00000000_0x0000d1c2"
@@ -91,11 +106,27 @@ mod tests {
 
     #[test]
     fn counter_rate_first_sample_reset_and_normal() {
-        assert_eq!(counter_rate(None, 1000, 1000.0), None, "first sample warms up");
+        assert_eq!(
+            counter_rate(None, 1000, 1000.0),
+            None,
+            "first sample warms up"
+        );
         assert_eq!(counter_rate(Some((1000, 0.0)), 3000, 2000.0), Some(1000.0));
-        assert_eq!(counter_rate(Some((5000, 0.0)), 10, 1000.0), None, "reset/wrap is not a negative rate");
-        assert_eq!(counter_rate(Some((10, 1000.0)), 20, 1000.0), None, "zero interval");
-        assert_eq!(counter_rate(Some((10, 0.0)), 10, 1000.0), Some(0.0), "a real zero stays zero");
+        assert_eq!(
+            counter_rate(Some((5000, 0.0)), 10, 1000.0),
+            None,
+            "reset/wrap is not a negative rate"
+        );
+        assert_eq!(
+            counter_rate(Some((10, 1000.0)), 20, 1000.0),
+            None,
+            "zero interval"
+        );
+        assert_eq!(
+            counter_rate(Some((10, 0.0)), 10, 1000.0),
+            Some(0.0),
+            "a real zero stays zero"
+        );
     }
 
     #[test]
@@ -103,7 +134,11 @@ mod tests {
         // 1 s wall, one core fully busy on a 16-thread CPU → 6.25 %
         assert_eq!(process_cpu_pct(0, 10_000_000, 10_000_000, 16), Some(6.25));
         assert_eq!(process_cpu_pct(0, 160_000_000, 10_000_000, 16), Some(100.0));
-        assert_eq!(process_cpu_pct(5, 1, 10, 16), None, "time went backwards → no value");
+        assert_eq!(
+            process_cpu_pct(5, 1, 10, 16),
+            None,
+            "time went backwards → no value"
+        );
         assert_eq!(process_cpu_pct(0, 1, 0, 16), None);
     }
 
@@ -126,9 +161,18 @@ mod tests {
 
     #[test]
     fn parses_pdh_gpu_instances() {
-        let (l, e, k) = parse_gpu_engine("pid_1234_luid_0x00000000_0x0000D1C2_phys_0_eng_3_engtype_VideoDecode").unwrap();
-        assert_eq!((l.as_str(), e.as_str(), k.as_str()), ("0x00000000_0x0000d1c2", "phys_0_eng_3", "VideoDecode"));
-        assert_eq!(parse_gpu_adapter("luid_0x00000000_0x0000D1C2_phys_0").unwrap(), "0x00000000_0x0000d1c2");
+        let (l, e, k) = parse_gpu_engine(
+            "pid_1234_luid_0x00000000_0x0000D1C2_phys_0_eng_3_engtype_VideoDecode",
+        )
+        .unwrap();
+        assert_eq!(
+            (l.as_str(), e.as_str(), k.as_str()),
+            ("0x00000000_0x0000d1c2", "phys_0_eng_3", "VideoDecode")
+        );
+        assert_eq!(
+            parse_gpu_adapter("luid_0x00000000_0x0000D1C2_phys_0").unwrap(),
+            "0x00000000_0x0000d1c2"
+        );
         assert_eq!(luid_key(0, 0xD1C2), "0x00000000_0x0000d1c2");
         assert!(parse_gpu_engine("garbage").is_none());
     }

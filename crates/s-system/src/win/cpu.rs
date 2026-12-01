@@ -4,15 +4,21 @@ use crate::model::{CpuFrame, CpuInfo};
 use s_core::{Metric, MetricStatus, Quality, Source, Unit};
 use windows::Win32::System::ProcessStatus::{GetPerformanceInfo, PERFORMANCE_INFORMATION};
 use windows::Win32::System::SystemInformation::{
-    GetLogicalProcessorInformationEx, GetTickCount64, LOGICAL_PROCESSOR_RELATIONSHIP, RelationProcessorCore,
-    RelationProcessorPackage, SYSTEM_LOGICAL_PROCESSOR_INFORMATION_EX,
+    GetLogicalProcessorInformationEx, GetTickCount64, LOGICAL_PROCESSOR_RELATIONSHIP,
+    RelationProcessorCore, RelationProcessorPackage, SYSTEM_LOGICAL_PROCESSOR_INFORMATION_EX,
 };
 use windows::Win32::System::Threading::GetActiveProcessorCount;
 
 pub fn logical_count() -> u32 {
     // ALL_PROCESSOR_GROUPS = 0xffff
     let n = unsafe { GetActiveProcessorCount(0xffff) };
-    if n == 0 { std::thread::available_parallelism().map(|n| n.get() as u32).unwrap_or(1) } else { n }
+    if n == 0 {
+        std::thread::available_parallelism()
+            .map(|n| n.get() as u32)
+            .unwrap_or(1)
+    } else {
+        n
+    }
 }
 
 fn relation_count(rel: LOGICAL_PROCESSOR_RELATIONSHIP) -> Option<u32> {
@@ -40,14 +46,25 @@ fn relation_count(rel: LOGICAL_PROCESSOR_RELATIONSHIP) -> Option<u32> {
 }
 
 pub fn inventory() -> CpuInfo {
-    let key = windows_registry::LOCAL_MACHINE.open(r"HARDWARE\DESCRIPTION\System\CentralProcessor\0").ok();
-    let model = key.as_ref().and_then(|k| k.get_string("ProcessorNameString").ok()).map(|s| s.trim().to_owned());
-    let vendor = key.as_ref().and_then(|k| k.get_string("VendorIdentifier").ok()).map(|s| match s.trim() {
-        "AuthenticAMD" => "AMD".to_owned(),
-        "GenuineIntel" => "Intel".to_owned(),
-        o => o.to_owned(),
-    });
-    let base_mhz = key.as_ref().and_then(|k| k.get_u32("~MHz").ok()).map(f64::from);
+    let key = windows_registry::LOCAL_MACHINE
+        .open(r"HARDWARE\DESCRIPTION\System\CentralProcessor\0")
+        .ok();
+    let model = key
+        .as_ref()
+        .and_then(|k| k.get_string("ProcessorNameString").ok())
+        .map(|s| s.trim().to_owned());
+    let vendor = key
+        .as_ref()
+        .and_then(|k| k.get_string("VendorIdentifier").ok())
+        .map(|s| match s.trim() {
+            "AuthenticAMD" => "AMD".to_owned(),
+            "GenuineIntel" => "Intel".to_owned(),
+            o => o.to_owned(),
+        });
+    let base_mhz = key
+        .as_ref()
+        .and_then(|k| k.get_u32("~MHz").ok())
+        .map(f64::from);
     CpuInfo {
         model,
         vendor,
@@ -70,9 +87,18 @@ pub struct Cpu {
 
 /// (processes, threads, handles) and memory numbers come from the same cheap call.
 pub fn perf_info() -> Option<PERFORMANCE_INFORMATION> {
-    let mut pi = PERFORMANCE_INFORMATION { cb: std::mem::size_of::<PERFORMANCE_INFORMATION>() as u32, ..Default::default() };
+    let mut pi = PERFORMANCE_INFORMATION {
+        cb: std::mem::size_of::<PERFORMANCE_INFORMATION>() as u32,
+        ..Default::default()
+    };
     unsafe { GetPerformanceInfo(&mut pi, pi.cb) }.ok()?;
     Some(pi)
+}
+
+impl Default for Cpu {
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 impl Cpu {
@@ -86,23 +112,65 @@ impl Cpu {
             idx[3] = q.add(r"\Processor Information(_Total)\% Processor Performance");
             idx[4] = q.add(r"\Processor Information(_Total)\Processor Frequency");
         }
-        Self { q, util_total: idx[0], util_all: idx[1], time_total: idx[2], perf: idx[3], freq: idx[4], logical: logical_count() }
+        Self {
+            q,
+            util_total: idx[0],
+            util_all: idx[1],
+            time_total: idx[2],
+            perf: idx[3],
+            freq: idx[4],
+            logical: logical_count(),
+        }
     }
 
     pub fn sample(&mut self, now: f64, interval_ms: u32) -> CpuFrame {
         let up = unsafe { GetTickCount64() } as f64 / 1000.0;
-        let uptime_s = Metric::ok(up, Unit::Seconds, Source::Win32, Quality::Measured, now, interval_ms);
-        let temp = Metric::missing(MetricStatus::Unsupported, Unit::Celsius, Source::None, "sys.reason.cpuTempNoSafeSource");
+        let uptime_s = Metric::ok(
+            up,
+            Unit::Seconds,
+            Source::Win32,
+            Quality::Measured,
+            now,
+            interval_ms,
+        );
+        let temp = Metric::missing(
+            MetricStatus::Unsupported,
+            Unit::Celsius,
+            Source::None,
+            "sys.reason.cpuTempNoSafeSource",
+        );
         let pi = perf_info();
         let cnt = |v: Option<u32>| match v {
-            Some(v) => Metric::ok(v as f64, Unit::Count, Source::Win32, Quality::Measured, now, interval_ms),
-            None => Metric::missing(MetricStatus::Error, Unit::Count, Source::Win32, "sys.reason.osError"),
+            Some(v) => Metric::ok(
+                v as f64,
+                Unit::Count,
+                Source::Win32,
+                Quality::Measured,
+                now,
+                interval_ms,
+            ),
+            None => Metric::missing(
+                MetricStatus::Error,
+                Unit::Count,
+                Source::Win32,
+                "sys.reason.osError",
+            ),
         };
-        let (processes, threads, handles) =
-            (cnt(pi.map(|p| p.ProcessCount)), cnt(pi.map(|p| p.ThreadCount)), cnt(pi.map(|p| p.HandleCount)));
+        let (processes, threads, handles) = (
+            cnt(pi.map(|p| p.ProcessCount)),
+            cnt(pi.map(|p| p.ThreadCount)),
+            cnt(pi.map(|p| p.HandleCount)),
+        );
 
         let Some(q) = self.q.as_mut() else {
-            let m = |u| Metric::missing(MetricStatus::Unavailable, u, Source::Pdh, "sys.reason.pdhUnavailable");
+            let m = |u| {
+                Metric::missing(
+                    MetricStatus::Unavailable,
+                    u,
+                    Source::Pdh,
+                    "sys.reason.pdhUnavailable",
+                )
+            };
             return CpuFrame {
                 total: m(Unit::Percent),
                 total_time: m(Unit::Percent),
@@ -120,15 +188,37 @@ impl Cpu {
         let warm = q.collected < 2;
         let pct = |v: Option<f64>, has: bool| -> Metric {
             if !has {
-                Metric::missing(MetricStatus::Unsupported, Unit::Percent, Source::Pdh, "sys.reason.counterMissing")
+                Metric::missing(
+                    MetricStatus::Unsupported,
+                    Unit::Percent,
+                    Source::Pdh,
+                    "sys.reason.counterMissing",
+                )
             } else if !ok {
-                Metric::missing(MetricStatus::Error, Unit::Percent, Source::Pdh, "sys.reason.osError")
+                Metric::missing(
+                    MetricStatus::Error,
+                    Unit::Percent,
+                    Source::Pdh,
+                    "sys.reason.osError",
+                )
             } else if warm {
                 Metric::warming(Unit::Percent, Source::Pdh)
             } else {
                 match v {
-                    Some(v) => Metric::ok(v.clamp(0.0, 100.0), Unit::Percent, Source::Pdh, Quality::Derived, now, interval_ms),
-                    None => Metric::missing(MetricStatus::Error, Unit::Percent, Source::Pdh, "sys.reason.osError"),
+                    Some(v) => Metric::ok(
+                        v.clamp(0.0, 100.0),
+                        Unit::Percent,
+                        Source::Pdh,
+                        Quality::Derived,
+                        now,
+                        interval_ms,
+                    ),
+                    None => Metric::missing(
+                        MetricStatus::Error,
+                        Unit::Percent,
+                        Source::Pdh,
+                        "sys.reason.osError",
+                    ),
                 }
             }
         };
@@ -139,7 +229,6 @@ impl Cpu {
         let per_core_status = if warm || !ok {
             MetricStatus::WarmingUp
         } else if let Some(arr) = q.array(self.util_all) {
-            let mut idx = 0usize;
             let mut items: Vec<(u32, u32, f64)> = arr
                 .into_iter()
                 .filter_map(|(n, v)| {
@@ -148,23 +237,41 @@ impl Cpu {
                 })
                 .collect();
             items.sort_by_key(|(g, c, _)| (*g, *c));
-            for (_, _, v) in items {
-                if idx < per_core.len() {
-                    per_core[idx] = Some(v.clamp(0.0, 100.0));
-                }
-                idx += 1;
+            for (slot, (_, _, v)) in per_core.iter_mut().zip(items) {
+                *slot = Some(v.clamp(0.0, 100.0));
             }
             MetricStatus::Available
         } else {
             MetricStatus::Unsupported
         };
         let freq_mhz = match (q.value(self.perf), q.value(self.freq)) {
-            (Some(p), Some(f)) if !warm && f > 0.0 => {
-                Metric::ok(f * p / 100.0, Unit::Mhz, Source::Pdh, Quality::Derived, now, interval_ms)
-            }
+            (Some(p), Some(f)) if !warm && f > 0.0 => Metric::ok(
+                f * p / 100.0,
+                Unit::Mhz,
+                Source::Pdh,
+                Quality::Derived,
+                now,
+                interval_ms,
+            ),
             _ if warm => Metric::warming(Unit::Mhz, Source::Pdh),
-            _ => Metric::missing(MetricStatus::Unsupported, Unit::Mhz, Source::Pdh, "sys.reason.counterMissing"),
+            _ => Metric::missing(
+                MetricStatus::Unsupported,
+                Unit::Mhz,
+                Source::Pdh,
+                "sys.reason.counterMissing",
+            ),
         };
-        CpuFrame { total, total_time, per_core, per_core_status, freq_mhz, uptime_s, temp, processes, threads, handles }
+        CpuFrame {
+            total,
+            total_time,
+            per_core,
+            per_core_status,
+            freq_mhz,
+            uptime_s,
+            temp,
+            processes,
+            threads,
+            handles,
+        }
     }
 }

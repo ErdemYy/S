@@ -10,11 +10,11 @@ use crate::health::{self, Health, Inputs, Thresholds};
 use crate::history::History;
 use crate::model::*;
 use crate::{docker, win};
-use s_core::prefs::SystemPrefs;
 use s_core::MetricStatus;
+use s_core::prefs::SystemPrefs;
 use s_persistence::Db;
-use s_security::policy::{DataSource, allowed};
 use s_security::audit::Audit;
+use s_security::policy::{DataSource, allowed};
 use std::collections::HashMap;
 use std::sync::mpsc;
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};
@@ -32,17 +32,29 @@ pub enum Visibility {
 }
 
 pub fn now_ms() -> f64 {
-    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs_f64() * 1000.0).unwrap_or(0.0)
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs_f64() * 1000.0)
+        .unwrap_or(0.0)
 }
 
 /// Interval for one topic at one rate under a profile. 0 = topic is not sampled periodically.
 pub fn interval_ms(t: Topic, r: Rate, profile: &str) -> u32 {
-    let fast = matches!(t, Topic::Cpu | Topic::Memory | Topic::Gpu | Topic::Disk | Topic::Network);
+    let fast = matches!(
+        t,
+        Topic::Cpu | Topic::Memory | Topic::Gpu | Topic::Disk | Topic::Network
+    );
     let base = match (t, r) {
         (_, Rate::Live) if fast => 1000,
         (_, Rate::Normal) if fast => 3000,
         (_, Rate::Slow) if fast => 10_000,
-        (Topic::Processes, Rate::Live) => if profile == "detailed" { 1000 } else { 2000 },
+        (Topic::Processes, Rate::Live) => {
+            if profile == "detailed" {
+                1000
+            } else {
+                2000
+            }
+        }
         (Topic::Processes, Rate::Normal) => 5000,
         (Topic::Processes, Rate::Slow) => 10_000,
         (Topic::Ports, Rate::Live) => 5000,
@@ -163,17 +175,33 @@ impl Engine {
         let fast = {
             let inner = inner.clone();
             let audit = audit.clone();
-            std::thread::Builder::new().name("s-sampler".into()).spawn(move || fast_loop(inner, tx, audit)).ok()
+            std::thread::Builder::new()
+                .name("s-sampler".into())
+                .spawn(move || fast_loop(inner, tx, audit))
+                .ok()
         };
         let slow = {
             let inner = inner.clone();
             let audit = audit.clone();
-            std::thread::Builder::new().name("s-sampler-slow".into()).spawn(move || slow_loop(inner, rx, audit)).ok()
+            std::thread::Builder::new()
+                .name("s-sampler-slow".into())
+                .spawn(move || slow_loop(inner, rx, audit))
+                .ok()
         };
-        Self { inner, threads: Mutex::new(fast.into_iter().chain(slow).collect()), audit }
+        Self {
+            inner,
+            threads: Mutex::new(fast.into_iter().chain(slow).collect()),
+            audit,
+        }
     }
 
-    pub fn subscribe(&self, client: Client, topics: Vec<Topic>, rate: Rate, sink: Sink) -> Result<u32, &'static str> {
+    pub fn subscribe(
+        &self,
+        client: Client,
+        topics: Vec<Topic>,
+        rate: Rate,
+        sink: Sink,
+    ) -> Result<u32, &'static str> {
         let mut topics = topics;
         topics.sort();
         topics.dedup();
@@ -194,7 +222,14 @@ impl Engine {
             let due = &mut s.next_due[t.idx()];
             *due = due.min(at + iv);
         }
-        s.subs.push(Sub { id, client, topics, rate, sink, sent: [0; 12] });
+        s.subs.push(Sub {
+            id,
+            client,
+            topics,
+            rate,
+            sink,
+            sent: [0; 12],
+        });
         drop(s);
         self.inner.cv.notify_all();
         Ok(id)
@@ -240,11 +275,23 @@ impl Engine {
             (DataSource::History, old.history, p.history),
         ] {
             if a != b {
-                self.audit.record("permission", &format!("{src:?}"), if b { "disabled -> enabled" } else { "enabled -> disabled" });
+                self.audit.record(
+                    "permission",
+                    &format!("{src:?}"),
+                    if b {
+                        "disabled -> enabled"
+                    } else {
+                        "enabled -> disabled"
+                    },
+                );
             }
         }
         if old.history_days != p.history_days {
-            self.audit.record("retention", "History", &format!("{} -> {} days", old.history_days, p.history_days));
+            self.audit.record(
+                "retention",
+                "History",
+                &format!("{} -> {} days", old.history_days, p.history_days),
+            );
         }
         s.history.configure(p.history, p.history_days);
         if !p.history && old.history {
@@ -273,7 +320,15 @@ impl Engine {
     }
 
     pub fn process_start(&self, pid: u32) -> Option<f64> {
-        self.inner.lock().cache.processes.as_ref()?.procs.iter().find(|p| p.pid == pid).map(|p| p.start)
+        self.inner
+            .lock()
+            .cache
+            .processes
+            .as_ref()?
+            .procs
+            .iter()
+            .find(|p| p.pid == pid)
+            .map(|p| p.start)
     }
 
     pub fn history(&self, metric: &str, range: HistoryRange) -> HistorySeries {
@@ -284,7 +339,8 @@ impl Engine {
     }
     pub fn history_clear(&self) -> usize {
         let n = self.inner.lock().history.clear();
-        self.audit.record("history_clear", "History", &format!("{n} rows"));
+        self.audit
+            .record("history_clear", "History", &format!("{n} rows"));
         n
     }
 
@@ -298,7 +354,10 @@ impl Engine {
             clients: s.subs.iter().map(|x| x.client).collect(),
             intervals: Topic::ALL.iter().map(|t| (*t, iv[t.idx()])).collect(),
             collections: s.collections as f64,
-            last_cost_ms: Topic::ALL.iter().map(|t| (*t, s.cost_ms[t.idx()])).collect(),
+            last_cost_ms: Topic::ALL
+                .iter()
+                .map(|t| (*t, s.cost_ms[t.idx()]))
+                .collect(),
         }
     }
 
@@ -310,7 +369,8 @@ impl Engine {
             s.history.flush(true);
         }
         self.inner.cv.notify_all();
-        let hs: Vec<JoinHandle<()>> = std::mem::take(&mut *self.threads.lock().unwrap_or_else(|p| p.into_inner()));
+        let hs: Vec<JoinHandle<()>> =
+            std::mem::take(&mut *self.threads.lock().unwrap_or_else(|p| p.into_inner()));
         let deadline = Instant::now() + Duration::from_millis(1500);
         for h in hs {
             while !h.is_finished() && Instant::now() < deadline {
@@ -370,12 +430,22 @@ fn demand(s: &Shared) -> [u32; 12] {
         }
     }
     let base = match s.visibility {
-        Visibility::Visible | Visibility::Minimized if s.prefs.history || s.prefs.alerts => Some(BASELINE_MS),
-        Visibility::Hidden if s.prefs.background && (s.prefs.history || s.prefs.alerts) => Some(BACKGROUND_MS),
+        Visibility::Visible | Visibility::Minimized if s.prefs.history || s.prefs.alerts => {
+            Some(BASELINE_MS)
+        }
+        Visibility::Hidden if s.prefs.background && (s.prefs.history || s.prefs.alerts) => {
+            Some(BACKGROUND_MS)
+        }
         _ => None,
     };
     if let Some(ms) = base {
-        for t in [Topic::Cpu, Topic::Memory, Topic::Gpu, Topic::Disk, Topic::Network] {
+        for t in [
+            Topic::Cpu,
+            Topic::Memory,
+            Topic::Gpu,
+            Topic::Disk,
+            Topic::Network,
+        ] {
             want(t, ms);
         }
     }
@@ -385,19 +455,61 @@ fn demand(s: &Shared) -> [u32; 12] {
 /// A subscriber asked for a source the user switched off: answer once with an explicit "disabled" frame
 /// (zero OS access) so the UI never waits forever and never shows stale or demo data instead.
 fn mark_switched_off(s: &mut Shared, now: f64) {
-    for t in [Topic::Processes, Topic::Ports, Topic::Services, Topic::Docker, Topic::Wsl] {
+    for t in [
+        Topic::Processes,
+        Topic::Ports,
+        Topic::Services,
+        Topic::Docker,
+        Topic::Wsl,
+    ] {
         let i = t.idx();
-        if allowed(source_of(t), &s.prefs) || s.off_cached[i] || !s.subs.iter().any(|x| x.topics.contains(&t)) {
+        if allowed(source_of(t), &s.prefs)
+            || s.off_cached[i]
+            || !s.subs.iter().any(|x| x.topics.contains(&t))
+        {
             continue;
         }
         let why = Some("sys.reason.disabledByUser".to_owned());
         let st = MetricStatus::Unavailable;
         match t {
-            Topic::Processes => s.cache.processes = Some(ProcessFrame { status: st, reason: why, at: now, interval_ms: 0, procs: vec![], cpu_sum: None }),
-            Topic::Ports => s.cache.ports = Some(PortFrame { status: st, reason: why, at: now, ports: vec![] }),
-            Topic::Services => s.cache.services = Some(ServiceFrame { status: st, reason: why, at: now, services: vec![] }),
-            Topic::Docker => s.cache.docker = Some(docker::empty("disabled", why.as_deref(), now, false)),
-            Topic::Wsl => s.cache.wsl = Some(WslFrame { state: "disabled".into(), reason: why, at: now, distros: vec![], running_status: st }),
+            Topic::Processes => {
+                s.cache.processes = Some(ProcessFrame {
+                    status: st,
+                    reason: why,
+                    at: now,
+                    interval_ms: 0,
+                    procs: vec![],
+                    cpu_sum: None,
+                })
+            }
+            Topic::Ports => {
+                s.cache.ports = Some(PortFrame {
+                    status: st,
+                    reason: why,
+                    at: now,
+                    ports: vec![],
+                })
+            }
+            Topic::Services => {
+                s.cache.services = Some(ServiceFrame {
+                    status: st,
+                    reason: why,
+                    at: now,
+                    services: vec![],
+                })
+            }
+            Topic::Docker => {
+                s.cache.docker = Some(docker::empty("disabled", why.as_deref(), now, false))
+            }
+            Topic::Wsl => {
+                s.cache.wsl = Some(WslFrame {
+                    state: "disabled".into(),
+                    reason: why,
+                    at: now,
+                    distros: vec![],
+                    running_status: st,
+                })
+            }
             _ => {}
         }
         s.off_cached[i] = true;
@@ -409,7 +521,12 @@ fn wants_vendor_gpu(s: &Shared) -> bool {
     // NVML only while someone looks at GPU details live (on hybrid laptops it may wake the discrete GPU)
     allowed(DataSource::GpuVendor, &s.prefs)
         && s.visibility == Visibility::Visible
-        && s.subs.iter().any(|x| x.rate == Rate::Live && x.topics.iter().any(|t| matches!(t, Topic::Gpu | Topic::Inventory)))
+        && s.subs.iter().any(|x| {
+            x.rate == Rate::Live
+                && x.topics
+                    .iter()
+                    .any(|t| matches!(t, Topic::Gpu | Topic::Inventory))
+        })
 }
 
 struct Fast {
@@ -426,7 +543,16 @@ struct Fast {
 
 fn fast_loop(inner: Arc<Inner>, slow_tx: mpsc::Sender<Topic>, audit: Audit) {
     let logical = win::cpu::logical_count();
-    let mut f = Fast { cpu: None, mem: None, gpu: None, disk: None, net: None, procs: None, ema: HashMap::new(), logical };
+    let mut f = Fast {
+        cpu: None,
+        mem: None,
+        gpu: None,
+        disk: None,
+        net: None,
+        procs: None,
+        ema: HashMap::new(),
+        logical,
+    };
     let mut idle_since: [Option<f64>; 12] = [None; 12];
     loop {
         let now = now_ms();
@@ -463,12 +589,26 @@ fn fast_loop(inner: Arc<Inner>, slow_tx: mpsc::Sender<Topic>, audit: Audit) {
             }
             // telemetry off → tell each subscriber once
             if !s.prefs.enabled {
-                let ids: Vec<u32> = s.subs.iter().map(|x| x.id).filter(|id| !s.disabled_sent.contains(id)).collect();
+                let ids: Vec<u32> = s
+                    .subs
+                    .iter()
+                    .map(|x| x.id)
+                    .filter(|id| !s.disabled_sent.contains(id))
+                    .collect();
                 s.disabled_sent.extend(ids.iter().copied());
-                let sinks: Vec<(u32, Sink)> = s.subs.iter().filter(|x| ids.contains(&x.id)).map(|x| (x.id, x.sink.clone())).collect();
+                let sinks: Vec<(u32, Sink)> = s
+                    .subs
+                    .iter()
+                    .filter(|x| ids.contains(&x.id))
+                    .map(|x| (x.id, x.sink.clone()))
+                    .collect();
                 drop(s);
                 for (_, sink) in sinks {
-                    let _ = sink(Frame { disabled: true, at: now, ..Default::default() });
+                    let _ = sink(Frame {
+                        disabled: true,
+                        at: now,
+                        ..Default::default()
+                    });
                 }
                 let s = inner.lock();
                 let _ = inner.cv.wait_timeout(s, Duration::from_millis(5000));
@@ -504,7 +644,14 @@ fn fast_loop(inner: Arc<Inner>, slow_tx: mpsc::Sender<Topic>, audit: Audit) {
             let s = inner.lock();
             let iv = demand(&s);
             drop(s);
-            for t in [Topic::Cpu, Topic::Memory, Topic::Gpu, Topic::Disk, Topic::Network, Topic::Processes] {
+            for t in [
+                Topic::Cpu,
+                Topic::Memory,
+                Topic::Gpu,
+                Topic::Disk,
+                Topic::Network,
+                Topic::Processes,
+            ] {
                 if iv[t.idx()] == 0 {
                     let since = *idle_since[t.idx()].get_or_insert(now);
                     if now - since > 60_000.0 {
@@ -538,12 +685,23 @@ fn fast_loop(inner: Arc<Inner>, slow_tx: mpsc::Sender<Topic>, audit: Audit) {
         if s.shutdown {
             return;
         }
-        let _ = inner.cv.wait_timeout(s, Duration::from_millis(wait_ms.clamp(20.0, 5000.0) as u64));
+        let _ = inner
+            .cv
+            .wait_timeout(s, Duration::from_millis(wait_ms.clamp(20.0, 5000.0) as u64));
     }
 }
 
 #[allow(clippy::too_many_arguments)]
-fn collect_fast(inner: &Inner, f: &mut Fast, t: Topic, now: f64, iv: u32, vendor: bool, prefs: &SystemPrefs, audit: &Audit) {
+fn collect_fast(
+    inner: &Inner,
+    f: &mut Fast,
+    t: Topic,
+    now: f64,
+    iv: u32,
+    vendor: bool,
+    prefs: &SystemPrefs,
+    audit: &Audit,
+) {
     match t {
         Topic::Cpu => {
             let fr = f.cpu.get_or_insert_with(win::cpu::Cpu::new).sample(now, iv);
@@ -555,7 +713,10 @@ fn collect_fast(inner: &Inner, f: &mut Fast, t: Topic, now: f64, iv: u32, vendor
             put(&mut s.cache, t, now);
         }
         Topic::Memory => {
-            let fr = f.mem.get_or_insert_with(win::memory::Memory::new).sample(now, iv);
+            let fr = f
+                .mem
+                .get_or_insert_with(win::memory::Memory::new)
+                .sample(now, iv);
             let mut s = inner.lock();
             if let Some(v) = fr.used_pct.value {
                 s.history.record("mem", v, now);
@@ -564,7 +725,10 @@ fn collect_fast(inner: &Inner, f: &mut Fast, t: Topic, now: f64, iv: u32, vendor
             put(&mut s.cache, t, now);
         }
         Topic::Gpu => {
-            let fr = f.gpu.get_or_insert_with(win::gpu::Gpu::new).sample(now, iv, vendor);
+            let fr = f
+                .gpu
+                .get_or_insert_with(win::gpu::Gpu::new)
+                .sample(now, iv, vendor);
             let mut s = inner.lock();
             for (k, g) in fr.gpus.iter().take(4).enumerate() {
                 if let Some(v) = g.util.value {
@@ -578,7 +742,10 @@ fn collect_fast(inner: &Inner, f: &mut Fast, t: Topic, now: f64, iv: u32, vendor
             put(&mut s.cache, t, now);
         }
         Topic::Disk => {
-            let fr = f.disk.get_or_insert_with(win::disk::Disk::new).sample(now, iv);
+            let fr = f
+                .disk
+                .get_or_insert_with(win::disk::Disk::new)
+                .sample(now, iv);
             let r: Option<f64> = fr.disks.iter().map(|d| d.read.value).sum();
             let w: Option<f64> = fr.disks.iter().map(|d| d.write.value).sum();
             let mut s = inner.lock();
@@ -592,8 +759,17 @@ fn collect_fast(inner: &Inner, f: &mut Fast, t: Topic, now: f64, iv: u32, vendor
         Topic::Network => {
             let fr = f.net.get_or_insert_with(win::net::Net::new).sample(now, iv);
             // totals across physical adapters only (virtual adapters would double-count the same traffic)
-            let phys = fr.adapters.iter().filter(|a| a.kind != AdapterKind::Virtual);
-            let (rx, tx): (Option<f64>, Option<f64>) = phys.fold((Some(0.0), Some(0.0)), |(a, b), x| (a.zip(x.rx.value).map(|(a, b)| a + b), b.zip(x.tx.value).map(|(a, b)| a + b)));
+            let phys = fr
+                .adapters
+                .iter()
+                .filter(|a| a.kind != AdapterKind::Virtual);
+            let (rx, tx): (Option<f64>, Option<f64>) =
+                phys.fold((Some(0.0), Some(0.0)), |(a, b), x| {
+                    (
+                        a.zip(x.rx.value).map(|(a, b)| a + b),
+                        b.zip(x.tx.value).map(|(a, b)| a + b),
+                    )
+                });
             let mut s = inner.lock();
             if let (Some(rx), Some(tx)) = (rx, tx) {
                 s.history.record("net.rx", rx, now);
@@ -605,12 +781,23 @@ fn collect_fast(inner: &Inner, f: &mut Fast, t: Topic, now: f64, iv: u32, vendor
         Topic::Processes => {
             if !allowed(DataSource::Processes, prefs) {
                 let mut s = inner.lock();
-                s.cache.processes = Some(ProcessFrame { status: MetricStatus::Unavailable, reason: Some("sys.reason.disabledByUser".into()), at: now, interval_ms: 0, procs: vec![], cpu_sum: None });
+                s.cache.processes = Some(ProcessFrame {
+                    status: MetricStatus::Unavailable,
+                    reason: Some("sys.reason.disabledByUser".into()),
+                    at: now,
+                    interval_ms: 0,
+                    procs: vec![],
+                    cpu_sum: None,
+                });
                 put(&mut s.cache, t, now);
                 return;
             }
             let logical = f.logical;
-            let fr = match f.procs.get_or_insert_with(|| win::procs::Procs::new(logical)).sample(GROUP_BUDGET) {
+            let fr = match f
+                .procs
+                .get_or_insert_with(|| win::procs::Procs::new(logical))
+                .sample(GROUP_BUDGET)
+            {
                 Ok(rows) => {
                     let sum: Option<f64> = rows.iter().map(|r| r.cpu).sum();
                     // rolling 60 s average per process identity (for "sustained CPU" insights)
@@ -629,11 +816,25 @@ fn collect_fast(inner: &Inner, f: &mut Fast, t: Topic, now: f64, iv: u32, vendor
                         next.insert(k, v);
                     }
                     f.ema = next;
-                    ProcessFrame { status: MetricStatus::Available, reason: None, at: now, interval_ms: iv, procs: rows, cpu_sum: sum }
+                    ProcessFrame {
+                        status: MetricStatus::Available,
+                        reason: None,
+                        at: now,
+                        interval_ms: iv,
+                        procs: rows,
+                        cpu_sum: sum,
+                    }
                 }
                 Err((st, why)) => {
                     audit.access_failure_once("processes", why);
-                    ProcessFrame { status: st, reason: Some(why.into()), at: now, interval_ms: iv, procs: vec![], cpu_sum: None }
+                    ProcessFrame {
+                        status: st,
+                        reason: Some(why.into()),
+                        at: now,
+                        interval_ms: iv,
+                        procs: vec![],
+                        cpu_sum: None,
+                    }
                 }
             };
             let mut s = inner.lock();
@@ -642,20 +843,44 @@ fn collect_fast(inner: &Inner, f: &mut Fast, t: Topic, now: f64, iv: u32, vendor
         }
         Topic::Ports => {
             let fr = if !allowed(DataSource::Ports, prefs) {
-                PortFrame { status: MetricStatus::Unavailable, reason: Some("sys.reason.disabledByUser".into()), at: now, ports: vec![] }
+                PortFrame {
+                    status: MetricStatus::Unavailable,
+                    reason: Some("sys.reason.disabledByUser".into()),
+                    at: now,
+                    ports: vec![],
+                }
             } else {
-                let names: HashMap<u32, String> = inner.lock().cache.processes.as_ref().map(|p| p.procs.iter().map(|r| (r.pid, r.name.clone())).collect()).unwrap_or_default();
+                let names: HashMap<u32, String> = inner
+                    .lock()
+                    .cache
+                    .processes
+                    .as_ref()
+                    .map(|p| p.procs.iter().map(|r| (r.pid, r.name.clone())).collect())
+                    .unwrap_or_default();
                 let names = if names.is_empty() && allowed(DataSource::Processes, prefs) {
                     // ports alone (without the process view open): resolve names from one process snapshot
-                    win::procs::Procs::new(f.logical).sample(0).map(|rs| rs.into_iter().map(|r| (r.pid, r.name)).collect()).unwrap_or_default()
+                    win::procs::Procs::new(f.logical)
+                        .sample(0)
+                        .map(|rs| rs.into_iter().map(|r| (r.pid, r.name)).collect())
+                        .unwrap_or_default()
                 } else {
                     names
                 };
                 match win::ports::list(&names) {
-                    Ok(ports) => PortFrame { status: MetricStatus::Available, reason: None, at: now, ports },
+                    Ok(ports) => PortFrame {
+                        status: MetricStatus::Available,
+                        reason: None,
+                        at: now,
+                        ports,
+                    },
                     Err((st, why)) => {
                         audit.access_failure_once("ports", why);
-                        PortFrame { status: st, reason: Some(why.into()), at: now, ports: vec![] }
+                        PortFrame {
+                            status: st,
+                            reason: Some(why.into()),
+                            at: now,
+                            ports: vec![],
+                        }
                     }
                 }
             };
@@ -670,15 +895,39 @@ fn collect_fast(inner: &Inner, f: &mut Fast, t: Topic, now: f64, iv: u32, vendor
             computer.os_build = windows_registry::LOCAL_MACHINE
                 .open(r"SOFTWARE\Microsoft\Windows NT\CurrentVersion")
                 .ok()
-                .and_then(|k| Some(format!("{} {}", k.get_string("DisplayVersion").ok()?, k.get_string("CurrentBuild").ok()?)));
+                .and_then(|k| {
+                    Some(format!(
+                        "{} {}",
+                        k.get_string("DisplayVersion").ok()?,
+                        k.get_string("CurrentBuild").ok()?
+                    ))
+                });
             let memory = if raw.is_some() {
                 win::smbios::memory(&st)
             } else {
-                MemInventory { status: MetricStatus::Unsupported, reason: Some("sys.reason.smbiosUnavailable".into()), modules: vec![], slots_total: None }
+                MemInventory {
+                    status: MetricStatus::Unsupported,
+                    reason: Some("sys.reason.smbiosUnavailable".into()),
+                    modules: vec![],
+                    slots_total: None,
+                }
             };
-            let gpus = f.gpu.get_or_insert_with(win::gpu::Gpu::new).inventory(vendor);
-            let disks = f.disk.get_or_insert_with(win::disk::Disk::new).inventory(now);
-            let inv = Inventory { at: now, computer, cpu: win::cpu::inventory(), memory, gpus, disks };
+            let gpus = f
+                .gpu
+                .get_or_insert_with(win::gpu::Gpu::new)
+                .inventory(vendor);
+            let disks = f
+                .disk
+                .get_or_insert_with(win::disk::Disk::new)
+                .inventory(now);
+            let inv = Inventory {
+                at: now,
+                computer,
+                cpu: win::cpu::inventory(),
+                memory,
+                gpus,
+                disks,
+            };
             let mut s = inner.lock();
             s.cache.inventory = Some(inv);
             put(&mut s.cache, t, now);
@@ -699,53 +948,148 @@ fn derive(inner: &Inner, f: &Fast, now: f64, prefs: &SystemPrefs) {
     let mut inputs = Inputs {
         cpu: c.cpu.as_ref().and_then(|x| x.total.value),
         mem_pct: c.memory.as_ref().and_then(|x| x.used_pct.value),
-        volumes: c.disk.as_ref().map(|d| d.volumes.iter().filter(|v| v.kind == "fixed").map(|v| (v.root.clone(), v.used_pct.value)).collect()).unwrap_or_default(),
-        gpus: c.gpu.as_ref().map(|g| g.gpus.iter().map(|x| (x.id.clone(), x.name.clone(), x.temp.value, x.temp_slowdown.value)).collect()).unwrap_or_default(),
+        volumes: c
+            .disk
+            .as_ref()
+            .map(|d| {
+                d.volumes
+                    .iter()
+                    .filter(|v| v.kind == "fixed")
+                    .map(|v| (v.root.clone(), v.used_pct.value))
+                    .collect()
+            })
+            .unwrap_or_default(),
+        gpus: c
+            .gpu
+            .as_ref()
+            .map(|g| {
+                g.gpus
+                    .iter()
+                    .map(|x| {
+                        (
+                            x.id.clone(),
+                            x.name.clone(),
+                            x.temp.value,
+                            x.temp_slowdown.value,
+                        )
+                    })
+                    .collect()
+            })
+            .unwrap_or_default(),
         sources: vec![],
     };
     // a core source that stopped answering (error status, or no fresh data while demanded)
     for (name, i, failing) in [
-        ("cpu", Topic::Cpu.idx(), c.cpu.as_ref().is_some_and(|x| x.total.status == MetricStatus::Error)),
-        ("memory", Topic::Memory.idx(), c.memory.as_ref().is_some_and(|x| x.total.status == MetricStatus::Error)),
-        ("network", Topic::Network.idx(), c.network.as_ref().is_some_and(|x| x.status == MetricStatus::Error)),
+        (
+            "cpu",
+            Topic::Cpu.idx(),
+            c.cpu
+                .as_ref()
+                .is_some_and(|x| x.total.status == MetricStatus::Error),
+        ),
+        (
+            "memory",
+            Topic::Memory.idx(),
+            c.memory
+                .as_ref()
+                .is_some_and(|x| x.total.status == MetricStatus::Error),
+        ),
+        (
+            "network",
+            Topic::Network.idx(),
+            c.network
+                .as_ref()
+                .is_some_and(|x| x.status == MetricStatus::Error),
+        ),
     ] {
-        inputs.sources.push((name.into(), failing || stale(i, 10_000.0)));
+        inputs
+            .sources
+            .push((name.into(), failing || stale(i, 10_000.0)));
     }
-    let th = Thresholds { cpu_pct: prefs.cpu_pct, ram_pct: prefs.ram_pct, disk_pct: prefs.disk_pct };
-    let changed = if prefs.alerts { s.health.evaluate(&inputs, &th, now) } else { false };
+    let th = Thresholds {
+        cpu_pct: prefs.cpu_pct,
+        ram_pct: prefs.ram_pct,
+        disk_pct: prefs.disk_pct,
+    };
+    let changed = if prefs.alerts {
+        s.health.evaluate(&inputs, &th, now)
+    } else {
+        false
+    };
     if !wants_health {
         return;
     }
     let need = 100.0 / f.logical.max(1) as f64 * 0.8; // ≥ 80 % of one logical processor
-    let procs = s.cache.processes.as_ref().filter(|p| p.status == MetricStatus::Available);
+    let procs = s
+        .cache
+        .processes
+        .as_ref()
+        .filter(|p| p.status == MetricStatus::Available);
     let mut sustained: Vec<(String, f64)> = procs
         .map(|p| {
             p.procs
                 .iter()
                 .filter_map(|r| {
                     let (avg, cov, _) = f.ema.get(&(r.pid, r.start.to_bits()))?;
-                    (*cov >= 60_000.0 && *avg >= need).then(|| (format!("{} ({})", r.group, r.pid), *avg))
+                    (*cov >= 60_000.0 && *avg >= need)
+                        .then(|| (format!("{} ({})", r.group, r.pid), *avg))
                 })
                 .collect()
         })
         .unwrap_or_default();
     sustained.sort_by(|a, b| b.1.total_cmp(&a.1));
-    let running = s.cache.docker.as_ref().filter(|d| d.state == "running").map(|d| d.containers.iter().filter(|c| c.state == "running").count());
+    let running = s
+        .cache
+        .docker
+        .as_ref()
+        .filter(|d| d.state == "running")
+        .map(|d| d.containers.iter().filter(|c| c.state == "running").count());
     let ins = health::insights(
         procs.map(|p| p.procs.as_slice()),
         &sustained,
-        s.cache.disk.as_ref().map(|d| d.volumes.as_slice()).unwrap_or(&[]),
+        s.cache
+            .disk
+            .as_ref()
+            .map(|d| d.volumes.as_slice())
+            .unwrap_or(&[]),
         running,
-        s.cache.ports.as_ref().filter(|p| p.status == MetricStatus::Available).map(|p| p.ports.as_slice()),
-        &procs.map(|p| p.procs.iter().filter(|r| r.session != 0).map(|r| r.pid).collect::<Vec<_>>()).unwrap_or_default(),
+        s.cache
+            .ports
+            .as_ref()
+            .filter(|p| p.status == MetricStatus::Available)
+            .map(|p| p.ports.as_slice()),
+        &procs
+            .map(|p| {
+                p.procs
+                    .iter()
+                    .filter(|r| r.session != 0)
+                    .map(|r| r.pid)
+                    .collect::<Vec<_>>()
+            })
+            .unwrap_or_default(),
     );
     let first = s.cache.health.is_none();
-    let alerts = if prefs.alerts { s.health.alerts() } else { vec![] };
-    let insights_changed = s.cache.health.as_ref().is_none_or(|h| h.insights.len() != ins.len() || h.insights.iter().zip(&ins).any(|(a, b)| a.subject != b.subject || a.kind != b.kind));
+    let alerts = if prefs.alerts {
+        s.health.alerts()
+    } else {
+        vec![]
+    };
+    let insights_changed = s.cache.health.as_ref().is_none_or(|h| {
+        h.insights.len() != ins.len()
+            || h.insights
+                .iter()
+                .zip(&ins)
+                .any(|(a, b)| a.subject != b.subject || a.kind != b.kind)
+    });
     // health is re-sent when alerts/insights change, and at least every 10 s (values inside insights move)
     let periodic = now - s.cache.at[Topic::Health.idx()] >= 10_000.0;
     if first || changed || insights_changed || periodic {
-        s.cache.health = Some(HealthFrame { at: now, enabled: prefs.alerts, alerts, insights: ins });
+        s.cache.health = Some(HealthFrame {
+            at: now,
+            enabled: prefs.alerts,
+            alerts,
+            insights: ins,
+        });
         put(&mut s.cache, Topic::Health, now);
     }
 }
@@ -764,13 +1108,28 @@ fn slow_loop(inner: Arc<Inner>, rx: mpsc::Receiver<Topic>, audit: Audit) {
         match t {
             Topic::Services => {
                 let fr = if !allowed(DataSource::Services, &prefs) {
-                    ServiceFrame { status: MetricStatus::Unavailable, reason: Some("sys.reason.disabledByUser".into()), at: now, services: vec![] }
+                    ServiceFrame {
+                        status: MetricStatus::Unavailable,
+                        reason: Some("sys.reason.disabledByUser".into()),
+                        at: now,
+                        services: vec![],
+                    }
                 } else {
                     match win::services::list() {
-                        Ok(services) => ServiceFrame { status: MetricStatus::Available, reason: None, at: now, services },
+                        Ok(services) => ServiceFrame {
+                            status: MetricStatus::Available,
+                            reason: None,
+                            at: now,
+                            services,
+                        },
                         Err((st, why)) => {
                             audit.access_failure_once("services", why);
-                            ServiceFrame { status: st, reason: Some(why.into()), at: now, services: vec![] }
+                            ServiceFrame {
+                                status: st,
+                                reason: Some(why.into()),
+                                at: now,
+                                services: vec![],
+                            }
                         }
                     }
                 };
@@ -786,10 +1145,20 @@ fn slow_loop(inner: Arc<Inner>, rx: mpsc::Receiver<Topic>, audit: Audit) {
             }
             Topic::Wsl => {
                 let fr = if !allowed(DataSource::Wsl, &prefs) {
-                    WslFrame { state: "disabled".into(), reason: Some("sys.reason.disabledByUser".into()), at: now, distros: vec![], running_status: MetricStatus::Unavailable }
+                    WslFrame {
+                        state: "disabled".into(),
+                        reason: Some("sys.reason.disabledByUser".into()),
+                        at: now,
+                        distros: vec![],
+                        running_status: MetricStatus::Unavailable,
+                    }
                 } else {
                     // `wsl.exe` only runs while someone has the WSL view open (Live)
-                    let live = inner.lock().subs.iter().any(|x| x.rate == Rate::Live && x.topics.contains(&Topic::Wsl));
+                    let live = inner
+                        .lock()
+                        .subs
+                        .iter()
+                        .any(|x| x.rate == Rate::Live && x.topics.contains(&Topic::Wsl));
                     win::wsl::sample(now, live)
                 };
                 let mut s = inner.lock();
@@ -817,29 +1186,71 @@ fn docker_frame(prefs: &SystemPrefs, now: f64, audit: &Audit) -> DockerFrame {
         return if installed() {
             docker::empty("notRunning", Some("sys.reason.dockerNotRunning"), now, ext)
         } else {
-            docker::empty("notInstalled", Some("sys.reason.dockerNotInstalled"), now, ext)
+            docker::empty(
+                "notInstalled",
+                Some("sys.reason.dockerNotInstalled"),
+                now,
+                ext,
+            )
         };
     }
     let to = Duration::from_secs(4);
     let version = match get(docker::P_VERSION, to) {
         Ok(r) => match docker::json(&r) {
             Some(v) => v,
-            None => return docker::empty("notRunning", Some("sys.reason.dockerEngineStopped"), now, ext),
+            None => {
+                return docker::empty(
+                    "notRunning",
+                    Some("sys.reason.dockerEngineStopped"),
+                    now,
+                    ext,
+                );
+            }
         },
-        Err(PipeError::NoPipe) => return docker::empty("notRunning", Some("sys.reason.dockerNotRunning"), now, ext),
+        Err(PipeError::NoPipe) => {
+            return docker::empty("notRunning", Some("sys.reason.dockerNotRunning"), now, ext);
+        }
         Err(PipeError::PermissionDenied) => {
             audit.access_failure_once("docker", "sys.reason.permissionDenied");
-            return docker::empty("permissionDenied", Some("sys.reason.dockerPermission"), now, ext);
+            return docker::empty(
+                "permissionDenied",
+                Some("sys.reason.dockerPermission"),
+                now,
+                ext,
+            );
         }
-        Err(PipeError::Timeout) => return docker::empty("error", Some("sys.reason.timeout"), now, ext),
-        Err(PipeError::Io) => return docker::empty("notRunning", Some("sys.reason.dockerEngineStopped"), now, ext),
+        Err(PipeError::Timeout) => {
+            return docker::empty("error", Some("sys.reason.timeout"), now, ext);
+        }
+        Err(PipeError::Io) => {
+            return docker::empty(
+                "notRunning",
+                Some("sys.reason.dockerEngineStopped"),
+                now,
+                ext,
+            );
+        }
     };
     let mut fr = docker::empty("running", None, now, ext);
     fr.version = version["Version"].as_str().map(str::to_owned);
-    fr.os = version["Os"].as_str().map(|o| format!("{o}/{}", version["Arch"].as_str().unwrap_or("?")));
-    fr.containers = get(docker::P_CONTAINERS, to).ok().and_then(|r| docker::json(&r)).map(|v| docker::containers(&v)).unwrap_or_default();
-    fr.images = get(docker::P_IMAGES, to).ok().and_then(|r| docker::json(&r)).map(|v| docker::images(&v)).unwrap_or_default();
-    fr.volumes = get(docker::P_VOLUMES, to).ok().and_then(|r| docker::json(&r)).map(|v| docker::volumes(&v)).unwrap_or_default();
+    fr.os = version["Os"]
+        .as_str()
+        .map(|o| format!("{o}/{}", version["Arch"].as_str().unwrap_or("?")));
+    fr.containers = get(docker::P_CONTAINERS, to)
+        .ok()
+        .and_then(|r| docker::json(&r))
+        .map(|v| docker::containers(&v))
+        .unwrap_or_default();
+    fr.images = get(docker::P_IMAGES, to)
+        .ok()
+        .and_then(|r| docker::json(&r))
+        .map(|v| docker::images(&v))
+        .unwrap_or_default();
+    fr.volumes = get(docker::P_VOLUMES, to)
+        .ok()
+        .and_then(|r| docker::json(&r))
+        .map(|v| docker::volumes(&v))
+        .unwrap_or_default();
     fr
 }
 
@@ -923,12 +1334,28 @@ mod tests {
         p.history = false;
         p.alerts = false;
         let e = Engine::start(p.clone(), None, Audit::new(None));
-        assert!(e.status().intervals.iter().all(|(_, ms)| *ms == 0), "nothing subscribed → idle");
-        let id = e.subscribe(Client::System, vec![Topic::Cpu, Topic::Processes], Rate::Live, Arc::new(|_| true)).unwrap();
+        assert!(
+            e.status().intervals.iter().all(|(_, ms)| *ms == 0),
+            "nothing subscribed → idle"
+        );
+        let id = e
+            .subscribe(
+                Client::System,
+                vec![Topic::Cpu, Topic::Processes],
+                Rate::Live,
+                Arc::new(|_| true),
+            )
+            .unwrap();
         let iv: HashMap<Topic, u32> = e.status().intervals.into_iter().collect();
-        assert_eq!((iv[&Topic::Cpu], iv[&Topic::Processes], iv[&Topic::Gpu]), (1000, 2000, 0));
+        assert_eq!(
+            (iv[&Topic::Cpu], iv[&Topic::Processes], iv[&Topic::Gpu]),
+            (1000, 2000, 0)
+        );
         e.set_visibility(Visibility::Minimized);
-        assert!(e.status().intervals.iter().all(|(_, ms)| *ms == 0), "minimised, no history → no sampling");
+        assert!(
+            e.status().intervals.iter().all(|(_, ms)| *ms == 0),
+            "minimised, no history → no sampling"
+        );
         e.set_visibility(Visibility::Visible);
         assert!(e.unsubscribe(id));
         assert!(!e.unsubscribe(id));
@@ -944,7 +1371,10 @@ mod tests {
         assert_eq!(iv[&Topic::Cpu], BASELINE_MS);
         assert_eq!(iv[&Topic::Processes], 0, "baseline never lists processes");
         e.set_visibility(Visibility::Hidden);
-        assert!(e.status().intervals.iter().all(|(_, ms)| *ms == 0), "tray + background off → idle");
+        assert!(
+            e.status().intervals.iter().all(|(_, ms)| *ms == 0),
+            "tray + background off → idle"
+        );
         p.background = true;
         e.configure(p);
         let iv: HashMap<Topic, u32> = e.status().intervals.into_iter().collect();
@@ -960,27 +1390,48 @@ mod tests {
         let e = Engine::start(p, None, Audit::new(None));
         let frames = Arc::new(Mutex::new(Vec::<Frame>::new()));
         let fc = frames.clone();
-        e.subscribe(Client::System, vec![Topic::Cpu, Topic::Memory], Rate::Live, Arc::new(move |f| {
-            fc.lock().unwrap().push(f);
-            true
-        }))
+        e.subscribe(
+            Client::System,
+            vec![Topic::Cpu, Topic::Memory],
+            Rate::Live,
+            Arc::new(move |f| {
+                fc.lock().unwrap().push(f);
+                true
+            }),
+        )
         .unwrap();
         std::thread::sleep(Duration::from_millis(2600));
         let fs = frames.lock().unwrap().clone();
         assert!(fs.len() >= 2, "got {} frames", fs.len());
         let first = fs.iter().find_map(|f| f.cpu.clone()).unwrap();
-        assert_eq!(first.total.status, MetricStatus::WarmingUp, "first CPU sample warms up, never 0");
-        assert!(fs.iter().filter_map(|f| f.cpu.as_ref()).any(|c| c.total.status == MetricStatus::Available));
+        assert_eq!(
+            first.total.status,
+            MetricStatus::WarmingUp,
+            "first CPU sample warms up, never 0"
+        );
+        assert!(
+            fs.iter()
+                .filter_map(|f| f.cpu.as_ref())
+                .any(|c| c.total.status == MetricStatus::Available)
+        );
         let mem = fs.iter().find_map(|f| f.memory.clone()).unwrap();
         assert!(mem.total.value.unwrap() > 0.0);
-        assert!(fs.iter().all(|f| f.processes.is_none()), "only subscribed topics are sent");
+        assert!(
+            fs.iter().all(|f| f.processes.is_none()),
+            "only subscribed topics are sent"
+        );
         // a sink that reports failure is removed
         let calls = Arc::new(AtomicU32::new(0));
         let cc = calls.clone();
-        e.subscribe(Client::Home, vec![Topic::Cpu], Rate::Live, Arc::new(move |_| {
-            cc.fetch_add(1, Ordering::SeqCst);
-            false
-        }))
+        e.subscribe(
+            Client::Home,
+            vec![Topic::Cpu],
+            Rate::Live,
+            Arc::new(move |_| {
+                cc.fetch_add(1, Ordering::SeqCst);
+                false
+            }),
+        )
         .unwrap();
         std::thread::sleep(Duration::from_millis(1500));
         assert_eq!(e.status().subscriptions, 1);
@@ -997,16 +1448,28 @@ mod tests {
         let e = Engine::start(p, None, Audit::new(None));
         let got = Arc::new(Mutex::new(None));
         let g = got.clone();
-        e.subscribe(Client::System, vec![Topic::Processes], Rate::Live, Arc::new(move |f| {
-            if let Some(p) = f.processes {
-                *g.lock().unwrap() = Some(p);
-            }
-            true
-        }))
+        e.subscribe(
+            Client::System,
+            vec![Topic::Processes],
+            Rate::Live,
+            Arc::new(move |f| {
+                if let Some(p) = f.processes {
+                    *g.lock().unwrap() = Some(p);
+                }
+                true
+            }),
+        )
         .unwrap();
         std::thread::sleep(Duration::from_millis(400));
-        let f = got.lock().unwrap().clone().expect("an explicit 'disabled' frame, not silence");
-        assert_eq!((f.status, f.reason.as_deref()), (MetricStatus::Unavailable, Some("sys.reason.disabledByUser")));
+        let f = got
+            .lock()
+            .unwrap()
+            .clone()
+            .expect("an explicit 'disabled' frame, not silence");
+        assert_eq!(
+            (f.status, f.reason.as_deref()),
+            (MetricStatus::Unavailable, Some("sys.reason.disabledByUser"))
+        );
         assert!(f.procs.is_empty());
         let iv: HashMap<Topic, u32> = e.status().intervals.into_iter().collect();
         assert_eq!(iv[&Topic::Processes], 0);
@@ -1016,7 +1479,13 @@ mod tests {
     #[test]
     fn shutdown_is_prompt() {
         let e = Engine::start(prefs(), None, Audit::new(None));
-        e.subscribe(Client::System, vec![Topic::Cpu], Rate::Live, Arc::new(|_| true)).unwrap();
+        e.subscribe(
+            Client::System,
+            vec![Topic::Cpu],
+            Rate::Live,
+            Arc::new(|_| true),
+        )
+        .unwrap();
         std::thread::sleep(Duration::from_millis(300));
         let t = Instant::now();
         e.shutdown();
@@ -1043,9 +1512,21 @@ mod tests {
         std::thread::sleep(Duration::from_millis(9000));
         let f = last.lock().unwrap().clone();
         let mut j = serde_json::to_value(&f).unwrap();
-        if let Some(ps) = j["processes"]["procs"].as_array_mut() { let n = ps.len(); ps.truncate(3); j["processes"]["procCount"] = n.into(); }
-        if let Some(ps) = j["services"]["services"].as_array_mut() { let n = ps.len(); ps.truncate(2); j["services"]["count"] = n.into(); }
-        if let Some(ps) = j["ports"]["ports"].as_array_mut() { let n = ps.len(); ps.truncate(4); j["ports"]["count"] = n.into(); }
+        if let Some(ps) = j["processes"]["procs"].as_array_mut() {
+            let n = ps.len();
+            ps.truncate(3);
+            j["processes"]["procCount"] = n.into();
+        }
+        if let Some(ps) = j["services"]["services"].as_array_mut() {
+            let n = ps.len();
+            ps.truncate(2);
+            j["services"]["count"] = n.into();
+        }
+        if let Some(ps) = j["ports"]["ports"].as_array_mut() {
+            let n = ps.len();
+            ps.truncate(4);
+            j["ports"]["count"] = n.into();
+        }
         println!("{}", serde_json::to_string_pretty(&j).unwrap());
         println!("STATUS {}", serde_json::to_string(&e.status()).unwrap());
         e.shutdown();

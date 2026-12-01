@@ -5,7 +5,9 @@ use super::wide;
 use std::sync::mpsc;
 use std::time::Duration;
 use windows::Win32::Foundation::{CloseHandle, GENERIC_READ, GENERIC_WRITE, HANDLE};
-use windows::Win32::Storage::FileSystem::{CreateFileW, FILE_FLAGS_AND_ATTRIBUTES, FILE_SHARE_MODE, OPEN_EXISTING, ReadFile, WriteFile};
+use windows::Win32::Storage::FileSystem::{
+    CreateFileW, FILE_FLAGS_AND_ATTRIBUTES, FILE_SHARE_MODE, OPEN_EXISTING, ReadFile, WriteFile,
+};
 use windows::Win32::System::IO::CancelIoEx;
 use windows::Win32::System::Pipes::WaitNamedPipeW;
 use windows::core::PCWSTR;
@@ -24,14 +26,23 @@ pub enum PipeError {
 pub fn pipe_exists() -> bool {
     let w = wide(PIPE);
     // WaitNamedPipe returns quickly (false) when the pipe does not exist at all
-    unsafe { WaitNamedPipeW(PCWSTR(w.as_ptr()), 1) }.as_bool() || std::path::Path::new(PIPE).exists()
+    unsafe { WaitNamedPipeW(PCWSTR(w.as_ptr()), 1) }.as_bool()
+        || std::path::Path::new(PIPE).exists()
 }
 
 /// One GET over a fresh pipe connection, bounded by `timeout`; returns the raw HTTP response bytes.
 pub fn get(path: &'static str, timeout: Duration) -> Result<Vec<u8>, PipeError> {
     let w = wide(PIPE);
     let h = unsafe {
-        CreateFileW(PCWSTR(w.as_ptr()), (GENERIC_READ | GENERIC_WRITE).0, FILE_SHARE_MODE(0), None, OPEN_EXISTING, FILE_FLAGS_AND_ATTRIBUTES(0), None)
+        CreateFileW(
+            PCWSTR(w.as_ptr()),
+            (GENERIC_READ | GENERIC_WRITE).0,
+            FILE_SHARE_MODE(0),
+            None,
+            OPEN_EXISTING,
+            FILE_FLAGS_AND_ATTRIBUTES(0),
+            None,
+        )
     }
     .map_err(|e| match super::win32_code(&e) {
         2 => PipeError::NoPipe,
@@ -86,7 +97,17 @@ pub fn get(path: &'static str, timeout: Duration) -> Result<Vec<u8>, PipeError> 
 
 /// Docker Desktop installed? (read-only registry / Program Files check; never starts it)
 pub fn installed() -> bool {
-    windows_registry::LOCAL_MACHINE.open(r"SOFTWARE\Docker Inc.\Docker Desktop").is_ok()
-        || windows_registry::LOCAL_MACHINE.open(r"SOFTWARE\Docker Inc.\Docker").is_ok()
-        || std::env::var("ProgramFiles").map(|p| std::path::Path::new(&p).join(r"Docker\Docker\Docker Desktop.exe").is_file()).unwrap_or(false)
+    windows_registry::LOCAL_MACHINE
+        .open(r"SOFTWARE\Docker Inc.\Docker Desktop")
+        .is_ok()
+        || windows_registry::LOCAL_MACHINE
+            .open(r"SOFTWARE\Docker Inc.\Docker")
+            .is_ok()
+        || std::env::var("ProgramFiles")
+            .map(|p| {
+                std::path::Path::new(&p)
+                    .join(r"Docker\Docker\Docker Desktop.exe")
+                    .is_file()
+            })
+            .unwrap_or(false)
 }

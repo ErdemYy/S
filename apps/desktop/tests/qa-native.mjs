@@ -1,17 +1,17 @@
 // Phase 02E — native function QA on the REAL release S.exe (Windows, WebView2). Not a browser test.
-// The S database in %APPDATA%\app.s.desktop is backed up first and restored at the end.
+// S runs against an isolated s-test-* data directory (native.mjs); the user's real database is never opened.
 // Window states are driven through the app's own caption buttons (CDP clicks inside the WebView → Tauri
 // window API) and through Win32 SetWindowPos/ShowWindow (what Windows itself does on drag/resize).
 // Mouse drag of the title bar and tray-menu clicks need a human: they are listed as MANUAL, never PASS.
 import { DatabaseSync } from "node:sqlite";
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { launch, waitTitle, attach, tree, alive, sleep, ps, ROOT } from "./native.mjs";
+import { launch, waitTitle, attach, tree, alive, sleep, ps, ROOT, TEST_DATA, TEST_DB, freshTestData, productionFingerprint, cleanupTestData } from "./native.mjs";
 
-const APPDATA = join(process.env.APPDATA, "app.s.desktop");
-const DB = join(APPDATA, "s.db");
+const APPDATA = TEST_DATA; // isolated test directory, never %APPDATA%\app.s.desktop
+const DB = TEST_DB;
+const PROD0 = productionFingerprint();
 const OUT = join(ROOT, "apps", "desktop", "tests", "out"); mkdirSync(OUT, { recursive: true });
-const BK = join(OUT, "db-backup"); mkdirSync(BK, { recursive: true });
 const PORT = 9242;
 const R = []; let group = "";
 const check = (name, ok, info = "") => { R.push({ group, name, ok: !!ok, info: String(info) }); console.log(`${ok ? "PASS" : "FAIL"}  [${group}] ${name}${info ? ` — ${info}` : ""}`); };
@@ -56,9 +56,7 @@ async function quit() {
 const dbSnapshot = (fn) => { const d = new DatabaseSync(DB); try { return fn(d); } finally { d.close(); } };
 
 // ── backup the user's S database ──
-for (const f of DBFILES) { rmSync(join(BK, f), { force: true }); if (existsSync(join(APPDATA, f))) copyFileSync(join(APPDATA, f), join(BK, f)); }
-const hadDb = existsSync(join(BK, "s.db"));
-const freshDb = () => { for (const f of DBFILES) rmSync(join(APPDATA, f), { force: true }); };
+const freshDb = () => freshTestData();
 
 try {
   freshDb();
@@ -312,9 +310,9 @@ try {
   if (cur) { try { await quit(); } catch { /* ignore */ } }
 } finally {
   await sleep(500);
-  for (const f of DBFILES) rmSync(join(APPDATA, f), { force: true });
-  if (hadDb) for (const f of DBFILES) if (existsSync(join(BK, f))) copyFileSync(join(BK, f), join(APPDATA, f));
-  console.log(hadDb ? "user database restored from backup" : "no user database existed before; test database removed");
+  group = "isolation";
+  check("user's production S folder unchanged (SHA-256 of every file)", JSON.stringify(productionFingerprint()) === JSON.stringify(PROD0), Object.keys(PROD0).join(","));
+  cleanupTestData();
 }
 const pass = R.filter((r) => r.ok === true).length, fail = R.filter((r) => r.ok === false).length, man = R.filter((r) => r.ok === null).length;
 writeFileSync(join(OUT, "qa-native.json"), JSON.stringify(R, null, 2));

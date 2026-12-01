@@ -14,7 +14,10 @@ pub struct Audit {
 
 impl Audit {
     pub fn new(db: Option<Arc<Db>>) -> Self {
-        Self { db, seen: Arc::new(Mutex::new(HashSet::new())) }
+        Self {
+            db,
+            seen: Arc::new(Mutex::new(HashSet::new())),
+        }
     }
     /// `detail` must already be redacted (no paths, no user content).
     pub fn record(&self, kind: &str, subject: &str, detail: &str) {

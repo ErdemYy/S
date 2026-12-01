@@ -2,7 +2,7 @@
 //! Every alert needs the condition to hold for a duration, clears with hysteresis, and cannot re-fire within
 //! a cooldown — one spike never produces an alert. GPU temperature alerts exist only when the driver reports
 //! both the temperature and its own slowdown threshold.
-use crate::model::{Alert, Insight, ProcRow, PortRow, VolumeLive};
+use crate::model::{Alert, Insight, PortRow, ProcRow, VolumeLive};
 use std::collections::BTreeMap;
 
 pub const COOLDOWN_MS: f64 = 600_000.0;
@@ -103,8 +103,23 @@ pub struct Health {
 
 impl Health {
     #[allow(clippy::too_many_arguments)]
-    fn eval(&mut self, id: String, rule: &'static str, subject: Option<String>, severity: &'static str, v: Option<f64>, r: Rule, now: f64) -> bool {
-        let slot = self.slots.entry(id.clone()).or_insert_with(|| Slot { rule, subject: subject.clone(), severity, threshold: Some(r.trigger), t: Tracker::default() });
+    fn eval(
+        &mut self,
+        id: String,
+        rule: &'static str,
+        subject: Option<String>,
+        severity: &'static str,
+        v: Option<f64>,
+        r: Rule,
+        now: f64,
+    ) -> bool {
+        let slot = self.slots.entry(id.clone()).or_insert_with(|| Slot {
+            rule,
+            subject: subject.clone(),
+            severity,
+            threshold: Some(r.trigger),
+            t: Tracker::default(),
+        });
         slot.threshold = Some(r.trigger);
         match slot.t.step(v, now, &r, COOLDOWN_MS) {
             Some(Edge::Fired) => true,
@@ -120,24 +135,94 @@ impl Health {
     /// Returns true when the active/cleared set changed.
     pub fn evaluate(&mut self, i: &Inputs, th: &Thresholds, now: f64) -> bool {
         let mut changed = false;
-        changed |= self.eval("cpu.high".into(), "cpu.high", None, "warning", i.cpu, Rule { trigger: th.cpu_pct, clear: th.cpu_pct - 15.0, hold_ms: 60_000.0, clear_ms: 30_000.0 }, now);
-        changed |= self.eval("mem.high".into(), "mem.high", None, "warning", i.mem_pct, Rule { trigger: th.ram_pct, clear: th.ram_pct - 5.0, hold_ms: 30_000.0, clear_ms: 30_000.0 }, now);
+        changed |= self.eval(
+            "cpu.high".into(),
+            "cpu.high",
+            None,
+            "warning",
+            i.cpu,
+            Rule {
+                trigger: th.cpu_pct,
+                clear: th.cpu_pct - 15.0,
+                hold_ms: 60_000.0,
+                clear_ms: 30_000.0,
+            },
+            now,
+        );
+        changed |= self.eval(
+            "mem.high".into(),
+            "mem.high",
+            None,
+            "warning",
+            i.mem_pct,
+            Rule {
+                trigger: th.ram_pct,
+                clear: th.ram_pct - 5.0,
+                hold_ms: 30_000.0,
+                clear_ms: 30_000.0,
+            },
+            now,
+        );
         for (root, used) in &i.volumes {
-            changed |= self.eval(format!("disk.low:{root}"), "disk.low", Some(root.clone()), "warning", *used, Rule { trigger: th.disk_pct, clear: th.disk_pct - 2.0, hold_ms: 10_000.0, clear_ms: 60_000.0 }, now);
+            changed |= self.eval(
+                format!("disk.low:{root}"),
+                "disk.low",
+                Some(root.clone()),
+                "warning",
+                *used,
+                Rule {
+                    trigger: th.disk_pct,
+                    clear: th.disk_pct - 2.0,
+                    hold_ms: 10_000.0,
+                    clear_ms: 60_000.0,
+                },
+                now,
+            );
         }
         for (id, name, temp, slow) in &i.gpus {
             if let (Some(t), Some(s)) = (temp, slow) {
-                changed |= self.eval(format!("gpu.temp:{id}"), "gpu.temp", Some(name.clone()), "warning", Some(*t), Rule { trigger: s - 5.0, clear: s - 10.0, hold_ms: 30_000.0, clear_ms: 60_000.0 }, now);
+                changed |= self.eval(
+                    format!("gpu.temp:{id}"),
+                    "gpu.temp",
+                    Some(name.clone()),
+                    "warning",
+                    Some(*t),
+                    Rule {
+                        trigger: s - 5.0,
+                        clear: s - 10.0,
+                        hold_ms: 30_000.0,
+                        clear_ms: 60_000.0,
+                    },
+                    now,
+                );
             }
         }
         for (topic, failing) in &i.sources {
-            changed |= self.eval(format!("source.down:{topic}"), "source.down", Some(topic.clone()), "info", Some(if *failing { 1.0 } else { 0.0 }), Rule { trigger: 1.0, clear: 0.5, hold_ms: 30_000.0, clear_ms: 10_000.0 }, now);
+            changed |= self.eval(
+                format!("source.down:{topic}"),
+                "source.down",
+                Some(topic.clone()),
+                "info",
+                Some(if *failing { 1.0 } else { 0.0 }),
+                Rule {
+                    trigger: 1.0,
+                    clear: 0.5,
+                    hold_ms: 30_000.0,
+                    clear_ms: 10_000.0,
+                },
+                now,
+            );
         }
         changed
     }
 
     pub fn alerts(&self) -> Vec<Alert> {
-        let mut out: Vec<Alert> = self.slots.iter().filter(|(_, s)| s.t.active).map(|(id, s)| alert(id, s, 0.0)).collect();
+        let mut out: Vec<Alert> = self
+            .slots
+            .iter()
+            .filter(|(_, s)| s.t.active)
+            .map(|(id, s)| alert(id, s, 0.0))
+            .collect();
         out.extend(self.cleared.iter().cloned());
         out
     }
@@ -175,34 +260,65 @@ pub fn insights(
         let mut v: Vec<(&str, f64)> = by_group.into_iter().collect();
         v.sort_by(|a, b| b.1.total_cmp(&a.1));
         for (g, b) in v.into_iter().take(3) {
-            out.push(Insight { kind: "topMemory".into(), subject: g.to_owned(), value: Some(b), detail: None });
+            out.push(Insight {
+                kind: "topMemory".into(),
+                subject: g.to_owned(),
+                value: Some(b),
+                detail: None,
+            });
         }
     }
     for (name, avg) in sustained.iter().take(3) {
-        out.push(Insight { kind: "sustainedCpu".into(), subject: name.clone(), value: Some(*avg), detail: None });
+        out.push(Insight {
+            kind: "sustainedCpu".into(),
+            subject: name.clone(),
+            value: Some(*avg),
+            detail: None,
+        });
     }
     for vol in volumes.iter().filter(|v| v.kind == "fixed") {
         if let Some(u) = vol.used_pct.value
             && u >= 85.0
         {
-            out.push(Insight { kind: "lowDisk".into(), subject: vol.root.clone(), value: Some(u), detail: vol.free.value.map(|f| f.to_string()) });
+            out.push(Insight {
+                kind: "lowDisk".into(),
+                subject: vol.root.clone(),
+                value: Some(u),
+                detail: vol.free.value.map(|f| f.to_string()),
+            });
         }
     }
     if let Some(n) = running_containers
         && n > 0
     {
-        out.push(Insight { kind: "dockerRunning".into(), subject: "docker".into(), value: Some(n as f64), detail: None });
+        out.push(Insight {
+            kind: "dockerRunning".into(),
+            subject: "docker".into(),
+            value: Some(n as f64),
+            detail: None,
+        });
     }
     if let Some(ps) = ports {
         let mut dev: Vec<String> = ps
             .iter()
             // listening TCP ≥ 1024 owned by a process in the user's session (not Windows services)
-            .filter(|p| p.proto == "tcp" && p.port >= 1024 && p.bind != "specific" && p.process.is_some() && user_pids.contains(&p.pid))
+            .filter(|p| {
+                p.proto == "tcp"
+                    && p.port >= 1024
+                    && p.bind != "specific"
+                    && p.process.is_some()
+                    && user_pids.contains(&p.pid)
+            })
             .map(|p| format!("{} · {}", p.port, p.process.clone().unwrap_or_default()))
             .collect();
         dev.dedup();
         if !dev.is_empty() {
-            out.push(Insight { kind: "devPorts".into(), subject: "ports".into(), value: Some(dev.len() as f64), detail: Some(dev.into_iter().take(8).collect::<Vec<_>>().join(", ")) });
+            out.push(Insight {
+                kind: "devPorts".into(),
+                subject: "ports".into(),
+                value: Some(dev.len() as f64),
+                detail: Some(dev.into_iter().take(8).collect::<Vec<_>>().join(", ")),
+            });
         }
     }
     out
@@ -212,7 +328,12 @@ pub fn insights(
 mod tests {
     use super::*;
 
-    const R: Rule = Rule { trigger: 90.0, clear: 75.0, hold_ms: 60_000.0, clear_ms: 30_000.0 };
+    const R: Rule = Rule {
+        trigger: 90.0,
+        clear: 75.0,
+        hold_ms: 60_000.0,
+        clear_ms: 30_000.0,
+    };
 
     #[test]
     fn single_spike_never_fires() {
@@ -255,18 +376,34 @@ mod tests {
     #[test]
     fn missing_values_do_not_fire_or_clear() {
         let mut h = Health::default();
-        let th = Thresholds { cpu_pct: 90.0, ram_pct: 90.0, disk_pct: 90.0 };
-        let i = Inputs { gpus: vec![("g".into(), "GPU".into(), Some(99.0), None)], ..Default::default() };
+        let th = Thresholds {
+            cpu_pct: 90.0,
+            ram_pct: 90.0,
+            disk_pct: 90.0,
+        };
+        let i = Inputs {
+            gpus: vec![("g".into(), "GPU".into(), Some(99.0), None)],
+            ..Default::default()
+        };
         for s in 0..200 {
             h.evaluate(&i, &th, s as f64 * 1000.0);
         }
-        assert!(h.alerts().is_empty(), "no threshold from the driver → no GPU temperature alert");
-        let i = Inputs { volumes: vec![("C:\\".into(), Some(95.0))], ..Default::default() };
+        assert!(
+            h.alerts().is_empty(),
+            "no threshold from the driver → no GPU temperature alert"
+        );
+        let i = Inputs {
+            volumes: vec![("C:\\".into(), Some(95.0))],
+            ..Default::default()
+        };
         for s in 0..20 {
             h.evaluate(&i, &th, s as f64 * 1000.0);
         }
         let a = h.alerts();
         assert_eq!(a.len(), 1);
-        assert_eq!((a[0].rule.as_str(), a[0].subject.as_deref()), ("disk.low", Some("C:\\")));
+        assert_eq!(
+            (a[0].rule.as_str(), a[0].subject.as_deref()),
+            ("disk.low", Some("C:\\"))
+        );
     }
 }

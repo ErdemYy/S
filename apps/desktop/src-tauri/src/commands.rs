@@ -187,22 +187,33 @@ fn store_err(_: s_persistence::PersistError) -> SError {
 // ── pure service functions (unit-tested without a window) ──
 pub fn snapshot(st: &AppState) -> SettingsSnapshot {
     let (status, repaired) = lock(&st.load).clone();
-    SettingsSnapshot { document: lock(&st.prefs).clone(), schema: prefs::SCHEMA, status, repaired, persisted: st.db.is_some() }
+    SettingsSnapshot {
+        document: lock(&st.prefs).clone(),
+        schema: prefs::SCHEMA,
+        status,
+        repaired,
+        persisted: st.db.is_some(),
+    }
 }
 
 /// Validate and store a full preference document. Returns the stored (validated) document.
 pub fn apply_settings(st: &AppState, document: &Value) -> Result<(SettingsSnapshot, bool), SError> {
-    let size = serde_json::to_vec(document).map(|v| v.len()).unwrap_or(usize::MAX);
+    let size = serde_json::to_vec(document)
+        .map(|v| v.len())
+        .unwrap_or(usize::MAX);
     if size > prefs::MAX_DOC_BYTES {
-        return Err(SError::invalid("errors.input.too_long", "document").with("max", &prefs::MAX_DOC_BYTES.to_string()));
+        return Err(SError::invalid("errors.input.too_long", "document")
+            .with("max", &prefs::MAX_DOC_BYTES.to_string()));
     }
     if !document.is_object() {
         return Err(SError::invalid("errors.settings.not_object", "document"));
     }
     let v = prefs::validate_state(document);
     if let Some(db) = &st.db {
-        let text = serde_json::to_string(&v.state).map_err(|_| SError::internal("errors.settings.serialize"))?;
-        db.prefs_put(prefs::SCHEMA as i64, &text).map_err(store_err)?;
+        let text = serde_json::to_string(&v.state)
+            .map_err(|_| SError::internal("errors.settings.serialize"))?;
+        db.prefs_put(prefs::SCHEMA as i64, &text)
+            .map_err(store_err)?;
     }
     st.system.configure(prefs::system(&v.state));
     let lang_changed = {
@@ -211,7 +222,14 @@ pub fn apply_settings(st: &AppState, document: &Value) -> Result<(SettingsSnapsh
         *cur = v.state;
         changed
     };
-    *lock(&st.load) = (if v.repaired.is_empty() { LoadStatus::Ok } else { LoadStatus::Repaired }, v.repaired);
+    *lock(&st.load) = (
+        if v.repaired.is_empty() {
+            LoadStatus::Ok
+        } else {
+            LoadStatus::Repaired
+        },
+        v.repaired,
+    );
     Ok((snapshot(st), lang_changed))
 }
 
@@ -221,7 +239,8 @@ pub fn reset_settings(st: &AppState) -> Result<SettingsSnapshot, SError> {
     }
     *lock(&st.prefs) = prefs::default_state();
     st.system.configure(prefs::system(&prefs::default_state()));
-    st.audit.record("settings_reset", "Preferences", "defaults restored");
+    st.audit
+        .record("settings_reset", "Preferences", "defaults restored");
     *lock(&st.load) = (LoadStatus::Fresh, vec![]);
     Ok(snapshot(st))
 }
@@ -247,9 +266,21 @@ pub fn set_close_action(st: &AppState, choice: CloseChoice) -> Result<(), SError
 
 pub fn providers(native_prefs: bool) -> Vec<ProviderStatus> {
     // NATIVE_HANDOFF §4. Phase 03: preferences + system are native; everything else is labelled demo data.
-    let p = |id: &str, mode, native_phase| ProviderStatus { id: id.to_owned(), mode, native_phase };
+    let p = |id: &str, mode, native_phase| ProviderStatus {
+        id: id.to_owned(),
+        mode,
+        native_phase,
+    };
     vec![
-        p("preferences", if native_prefs { ProviderMode::Native } else { ProviderMode::Unavailable }, 2),
+        p(
+            "preferences",
+            if native_prefs {
+                ProviderMode::Native
+            } else {
+                ProviderMode::Unavailable
+            },
+            2,
+        ),
         p("system", ProviderMode::Native, 3),
         p("project", ProviderMode::Fixture, 4),
         p("workspace", ProviderMode::Fixture, 5),
@@ -272,7 +303,12 @@ pub fn app_get_info(app: AppHandle, state: State<'_, AppState>) -> Result<AppInf
         ipc_version: IPC_VERSION,
         tauri_version: tauri::VERSION.to_owned(),
         webview_version: tauri::webview_version().ok(),
-        build: if cfg!(debug_assertions) { "debug" } else { "release" }.to_owned(),
+        build: if cfg!(debug_assertions) {
+            "debug"
+        } else {
+            "release"
+        }
+        .to_owned(),
         os: std::env::consts::OS.to_owned(),
         arch: std::env::consts::ARCH.to_owned(),
         uptime_ms: state.started.elapsed().as_secs_f64() * 1000.0,
@@ -312,7 +348,12 @@ pub fn app_take_pending_route(state: State<'_, AppState>) -> Result<Option<Strin
 
 #[tauri::command]
 #[specta::specta]
-pub fn app_close_main(app: AppHandle, state: State<'_, AppState>, action: CloseChoice, remember: bool) -> Result<(), SError> {
+pub fn app_close_main(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    action: CloseChoice,
+    remember: bool,
+) -> Result<(), SError> {
     if remember {
         set_close_action(&state, action)?;
     }
@@ -343,7 +384,11 @@ pub fn settings_get(state: State<'_, AppState>) -> Result<SettingsSnapshot, SErr
 
 #[tauri::command]
 #[specta::specta]
-pub fn settings_set(app: AppHandle, state: State<'_, AppState>, document: PrefsDocument) -> Result<SettingsSnapshot, SError> {
+pub fn settings_set(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    document: PrefsDocument,
+) -> Result<SettingsSnapshot, SError> {
     let (snap, lang_changed) = apply_settings(&state, &document.0)?;
     if lang_changed {
         tray::refresh(&app);
@@ -353,7 +398,10 @@ pub fn settings_set(app: AppHandle, state: State<'_, AppState>, document: PrefsD
 
 #[tauri::command]
 #[specta::specta]
-pub fn settings_reset(app: AppHandle, state: State<'_, AppState>) -> Result<SettingsSnapshot, SError> {
+pub fn settings_reset(
+    app: AppHandle,
+    state: State<'_, AppState>,
+) -> Result<SettingsSnapshot, SError> {
     let snap = reset_settings(&state)?;
     tray::refresh(&app);
     Ok(snap)
@@ -362,9 +410,20 @@ pub fn settings_reset(app: AppHandle, state: State<'_, AppState>) -> Result<Sett
 #[tauri::command]
 #[specta::specta]
 pub fn state_get_all(state: State<'_, AppState>) -> Result<Vec<StateEntry>, SError> {
-    let Some(db) = &state.db else { return Ok(vec![]) };
-    let rows = db.state_all().map_err(|_| SError::internal("errors.persistence.read_failed"))?;
-    Ok(rows.into_iter().map(|(key, scope, value)| StateEntry { key, scope: to_scope(scope), value }).collect())
+    let Some(db) = &state.db else {
+        return Ok(vec![]);
+    };
+    let rows = db
+        .state_all()
+        .map_err(|_| SError::internal("errors.persistence.read_failed"))?;
+    Ok(rows
+        .into_iter()
+        .map(|(key, scope, value)| StateEntry {
+            key,
+            scope: to_scope(scope),
+            value,
+        })
+        .collect())
 }
 
 #[tauri::command]
@@ -397,7 +456,10 @@ pub fn state_clear(state: State<'_, AppState>, scope: ClearScope) -> Result<u32,
 
 #[tauri::command]
 #[specta::specta]
-pub fn window_get_state(window: WebviewWindow, state: State<'_, AppState>) -> Result<WindowState, SError> {
+pub fn window_get_state(
+    window: WebviewWindow,
+    state: State<'_, AppState>,
+) -> Result<WindowState, SError> {
     Ok(WindowState {
         maximized: window.is_maximized().unwrap_or(false),
         minimized: window.is_minimized().unwrap_or(false),
@@ -424,7 +486,11 @@ mod tests {
     use std::time::Instant;
 
     fn st(with_db: bool) -> AppState {
-        let db = if with_db { Some(std::sync::Arc::new(Db::open_in_memory("test").unwrap())) } else { None };
+        let db = if with_db {
+            Some(std::sync::Arc::new(Db::open_in_memory("test").unwrap()))
+        } else {
+            None
+        };
         let mut sp = prefs::system(&prefs::default_state());
         sp.history = false;
         sp.alerts = false;
@@ -442,6 +508,7 @@ mod tests {
             restored_from_saved: AtomicBool::new(false),
             close_pending: Mutex::new(None),
             data_dir_display: "%APPDATA%\\app.s.desktop".into(),
+            webview_dir: None,
             started: Instant::now(),
         }
     }
@@ -459,10 +526,16 @@ mod tests {
             .collect();
         let labelled: Vec<&str> = COMMAND_RISK.iter().map(|(n, _)| *n).collect();
         for g in &granted {
-            assert!(labelled.contains(&g.as_str()), "granted without risk label: {g}");
+            assert!(
+                labelled.contains(&g.as_str()),
+                "granted without risk label: {g}"
+            );
         }
         for l in &labelled {
-            assert!(granted.iter().any(|g| g == l), "labelled but not granted: {l}");
+            assert!(
+                granted.iter().any(|g| g == l),
+                "labelled but not granted: {l}"
+            );
         }
         // no generic plugin permission may ever be granted (ADR-0003)
         let raw = include_str!("../capabilities/main.json");
@@ -488,11 +561,23 @@ mod tests {
     #[test]
     fn settings_set_rejects_non_objects_and_oversized_documents() {
         let s = st(true);
-        assert_eq!(apply_settings(&s, &json!([1, 2])).unwrap_err().code, s_core::ErrorCode::InvalidInput);
-        assert_eq!(apply_settings(&s, &json!("x")).unwrap_err().code, s_core::ErrorCode::InvalidInput);
+        assert_eq!(
+            apply_settings(&s, &json!([1, 2])).unwrap_err().code,
+            s_core::ErrorCode::InvalidInput
+        );
+        assert_eq!(
+            apply_settings(&s, &json!("x")).unwrap_err().code,
+            s_core::ErrorCode::InvalidInput
+        );
         let big = json!({ "favorites": ["x".repeat(70_000)] });
-        assert_eq!(apply_settings(&s, &big).unwrap_err().code, s_core::ErrorCode::InvalidInput);
-        assert!(s.db.as_ref().unwrap().prefs_get().unwrap().is_none(), "nothing stored after a rejected call");
+        assert_eq!(
+            apply_settings(&s, &big).unwrap_err().code,
+            s_core::ErrorCode::InvalidInput
+        );
+        assert!(
+            s.db.as_ref().unwrap().prefs_get().unwrap().is_none(),
+            "nothing stored after a rejected call"
+        );
     }
 
     #[test]
@@ -511,9 +596,18 @@ mod tests {
     fn state_set_enforces_key_policy() {
         let s = st(true);
         assert!(set_state(&s, "s-focus-run-v1", "{\"a\":1}").is_ok());
-        assert_eq!(set_state(&s, "s-experience-v1", "{}").unwrap_err().code, s_core::ErrorCode::InvalidInput);
-        assert_eq!(set_state(&s, "api_key", "sk-1").unwrap_err().code, s_core::ErrorCode::InvalidInput);
-        assert_eq!(set_state(&s, "s-exp-note-x", "a\u{0001}").unwrap_err().code, s_core::ErrorCode::InvalidInput);
+        assert_eq!(
+            set_state(&s, "s-experience-v1", "{}").unwrap_err().code,
+            s_core::ErrorCode::InvalidInput
+        );
+        assert_eq!(
+            set_state(&s, "api_key", "sk-1").unwrap_err().code,
+            s_core::ErrorCode::InvalidInput
+        );
+        assert_eq!(
+            set_state(&s, "s-exp-note-x", "a\u{0001}").unwrap_err().code,
+            s_core::ErrorCode::InvalidInput
+        );
         let rows = s.db.as_ref().unwrap().state_all().unwrap();
         assert_eq!(rows.len(), 1);
         assert_eq!(rows[0].1, s_persistence::Scope::User);
@@ -522,7 +616,10 @@ mod tests {
     #[test]
     fn without_persistence_state_writes_report_unavailable() {
         let s = st(false);
-        assert_eq!(set_state(&s, "s-focus-run-v1", "{}").unwrap_err().code, s_core::ErrorCode::Unavailable);
+        assert_eq!(
+            set_state(&s, "s-focus-run-v1", "{}").unwrap_err().code,
+            s_core::ErrorCode::Unavailable
+        );
         let (snap, _) = apply_settings(&s, &prefs::default_state()).unwrap();
         assert!(!snap.persisted);
     }
@@ -531,9 +628,16 @@ mod tests {
     fn close_choice_is_remembered() {
         let s = st(true);
         set_close_action(&s, CloseChoice::Cancel).unwrap();
-        assert_eq!(prefs::close_action(&lock(&s.prefs)), prefs::CloseAction::Ask, "cancel is never remembered");
+        assert_eq!(
+            prefs::close_action(&lock(&s.prefs)),
+            prefs::CloseAction::Ask,
+            "cancel is never remembered"
+        );
         set_close_action(&s, CloseChoice::Tray).unwrap();
-        assert_eq!(prefs::close_action(&lock(&s.prefs)), prefs::CloseAction::Tray);
+        assert_eq!(
+            prefs::close_action(&lock(&s.prefs)),
+            prefs::CloseAction::Tray
+        );
     }
 
     #[test]
@@ -549,7 +653,14 @@ mod tests {
         assert_eq!(p.len(), 9);
         assert!(matches!(p[0].mode, ProviderMode::Native));
         assert!(matches!(p[1].mode, ProviderMode::Native));
-        assert!(p[2..].iter().all(|x| matches!(x.mode, ProviderMode::Fixture)));
-        assert!(matches!(providers(false)[0].mode, ProviderMode::Unavailable));
+        assert!(
+            p[2..]
+                .iter()
+                .all(|x| matches!(x.mode, ProviderMode::Fixture))
+        );
+        assert!(matches!(
+            providers(false)[0].mode,
+            ProviderMode::Unavailable
+        ));
     }
 }

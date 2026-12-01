@@ -46,7 +46,6 @@ impl Scope {
     }
 }
 
-
 pub struct Db {
     conn: Mutex<Connection>,
 }
@@ -55,22 +54,33 @@ impl Db {
     /// Open (or create) the database at `path` and bring it to the latest schema.
     pub fn open(path: &Path, app_version: &str) -> Result<(Self, OpenReport), PersistError> {
         let existed = path.exists();
-        let conn = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_WRITE | OpenFlags::SQLITE_OPEN_CREATE)
-            .map_err(|e| PersistError::Open(e.to_string()))?;
+        let conn = Connection::open_with_flags(
+            path,
+            OpenFlags::SQLITE_OPEN_READ_WRITE | OpenFlags::SQLITE_OPEN_CREATE,
+        )
+        .map_err(|e| PersistError::Open(e.to_string()))?;
         // a file that is not a database fails here (SQLITE_NOTADB) and is left as it is
-        conn.pragma_update(None, "journal_mode", "WAL").map_err(|e| PersistError::Open(e.to_string()))?;
+        conn.pragma_update(None, "journal_mode", "WAL")
+            .map_err(|e| PersistError::Open(e.to_string()))?;
         conn.pragma_update(None, "synchronous", "NORMAL")?;
         conn.pragma_update(None, "foreign_keys", "ON")?;
         conn.busy_timeout(std::time::Duration::from_millis(2000))?;
         let report = migrations::migrate(&conn, path, existed, app_version)?;
-        Ok((Self { conn: Mutex::new(conn) }, report))
+        Ok((
+            Self {
+                conn: Mutex::new(conn),
+            },
+            report,
+        ))
     }
 
     /// In-memory database (tests and fallback diagnostics).
     pub fn open_in_memory(app_version: &str) -> Result<Self, PersistError> {
         let conn = Connection::open_in_memory()?;
         migrations::migrate(&conn, Path::new(":memory:"), false, app_version)?;
-        Ok(Self { conn: Mutex::new(conn) })
+        Ok(Self {
+            conn: Mutex::new(conn),
+        })
     }
 
     fn c(&self) -> std::sync::MutexGuard<'_, Connection> {
@@ -79,12 +89,21 @@ impl Db {
     }
 
     pub fn schema_version(&self) -> Result<i64, PersistError> {
-        Ok(self.c().query_row("PRAGMA user_version", [], |r| r.get(0))?)
+        Ok(self
+            .c()
+            .query_row("PRAGMA user_version", [], |r| r.get(0))?)
     }
 
     // ── app_meta ──
     pub fn meta_get(&self, key: &str) -> Result<Option<String>, PersistError> {
-        Ok(self.c().query_row("SELECT value FROM app_meta WHERE key = ?1", params![key], |r| r.get(0)).optional()?)
+        Ok(self
+            .c()
+            .query_row(
+                "SELECT value FROM app_meta WHERE key = ?1",
+                params![key],
+                |r| r.get(0),
+            )
+            .optional()?)
     }
     pub fn meta_set(&self, key: &str, value: &str) -> Result<(), PersistError> {
         self.c().execute(
@@ -99,7 +118,11 @@ impl Db {
     pub fn prefs_get(&self) -> Result<Option<(i64, String)>, PersistError> {
         Ok(self
             .c()
-            .query_row("SELECT schema_version, document FROM preferences WHERE id = 1", [], |r| Ok((r.get(0)?, r.get(1)?)))
+            .query_row(
+                "SELECT schema_version, document FROM preferences WHERE id = 1",
+                [],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
             .optional()?)
     }
     pub fn prefs_put(&self, schema_version: i64, document: &str) -> Result<(), PersistError> {
@@ -111,7 +134,8 @@ impl Db {
         Ok(())
     }
     pub fn prefs_delete(&self) -> Result<(), PersistError> {
-        self.c().execute("DELETE FROM preferences WHERE id = 1", [])?;
+        self.c()
+            .execute("DELETE FROM preferences WHERE id = 1", [])?;
         Ok(())
     }
 
@@ -151,7 +175,13 @@ impl Db {
     pub fn state_all(&self) -> Result<Vec<(String, Scope, String)>, PersistError> {
         let c = self.c();
         let mut st = c.prepare("SELECT key, scope, value FROM local_state ORDER BY key")?;
-        let rows = st.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get::<_, String>(2)?)))?;
+        let rows = st.query_map([], |r| {
+            Ok((
+                r.get::<_, String>(0)?,
+                r.get::<_, String>(1)?,
+                r.get::<_, String>(2)?,
+            ))
+        })?;
         let mut out = Vec::new();
         for row in rows {
             let (k, s, v) = row?;
@@ -170,13 +200,17 @@ impl Db {
         Ok(())
     }
     pub fn state_remove(&self, key: &str) -> Result<(), PersistError> {
-        self.c().execute("DELETE FROM local_state WHERE key = ?1", params![key])?;
+        self.c()
+            .execute("DELETE FROM local_state WHERE key = ?1", params![key])?;
         Ok(())
     }
     /// Remove every entry of one scope (`None` = both). Only called after an explicit user confirmation.
     pub fn state_clear(&self, scope: Option<Scope>) -> Result<usize, PersistError> {
         let n = match scope {
-            Some(s) => self.c().execute("DELETE FROM local_state WHERE scope = ?1", params![s.as_str()])?,
+            Some(s) => self.c().execute(
+                "DELETE FROM local_state WHERE scope = ?1",
+                params![s.as_str()],
+            )?,
             None => self.c().execute("DELETE FROM local_state", [])?,
         };
         Ok(n)
@@ -198,31 +232,54 @@ impl Db {
                    min = MIN(min, excluded.min), max = MAX(max, excluded.max), n = n + excluded.n",
             )?;
             for r in rows {
-                st.execute(params![r.metric, r.res_s, r.bucket, r.avg, r.min, r.max, r.n])?;
+                st.execute(params![
+                    r.metric, r.res_s, r.bucket, r.avg, r.min, r.max, r.n
+                ])?;
             }
         }
         tx.commit()?;
         Ok(())
     }
     /// Buckets of one metric at one resolution with `bucket >= from`, oldest first, at most `limit` rows.
-    pub fn history_get(&self, metric: &str, res_s: i64, from: i64, limit: u32) -> Result<Vec<HistoryRow>, PersistError> {
+    pub fn history_get(
+        &self,
+        metric: &str,
+        res_s: i64,
+        from: i64,
+        limit: u32,
+    ) -> Result<Vec<HistoryRow>, PersistError> {
         let c = self.c();
         let mut st = c.prepare_cached(
             "SELECT metric, res_s, bucket, avg, min, max, n FROM metric_history
              WHERE metric = ?1 AND res_s = ?2 AND bucket >= ?3 ORDER BY bucket LIMIT ?4",
         )?;
         let rows = st.query_map(params![metric, res_s, from, limit], |r| {
-            Ok(HistoryRow { metric: r.get(0)?, res_s: r.get(1)?, bucket: r.get(2)?, avg: r.get(3)?, min: r.get(4)?, max: r.get(5)?, n: r.get(6)? })
+            Ok(HistoryRow {
+                metric: r.get(0)?,
+                res_s: r.get(1)?,
+                bucket: r.get(2)?,
+                avg: r.get(3)?,
+                min: r.get(4)?,
+                max: r.get(5)?,
+                n: r.get(6)?,
+            })
         })?;
         rows.collect::<Result<Vec<_>, _>>().map_err(Into::into)
     }
     /// Retention: drop buckets older than `before` (unix seconds) and keep at most `max_rows` newest rows.
     pub fn history_prune(&self, before: i64, max_rows: u32) -> Result<usize, PersistError> {
         let c = self.c();
-        let mut n = c.execute("DELETE FROM metric_history WHERE bucket < ?1", params![before])?;
+        let mut n = c.execute(
+            "DELETE FROM metric_history WHERE bucket < ?1",
+            params![before],
+        )?;
         // size cap: everything at or before the bucket of the (max_rows+1)-th newest row goes
         let cut: Option<i64> = c
-            .query_row("SELECT bucket FROM metric_history ORDER BY bucket DESC LIMIT 1 OFFSET ?1", params![max_rows], |r| r.get(0))
+            .query_row(
+                "SELECT bucket FROM metric_history ORDER BY bucket DESC LIMIT 1 OFFSET ?1",
+                params![max_rows],
+                |r| r.get(0),
+            )
             .optional()?;
         if let Some(b) = cut {
             n += c.execute("DELETE FROM metric_history WHERE bucket <= ?1", params![b])?;
@@ -234,20 +291,46 @@ impl Db {
     }
     /// (rows, oldest bucket) — shown in Settings so the user sees what is stored.
     pub fn history_stats(&self) -> Result<(u64, Option<i64>), PersistError> {
-        Ok(self.c().query_row("SELECT COUNT(*), MIN(bucket) FROM metric_history", [], |r| Ok((r.get::<_, i64>(0)? as u64, r.get(1)?)))?)
+        Ok(self.c().query_row(
+            "SELECT COUNT(*), MIN(bucket) FROM metric_history",
+            [],
+            |r| Ok((r.get::<_, i64>(0)? as u64, r.get(1)?)),
+        )?)
     }
 
     // ── audit_log (bounded; never per-sample events) ──
-    pub fn audit_append(&self, kind: &str, subject: &str, detail: &str, keep: u32) -> Result<(), PersistError> {
+    pub fn audit_append(
+        &self,
+        kind: &str,
+        subject: &str,
+        detail: &str,
+        keep: u32,
+    ) -> Result<(), PersistError> {
         let c = self.c();
-        c.execute("INSERT INTO audit_log (at, kind, subject, detail) VALUES (?1, ?2, ?3, ?4)", params![now_ms(), kind, subject, detail])?;
-        c.execute("DELETE FROM audit_log WHERE id <= (SELECT MAX(id) FROM audit_log) - ?1", params![keep])?;
+        c.execute(
+            "INSERT INTO audit_log (at, kind, subject, detail) VALUES (?1, ?2, ?3, ?4)",
+            params![now_ms(), kind, subject, detail],
+        )?;
+        c.execute(
+            "DELETE FROM audit_log WHERE id <= (SELECT MAX(id) FROM audit_log) - ?1",
+            params![keep],
+        )?;
         Ok(())
     }
     pub fn audit_list(&self, limit: u32) -> Result<Vec<AuditRow>, PersistError> {
         let c = self.c();
-        let mut st = c.prepare("SELECT id, at, kind, subject, detail FROM audit_log ORDER BY id DESC LIMIT ?1")?;
-        let rows = st.query_map(params![limit], |r| Ok(AuditRow { id: r.get(0)?, at: r.get(1)?, kind: r.get(2)?, subject: r.get(3)?, detail: r.get(4)? }))?;
+        let mut st = c.prepare(
+            "SELECT id, at, kind, subject, detail FROM audit_log ORDER BY id DESC LIMIT ?1",
+        )?;
+        let rows = st.query_map(params![limit], |r| {
+            Ok(AuditRow {
+                id: r.get(0)?,
+                at: r.get(1)?,
+                kind: r.get(2)?,
+                subject: r.get(3)?,
+                detail: r.get(4)?,
+            })
+        })?;
         rows.collect::<Result<Vec<_>, _>>().map_err(Into::into)
     }
 }

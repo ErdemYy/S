@@ -4,7 +4,9 @@
 //! exist in this file. Capability-based: if the DLL or a function is missing, the value is UNSUPPORTED.
 use std::ffi::c_void;
 use windows::Win32::Foundation::{FreeLibrary, HMODULE};
-use windows::Win32::System::LibraryLoader::{GetProcAddress, LOAD_LIBRARY_SEARCH_SYSTEM32, LoadLibraryExW};
+use windows::Win32::System::LibraryLoader::{
+    GetProcAddress, LOAD_LIBRARY_SEARCH_SYSTEM32, LoadLibraryExW,
+};
 use windows::core::{PCSTR, w};
 
 type Dev = *mut c_void;
@@ -60,13 +62,16 @@ unsafe fn sym<T: Copy>(lib: HMODULE, name: &[u8]) -> Option<T> {
 impl Nvml {
     /// `None` when there is no NVIDIA driver (not an error).
     pub fn load() -> Option<Self> {
-        let lib = unsafe { LoadLibraryExW(w!("nvml.dll"), None, LOAD_LIBRARY_SEARCH_SYSTEM32) }.ok()?;
+        let lib =
+            unsafe { LoadLibraryExW(w!("nvml.dll"), None, LOAD_LIBRARY_SEARCH_SYSTEM32) }.ok()?;
         let init: Option<FnVoid> = unsafe { sym(lib, b"nvmlInit_v2\0") };
         let shutdown: Option<FnVoid> = unsafe { sym(lib, b"nvmlShutdown\0") };
         let count: Option<FnCount> = unsafe { sym(lib, b"nvmlDeviceGetCount_v2\0") };
         let handle: Option<FnHandle> = unsafe { sym(lib, b"nvmlDeviceGetHandleByIndex_v2\0") };
         let pci: Option<FnPci> = unsafe { sym(lib, b"nvmlDeviceGetPciInfo_v3\0") };
-        let (Some(init), Some(shutdown), Some(count), Some(handle), Some(pci)) = (init, shutdown, count, handle, pci) else {
+        let (Some(init), Some(shutdown), Some(count), Some(handle), Some(pci)) =
+            (init, shutdown, count, handle, pci)
+        else {
             unsafe {
                 let _ = FreeLibrary(lib);
             }
@@ -88,7 +93,11 @@ impl Nvml {
                 }
                 let mut p: PciInfo = unsafe { std::mem::zeroed() };
                 if unsafe { pci(h, &mut p) } == 0 {
-                    devices.push(NvDevice { h, pci_device_id: p.pci_device_id, pci_sub_system_id: p.pci_sub_system_id });
+                    devices.push(NvDevice {
+                        h,
+                        pci_device_id: p.pci_device_id,
+                        pci_sub_system_id: p.pci_sub_system_id,
+                    });
                 }
             }
         }
@@ -105,24 +114,34 @@ impl Nvml {
 
     pub fn find(&self, vendor_id: u32, device_id: u32, subsys: u32) -> Option<usize> {
         let id = (device_id << 16) | (vendor_id & 0xFFFF);
-        let same: Vec<usize> = self.devices.iter().enumerate().filter(|(_, d)| d.pci_device_id == id).map(|(i, _)| i).collect();
+        let same: Vec<usize> = self
+            .devices
+            .iter()
+            .enumerate()
+            .filter(|(_, d)| d.pci_device_id == id)
+            .map(|(i, _)| i)
+            .collect();
         match same.len() {
             0 => None,
             1 => Some(same[0]),
-            _ => same.into_iter().find(|i| self.devices[*i].pci_sub_system_id == subsys),
+            _ => same
+                .into_iter()
+                .find(|i| self.devices[*i].pci_sub_system_id == subsys),
         }
     }
 
     pub fn read(&self, i: usize) -> NvReading {
-        let Some(d) = self.devices.get(i) else { return NvReading::default() };
+        let Some(d) = self.devices.get(i) else {
+            return NvReading::default();
+        };
         let get_arg = |f: Option<FnU32Arg>, arg: u32| -> Option<f64> {
             let f = f?;
             let mut v = 0u32;
             (unsafe { f(d.h, arg, &mut v) } == 0).then_some(v as f64)
         };
         NvReading {
-            temp_c: get_arg(self.temp, 0),           // NVML_TEMPERATURE_GPU
-            slowdown_c: get_arg(self.threshold, 1),  // NVML_TEMPERATURE_THRESHOLD_SLOWDOWN
+            temp_c: get_arg(self.temp, 0),          // NVML_TEMPERATURE_GPU
+            slowdown_c: get_arg(self.threshold, 1), // NVML_TEMPERATURE_THRESHOLD_SLOWDOWN
             power_w: self.power.and_then(|f| {
                 let mut mw = 0u32;
                 (unsafe { f(d.h, &mut mw) } == 0).then_some(mw as f64 / 1000.0)

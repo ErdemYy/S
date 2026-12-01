@@ -1,9 +1,8 @@
 // A11Y-05 in the real app: Automations at the native minimum client size (1024×640).
 import { writeFileSync, copyFileSync, existsSync, rmSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
-import { launch, waitTitle, attach, tree, alive, sleep, ps, ROOT } from "./native.mjs";
-const OUT = join(ROOT, "apps", "desktop", "tests", "out"); const A = join(process.env.APPDATA, "app.s.desktop"); const BK = join(OUT, "db-backup-narrow"); mkdirSync(BK, { recursive: true });
-const F = ["s.db", "s.db-wal", "s.db-shm"]; for (const f of F) { rmSync(join(BK, f), { force: true }); if (existsSync(join(A, f))) copyFileSync(join(A, f), join(BK, f)); }
+import { launch, waitTitle, attach, tree, alive, sleep, ps, ROOT, cleanupTestData } from "./native.mjs";
+const OUT = join(ROOT, "apps", "desktop", "tests", "out"); // S runs on an isolated s-test-* data dir (native.mjs)
 const W32 = `Add-Type -Namespace S -Name W -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr a, int x, int y, int cx, int cy, uint f); [DllImport("user32.dll")] public static extern bool GetClientRect(IntPtr h, int[] r); [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, int[] r);';`;
 try {
   const { pid } = launch({ debugPort: 9249 }); await waitTitle(pid); const p = await attach(9249); await sleep(500);
@@ -17,4 +16,4 @@ try {
     writeFileSync(join(OUT, `native-automations-${v}-1024.png`), await p.screenshot());
   }
   const pids = tree(pid).map((x) => x.pid); p.eval(`window.__TAURI_INTERNALS__.invoke("app_quit")`, true).catch(() => {}); p.close(); for (let i = 0; i < 30 && alive(pids).length; i++) await sleep(150);
-} finally { await sleep(400); for (const f of F) rmSync(join(A, f), { force: true }); for (const f of F) if (existsSync(join(BK, f))) copyFileSync(join(BK, f), join(A, f)); }
+} finally { await sleep(400); cleanupTestData(); }

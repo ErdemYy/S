@@ -1,7 +1,8 @@
 {
   "name": "s-desktop",
   "private": true,
-  "version": "0.2.0",
+  "version": "0.1.0-alpha.1",
+  "license": "Apache-2.0",
   "description": "S — Personal Command Center (native Windows app, Tauri 2). Frontend promoted from design/experience (ADR-0012).",
   "type": "module",
   "scripts": {
@@ -11,7 +12,8 @@
     "tauri": "tauri",
     "app:dev": "tauri dev",
     "app:build": "tauri build --no-bundle",
-    "test:unit": "node --test tests/unit/"
+    "test:unit": "node --test tests/unit/",
+    "check:version": "node ../../scripts/check-version.mjs"
   },
   "dependencies": {
     "@tauri-apps/api": "2.13.0",
@@ -26,5 +28,9 @@
     "@types/three": "0.187.0",
     "typescript": "~6.0.3",
     "vite": "8.4.0"
+  },
+  "packageManager": "pnpm@12.23.0",
+  "engines": {
+    "node": ">=22"
   }
 }

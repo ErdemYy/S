@@ -14,11 +14,19 @@ const WHITE: &[u8] = include_bytes!("../icons/tray-white-32.png");
 const BLACK: &[u8] = include_bytes!("../icons/tray-black-32.png");
 
 fn icon() -> tauri::Result<Image<'static>> {
-    Image::from_bytes(if theme::taskbar_is_light() { BLACK } else { WHITE })
+    Image::from_bytes(if theme::taskbar_is_light() {
+        BLACK
+    } else {
+        WHITE
+    })
 }
 
 fn labels(lang: &str) -> [&'static str; 4] {
-    if lang == "en" { ["Open S", "Hide main window", "Settings", "Quit S"] } else { ["S'yi aç", "Ana pencereyi gizle", "Ayarlar", "S'den çık"] }
+    if lang == "en" {
+        ["Open S", "Hide main window", "Settings", "Quit S"]
+    } else {
+        ["S'yi aç", "Ana pencereyi gizle", "Ayarlar", "S'den çık"]
+    }
 }
 
 fn menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
@@ -50,7 +58,12 @@ pub fn build(app: &AppHandle) -> tauri::Result<()> {
             _ => {}
         })
         .on_tray_icon_event(|tray, ev| {
-            if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } = ev {
+            if let TrayIconEvent::Click {
+                button: MouseButton::Left,
+                button_state: MouseButtonState::Up,
+                ..
+            } = ev
+            {
                 lifecycle::show_main(tray.app_handle(), None);
             }
         })

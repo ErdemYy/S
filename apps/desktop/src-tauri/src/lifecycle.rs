@@ -20,16 +20,34 @@ const UNANSWERED: Duration = Duration::from_secs(4);
 
 pub fn create_main(app: &AppHandle) -> tauri::Result<WebviewWindow> {
     let st = app.state::<AppState>();
-    let cfg = app.config().app.windows.iter().find(|w| w.label == MAIN).cloned().expect("main window config");
+    let cfg = app
+        .config()
+        .app
+        .windows
+        .iter()
+        .find(|w| w.label == MAIN)
+        .cloned()
+        .expect("main window config");
     let dark = match prefs::theme(&lock(&st.prefs)) {
         "light" => false,
         "dark" => true,
         _ => !theme::apps_use_light_theme(),
     };
     // token --s-bg-primary (dark #080809 / light #F5F5F7): no white flash before the first paint
-    let bg = if dark { tauri::window::Color(8, 8, 9, 255) } else { tauri::window::Color(245, 245, 247, 255) };
-    let w = WebviewWindowBuilder::from_config(app, &cfg)?.background_color(bg).build()?;
-    let saved = st.db.as_ref().and_then(|db| db.window_get(MAIN).ok().flatten());
+    let bg = if dark {
+        tauri::window::Color(8, 8, 9, 255)
+    } else {
+        tauri::window::Color(245, 245, 247, 255)
+    };
+    let mut b = WebviewWindowBuilder::from_config(app, &cfg)?.background_color(bg);
+    if let Some(d) = &st.webview_dir {
+        b = b.data_directory(d.clone());
+    }
+    let w = b.build()?;
+    let saved = st
+        .db
+        .as_ref()
+        .and_then(|db| db.window_get(MAIN).ok().flatten());
     let restored = geometry::restore(&w, saved.as_ref());
     st.restored_from_saved.store(restored, Ordering::Relaxed);
     if restored {
@@ -45,7 +63,8 @@ pub fn create_main(app: &AppHandle) -> tauri::Result<WebviewWindow> {
         w.maximize()?;
     }
     w.set_focus()?;
-    st.system.set_visibility(s_system::sampler::Visibility::Visible);
+    st.system
+        .set_visibility(s_system::sampler::Visibility::Visible);
     Ok(w)
 }
 
@@ -57,7 +76,9 @@ pub fn show_main(app: &AppHandle, route: Option<&str>) {
         let _ = w.unminimize();
         let _ = w.show();
         let _ = w.set_focus();
-        app.state::<AppState>().system.set_visibility(s_system::sampler::Visibility::Visible);
+        app.state::<AppState>()
+            .system
+            .set_visibility(s_system::sampler::Visibility::Visible);
         return;
     }
     if let Some(r) = route {
@@ -72,7 +93,9 @@ pub fn save_geometry(app: &AppHandle, w: &WebviewWindow) {
     let st = app.state::<AppState>();
     let Some(db) = &st.db else { return };
     let maximized = w.is_maximized().unwrap_or(false);
-    let g = lock(&st.normal_geom).clone().or_else(|| geometry::capture(w));
+    let g = lock(&st.normal_geom)
+        .clone()
+        .or_else(|| geometry::capture(w));
     if let Some(mut g) = g {
         g.maximized = maximized;
         if db.window_put(MAIN, &g).is_err() {
@@ -90,7 +113,8 @@ pub fn hide_main(app: &AppHandle) {
     // the WebView (and every UI subscription) is gone: only the optional background baseline remains
     let st = app.state::<AppState>();
     st.system.unsubscribe_all();
-    st.system.set_visibility(s_system::sampler::Visibility::Hidden);
+    st.system
+        .set_visibility(s_system::sampler::Visibility::Hidden);
 }
 
 pub fn quit(app: &AppHandle) {
@@ -134,11 +158,17 @@ pub fn on_window_event(w: &tauri::Window, ev: &WindowEvent) {
                     *lock(&st.normal_geom) = Some(g);
                 }
                 // minimise / restore drives the sampler: no UI sampling while minimised
-                let v = if ww.is_minimized().unwrap_or(false) { s_system::sampler::Visibility::Minimized } else { s_system::sampler::Visibility::Visible };
+                let v = if ww.is_minimized().unwrap_or(false) {
+                    s_system::sampler::Visibility::Minimized
+                } else {
+                    s_system::sampler::Visibility::Visible
+                };
                 st.system.set_visibility(v);
             }
         }
-        WindowEvent::Focused(true) => st.system.set_visibility(s_system::sampler::Visibility::Visible),
+        WindowEvent::Focused(true) => st
+            .system
+            .set_visibility(s_system::sampler::Visibility::Visible),
         WindowEvent::CloseRequested { api, .. } => {
             if st.quitting.load(Ordering::SeqCst) {
                 return;
@@ -167,7 +197,8 @@ pub fn on_window_event(w: &tauri::Window, ev: &WindowEvent) {
         WindowEvent::Destroyed => {
             *lock(&st.close_pending) = None;
             st.system.unsubscribe_all();
-            st.system.set_visibility(s_system::sampler::Visibility::Hidden);
+            st.system
+                .set_visibility(s_system::sampler::Visibility::Hidden);
         }
         _ => {}
     }

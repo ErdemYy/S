@@ -4,9 +4,13 @@ use crate::SError;
 /// Reject strings that are too long (in bytes) or contain control characters (except \n, \r, \t when `multiline`).
 pub fn check_text(field: &str, s: &str, max_bytes: usize, multiline: bool) -> Result<(), SError> {
     if s.len() > max_bytes {
-        return Err(SError::invalid("errors.input.too_long", field).with("max", &max_bytes.to_string()));
+        return Err(
+            SError::invalid("errors.input.too_long", field).with("max", &max_bytes.to_string())
+        );
     }
-    let bad = s.chars().any(|c| c.is_control() && !(multiline && matches!(c, '\n' | '\r' | '\t')));
+    let bad = s
+        .chars()
+        .any(|c| c.is_control() && !(multiline && matches!(c, '\n' | '\r' | '\t')));
     if bad {
         return Err(SError::invalid("errors.input.control_chars", field));
     }

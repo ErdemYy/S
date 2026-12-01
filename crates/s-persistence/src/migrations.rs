@@ -11,7 +11,7 @@ use std::path::Path;
 const MIGRATIONS: &[(i64, &str)] = &[
     (
         1,
-    "CREATE TABLE schema_migrations (
+        "CREATE TABLE schema_migrations (
         version     INTEGER PRIMARY KEY,
         applied_at  INTEGER NOT NULL,
         app_version TEXT    NOT NULL
@@ -73,7 +73,12 @@ pub const LATEST_VERSION: i64 = 2;
 #[cfg(test)]
 pub(crate) const MIGRATIONS_FOR_TEST: &[(i64, &str)] = MIGRATIONS;
 
-pub(crate) fn migrate(conn: &Connection, path: &Path, existed: bool, app_version: &str) -> Result<OpenReport, PersistError> {
+pub(crate) fn migrate(
+    conn: &Connection,
+    path: &Path,
+    existed: bool,
+    app_version: &str,
+) -> Result<OpenReport, PersistError> {
     run(conn, path, existed, app_version, MIGRATIONS)
 }
 
@@ -87,15 +92,22 @@ pub(crate) fn run(
     let latest = steps.last().map(|s| s.0).unwrap_or(0);
     let current: i64 = conn.query_row("PRAGMA user_version", [], |r| r.get(0))?;
     if current > latest {
-        return Err(PersistError::NewerSchema { found: current, supported: latest });
+        return Err(PersistError::NewerSchema {
+            found: current,
+            supported: latest,
+        });
     }
     let mut backup = None;
     if existed && current > 0 && current < latest {
         let file = path.with_extension(format!("v{current}.bak"));
         if file.exists() {
-            return Err(PersistError::Backup(format!("{} already exists", file.display())));
+            return Err(PersistError::Backup(format!(
+                "{} already exists",
+                file.display()
+            )));
         }
-        conn.execute("VACUUM INTO ?1", params![file.to_string_lossy()]).map_err(|e| PersistError::Backup(e.to_string()))?;
+        conn.execute("VACUUM INTO ?1", params![file.to_string_lossy()])
+            .map_err(|e| PersistError::Backup(e.to_string()))?;
         backup = Some(file);
     }
     for (version, sql) in steps.iter().filter(|(v, _)| *v > current) {
@@ -111,8 +123,16 @@ pub(crate) fn run(
         };
         if let Err(e) = step() {
             let _ = conn.execute_batch("ROLLBACK");
-            return Err(PersistError::Migration { version: *version, msg: e.to_string() });
+            return Err(PersistError::Migration {
+                version: *version,
+                msg: e.to_string(),
+            });
         }
     }
-    Ok(OpenReport { created: !existed || current == 0, from_version: current, to_version: latest, backup })
+    Ok(OpenReport {
+        created: !existed || current == 0,
+        from_version: current,
+        to_version: latest,
+        backup,
+    })
 }

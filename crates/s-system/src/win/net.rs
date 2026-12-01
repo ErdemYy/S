@@ -17,9 +17,17 @@ pub struct Net {
     prev: HashMap<u64, (u64, u64, f64)>,
 }
 
+impl Default for Net {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl Net {
     pub fn new() -> Self {
-        Self { prev: HashMap::new() }
+        Self {
+            prev: HashMap::new(),
+        }
     }
 
     pub fn sample(&mut self, now: f64, interval_ms: u32) -> NetworkFrame {
@@ -27,7 +35,11 @@ impl Net {
         let r = unsafe { GetIfTable2(&mut t) };
         if r.0 != 0 || t.is_null() {
             let (st, why) = super::classify(r.0);
-            return NetworkFrame { status: st, reason: Some(why.into()), adapters: vec![] };
+            return NetworkFrame {
+                status: st,
+                reason: Some(why.into()),
+                adapters: vec![],
+            };
         }
         let n = unsafe { (*t).NumEntries } as usize;
         let rows = unsafe { std::slice::from_raw_parts((*t).Table.as_ptr(), n) };
@@ -54,21 +66,54 @@ impl Net {
             let connected = up && row.MediaConnectState.0 == 1;
             let speed = row.ReceiveLinkSpeed.max(row.TransmitLinkSpeed);
             let link_bps = if connected && speed > 0 && speed != u64::MAX {
-                Metric::ok(speed as f64, Unit::BitsPerSec, Source::IpHelper, Quality::Measured, now, interval_ms)
+                Metric::ok(
+                    speed as f64,
+                    Unit::BitsPerSec,
+                    Source::IpHelper,
+                    Quality::Measured,
+                    now,
+                    interval_ms,
+                )
             } else if !connected {
-                Metric::missing(MetricStatus::Unavailable, Unit::BitsPerSec, Source::IpHelper, "sys.reason.disconnected")
+                Metric::missing(
+                    MetricStatus::Unavailable,
+                    Unit::BitsPerSec,
+                    Source::IpHelper,
+                    "sys.reason.disconnected",
+                )
             } else {
-                Metric::missing(MetricStatus::Unsupported, Unit::BitsPerSec, Source::IpHelper, "sys.reason.unsupported")
+                Metric::missing(
+                    MetricStatus::Unsupported,
+                    Unit::BitsPerSec,
+                    Source::IpHelper,
+                    "sys.reason.unsupported",
+                )
             };
             let prev = self.prev.get(&luid).copied();
             let rate = |cur: u64, old: Option<(u64, f64)>| match calc::counter_rate(old, cur, now) {
-                Some(v) => Metric::ok(v, Unit::BytesPerSec, Source::IpHelper, Quality::Derived, now, interval_ms),
+                Some(v) => Metric::ok(
+                    v,
+                    Unit::BytesPerSec,
+                    Source::IpHelper,
+                    Quality::Derived,
+                    now,
+                    interval_ms,
+                ),
                 None => Metric::warming(Unit::BytesPerSec, Source::IpHelper),
             };
             let rx = rate(row.InOctets, prev.map(|p| (p.0, p.2)));
             let tx = rate(row.OutOctets, prev.map(|p| (p.1, p.2)));
             seen.insert(luid, (row.InOctets, row.OutOctets, now));
-            let total = |v: u64| Metric::ok(v as f64, Unit::Bytes, Source::IpHelper, Quality::Measured, now, interval_ms);
+            let total = |v: u64| {
+                Metric::ok(
+                    v as f64,
+                    Unit::Bytes,
+                    Source::IpHelper,
+                    Quality::Measured,
+                    now,
+                    interval_ms,
+                )
+            };
             out.push(AdapterLive {
                 id: format!("{luid:016x}"),
                 name: super::from_wide(&row.Alias),
@@ -85,7 +130,17 @@ impl Net {
         unsafe { FreeMibTable(t as *const _) };
         // adapters that disappeared lose their baseline (a re-created adapter warms up again)
         self.prev = seen;
-        out.sort_by_key(|a| (matches!(a.kind, AdapterKind::Virtual), !a.connected, a.name.to_lowercase()));
-        NetworkFrame { status: MetricStatus::Available, reason: None, adapters: out }
+        out.sort_by_key(|a| {
+            (
+                matches!(a.kind, AdapterKind::Virtual),
+                !a.connected,
+                a.name.to_lowercase(),
+            )
+        });
+        NetworkFrame {
+            status: MetricStatus::Available,
+            reason: None,
+            adapters: out,
+        }
     }
 }

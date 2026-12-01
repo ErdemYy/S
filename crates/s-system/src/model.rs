@@ -4,7 +4,9 @@ use s_core::{Metric, MetricStatus};
 use serde::{Deserialize, Serialize};
 use specta::Type;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize, Type)]
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize, Type,
+)]
 #[serde(rename_all = "camelCase")]
 pub enum Topic {
     Cpu,
@@ -41,7 +43,10 @@ impl Topic {
     }
     /// runs on the slow worker (may take hundreds of ms or start a SafeCommand)
     pub fn is_slow(self) -> bool {
-        matches!(self, Topic::Services | Topic::Docker | Topic::Wsl | Topic::Inventory)
+        matches!(
+            self,
+            Topic::Services | Topic::Docker | Topic::Wsl | Topic::Inventory
+        )
     }
 }
 

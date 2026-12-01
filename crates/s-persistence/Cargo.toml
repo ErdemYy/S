@@ -5,6 +5,8 @@ version.workspace = true
 edition.workspace = true
 publish.workspace = true
 license.workspace = true
+repository.workspace = true
+authors.workspace = true
 
 [dependencies]
 # ADR-0004: rusqlite with bundled SQLite (no system DLL, JSON1 included). MIT.

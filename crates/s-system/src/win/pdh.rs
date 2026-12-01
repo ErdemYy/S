@@ -2,9 +2,9 @@
 //! same code works on localized Windows (this machine is Turkish). A query lives on the sampler thread only.
 use super::{pwstr, wide};
 use windows::Win32::System::Performance::{
-    PDH_FMT, PDH_FMT_COUNTERVALUE, PDH_FMT_COUNTERVALUE_ITEM_W, PDH_FMT_DOUBLE, PDH_HCOUNTER, PDH_HQUERY,
-    PdhAddEnglishCounterW, PdhCloseQuery, PdhCollectQueryData, PdhGetFormattedCounterArrayW, PdhGetFormattedCounterValue,
-    PdhOpenQueryW,
+    PDH_FMT, PDH_FMT_COUNTERVALUE, PDH_FMT_COUNTERVALUE_ITEM_W, PDH_FMT_DOUBLE, PDH_HCOUNTER,
+    PDH_HQUERY, PdhAddEnglishCounterW, PdhCloseQuery, PdhCollectQueryData,
+    PdhGetFormattedCounterArrayW, PdhGetFormattedCounterValue, PdhOpenQueryW,
 };
 use windows::core::PCWSTR;
 
@@ -23,7 +23,11 @@ impl Query {
     pub fn open() -> Option<Self> {
         let mut h = PDH_HQUERY::default();
         let r = unsafe { PdhOpenQueryW(PCWSTR::null(), 0, &mut h) };
-        (r == 0).then_some(Self { h, counters: Vec::new(), collected: 0 })
+        (r == 0).then_some(Self {
+            h,
+            counters: Vec::new(),
+            collected: 0,
+        })
     }
     /// Adds a counter; returns its index. A missing counter (old driver, no GPU …) is kept as `None`.
     pub fn add(&mut self, path: &str) -> usize {

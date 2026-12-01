@@ -3,10 +3,14 @@ resolver = "3"
 members = ["apps/desktop/src-tauri", "crates/s-core", "crates/s-persistence", "crates/s-security", "crates/s-system"]
 
 [workspace.package]
-version = "0.2.0"
+# Single source of truth for the S version; apps/desktop/package.json must match
+# (tauri.conf.json reads package.json; checked by scripts/check-version.mjs in CI).
+version = "0.1.0-alpha.1"
 edition = "2024"
 publish = false
-license = "UNLICENSED"
+license = "Apache-2.0"
+repository = "https://github.com/ErdemYy/S"
+authors = ["ErdemYy"]
 
 [workspace.dependencies]
 serde = { version = "1", features = ["derive"] }

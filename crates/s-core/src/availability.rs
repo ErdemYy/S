@@ -16,7 +16,9 @@ impl<T> Availability<T> {
         Self::Available { value }
     }
     pub fn unavailable(reason: &str) -> Self {
-        Self::Unavailable { reason: reason.to_owned() }
+        Self::Unavailable {
+            reason: reason.to_owned(),
+        }
     }
     pub fn is_available(&self) -> bool {
         matches!(self, Self::Available { .. })

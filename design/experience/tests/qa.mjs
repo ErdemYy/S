@@ -10,6 +10,8 @@ const here = dirname(fileURLToPath(import.meta.url));
 const shots = join(here, "..", "screenshots"); mkdirSync(shots, { recursive: true });
 const BASE = process.argv[2] || "http://127.0.0.1:5174/";
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+/** poll a page expression until truthy (QA-FLAKY-02: condition waits instead of fixed sleeps) */
+const waitFor = async (p, js, ms = 6000) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { try { if (await p.eval(js)) return true; } catch { /* page busy */ } await sleep(60); } return false; };
 const results = { base: BASE, startedAt: new Date().toISOString(), checks: [], screenshots: [] };
 let failures = 0;
 const check = (group, name, ok, detail = "") => { results.checks.push({ group, name, ok: !!ok, detail: String(detail).slice(0, 400) }); if (!ok) { failures++; console.log(`  FAIL ${group} · ${name} ${detail}`); } };
@@ -51,6 +53,7 @@ try {
     const page = await newPage(m.w, m.h, m.dpr);
     for (const [name, hash] of SCREENS) {
       await page.goto(url(hash), { settle: 500 });
+      await waitFor(page, `!!document.querySelector("#view > *")`);
       if (name === "workspaces") await wait3d(page);
       const ox = await overflowX(page);
       check(`layout ${m.id}`, `${name}: no horizontal overflow`, ox <= 0, `overflow ${ox}px`);
@@ -69,6 +72,9 @@ try {
     const page = await newPage(1920, 1080);
     for (const [name, hash] of [["home", "#/home"], ["projects", "#/projects"], ["project", "#/projects/afet360"], ["workspaces", "#/workspaces/development"]]) {
       await page.goto(url(hash, `&theme=${theme}&lang=${lang}`), { settle: 500 });
+      // QA-FLAKY-02 fix (Phase 03R): the production entry (boot.ts) loads the app module dynamically, which the
+      // "load" event does not wait for — wait on the real condition instead of a fixed 500 ms (check unchanged)
+      await waitFor(page, `!!document.querySelector("#view > *") && document.documentElement.dataset.theme === ${JSON.stringify(theme)} && document.documentElement.lang === ${JSON.stringify(lang)}`);
       if (name === "workspaces") await wait3d(page);
       const attr = await page.eval("[document.documentElement.dataset.theme, document.documentElement.lang]");
       check(`theme/lang ${theme}-${lang}`, `${name}: attributes applied`, attr[0] === theme && attr[1] === lang, attr.join(","));

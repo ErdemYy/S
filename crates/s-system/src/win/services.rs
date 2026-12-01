@@ -3,8 +3,8 @@
 use crate::model::SvcRow;
 use s_core::MetricStatus;
 use windows::Win32::System::Services::{
-    CloseServiceHandle, ENUM_SERVICE_STATE, ENUM_SERVICE_STATUS_PROCESSW, ENUM_SERVICE_TYPE, EnumServicesStatusExW, OpenSCManagerW,
-    SC_ENUM_PROCESS_INFO,
+    CloseServiceHandle, ENUM_SERVICE_STATE, ENUM_SERVICE_STATUS_PROCESSW, ENUM_SERVICE_TYPE,
+    EnumServicesStatusExW, OpenSCManagerW, SC_ENUM_PROCESS_INFO,
 };
 use windows::core::PCWSTR;
 
@@ -54,7 +54,12 @@ pub fn category(image: Option<&str>) -> &'static str {
     let Some(p) = image else { return "unknown" };
     let l = p.to_ascii_lowercase();
     let l = l.trim_start_matches('"');
-    if l.starts_with("%systemroot%") || l.starts_with("%windir%") || l.starts_with(r"c:\windows\") || l.starts_with(r"\systemroot\") || l.starts_with("system32\\") {
+    if l.starts_with("%systemroot%")
+        || l.starts_with("%windir%")
+        || l.starts_with(r"c:\windows\")
+        || l.starts_with(r"\systemroot\")
+        || l.starts_with("system32\\")
+    {
         "windows"
     } else {
         "application"
@@ -63,36 +68,71 @@ pub fn category(image: Option<&str>) -> &'static str {
 
 fn reg_info(name: &str) -> (Option<u32>, bool, Option<String>) {
     let base = r"SYSTEM\CurrentControlSet\Services\";
-    let key = windows_registry::LOCAL_MACHINE.open(format!("{base}{name}")).or_else(|_| {
-        // per-user service instance "Name_1a2b3" → template key "Name"
-        match name.rsplit_once('_') {
-            Some((tpl, _)) => windows_registry::LOCAL_MACHINE.open(format!("{base}{tpl}")),
-            None => Err(windows::core::Error::empty()),
-        }
-    });
-    let Ok(k) = key else { return (None, false, None) };
+    let key = windows_registry::LOCAL_MACHINE
+        .open(format!("{base}{name}"))
+        .or_else(|_| {
+            // per-user service instance "Name_1a2b3" → template key "Name"
+            match name.rsplit_once('_') {
+                Some((tpl, _)) => windows_registry::LOCAL_MACHINE.open(format!("{base}{tpl}")),
+                None => Err(windows::core::Error::empty()),
+            }
+        });
+    let Ok(k) = key else {
+        return (None, false, None);
+    };
     let start = k.get_u32("Start").ok();
-    let delayed = k.get_u32("DelayedAutostart").map(|v| v == 1).unwrap_or(false);
+    let delayed = k
+        .get_u32("DelayedAutostart")
+        .map(|v| v == 1)
+        .unwrap_or(false);
     let image = k.get_string("ImagePath").ok();
     (start, delayed, image)
 }
 
 pub fn list() -> Result<Vec<SvcRow>, (MetricStatus, &'static str)> {
-    let scm = unsafe { OpenSCManagerW(PCWSTR::null(), PCWSTR::null(), SC_MANAGER_ENUMERATE_SERVICE) }.map_err(|e| super::classify(super::win32_code(&e)))?;
+    let scm =
+        unsafe { OpenSCManagerW(PCWSTR::null(), PCWSTR::null(), SC_MANAGER_ENUMERATE_SERVICE) }
+            .map_err(|e| super::classify(super::win32_code(&e)))?;
     let mut need = 0u32;
     let mut count = 0u32;
     let _ = unsafe {
-        EnumServicesStatusExW(scm, SC_ENUM_PROCESS_INFO, ENUM_SERVICE_TYPE(SERVICE_WIN32), ENUM_SERVICE_STATE(SERVICE_STATE_ALL), None, &mut need, &mut count, None, PCWSTR::null())
+        EnumServicesStatusExW(
+            scm,
+            SC_ENUM_PROCESS_INFO,
+            ENUM_SERVICE_TYPE(SERVICE_WIN32),
+            ENUM_SERVICE_STATE(SERVICE_STATE_ALL),
+            None,
+            &mut need,
+            &mut count,
+            None,
+            PCWSTR::null(),
+        )
     };
     let mut rows = Vec::new();
     if need > 0 && need < 8 * 1024 * 1024 {
         let mut buf = vec![0u64; (need as usize + 4096).div_ceil(8)];
-        let bytes = unsafe { std::slice::from_raw_parts_mut(buf.as_mut_ptr() as *mut u8, buf.len() * 8) };
+        let bytes =
+            unsafe { std::slice::from_raw_parts_mut(buf.as_mut_ptr() as *mut u8, buf.len() * 8) };
         let r = unsafe {
-            EnumServicesStatusExW(scm, SC_ENUM_PROCESS_INFO, ENUM_SERVICE_TYPE(SERVICE_WIN32), ENUM_SERVICE_STATE(SERVICE_STATE_ALL), Some(bytes), &mut need, &mut count, None, PCWSTR::null())
+            EnumServicesStatusExW(
+                scm,
+                SC_ENUM_PROCESS_INFO,
+                ENUM_SERVICE_TYPE(SERVICE_WIN32),
+                ENUM_SERVICE_STATE(SERVICE_STATE_ALL),
+                Some(bytes),
+                &mut need,
+                &mut count,
+                None,
+                PCWSTR::null(),
+            )
         };
         if r.is_ok() {
-            let items = unsafe { std::slice::from_raw_parts(buf.as_ptr() as *const ENUM_SERVICE_STATUS_PROCESSW, count as usize) };
+            let items = unsafe {
+                std::slice::from_raw_parts(
+                    buf.as_ptr() as *const ENUM_SERVICE_STATUS_PROCESSW,
+                    count as usize,
+                )
+            };
             for it in items {
                 let name = unsafe { super::pwstr(it.lpServiceName.0) };
                 let display = unsafe { super::pwstr(it.lpDisplayName.0) };
@@ -116,7 +156,7 @@ pub fn list() -> Result<Vec<SvcRow>, (MetricStatus, &'static str)> {
     if rows.is_empty() {
         return Err((MetricStatus::Error, "sys.reason.osError"));
     }
-    rows.sort_by(|a, b| a.display.to_lowercase().cmp(&b.display.to_lowercase()));
+    rows.sort_by_key(|r| r.display.to_lowercase());
     Ok(rows)
 }
 
@@ -130,8 +170,16 @@ mod tests {
         assert_eq!(start_name(None, false), "unknown");
         assert_eq!(kind_name(0x60), "user");
         assert_eq!(kind_name(0x20), "shared");
-        assert_eq!(category(Some(r"%SystemRoot%\system32\svchost.exe -k netsvcs")), "windows");
-        assert_eq!(category(Some(r#""C:\Program Files\Docker\Docker\com.docker.service""#)), "application");
+        assert_eq!(
+            category(Some(r"%SystemRoot%\system32\svchost.exe -k netsvcs")),
+            "windows"
+        );
+        assert_eq!(
+            category(Some(
+                r#""C:\Program Files\Docker\Docker\com.docker.service""#
+            )),
+            "application"
+        );
         assert_eq!(category(None), "unknown");
         assert_eq!(state_name(4), "running");
     }

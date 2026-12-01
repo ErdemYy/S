@@ -44,6 +44,8 @@ pub struct AppState {
     /// time of a close request the frontend has not answered yet
     pub close_pending: Mutex<Option<Instant>>,
     pub data_dir_display: String,
+    /// WebView2 profile override (test isolation only); None = Tauri default under %LOCALAPPDATA%
+    pub webview_dir: Option<std::path::PathBuf>,
     pub started: Instant,
 }
 
@@ -54,7 +56,9 @@ pub fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
 
 /// Read the stored preference document. Never writes, never deletes.
 pub fn load_prefs(db: Option<&Db>) -> (Value, LoadStatus, Vec<String>) {
-    let Some(db) = db else { return (prefs::default_state(), LoadStatus::Fresh, vec![]) };
+    let Some(db) = db else {
+        return (prefs::default_state(), LoadStatus::Fresh, vec![]);
+    };
     match db.prefs_get() {
         Ok(None) => (prefs::default_state(), LoadStatus::Fresh, vec![]),
         Ok(Some((_schema, text))) => match serde_json::from_str::<Value>(&text) {

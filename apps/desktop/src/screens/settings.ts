@@ -25,7 +25,7 @@ const ICON: Record<Section, string> = { general: "settings", appearance: "eye", 
 const MODS = ["home", "projects", "workspaces", "system", "storage", "ai", "knowledge", "atlas", "automations", "timeline", "focus", "assistant", "command", "island"];
 const ICONS: Record<string, string> = { home: "home", projects: "projects", workspaces: "workspaces", system: "system", storage: "storage", ai: "ai", knowledge: "knowledge", atlas: "atlas", automations: "automations", timeline: "timeline", focus: "focus", assistant: "assistant", command: "command", island: "island", settings: "settings" };
 const PROVIDERS = [["claude", "Claude"], ["codex", "Codex"], ["chatgpt", "ChatGPT"], ["gemini", "Gemini"], ["deepseek", "DeepSeek"], ["local", "Local AI"]] as const;
-export const BUILD = { version: "0.2.0", mode: import.meta.env.MODE };
+export const BUILD = { version: __S_VERSION__, mode: import.meta.env.MODE };
 
 export function mountSettings(view: HTMLElement, route: Route) {
   let sec: Section = (SECTIONS as readonly string[]).includes(route.params.view) ? (route.params.view as Section) : "general";

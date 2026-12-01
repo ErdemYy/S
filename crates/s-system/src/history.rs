@@ -26,7 +26,13 @@ struct Acc {
 }
 impl Acc {
     fn new(bucket: i64, v: f64) -> Self {
-        Self { bucket, sum: v, min: v, max: v, n: 1 }
+        Self {
+            bucket,
+            sum: v,
+            min: v,
+            max: v,
+            n: 1,
+        }
     }
     fn add(&mut self, v: f64) {
         self.sum += v;
@@ -36,7 +42,12 @@ impl Acc {
     }
     fn point(&self, res_s: i64) -> HistoryPoint {
         let _ = res_s;
-        HistoryPoint { t: self.bucket as f64 * 1000.0, avg: self.sum / self.n as f64, min: self.min, max: self.max }
+        HistoryPoint {
+            t: self.bucket as f64 * 1000.0,
+            avg: self.sum / self.n as f64,
+            min: self.min,
+            max: self.max,
+        }
     }
 }
 
@@ -60,7 +71,15 @@ pub struct History {
 
 impl History {
     pub fn new(db: Option<Arc<Db>>, enabled: bool, days: u32) -> Self {
-        Self { series: BTreeMap::new(), pending: vec![], db, enabled, days, last_flush: 0.0, last_prune: f64::MIN }
+        Self {
+            series: BTreeMap::new(),
+            pending: vec![],
+            db,
+            enabled,
+            days,
+            last_flush: 0.0,
+            last_prune: f64::MIN,
+        }
     }
 
     pub fn configure(&mut self, enabled: bool, days: u32) {
@@ -72,7 +91,8 @@ impl History {
     }
 
     pub fn record(&mut self, metric: &str, v: f64, now_ms: f64) {
-        if !v.is_finite() || (!self.series.contains_key(metric) && self.series.len() >= MAX_SERIES) {
+        if !v.is_finite() || (!self.series.contains_key(metric) && self.series.len() >= MAX_SERIES)
+        {
             return;
         }
         let s = self.series.entry(metric.to_owned()).or_default();
@@ -101,7 +121,15 @@ impl History {
                 if let Some(done) = slot.take()
                     && self.enabled
                 {
-                    self.pending.push(HistoryRow { metric: metric.to_owned(), res_s: DB_RES_S, bucket: done.bucket, avg: done.sum / done.n as f64, min: done.min, max: done.max, n: done.n });
+                    self.pending.push(HistoryRow {
+                        metric: metric.to_owned(),
+                        res_s: DB_RES_S,
+                        bucket: done.bucket,
+                        avg: done.sum / done.n as f64,
+                        min: done.min,
+                        max: done.max,
+                        n: done.n,
+                    });
                 }
                 *slot = Some(Acc::new(fb, v));
             }
@@ -129,7 +157,15 @@ impl History {
         if include_open {
             for (m, s) in &self.series {
                 if let Some(a) = s.five {
-                    self.pending.push(HistoryRow { metric: m.clone(), res_s: DB_RES_S, bucket: a.bucket, avg: a.sum / a.n as f64, min: a.min, max: a.max, n: a.n });
+                    self.pending.push(HistoryRow {
+                        metric: m.clone(),
+                        res_s: DB_RES_S,
+                        bucket: a.bucket,
+                        avg: a.sum / a.n as f64,
+                        min: a.min,
+                        max: a.max,
+                        n: a.n,
+                    });
                 }
             }
             for s in self.series.values_mut() {
@@ -161,11 +197,18 @@ impl History {
         for s in self.series.values_mut() {
             *s = Series::default();
         }
-        self.db.as_ref().and_then(|d| d.history_clear().ok()).unwrap_or(0)
+        self.db
+            .as_ref()
+            .and_then(|d| d.history_clear().ok())
+            .unwrap_or(0)
     }
 
     pub fn stats(&self) -> HistoryStats {
-        let (rows, oldest) = self.db.as_ref().and_then(|d| d.history_stats().ok()).unwrap_or((0, None));
+        let (rows, oldest) = self
+            .db
+            .as_ref()
+            .and_then(|d| d.history_stats().ok())
+            .unwrap_or((0, None));
         HistoryStats {
             enabled: self.enabled,
             days: self.days,
@@ -182,7 +225,10 @@ impl History {
                 // 5-second buckets from raw samples
                 let mut pts: Vec<HistoryPoint> = Vec::new();
                 let mut cur: Option<Acc> = None;
-                for (t, v) in s.map(|s| s.sec.iter().copied().collect::<Vec<_>>()).unwrap_or_default() {
+                for (t, v) in s
+                    .map(|s| s.sec.iter().copied().collect::<Vec<_>>())
+                    .unwrap_or_default()
+                {
                     let b = (t / 1000.0) as i64;
                     let b = b - b.rem_euclid(5);
                     match &mut cur {
@@ -198,15 +244,27 @@ impl History {
                 if let Some(a) = cur {
                     pts.push(a.point(5));
                 }
-                HistorySeries { metric: metric.into(), res_s: 5, origin: "memory".into(), points: pts }
+                HistorySeries {
+                    metric: metric.into(),
+                    res_s: 5,
+                    origin: "memory".into(),
+                    points: pts,
+                }
             }
             HistoryRange::Hour24 => {
-                let mut pts: Vec<HistoryPoint> = s.map(|s| s.minutes.iter().map(|a| a.point(60)).collect()).unwrap_or_default();
+                let mut pts: Vec<HistoryPoint> = s
+                    .map(|s| s.minutes.iter().map(|a| a.point(60)).collect())
+                    .unwrap_or_default();
                 if let Some(a) = s.and_then(|s| s.minute) {
                     pts.push(a.point(60));
                 }
                 pts.retain(|p| now_ms - p.t <= 86_400_000.0);
-                HistorySeries { metric: metric.into(), res_s: 60, origin: "memory".into(), points: pts }
+                HistorySeries {
+                    metric: metric.into(),
+                    res_s: 60,
+                    origin: "memory".into(),
+                    points: pts,
+                }
             }
             HistoryRange::Day7 | HistoryRange::Day30 => {
                 let days = if range == HistoryRange::Day7 { 7 } else { 30 };
@@ -218,10 +276,20 @@ impl History {
                     .and_then(|d| d.history_get(metric, DB_RES_S, from, 10_000).ok())
                     .unwrap_or_default()
                     .into_iter()
-                    .map(|r| HistoryPoint { t: r.bucket as f64 * 1000.0, avg: r.avg, min: r.min, max: r.max })
+                    .map(|r| HistoryPoint {
+                        t: r.bucket as f64 * 1000.0,
+                        avg: r.avg,
+                        min: r.min,
+                        max: r.max,
+                    })
                     .collect();
                 for r in self.pending.iter().filter(|r| r.metric == metric) {
-                    pts.push(HistoryPoint { t: r.bucket as f64 * 1000.0, avg: r.avg, min: r.min, max: r.max });
+                    pts.push(HistoryPoint {
+                        t: r.bucket as f64 * 1000.0,
+                        avg: r.avg,
+                        min: r.min,
+                        max: r.max,
+                    });
                 }
                 if self.enabled
                     && let Some(a) = s.and_then(|s| s.five)
@@ -230,7 +298,12 @@ impl History {
                 }
                 pts.sort_by(|a, b| a.t.total_cmp(&b.t));
                 pts.dedup_by(|a, b| a.t == b.t);
-                HistorySeries { metric: metric.into(), res_s: DB_RES_S as u32, origin: "database".into(), points: pts }
+                HistorySeries {
+                    metric: metric.into(),
+                    res_s: DB_RES_S as u32,
+                    origin: "database".into(),
+                    points: pts,
+                }
             }
         }
     }
@@ -250,13 +323,21 @@ mod tests {
         }
         h.flush(false);
         let rows = db.history_get("cpu", DB_RES_S, 0, 100).unwrap();
-        assert!(rows.len() >= 1 && rows.len() <= 2, "only closed buckets, not 600 raw rows");
+        assert!(
+            (1..=2).contains(&rows.len()),
+            "only closed buckets, not 600 raw rows"
+        );
         assert!(rows.iter().all(|r| r.n > 1));
         // 15-min view is downsampled to 5 s points
         let q = h.query("cpu", HistoryRange::Min15, t0 + 600_000.0);
         assert!(q.points.len() >= 120 && q.points.len() <= 181);
         // 24 h view has minute points
-        assert!(h.query("cpu", HistoryRange::Hour24, t0 + 600_000.0).points.len() >= 10);
+        assert!(
+            h.query("cpu", HistoryRange::Hour24, t0 + 600_000.0)
+                .points
+                .len()
+                >= 10
+        );
     }
 
     #[test]
@@ -276,7 +357,11 @@ mod tests {
         assert!(db.history_stats().unwrap().0 > 0);
         assert!(h.clear() > 0);
         assert_eq!(db.history_stats().unwrap().0, 0);
-        assert!(h.query("mem", HistoryRange::Min15, 1_700_002_000_000.0).points.is_empty());
+        assert!(
+            h.query("mem", HistoryRange::Min15, 1_700_002_000_000.0)
+                .points
+                .is_empty()
+        );
     }
 
     #[test]

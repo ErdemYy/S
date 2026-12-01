@@ -32,7 +32,12 @@ pub struct SError {
 
 impl SError {
     pub fn new(code: ErrorCode, message_key: &str) -> Self {
-        Self { code, message_key: message_key.to_owned(), details: BTreeMap::new(), retryable: false }
+        Self {
+            code,
+            message_key: message_key.to_owned(),
+            details: BTreeMap::new(),
+            retryable: false,
+        }
     }
     pub fn invalid(message_key: &str, field: &str) -> Self {
         Self::new(ErrorCode::InvalidInput, message_key).with("field", field)

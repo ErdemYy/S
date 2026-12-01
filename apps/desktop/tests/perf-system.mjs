@@ -5,11 +5,12 @@
 import { copyFileSync, existsSync, mkdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { cpus } from "node:os";
-import { launch, waitTitle, attach, alive, sleep, ps, ROOT } from "./native.mjs";
+import { launch, waitTitle, attach, alive, sleep, ps, ROOT , TEST_DATA, freshTestData, productionFingerprint, cleanupTestData } from "./native.mjs";
 
 const CORES = cpus().length; const PORT = 9245;
-const APPDATA = join(process.env.APPDATA, "app.s.desktop");
-const OUT = join(ROOT, "apps", "desktop", "tests", "out"); const BK = join(OUT, "db-backup-perf"); mkdirSync(BK, { recursive: true });
+const APPDATA = TEST_DATA; // isolated s-test-* dir
+const PROD0 = productionFingerprint();
+const OUT = join(ROOT, "apps", "desktop", "tests", "out");
 const DBF = ["s.db", "s.db-wal", "s.db-shm"];
 const RES = {}; const log = (k, v) => { RES[k] = v; console.log(k, JSON.stringify(v)); };
 const until = async (p, expr, ms = 15000) => { const t = Date.now(); while (Date.now() - t < ms) { try { if (await p.eval(expr)) return true; } catch { /* busy */ } await sleep(100); } return false; };
@@ -39,9 +40,7 @@ async function measure(root, seconds) {
 const status = (p) => p.eval(`window.__TAURI_INTERNALS__.invoke("system_get_status")`, true);
 const setSys = (p, patch) => p.eval(`(async () => { const st = await window.__TAURI_INTERNALS__.invoke("settings_get"); const d = st.document; Object.assign(d.prefs.system, ${JSON.stringify(patch)}); await window.__TAURI_INTERNALS__.invoke("settings_set", { document: d }); return true; })()`, true);
 
-for (const f of DBF) { rmSync(join(BK, f), { force: true }); if (existsSync(join(APPDATA, f))) copyFileSync(join(APPDATA, f), join(BK, f)); }
-const hadDb = existsSync(join(BK, "s.db"));
-for (const f of DBF) rmSync(join(APPDATA, f), { force: true });
+freshTestData();
 let pid = 0, page = null;
 try {
   // ── warm start (5 runs; OS cache warm — not a post-reboot cold start) ──
@@ -116,8 +115,7 @@ try {
 } finally {
   if (pid) { try { const pids = procs(pid).map((x) => x.pid); ps(`Stop-Process -Id ${pid} -ErrorAction SilentlyContinue`); for (let k = 0; k < 40 && alive(pids).length; k++) await sleep(100); } catch { /* ignore */ } }
   await sleep(500);
-  for (const f of DBF) rmSync(join(APPDATA, f), { force: true });
-  if (hadDb) for (const f of DBF) if (existsSync(join(BK, f))) copyFileSync(join(BK, f), join(APPDATA, f));
+  log("production S folder unchanged", JSON.stringify(productionFingerprint()) === JSON.stringify(PROD0));
+  cleanupTestData();
   writeFileSync(join(OUT, "perf-system.json"), JSON.stringify(RES, null, 2));
-  console.log(hadDb ? "user database restored" : "test database removed");
 }

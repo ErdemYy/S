@@ -5,7 +5,10 @@
 use crate::state::AppState;
 use s_core::SError;
 use s_security::policy::SourceInfo;
-use s_system::model::{Client, EngineStatus, Frame, HistoryRange, HistorySeries, HistoryStats, ProcessDetail, Rate, Topic};
+use s_system::model::{
+    Client, EngineStatus, Frame, HistoryRange, HistorySeries, HistoryStats, ProcessDetail, Rate,
+    Topic,
+};
 use serde::Serialize;
 use specta::Type;
 use std::sync::Arc;
@@ -29,11 +32,20 @@ pub fn check_topics(mut topics: Vec<Topic>) -> Result<Vec<Topic>, SError> {
 
 /// History metric allowlist: `cpu`, `mem`, `disk.read|write`, `net.rx|tx`, `gpu0..3`, `gpu0..3.temp`.
 pub fn check_metric(m: &str) -> Result<(), SError> {
-    let ok = matches!(m, "cpu" | "mem" | "disk.read" | "disk.write" | "net.rx" | "net.tx")
-        || m
-            .strip_prefix("gpu")
-            .is_some_and(|r| matches!(r, "0" | "1" | "2" | "3" | "0.temp" | "1.temp" | "2.temp" | "3.temp"));
-    if ok { Ok(()) } else { Err(SError::invalid("errors.input.not_allowed", "metric")) }
+    let ok = matches!(
+        m,
+        "cpu" | "mem" | "disk.read" | "disk.write" | "net.rx" | "net.tx"
+    ) || m.strip_prefix("gpu").is_some_and(|r| {
+        matches!(
+            r,
+            "0" | "1" | "2" | "3" | "0.temp" | "1.temp" | "2.temp" | "3.temp"
+        )
+    });
+    if ok {
+        Ok(())
+    } else {
+        Err(SError::invalid("errors.input.not_allowed", "metric"))
+    }
 }
 
 pub fn check_process_identity(pid: u32, start: f64) -> Result<(), SError> {
@@ -48,11 +60,20 @@ pub fn check_process_identity(pid: u32, start: f64) -> Result<(), SError> {
 
 #[tauri::command]
 #[specta::specta]
-pub fn system_subscribe(state: State<'_, AppState>, client: Client, topics: Vec<Topic>, rate: Rate, channel: Channel<Frame>) -> Result<u32, SError> {
+pub fn system_subscribe(
+    state: State<'_, AppState>,
+    client: Client,
+    topics: Vec<Topic>,
+    rate: Rate,
+    channel: Channel<Frame>,
+) -> Result<u32, SError> {
     let topics = check_topics(topics)?;
     // a send error means the WebView/channel is gone → the sampler drops the subscription
     let sink: s_system::sampler::Sink = Arc::new(move |f: Frame| channel.send(f).is_ok());
-    state.system.subscribe(client, topics, rate, sink).map_err(|k| SError::invalid(k, "topics"))
+    state
+        .system
+        .subscribe(client, topics, rate, sink)
+        .map_err(|k| SError::invalid(k, "topics"))
 }
 
 #[tauri::command]
@@ -73,7 +94,11 @@ pub fn system_refresh(state: State<'_, AppState>, topic: Topic) -> Result<(), SE
 /// process with the same PID yields NOT_FOUND, never someone else's data.
 #[tauri::command]
 #[specta::specta]
-pub async fn system_get_process(state: State<'_, AppState>, pid: u32, start: f64) -> Result<ProcessDetail, SError> {
+pub async fn system_get_process(
+    state: State<'_, AppState>,
+    pid: u32,
+    start: f64,
+) -> Result<ProcessDetail, SError> {
     check_process_identity(pid, start)?;
     let current = state.system.process_start(pid);
     tauri::async_runtime::spawn_blocking(move || s_system::win::procs::detail(pid, start, current))
@@ -84,7 +109,11 @@ pub async fn system_get_process(state: State<'_, AppState>, pid: u32, start: f64
 
 #[tauri::command]
 #[specta::specta]
-pub fn system_get_history(state: State<'_, AppState>, metric: String, range: HistoryRange) -> Result<HistorySeries, SError> {
+pub fn system_get_history(
+    state: State<'_, AppState>,
+    metric: String,
+    range: HistoryRange,
+) -> Result<HistorySeries, SError> {
     check_metric(&metric)?;
     Ok(state.system.history(&metric, range))
 }
@@ -125,13 +154,28 @@ pub struct AuditEntry {
 
 #[tauri::command]
 #[specta::specta]
-pub fn security_list_audit(state: State<'_, AppState>, limit: u32) -> Result<Vec<AuditEntry>, SError> {
+pub fn security_list_audit(
+    state: State<'_, AppState>,
+    limit: u32,
+) -> Result<Vec<AuditEntry>, SError> {
     if limit == 0 || limit > 200 {
         return Err(SError::invalid("errors.input.out_of_range", "limit"));
     }
-    let Some(db) = &state.db else { return Ok(vec![]) };
-    let rows = db.audit_list(limit).map_err(|_| SError::internal("errors.persistence.read_failed"))?;
-    Ok(rows.into_iter().map(|r| AuditEntry { at: r.at as f64, kind: r.kind, subject: r.subject, detail: r.detail }).collect())
+    let Some(db) = &state.db else {
+        return Ok(vec![]);
+    };
+    let rows = db
+        .audit_list(limit)
+        .map_err(|_| SError::internal("errors.persistence.read_failed"))?;
+    Ok(rows
+        .into_iter()
+        .map(|r| AuditEntry {
+            at: r.at as f64,
+            kind: r.kind,
+            subject: r.subject,
+            detail: r.detail,
+        })
+        .collect())
 }
 
 #[cfg(test)]
@@ -142,7 +186,10 @@ mod tests {
     #[test]
     fn topics_are_validated() {
         assert!(check_topics(vec![]).is_err());
-        assert_eq!(check_topics(vec![Topic::Cpu, Topic::Cpu, Topic::Memory]).unwrap(), vec![Topic::Cpu, Topic::Memory]);
+        assert_eq!(
+            check_topics(vec![Topic::Cpu, Topic::Cpu, Topic::Memory]).unwrap(),
+            vec![Topic::Cpu, Topic::Memory]
+        );
         assert!(check_topics(vec![Topic::Cpu; 30]).is_err());
         // unknown topic / rate / client strings are rejected by serde before the handler runs
         assert!(serde_json::from_value::<Topic>(json!("registry")).is_err());
@@ -156,7 +203,14 @@ mod tests {
         for ok in ["cpu", "mem", "disk.read", "net.tx", "gpu0", "gpu3.temp"] {
             assert!(check_metric(ok).is_ok(), "{ok}");
         }
-        for bad in ["", "gpu4", "gpu0.power", "cpu; DROP TABLE x", "../mem", "proc"] {
+        for bad in [
+            "",
+            "gpu4",
+            "gpu0.power",
+            "cpu; DROP TABLE x",
+            "../mem",
+            "proc",
+        ] {
             assert!(check_metric(bad).is_err(), "{bad}");
         }
     }

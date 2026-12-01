@@ -1,6 +1,7 @@
 //! S desktop shell (ARCHITECTURE §4): window, tray, lifecycle and typed IPC. No business logic here —
 //! preference rules live in `s-core`, storage in `s-persistence`.
 mod commands;
+mod datadir;
 mod geometry;
 mod keys;
 mod lifecycle;
@@ -11,8 +12,8 @@ mod tray;
 
 use s_persistence::{Db, PersistError};
 use state::{AppState, DbInfo, LoadStatus};
-use std::sync::{Arc, Mutex};
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
 use std::time::Instant;
 use tauri::{Manager, RunEvent};
 
@@ -48,7 +49,9 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
 fn redact(path: &std::path::Path) -> String {
     let p = path.to_string_lossy().to_string();
     match std::env::var("APPDATA") {
-        Ok(base) if !base.is_empty() && p.to_lowercase().starts_with(&base.to_lowercase()) => format!("%APPDATA%{}", &p[base.len()..]),
+        Ok(base) if !base.is_empty() && p.to_lowercase().starts_with(&base.to_lowercase()) => {
+            format!("%APPDATA%{}", &p[base.len()..])
+        }
         _ => "<app data>".to_owned(),
     }
 }
@@ -65,7 +68,12 @@ fn reason(e: &PersistError) -> &'static str {
 
 fn setup(app: &mut tauri::App, started: Instant) -> Result<(), Box<dyn std::error::Error>> {
     let version = app.package_info().version.to_string();
-    let dir = app.path().app_data_dir()?;
+    // tests (S_TEST_DATA_DIR, validated) never touch the user's real data directory
+    let test_dir = datadir::test_data_dir();
+    let dir = match &test_dir {
+        Some(d) => d.clone(),
+        None => app.path().app_data_dir()?,
+    };
     std::fs::create_dir_all(&dir)?;
     let (db, db_info) = match Db::open(&dir.join("s.db"), &version) {
         Ok((db, rep)) => (Some(Arc::new(db)), DbInfo::Ready(rep)),
@@ -78,7 +86,13 @@ fn setup(app: &mut tauri::App, started: Instant) -> Result<(), Box<dyn std::erro
     };
     let (doc, status, repaired) = state::load_prefs(db.as_deref());
     if let Some(db) = &db {
-        let n = db.meta_get("launch_count").ok().flatten().and_then(|v| v.parse::<u64>().ok()).unwrap_or(0) + 1;
+        let n = db
+            .meta_get("launch_count")
+            .ok()
+            .flatten()
+            .and_then(|v| v.parse::<u64>().ok())
+            .unwrap_or(0)
+            + 1;
         let _ = db.meta_set("launch_count", &n.to_string());
         let _ = db.meta_set("last_launch", &s_persistence::now_ms().to_string());
         let _ = db.meta_set("app_version", &version);
@@ -91,7 +105,8 @@ fn setup(app: &mut tauri::App, started: Instant) -> Result<(), Box<dyn std::erro
     }
     // Phase 03: the sampler idles unless a subscriber or the history baseline needs data
     let audit = s_security::audit::Audit::new(db.clone());
-    let system = s_system::sampler::Engine::start(s_core::prefs::system(&doc), db.clone(), audit.clone());
+    let system =
+        s_system::sampler::Engine::start(s_core::prefs::system(&doc), db.clone(), audit.clone());
     app.manage(AppState {
         system,
         audit,
@@ -104,7 +119,12 @@ fn setup(app: &mut tauri::App, started: Instant) -> Result<(), Box<dyn std::erro
         normal_geom: Mutex::new(None),
         restored_from_saved: AtomicBool::new(false),
         close_pending: Mutex::new(None),
-        data_dir_display: redact(&dir),
+        data_dir_display: if test_dir.is_some() {
+            "<test data>".to_owned()
+        } else {
+            redact(&dir)
+        },
+        webview_dir: test_dir.map(|d| d.join("EBWebView")),
         started,
     });
     tray::build(app.handle())?;
@@ -117,7 +137,9 @@ pub fn run() {
     let builder = specta_builder();
     let app = tauri::Builder::default()
         // must be the first plugin: a second launch only focuses the running S and exits (argv is ignored)
-        .plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| lifecycle::show_main(app, None)))
+        .plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| {
+            lifecycle::show_main(app, None)
+        }))
         .invoke_handler(builder.invoke_handler())
         .setup(move |app| {
             builder.mount_events(app);
@@ -132,7 +154,9 @@ pub fn run() {
             app.state::<AppState>().system.shutdown();
         }
         // closing/destroying the last window keeps S in the tray; only an explicit quit (code set) exits
-        if let RunEvent::ExitRequested { code: None, api, .. } = ev
+        if let RunEvent::ExitRequested {
+            code: None, api, ..
+        } = ev
             && !app.state::<AppState>().quitting.load(Ordering::SeqCst)
         {
             api.prevent_exit();
@@ -163,6 +187,9 @@ mod tests {
             let p = std::path::Path::new(&base).join("app.s.desktop");
             assert_eq!(super::redact(&p), "%APPDATA%\\app.s.desktop");
         }
-        assert_eq!(super::redact(std::path::Path::new("Z:\\elsewhere")), "<app data>");
+        assert_eq!(
+            super::redact(std::path::Path::new("Z:\\elsewhere")),
+            "<app data>"
+        );
     }
 }

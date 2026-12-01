@@ -3,7 +3,8 @@
 // process environment); the shipped app has no remote debugging. No dependencies; Node >= 22.
 // Process tree, memory and CPU come from Windows (CIM) — read-only.
 import { spawn, execFileSync } from "node:child_process";
-import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
@@ -28,11 +29,38 @@ $all | Where-Object { $ids.Contains([int]$_.ProcessId) } | ForEach-Object { [psc
 }
 export const mb = (b) => Math.round((b / 1048576) * 10) / 10;
 
-/** Launch S.exe with an isolated app-data root? No: S always uses %APPDATA%\app.s.desktop (the real location).
- *  `debugPort` enables CDP for this run only. Returns { proc, pid, close }. */
+// ── test data isolation (Phase 03R) ──
+// Every S started by a test gets S_TEST_DATA_DIR = a fresh `s-test-*` directory directly in the temp folder.
+// S accepts nothing else (apps/desktop/src-tauri/src/datadir.rs), so tests never open, change or delete the
+// user's %APPDATA%\app.s.desktop or the WebView2 profile in %LOCALAPPDATA%.
+export const PRODUCTION_DIR = join(process.env.APPDATA ?? "", "app.s.desktop");
+export const TEST_DATA = mkdtempSync(join(tmpdir(), "s-test-"));
+export const TEST_DB = join(TEST_DATA, "s.db");
+export function assertTestDir(dir = TEST_DATA) {
+  const r = resolve(dir);
+  if (!r.toLowerCase().startsWith(resolve(tmpdir()).toLowerCase() + "\\s-test-") || r.toLowerCase().startsWith(resolve(PRODUCTION_DIR).toLowerCase()))
+    throw new Error(`refusing to use ${r}: not an isolated s-test-* directory`);
+  return r;
+}
+/** Delete S's files inside the isolated test directory only (fresh database for the next start). */
+export function freshTestData() {
+  const d = assertTestDir();
+  for (const f of readdirSync(d)) if (f !== "EBWebView") rmSync(join(d, f), { recursive: true, force: true });
+}
+/** SHA-256 + size + mtime of every file in the user's production S folder (read-only) — proof tests changed nothing. */
+export function productionFingerprint() {
+  if (!existsSync(PRODUCTION_DIR)) return {};
+  const out = {};
+  for (const f of readdirSync(PRODUCTION_DIR)) { const p = join(PRODUCTION_DIR, f); const s = statSync(p); if (s.isFile()) out[f] = `${s.size}:${s.mtimeMs}:${createHash("sha256").update(readFileSync(p)).digest("hex").slice(0, 16)}`; }
+  return out;
+}
+export function cleanupTestData() { try { rmSync(assertTestDir(), { recursive: true, force: true }); } catch { /* WebView2 may still hold a file; temp is cleaned by Windows */ } }
+
+/** Launch S.exe against the isolated test data directory. `debugPort` enables CDP for this run only. */
 export function launch({ debugPort = 0, env = {} } = {}) {
   if (!existsSync(EXE)) throw new Error(`release build missing: ${EXE}`);
-  const e = { ...process.env, ...env };
+  mkdirSync(assertTestDir(), { recursive: true });
+  const e = { ...process.env, ...env, S_TEST_DATA_DIR: TEST_DATA };
   if (debugPort) e.WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = `--remote-debugging-port=${debugPort} --remote-debugging-address=127.0.0.1`;
   const t0 = performance.now();
   const proc = spawn(EXE, [], { env: e, stdio: "ignore", detached: false });

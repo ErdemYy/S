@@ -271,8 +271,33 @@ try {
     check("timeline", "weekly review states it is not a productivity score", await ev(p, "/üretkenlik puanı değildir|not a productivity score/.test(document.querySelector('.tl-review').textContent)"));
     await ev(p, "document.querySelector('.tl-whead:not([disabled])').click()");
     check("timeline", "clicking a day header opens the day", await until(p, "location.hash.startsWith('#/timeline/day/')"));
-    await go(p, "#/timeline/month");
-    check("timeline", "month calendar marks empty and missing-data days", await until(p, "document.querySelectorAll('.tl-mcell').length >= 28 && document.querySelector('.tl-mcell--empty, .tl-mcell--gap')"));
+    // QA-FLAKY-03 fix (Phase 03R): the month calendar is checked under fixed clocks, so the result no longer
+    // depends on the real date (on the 1st of a month the current month legitimately has no past empty/gap day).
+    // Scenarios: mid-month, first day, last day, and a month + year transition.
+    const clock = (iso) => `(() => { const fixed = ${Date.parse(iso)}; const t0 = performance.now(); const R = Date;
+      class D extends R { constructor(...a) { super(...(a.length ? a : [fixed + (performance.now() - t0)])); } static now() { return fixed + (performance.now() - t0); } }
+      D.UTC = R.UTC; D.parse = R.parse; globalThis.Date = D; })();`;
+    const monthAt = async (iso, hash) => {
+      const q = await newPage(); await q.send("Page.addScriptToEvaluateOnNewDocument", { source: clock(iso) });
+      await q.goto(url(hash), { settle: 300 }); await until(q, "document.querySelectorAll('.tl-mcell').length >= 28");
+      const r = await ev(q, `({ cells: document.querySelectorAll('.tl-mcell:not(.is-pad)').length, emptyOrGap: document.querySelectorAll('.tl-mcell--empty, .tl-mcell--gap').length,
+        ok: document.querySelectorAll('.tl-mcell--ok, .tl-mcell--gap').length, future: document.querySelectorAll('.tl-mcell--future').length,
+        futureDisabled: [...document.querySelectorAll('.tl-mcell--future')].every((c) => c.disabled), today: document.querySelector('.tl-mcell.is-today .tl-mday')?.textContent ?? null,
+        now: new Date().toISOString() })`);
+      const errs = q.errors.slice(); q.close(); return { ...r, errs };
+    };
+    const mid = await monthAt("2026-11-18T12:00:00", "#/timeline/month");
+    check("timeline", "month calendar marks empty and missing-data days (fixed mid-month clock)", mid.cells === 30 && mid.emptyOrGap > 0 && mid.today === "18" && mid.future === 12 && mid.futureDisabled, JSON.stringify(mid));
+    const first = await monthAt("2026-12-01T10:00:00", "#/timeline/month");
+    check("timeline", "first day of month: only today is past, every other day future + disabled", first.cells === 31 && first.today === "1" && first.future === 30 && first.futureDisabled, JSON.stringify(first));
+    const firstPrev = await monthAt("2026-12-01T10:00:00", "#/timeline/month/2026-11-15");
+    check("timeline", "first day of month: previous month shows empty and missing-data days", firstPrev.cells === 30 && firstPrev.emptyOrGap > 0 && firstPrev.future === 0 && firstPrev.today === null, JSON.stringify(firstPrev));
+    const last = await monthAt("2026-11-30T22:00:00", "#/timeline/month");
+    check("timeline", "last day of month: no future days, empty/gap days marked", last.cells === 30 && last.future === 0 && last.today === "30" && last.emptyOrGap > 0, JSON.stringify(last));
+    const jan = await monthAt("2027-01-01T00:30:00", "#/timeline/month");
+    const dec = await monthAt("2027-01-01T00:30:00", "#/timeline/month/2026-12-15");
+    check("timeline", "month + year transition: January 2027 starts on today, December 2026 is fully past with data", jan.cells === 31 && jan.today === "1" && jan.future === 30 && dec.cells === 31 && dec.future === 0 && dec.ok > 0 && dec.emptyOrGap > 0, JSON.stringify({ jan, dec }));
+    check("timeline", "fixed-clock month pages: no console errors", [mid, first, firstPrev, last, jan, dec].every((x) => !x.errs.length), [mid, first, firstPrev, last, jan, dec].flatMap((x) => x.errs).join(" | "));
     await go(p, "#/timeline/week"); await until(p, "document.querySelector('.tl-review')"); await p.shot("prod-timeline-week");
     await go(p, `#/timeline/day/${full.k}`); await until(p, "document.querySelector('.tl-lane')"); await p.shot("prod-timeline-day");
     check("timeline", "no console errors", !p.errors.length, p.errors.join(" | ")); p.close();

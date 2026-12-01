@@ -55,7 +55,10 @@ impl SafeCommand {
     pub fn run(self) -> Result<CmdOutput, CmdError> {
         let exe = self.resolve().ok_or(CmdError::NotFound)?;
         let mut cmd = Command::new(exe);
-        cmd.args(self.args()).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null());
+        cmd.args(self.args())
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null());
         #[cfg(windows)]
         {
             use std::os::windows::process::CommandExt;
@@ -101,10 +104,19 @@ fn system_dir() -> Option<PathBuf> {
 
 /// Decode `wsl.exe` output (UTF-16LE, optionally with BOM; older builds print UTF-8).
 pub fn decode_console(bytes: &[u8]) -> String {
-    let utf16 = bytes.len() >= 2 && bytes.len() % 2 == 0 && bytes.iter().skip(1).step_by(2).filter(|b| **b == 0).count() * 2 >= bytes.len() / 2;
+    let utf16 = bytes.len() >= 2
+        && bytes.len().is_multiple_of(2)
+        && bytes.iter().skip(1).step_by(2).filter(|b| **b == 0).count() * 2 >= bytes.len() / 2;
     if utf16 {
-        let w: Vec<u16> = bytes.chunks_exact(2).map(|c| u16::from_le_bytes([c[0], c[1]])).collect();
-        String::from_utf16_lossy(&w).trim_start_matches('\u{feff}').to_owned()
+        let w: Vec<u16> = bytes
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .map(|c| u16::from_le_bytes(*c))
+            .collect();
+        String::from_utf16_lossy(&w)
+            .trim_start_matches('\u{feff}')
+            .to_owned()
     } else {
         String::from_utf8_lossy(bytes).into_owned()
     }

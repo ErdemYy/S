@@ -7,12 +7,10 @@ import { copyFileSync, existsSync, mkdirSync, rmSync, writeFileSync } from "node
 import { join } from "node:path";
 import { execFile } from "node:child_process";
 const psAsync = (script) => new Promise((res, rej) => execFile("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", script], { encoding: "utf8" }, (e, out) => (e ? rej(e) : res(out.trim()))));
-import { launch, waitTitle, attach, tree, alive, sleep, ps, ROOT } from "./native.mjs";
+import { launch, waitTitle, attach, tree, alive, sleep, ps, ROOT , TEST_DATA, freshTestData, productionFingerprint, cleanupTestData } from "./native.mjs";
 
-const APPDATA = join(process.env.APPDATA, "app.s.desktop");
+const PROD0 = productionFingerprint(); // the user's real S folder is never opened (isolated s-test-* dir)
 const OUT = join(ROOT, "apps", "desktop", "tests", "out"); const SHOTS = join(OUT, "phase03"); mkdirSync(SHOTS, { recursive: true });
-const BK = join(OUT, "db-backup-sys"); mkdirSync(BK, { recursive: true });
-const DBFILES = ["s.db", "s.db-wal", "s.db-shm"];
 const PORT = 9243;
 const R = []; let group = "";
 const DUMP = []; const check = (name, ok, info = "") => { if (!ok) DUMP.push(name); R.push({ group, name, ok: !!ok, info: String(info) }); console.log(`${ok ? "PASS" : "FAIL"}  [${group}] ${name}${info ? ` — ${info}` : ""}`); };
@@ -47,9 +45,7 @@ async function quit() {
   cur.page.close(); cur = null; return left;
 }
 
-for (const f of DBFILES) { rmSync(join(BK, f), { force: true }); if (existsSync(join(APPDATA, f))) copyFileSync(join(APPDATA, f), join(BK, f)); }
-const hadDb = existsSync(join(BK, "s.db"));
-for (const f of DBFILES) rmSync(join(APPDATA, f), { force: true });
+freshTestData();
 
 try {
   const { pid, page } = await start();
@@ -174,8 +170,12 @@ try {
   await go(page, "#/system/ports");
   check("ports listed", await until(page, "document.querySelectorAll('.dtable tbody tr[data-key]').length > 3", 8000));
   const sTcp = num(await page.eval(`document.querySelector('.tblview__sum')?.textContent ?? ""`));
-  const wTcp = +ps(`@(Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue | Select-Object LocalAddress,LocalPort,OwningProcess -Unique).Count`);
-  check("TCP listeners vs Get-NetTCPConnection (±5)", Math.abs(sTcp - wTcp) <= 5, `S ${sTcp} · Windows ${wTcp}`);
+  // Same definition as S (IP Helper endpoints = address + port + PID, IPv4 and IPv6 separately): netstat -ano.
+  // Get-NetTCPConnection (CIM) hides the IPv4 side of some dual-stack kernel listeners (e.g. 445, 5357) → info only.
+  const wTcp = +ps(`@(netstat -ano -p TCP; netstat -ano -p TCPv6) | Where-Object { $_ -match 'LISTENING' } | ForEach-Object { $c = ($_ -split '\\s+') | Where-Object { $_ }; "$($c[1])|$($c[4])" } | Sort-Object -Unique | Measure-Object | Select-Object -ExpandProperty Count`);
+  const cimTcp = +ps(`@(Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue | Select-Object LocalAddress,LocalPort,OwningProcess -Unique).Count`);
+  check("TCP listening endpoints vs netstat -ano (same IP Helper definition, ±2 for sockets opening/closing between reads)", Math.abs(sTcp - wTcp) <= 2, `S ${sTcp} · netstat ${wTcp}`);
+  note("TCP listeners per Get-NetTCPConnection (CIM view, omits some dual-stack IPv4 entries)", `${cimTcp}`);
   await go(page, "#/system/network");
   check("network adapters with live rates", await until(page, "document.querySelectorAll('.netnode').length >= 1 && !!document.querySelector('.netnode [data-status=\"AVAILABLE\"]')", 8000));
   const wifi = ps(`(Get-NetAdapter -Physical | Where-Object Status -eq 'Up' | Select-Object -First 1 -ExpandProperty Name)`);
@@ -288,9 +288,9 @@ try {
   if (cur) { try { await quit(); } catch { /* ignore */ } }
 } finally {
   await sleep(500);
-  for (const f of DBFILES) rmSync(join(APPDATA, f), { force: true });
-  if (hadDb) for (const f of DBFILES) if (existsSync(join(BK, f))) copyFileSync(join(BK, f), join(APPDATA, f));
-  console.log(hadDb ? "user database restored from backup" : "no user database existed before; test database removed");
+  group = "isolation";
+  check("user's production S folder unchanged (SHA-256 of every file)", JSON.stringify(productionFingerprint()) === JSON.stringify(PROD0), Object.keys(PROD0).join(","));
+  cleanupTestData();
 }
 if (EXC.length) console.log("page exceptions: " + [...new Set(EXC)].slice(0, 10).join(" || "));
 const pass = R.filter((r) => r.ok === true).length, fail = R.filter((r) => r.ok === false).length, info = R.filter((r) => r.ok === null).length;

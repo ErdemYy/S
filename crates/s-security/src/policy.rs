@@ -63,14 +63,71 @@ pub fn sources(p: &SystemPrefs) -> Vec<SourceInfo> {
         mechanisms: mech.iter().map(|s| (*s).to_owned()).collect(),
     };
     vec![
-        mk(DataSource::Hardware, true, "hardware", &["PDH", "GlobalMemoryStatusEx", "GetPerformanceInfo", "DXGI", "SMBIOS", "IP Helper (GetIfTable2)", "Storage IOCTL (no read access)"]),
-        mk(DataSource::GpuVendor, true, "gpuVendor", &["NVML (System32\\nvml.dll, driver-installed)"]),
-        mk(DataSource::Processes, true, "processes", &["NtQuerySystemInformation", "QueryFullProcessImageNameW (limited query)"]),
-        mk(DataSource::Services, true, "services", &["Service Control Manager (enumerate only)", "Registry (read)"]),
-        mk(DataSource::Ports, true, "ports", &["GetExtendedTcpTable", "GetExtendedUdpTable"]),
-        mk(DataSource::Docker, true, "docker", &["Docker Engine API over the local named pipe (GET only)"]),
-        mk(DataSource::Wsl, true, "wsl", &["Registry (Lxss, read)", "SafeCommand: wsl.exe --list --running --quiet"]),
-        mk(DataSource::History, true, "history", &["S database (metric_history)"]),
+        mk(
+            DataSource::Hardware,
+            true,
+            "hardware",
+            &[
+                "PDH",
+                "GlobalMemoryStatusEx",
+                "GetPerformanceInfo",
+                "DXGI",
+                "SMBIOS",
+                "IP Helper (GetIfTable2)",
+                "Storage IOCTL (no read access)",
+            ],
+        ),
+        mk(
+            DataSource::GpuVendor,
+            true,
+            "gpuVendor",
+            &["NVML (System32\\nvml.dll, driver-installed)"],
+        ),
+        mk(
+            DataSource::Processes,
+            true,
+            "processes",
+            &[
+                "NtQuerySystemInformation",
+                "QueryFullProcessImageNameW (limited query)",
+            ],
+        ),
+        mk(
+            DataSource::Services,
+            true,
+            "services",
+            &[
+                "Service Control Manager (enumerate only)",
+                "Registry (read)",
+            ],
+        ),
+        mk(
+            DataSource::Ports,
+            true,
+            "ports",
+            &["GetExtendedTcpTable", "GetExtendedUdpTable"],
+        ),
+        mk(
+            DataSource::Docker,
+            true,
+            "docker",
+            &["Docker Engine API over the local named pipe (GET only)"],
+        ),
+        mk(
+            DataSource::Wsl,
+            true,
+            "wsl",
+            &[
+                "Registry (Lxss, read)",
+                "SafeCommand: wsl.exe --list --running --quiet",
+            ],
+        ),
+        mk(
+            DataSource::History,
+            true,
+            "history",
+            &["S database (metric_history)"],
+        ),
     ]
 }
 

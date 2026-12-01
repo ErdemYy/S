@@ -5,12 +5,12 @@
 // Expected, intentional differences: native caption buttons, brand line text, "Demo verisi" labels, clock/time.
 import { writeFileSync, mkdirSync, existsSync, copyFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
-import { launch, waitTitle, attach, tree, alive, sleep, ps, ROOT } from "./native.mjs";
+import { launch, waitTitle, attach, tree, alive, sleep, ps, ROOT, freshTestData, cleanupTestData } from "./native.mjs";
 import { launchEdge, openPage } from "../../../design/studio/tests/cdp.mjs";
 
 const OUT = join(ROOT, "apps", "desktop", "tests", "out", "visual"); mkdirSync(OUT, { recursive: true });
 const PROTO = process.env.S_PROTO_URL || "http://127.0.0.1:5174/";
-const APPDATA = join(process.env.APPDATA, "app.s.desktop"); const DBF = ["s.db", "s.db-wal", "s.db-shm"]; const BK = join(OUT, "..", "db-backup-visual"); mkdirSync(BK, { recursive: true });
+// S runs on an isolated s-test-* data dir (native.mjs); the user's database is never touched
 const SIZES = [[1280, 720], [1920, 1080], [2560, 1440]];
 const SCREENS = [["home", "#/home"], ["projects", "#/projects"], ["workspaces", "#/workspaces/development"], ["system", "#/system"], ["ai", "#/ai"], ["automations", "#/automations"], ["focus", "#/focus"], ["settings", "#/settings"]];
 const EXTRA = [["command", "#/home", "cmd"], ["island", "#/home", "island"], ["dock-left", "#/home", "dockleft"]];
@@ -32,8 +32,7 @@ if (PROTO_ONLY) {
   for (const [w, h] of SIZES) for (const [name] of [...SCREENS, ...(w === 1920 ? EXTRA : [])]) shots.push({ name, w, h, native: join(OUT, `native-${name}-${w}.png`) });
   for (const name of ["home", "settings"]) shots.push({ name: `${name}-light`, w: 1920, h: 1080, native: join(OUT, `native-${name}-light-1920.png`), theme: "light" });
 } else {
-for (const f of DBF) { rmSync(join(BK, f), { force: true }); if (existsSync(join(APPDATA, f))) copyFileSync(join(APPDATA, f), join(BK, f)); }
-for (const f of DBF) rmSync(join(APPDATA, f), { force: true });
+freshTestData();
 try {
   const { pid } = launch({ debugPort: 9247 }); await waitTitle(pid); const p = await attach(9247); await sleep(600);
   const hwnd = ps(`(Get-Process -Id ${pid}).MainWindowHandle`);
@@ -58,8 +57,7 @@ try {
   const all = tree(pid).map((x) => x.pid); p.eval(`window.__TAURI_INTERNALS__.invoke("app_quit")`, true).catch(() => {}); p.close();
   for (let i = 0; i < 40 && alive(all).length; i++) await sleep(150);
 } finally {
-  await sleep(500); for (const f of DBF) rmSync(join(APPDATA, f), { force: true });
-  for (const f of DBF) if (existsSync(join(BK, f))) copyFileSync(join(BK, f), join(APPDATA, f));
+  await sleep(500); cleanupTestData();
 }
 }
 

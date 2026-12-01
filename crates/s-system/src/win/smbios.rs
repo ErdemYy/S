@@ -29,14 +29,27 @@ impl Structure<'_> {
             return None;
         }
         let v = self.strings.get(i - 1)?.trim();
-        let bad = ["", "Not Specified", "To Be Filled By O.E.M.", "Default string", "Unknown", "None", "NO DIMM"];
+        let bad = [
+            "",
+            "Not Specified",
+            "To Be Filled By O.E.M.",
+            "Default string",
+            "Unknown",
+            "None",
+            "NO DIMM",
+        ];
         (!bad.iter().any(|b| b.eq_ignore_ascii_case(v))).then(|| v.to_owned())
     }
     fn w(&self, off: usize) -> Option<u16> {
-        Some(u16::from_le_bytes([*self.data.get(off)?, *self.data.get(off + 1)?]))
+        Some(u16::from_le_bytes([
+            *self.data.get(off)?,
+            *self.data.get(off + 1)?,
+        ]))
     }
     fn d(&self, off: usize) -> Option<u32> {
-        Some(u32::from_le_bytes(self.data.get(off..off + 4)?.try_into().ok()?))
+        Some(u32::from_le_bytes(
+            self.data.get(off..off + 4)?.try_into().ok()?,
+        ))
     }
 }
 
@@ -78,7 +91,11 @@ pub fn parse(raw: &[u8]) -> Vec<Structure<'_>> {
                 }
             }
         }
-        out.push(Structure { kind, data, strings });
+        out.push(Structure {
+            kind,
+            data,
+            strings,
+        });
         if kind == 127 {
             break;
         }
@@ -117,10 +134,18 @@ pub fn computer(st: &[Structure]) -> ComputerInfo {
     let mut c = ComputerInfo::default();
     for s in st {
         match s.kind {
-            0 => c.bios = match (s.s(0x04), s.s(0x05), s.s(0x08)) {
-                (v, Some(ver), date) => Some([v, Some(ver), date].into_iter().flatten().collect::<Vec<_>>().join(" · ")),
-                _ => None,
-            },
+            0 => {
+                c.bios = match (s.s(0x04), s.s(0x05), s.s(0x08)) {
+                    (v, Some(ver), date) => Some(
+                        [v, Some(ver), date]
+                            .into_iter()
+                            .flatten()
+                            .collect::<Vec<_>>()
+                            .join(" · "),
+                    ),
+                    _ => None,
+                }
+            }
             1 => {
                 c.manufacturer = s.s(0x04);
                 c.model = s.s(0x05);
@@ -166,7 +191,11 @@ pub fn memory(st: &[Structure]) -> MemInventory {
                 (d, b) => d.or(b),
             },
             capacity_bytes: bytes,
-            kind: s.data.get(0x12).and_then(|t| mem_kind(*t)).map(str::to_owned),
+            kind: s
+                .data
+                .get(0x12)
+                .and_then(|t| mem_kind(*t))
+                .map(str::to_owned),
             speed_mts: speed,
             configured_mts: conf,
             manufacturer: s.s(0x17),
@@ -175,9 +204,19 @@ pub fn memory(st: &[Structure]) -> MemInventory {
         });
     }
     if modules.is_empty() {
-        return MemInventory { status: MetricStatus::Unsupported, reason: Some("sys.reason.smbiosNoModules".into()), modules, slots_total: None };
+        return MemInventory {
+            status: MetricStatus::Unsupported,
+            reason: Some("sys.reason.smbiosNoModules".into()),
+            modules,
+            slots_total: None,
+        };
     }
-    MemInventory { status: MetricStatus::Available, reason: None, modules, slots_total: saw_array.then_some(slots).filter(|n| *n > 0) }
+    MemInventory {
+        status: MetricStatus::Available,
+        reason: None,
+        modules,
+        slots_total: saw_array.then_some(slots).filter(|n| *n > 0),
+    }
 }
 
 #[cfg(test)]
@@ -217,14 +256,27 @@ mod tests {
         let raw = table(&[t2, t17, empty, vec![127, 4, 0, 0, 0, 0]]);
         let st = parse(&raw);
         let c = computer(&st);
-        assert_eq!((c.board_vendor.as_deref(), c.board.as_deref()), (Some("ACME"), Some("B650")));
+        assert_eq!(
+            (c.board_vendor.as_deref(), c.board.as_deref()),
+            (Some("ACME"), Some("B650"))
+        );
         let m = memory(&st);
         assert_eq!(m.status, MetricStatus::Available);
         assert_eq!(m.modules.len(), 1, "empty slot is not a module");
         let x = &m.modules[0];
         assert_eq!(x.capacity_bytes, 16.0 * 1024.0 * 1024.0 * 1024.0);
-        assert_eq!((x.kind.as_deref(), x.form.as_deref(), x.speed_mts), (Some("DDR5"), Some("SODIMM"), Some(5600)));
-        assert_eq!((x.slot.as_deref(), x.manufacturer.as_deref(), x.part.as_deref()), (Some("DIMM A"), Some("Hynix"), Some("HMCG")));
+        assert_eq!(
+            (x.kind.as_deref(), x.form.as_deref(), x.speed_mts),
+            (Some("DDR5"), Some("SODIMM"), Some(5600))
+        );
+        assert_eq!(
+            (
+                x.slot.as_deref(),
+                x.manufacturer.as_deref(),
+                x.part.as_deref()
+            ),
+            (Some("DIMM A"), Some("Hynix"), Some("HMCG"))
+        );
     }
 
     #[test]

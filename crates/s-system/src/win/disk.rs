@@ -10,8 +10,8 @@ use s_core::{Metric, MetricStatus, Quality, Source, Unit};
 use std::collections::HashMap;
 use windows::Win32::Foundation::{CloseHandle, GetLastError, HANDLE};
 use windows::Win32::Storage::FileSystem::{
-    CreateFileW, FILE_FLAGS_AND_ATTRIBUTES, FILE_SHARE_READ, FILE_SHARE_WRITE, GetDiskFreeSpaceExW, GetDriveTypeW,
-    GetLogicalDriveStringsW, GetVolumeInformationW, OPEN_EXISTING,
+    CreateFileW, FILE_FLAGS_AND_ATTRIBUTES, FILE_SHARE_READ, FILE_SHARE_WRITE, GetDiskFreeSpaceExW,
+    GetDriveTypeW, GetLogicalDriveStringsW, GetVolumeInformationW, OPEN_EXISTING,
 };
 use windows::Win32::System::IO::DeviceIoControl;
 use windows::core::PCWSTR;
@@ -37,7 +37,15 @@ impl Drop for Dev {
 fn open_query_only(path: &str) -> Result<Dev, u32> {
     let w = wide(path);
     unsafe {
-        CreateFileW(PCWSTR(w.as_ptr()), 0, FILE_SHARE_READ | FILE_SHARE_WRITE, None, OPEN_EXISTING, FILE_FLAGS_AND_ATTRIBUTES(0), None)
+        CreateFileW(
+            PCWSTR(w.as_ptr()),
+            0,
+            FILE_SHARE_READ | FILE_SHARE_WRITE,
+            None,
+            OPEN_EXISTING,
+            FILE_FLAGS_AND_ATTRIBUTES(0),
+            None,
+        )
     }
     .map(Dev)
     .map_err(|e| super::win32_code(&e))
@@ -70,13 +78,19 @@ fn query_prop(d: &Dev, prop: u32, out: &mut [u8]) -> Result<usize, u32> {
 }
 
 fn u32at(b: &[u8], o: usize) -> u32 {
-    b.get(o..o + 4).map(|s| u32::from_le_bytes(s.try_into().unwrap())).unwrap_or(0)
+    b.get(o..o + 4)
+        .map(|s| u32::from_le_bytes(s.try_into().unwrap()))
+        .unwrap_or(0)
 }
 fn cstr_at(b: &[u8], o: usize) -> Option<String> {
     if o == 0 || o >= b.len() {
         return None;
     }
-    let end = b[o..].iter().position(|c| *c == 0).map(|p| o + p).unwrap_or(b.len());
+    let end = b[o..]
+        .iter()
+        .position(|c| *c == 0)
+        .map(|p| o + p)
+        .unwrap_or(b.len());
     let s = String::from_utf8_lossy(&b[o..end]).trim().to_owned();
     (!s.is_empty()).then_some(s)
 }
@@ -117,17 +131,46 @@ fn health(d: &Dev, nvme: bool, now: f64) -> PhysHealth {
         Ok(n) if n >= 40 && u16::from_le_bytes([buf[12], buf[13]]) > 0 => {
             let t = i16::from_le_bytes([buf[26], buf[27]]) as f64;
             if (-40.0..150.0).contains(&t) {
-                Metric::ok(t, Unit::Celsius, Source::Ioctl, Quality::Measured, now, 60_000)
+                Metric::ok(
+                    t,
+                    Unit::Celsius,
+                    Source::Ioctl,
+                    Quality::Measured,
+                    now,
+                    60_000,
+                )
             } else {
-                Metric::missing(MetricStatus::Unsupported, Unit::Celsius, Source::Ioctl, "sys.reason.unsupported")
+                Metric::missing(
+                    MetricStatus::Unsupported,
+                    Unit::Celsius,
+                    Source::Ioctl,
+                    "sys.reason.unsupported",
+                )
             }
         }
-        Ok(_) => Metric::missing(MetricStatus::Unsupported, Unit::Celsius, Source::Ioctl, "sys.reason.unsupported"),
+        Ok(_) => Metric::missing(
+            MetricStatus::Unsupported,
+            Unit::Celsius,
+            Source::Ioctl,
+            "sys.reason.unsupported",
+        ),
         Err(c) => miss(c, Unit::Celsius),
     };
     if !nvme {
-        let m = |u| Metric::missing(MetricStatus::Unsupported, u, Source::Ioctl, "sys.reason.healthNvmeOnly");
-        return PhysHealth { temp, wear: m(Unit::Percent), spare: m(Unit::Percent), critical: None };
+        let m = |u| {
+            Metric::missing(
+                MetricStatus::Unsupported,
+                u,
+                Source::Ioctl,
+                "sys.reason.healthNvmeOnly",
+            )
+        };
+        return PhysHealth {
+            temp,
+            wear: m(Unit::Percent),
+            spare: m(Unit::Percent),
+            critical: None,
+        };
     }
     // NVMe SMART / Health log (log page 0x02) through StorageDeviceProtocolSpecificProperty
     let mut q = vec![0u8; 8 + 40 + 512];
@@ -142,21 +185,64 @@ fn health(d: &Dev, nvme: bool, now: f64) -> PhysHealth {
             let off = 8 + u32at(&out, 8 + 16) as usize;
             let log = &out[off.min(out.len())..];
             if log.len() < 6 {
-                let m = |u| Metric::missing(MetricStatus::Unsupported, u, Source::Ioctl, "sys.reason.unsupported");
-                return PhysHealth { temp, wear: m(Unit::Percent), spare: m(Unit::Percent), critical: None };
+                let m = |u| {
+                    Metric::missing(
+                        MetricStatus::Unsupported,
+                        u,
+                        Source::Ioctl,
+                        "sys.reason.unsupported",
+                    )
+                };
+                return PhysHealth {
+                    temp,
+                    wear: m(Unit::Percent),
+                    spare: m(Unit::Percent),
+                    critical: None,
+                };
             }
             PhysHealth {
                 temp,
-                wear: Metric::ok(log[5] as f64, Unit::Percent, Source::Ioctl, Quality::Measured, now, 60_000),
-                spare: Metric::ok(log[3] as f64, Unit::Percent, Source::Ioctl, Quality::Measured, now, 60_000),
+                wear: Metric::ok(
+                    log[5] as f64,
+                    Unit::Percent,
+                    Source::Ioctl,
+                    Quality::Measured,
+                    now,
+                    60_000,
+                ),
+                spare: Metric::ok(
+                    log[3] as f64,
+                    Unit::Percent,
+                    Source::Ioctl,
+                    Quality::Measured,
+                    now,
+                    60_000,
+                ),
                 critical: Some(log[0] != 0),
             }
         }
         Ok(_) => {
-            let m = |u| Metric::missing(MetricStatus::Unsupported, u, Source::Ioctl, "sys.reason.unsupported");
-            PhysHealth { temp, wear: m(Unit::Percent), spare: m(Unit::Percent), critical: None }
+            let m = |u| {
+                Metric::missing(
+                    MetricStatus::Unsupported,
+                    u,
+                    Source::Ioctl,
+                    "sys.reason.unsupported",
+                )
+            };
+            PhysHealth {
+                temp,
+                wear: m(Unit::Percent),
+                spare: m(Unit::Percent),
+                critical: None,
+            }
         }
-        Err(c) => PhysHealth { temp, wear: miss(c, Unit::Percent), spare: miss(c, Unit::Percent), critical: None },
+        Err(c) => PhysHealth {
+            temp,
+            wear: miss(c, Unit::Percent),
+            spare: miss(c, Unit::Percent),
+            critical: None,
+        },
     }
 }
 
@@ -205,7 +291,17 @@ pub fn physical(now: f64) -> Vec<(DiskInfo, PhysHealth)> {
             .map(|_| i64::from_le_bytes(g[24..32].try_into().unwrap()) as f64)
             .filter(|s| *s > 0.0);
         let h = health(&d, bus == "NVMe", now);
-        out.push((DiskInfo { index: i, model, bus: bus.into(), media, size_bytes: size, volumes: vec![] }, h));
+        out.push((
+            DiskInfo {
+                index: i,
+                model,
+                bus: bus.into(),
+                media,
+                size_bytes: size,
+                volumes: vec![],
+            },
+            h,
+        ));
     }
     out
 }
@@ -221,7 +317,10 @@ pub fn volumes(now: f64, interval_ms: u32) -> Vec<VolumeLive> {
     let mut buf = [0u16; 512];
     let n = unsafe { GetLogicalDriveStringsW(Some(&mut buf)) } as usize;
     let mut out = Vec::new();
-    for root in String::from_utf16_lossy(&buf[..n.min(buf.len())]).split('\0').filter(|s| !s.is_empty()) {
+    for root in String::from_utf16_lossy(&buf[..n.min(buf.len())])
+        .split('\0')
+        .filter(|s| !s.is_empty())
+    {
         let w = wide(root);
         let kind = match unsafe { GetDriveTypeW(PCWSTR(w.as_ptr())) } {
             2 => "removable",
@@ -231,9 +330,14 @@ pub fn volumes(now: f64, interval_ms: u32) -> Vec<VolumeLive> {
             6 => "ram",
             _ => "unknown",
         };
-        let skip = |why: &str| Metric::missing(MetricStatus::Unavailable, Unit::Bytes, Source::Win32, why);
+        let skip =
+            |why: &str| Metric::missing(MetricStatus::Unavailable, Unit::Bytes, Source::Win32, why);
         if kind == "network" || kind == "optical" {
-            let why = if kind == "network" { "sys.reason.networkDriveNotQueried" } else { "sys.reason.deviceUnavailable" };
+            let why = if kind == "network" {
+                "sys.reason.networkDriveNotQueried"
+            } else {
+                "sys.reason.deviceUnavailable"
+            };
             out.push(VolumeLive {
                 root: root.to_owned(),
                 label: None,
@@ -241,30 +345,101 @@ pub fn volumes(now: f64, interval_ms: u32) -> Vec<VolumeLive> {
                 kind: kind.into(),
                 total: skip(why),
                 free: skip(why),
-                used_pct: Metric::missing(MetricStatus::Unavailable, Unit::Percent, Source::Win32, why),
+                used_pct: Metric::missing(
+                    MetricStatus::Unavailable,
+                    Unit::Percent,
+                    Source::Win32,
+                    why,
+                ),
                 disk_index: None,
             });
             continue;
         }
         let (mut label, mut fs) = ([0u16; 64], [0u16; 32]);
-        let vi = unsafe { GetVolumeInformationW(PCWSTR(w.as_ptr()), Some(&mut label), None, None, None, Some(&mut fs)) }.is_ok();
+        let vi = unsafe {
+            GetVolumeInformationW(
+                PCWSTR(w.as_ptr()),
+                Some(&mut label),
+                None,
+                None,
+                None,
+                Some(&mut fs),
+            )
+        }
+        .is_ok();
         let (mut avail, mut total, mut free) = (0u64, 0u64, 0u64);
-        let r = unsafe { GetDiskFreeSpaceExW(PCWSTR(w.as_ptr()), Some(&mut avail), Some(&mut total), Some(&mut free)) };
+        let r = unsafe {
+            GetDiskFreeSpaceExW(
+                PCWSTR(w.as_ptr()),
+                Some(&mut avail),
+                Some(&mut total),
+                Some(&mut free),
+            )
+        };
         let (t, f, u) = match r {
             Ok(()) if total > 0 => (
-                Metric::ok(total as f64, Unit::Bytes, Source::Win32, Quality::Measured, now, interval_ms),
-                Metric::ok(free as f64, Unit::Bytes, Source::Win32, Quality::Measured, now, interval_ms),
-                Metric::ok((total - free) as f64 / total as f64 * 100.0, Unit::Percent, Source::Derived, Quality::Derived, now, interval_ms),
+                Metric::ok(
+                    total as f64,
+                    Unit::Bytes,
+                    Source::Win32,
+                    Quality::Measured,
+                    now,
+                    interval_ms,
+                ),
+                Metric::ok(
+                    free as f64,
+                    Unit::Bytes,
+                    Source::Win32,
+                    Quality::Measured,
+                    now,
+                    interval_ms,
+                ),
+                Metric::ok(
+                    (total - free) as f64 / total as f64 * 100.0,
+                    Unit::Percent,
+                    Source::Derived,
+                    Quality::Derived,
+                    now,
+                    interval_ms,
+                ),
             ),
-            Ok(()) => (skip("sys.reason.deviceUnavailable"), skip("sys.reason.deviceUnavailable"), Metric::missing(MetricStatus::Unavailable, Unit::Percent, Source::Win32, "sys.reason.deviceUnavailable")),
+            Ok(()) => (
+                skip("sys.reason.deviceUnavailable"),
+                skip("sys.reason.deviceUnavailable"),
+                Metric::missing(
+                    MetricStatus::Unavailable,
+                    Unit::Percent,
+                    Source::Win32,
+                    "sys.reason.deviceUnavailable",
+                ),
+            ),
             Err(e) => {
                 let (st, why) = classify(super::win32_code(&e));
-                (Metric::missing(st, Unit::Bytes, Source::Win32, why), Metric::missing(st, Unit::Bytes, Source::Win32, why), Metric::missing(st, Unit::Percent, Source::Win32, why))
+                (
+                    Metric::missing(st, Unit::Bytes, Source::Win32, why),
+                    Metric::missing(st, Unit::Bytes, Source::Win32, why),
+                    Metric::missing(st, Unit::Percent, Source::Win32, why),
+                )
             }
         };
-        let label = vi.then(|| super::from_wide(&label)).filter(|s| !s.is_empty());
+        let label = vi
+            .then(|| super::from_wide(&label))
+            .filter(|s| !s.is_empty());
         let fs = vi.then(|| super::from_wide(&fs)).filter(|s| !s.is_empty());
-        out.push(VolumeLive { root: root.to_owned(), label, fs, kind: kind.into(), total: t, free: f, used_pct: u, disk_index: if kind == "fixed" || kind == "removable" { volume_disk(root) } else { None } });
+        out.push(VolumeLive {
+            root: root.to_owned(),
+            label,
+            fs,
+            kind: kind.into(),
+            total: t,
+            free: f,
+            used_pct: u,
+            disk_index: if kind == "fixed" || kind == "removable" {
+                volume_disk(root)
+            } else {
+                None
+            },
+        });
     }
     out
 }
@@ -278,6 +453,12 @@ pub struct Disk {
     vols_at: f64,
 }
 
+impl Default for Disk {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl Disk {
     pub fn new() -> Self {
         let mut q = Query::open();
@@ -288,7 +469,14 @@ impl Disk {
             idx[2] = q.add(r"\PhysicalDisk(*)\% Idle Time");
             idx[3] = q.add(r"\PhysicalDisk(*)\Avg. Disk sec/Transfer");
         }
-        Self { q, idx, phys: vec![], phys_at: f64::MIN, vols: vec![], vols_at: f64::MIN }
+        Self {
+            q,
+            idx,
+            phys: vec![],
+            phys_at: f64::MIN,
+            vols: vec![],
+            vols_at: f64::MIN,
+        }
     }
 
     /// Inventory of physical disks with their volume letters (refreshed at most once a minute).
@@ -322,11 +510,18 @@ impl Disk {
         let collected = self.q.as_mut().map(|q| q.collect()).unwrap_or(false);
         let warm = self.q.as_ref().map(|q| q.collected < 2).unwrap_or(true);
         let mut per: HashMap<u32, [Option<f64>; 4]> = HashMap::new();
-        if collected && !warm && let Some(q) = self.q.as_ref() {
-            for k in 0..4 {
-                for (inst, v) in q.array(self.idx[k]).unwrap_or_default() {
+        if collected
+            && !warm
+            && let Some(q) = self.q.as_ref()
+        {
+            for (k, &counter) in self.idx.iter().enumerate() {
+                for (inst, v) in q.array(counter).unwrap_or_default() {
                     // instances: "0 C:", "1", "_Total"
-                    if let Some(n) = inst.split_whitespace().next().and_then(|s| s.parse::<u32>().ok()) {
+                    if let Some(n) = inst
+                        .split_whitespace()
+                        .next()
+                        .and_then(|s| s.parse::<u32>().ok())
+                    {
                         per.entry(n).or_default()[k] = Some(v);
                     }
                 }
@@ -343,8 +538,15 @@ impl Disk {
         };
         let mk = |v: Option<f64>, unit: Unit| -> Metric {
             match (activity_status, v) {
-                (MetricStatus::Available, Some(x)) => Metric::ok(x, unit, Source::Pdh, Quality::Derived, now, interval_ms),
-                (MetricStatus::Available, None) => Metric::missing(MetricStatus::Unsupported, unit, Source::Pdh, "sys.reason.counterMissing"),
+                (MetricStatus::Available, Some(x)) => {
+                    Metric::ok(x, unit, Source::Pdh, Quality::Derived, now, interval_ms)
+                }
+                (MetricStatus::Available, None) => Metric::missing(
+                    MetricStatus::Unsupported,
+                    unit,
+                    Source::Pdh,
+                    "sys.reason.counterMissing",
+                ),
                 (MetricStatus::WarmingUp, _) => Metric::warming(unit, Source::Pdh),
                 (st, _) => Metric::missing(st, unit, Source::Pdh, "sys.reason.pdhUnavailable"),
             }
@@ -367,6 +569,10 @@ impl Disk {
                 }
             })
             .collect();
-        DiskFrame { volumes: self.vols.clone(), disks, activity_status }
+        DiskFrame {
+            volumes: self.vols.clone(),
+            disks,
+            activity_status,
+        }
     }
 }

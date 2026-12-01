@@ -54,5 +54,9 @@ pub fn classify(code: u32) -> (s_core::MetricStatus, &'static str) {
 /// HRESULT/`windows::core::Error` → Win32 code when it wraps one.
 pub fn win32_code(e: &windows::core::Error) -> u32 {
     let h = e.code().0 as u32;
-    if h & 0xFFFF_0000 == 0x8007_0000 { h & 0xFFFF } else { h }
+    if h & 0xFFFF_0000 == 0x8007_0000 {
+        h & 0xFFFF
+    } else {
+        h
+    }
 }

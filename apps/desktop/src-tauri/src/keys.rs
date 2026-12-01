@@ -14,8 +14,16 @@ pub fn scope_for(key: &str) -> Result<Scope, SError> {
         "s-automations-v1" => Ok(Scope::Demo),
         k if k.starts_with(NOTE_PREFIX) => {
             let id = &k[NOTE_PREFIX.len()..];
-            let ok = !id.is_empty() && id.len() <= 48 && id.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-');
-            if ok { Ok(Scope::Demo) } else { Err(SError::invalid("errors.state.key_not_allowed", "key")) }
+            let ok = !id.is_empty()
+                && id.len() <= 48
+                && id
+                    .bytes()
+                    .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-');
+            if ok {
+                Ok(Scope::Demo)
+            } else {
+                Err(SError::invalid("errors.state.key_not_allowed", "key"))
+            }
         }
         _ => Err(SError::invalid("errors.state.key_not_allowed", "key")),
     }
@@ -37,7 +45,16 @@ mod tests {
     }
     #[test]
     fn rejects_unknown_and_malformed_keys() {
-        for k in ["", "s-experience-v1", "token", "s-exp-note-", "s-exp-note-../../x", "s-exp-note-A", "s-exp-note-a b", &format!("s-exp-note-{}", "a".repeat(49))] {
+        for k in [
+            "",
+            "s-experience-v1",
+            "token",
+            "s-exp-note-",
+            "s-exp-note-../../x",
+            "s-exp-note-A",
+            "s-exp-note-a b",
+            &format!("s-exp-note-{}", "a".repeat(49)),
+        ] {
             let e = scope_for(k).unwrap_err();
             assert_eq!(e.code, s_core::ErrorCode::InvalidInput, "{k}");
         }

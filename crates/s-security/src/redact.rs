@@ -32,8 +32,14 @@ mod tests {
     #[test]
     fn profile_paths_are_hidden() {
         let p = r"C:\Users\Someone";
-        assert_eq!(redact_with(r"c:\users\someone\AppData\Local\x.exe", p), r"%USERPROFILE%\AppData\Local\x.exe");
-        assert_eq!(redact_with(r"C:\Windows\System32\svchost.exe", p), r"C:\Windows\System32\svchost.exe");
+        assert_eq!(
+            redact_with(r"c:\users\someone\AppData\Local\x.exe", p),
+            r"%USERPROFILE%\AppData\Local\x.exe"
+        );
+        assert_eq!(
+            redact_with(r"C:\Windows\System32\svchost.exe", p),
+            r"C:\Windows\System32\svchost.exe"
+        );
         assert_eq!(redact_with("abc", ""), "abc");
     }
 }

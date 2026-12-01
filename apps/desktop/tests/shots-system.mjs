@@ -2,13 +2,12 @@
 // The user's S database is backed up and restored. Output: tests/out/phase03/*.png (git-ignored).
 import { copyFileSync, existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { launch, waitTitle, attach, alive, tree, sleep, ps, ROOT } from "./native.mjs";
+import { launch, waitTitle, attach, alive, tree, sleep, ps, ROOT , TEST_DATA, freshTestData, productionFingerprint, cleanupTestData } from "./native.mjs";
 
-const APPDATA = join(process.env.APPDATA, "app.s.desktop"); const DBF = ["s.db", "s.db-wal", "s.db-shm"];
-const OUT = join(ROOT, "apps", "desktop", "tests", "out"); const SH = join(OUT, "phase03"); const BK = join(OUT, "db-backup-shots");
-mkdirSync(SH, { recursive: true }); mkdirSync(BK, { recursive: true });
-for (const f of DBF) { rmSync(join(BK, f), { force: true }); if (existsSync(join(APPDATA, f))) copyFileSync(join(APPDATA, f), join(BK, f)); }
-const hadDb = existsSync(join(BK, "s.db")); for (const f of DBF) rmSync(join(APPDATA, f), { force: true });
+const PROD0 = productionFingerprint();
+const OUT = join(ROOT, "apps", "desktop", "tests", "out"); const SH = process.env.SHOTS_DIR || join(OUT, "phase03");
+mkdirSync(SH, { recursive: true });
+freshTestData();
 const until = async (p, e, ms = 12000) => { const t = Date.now(); while (Date.now() - t < ms) { try { if (await p.eval(e)) return true; } catch { /* */ } await sleep(100); } return false; };
 let pid = 0, p = null;
 try {
@@ -36,6 +35,7 @@ try {
   }
 } finally {
   if (pid) { const pids = tree(pid).map((x) => x.pid); p?.eval(`window.__TAURI_INTERNALS__.invoke("app_quit")`, true).catch(() => {}); for (let i = 0; i < 40 && alive(pids).length; i++) await sleep(150); p?.close(); }
-  await sleep(500); for (const f of DBF) rmSync(join(APPDATA, f), { force: true });
-  if (hadDb) for (const f of DBF) if (existsSync(join(BK, f))) copyFileSync(join(BK, f), join(APPDATA, f));
+  await sleep(500);
+  console.log("production S folder unchanged:", JSON.stringify(productionFingerprint()) === JSON.stringify(PROD0));
+  cleanupTestData();
 }
