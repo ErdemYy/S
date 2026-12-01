@@ -17,6 +17,7 @@ Ayrıntılı ara kayıt: `PHASE_03R_PROGRESS.md` (iki oturum; ilk oturum kullan�
 | CI | `.github/workflows/ci.yml` — gerçek koşu **success** |
 | Bağımlılık denetimi | cargo-deny: advisories/bans/licenses/sources **ok**; `pnpm audit` 0 açık |
 | Yayın | Public depo, yalnız `main`; `v0.1.0-alpha.1` kaynak pre-release; EXE/installer yok |
+| CodeQL (yayın sonrası) | 55 açık uyarı, triage edilmedi (§9) |
 
 ## 2. Bu oturumda yapılanlar (kalan maddeler)
 1. **cargo fmt** — `cargo fmt --all`; `--check` temiz.
@@ -68,7 +69,11 @@ Ayrıntılı ara kayıt: `PHASE_03R_PROGRESS.md` (iki oturum; ilk oturum kullan�
 
 ## 9. Açık maddeler / sınırlamalar
 - Gitleaks gibi kural tabanlı bir sır tarayıcısının yerel çalıştırılması (BLOCKED, §4). İsteğe bağlı: CI'a sabitlenmiş gitleaks işi eklenebilir (kullanıcı kararı).
-- CodeQL ilk analiz sonucu GitHub'da izlenmeli (rapor anında çalışıyordu).
+- **CodeQL ilk analiz (yayın sonrası, run 46736067128 success): 55 açık uyarı — TRIAGE EDİLMEDİ, kapatılmadı.** Bu bir statik analiz bulgusudur; sır/kişisel veri değildir ve yayın öncesi gizlilik denetimi (§4) temizdi. Dağılım: `apps/desktop` 25, `design/experience` 22 (prototip), `crates/s-system` 3, `design/brand` 3, `design/studio` 2.
+  - Kurallar: `js/xss-through-dom` + `js/xss` (şablon dizgeli `innerHTML`; çoğu değer `esc()` ile kaçışlı, bazı iç durum alanları — id/status — kaçışsız), `js/incomplete-multi-character-sanitization`, `js/bad-code-sanitization` (yalnız test betikleri), `js/unvalidated-dynamic-method-call` (prototip).
+  - Rust: `rust/hard-coded-cryptographic-value` ×2 (`sampler.rs` — `iv` = aralık dizisi, kriptografi yok → **muhtemel yanlış pozitif**), `rust/access-invalid-pointer` (`win/net.rs:44` — `GetIfTable2` dönüşü ve null kontrolü sonrası → **muhtemel yanlış pozitif**, doğrulanmalı).
+  - Azaltıcı: ürün WebView'ı katı CSP ile çalışır (`script-src 'self'`, satır içi betik/olay işleyicisi yürütülmez; `object-src 'none'`); veriler yerel kaynaklıdır. Yine de kaçışsız alanlar düzeltilmeli.
+  - Öneri (kullanıcı kararı): Phase 04 öncesi kısa bir "CodeQL triage" yaması — ürün kodunda kaçışsız alanları `esc()`'ten geçirmek, yanlış pozitifleri gerekçeyle "false positive/used in tests" olarak kapatmak; `design/`/test betikleri için CodeQL yol filtresi.
 - İmzalı ikili/installer yok; kod imzalama sertifikası olmadan ikili yayınlanmayacak.
 - Dependabot sürüm güncellemesi (`dependabot.yml`) eklenmedi; yalnız güvenlik güncellemeleri açık.
 
