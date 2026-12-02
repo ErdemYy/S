@@ -110,8 +110,8 @@ Yöntem: release `S.exe`, `tests/qa-system.mjs` (gerçek donanım, Windows araç
 
 | # | Madde | Kapsam | Durum | Not |
 |---|---|---|---|---|
-| SEC-01 | CodeQL yeniden analizi | 55 uyarı | NOT_RUN (push bekliyor) | Düzeltmeler yereldir; CodeQL yalnız push sonrası GitHub'da çalışır. Düzeltilen uyarıların kapanması doğrulanmadı. |
-| SEC-02 | Yanlış pozitiflerin GitHub’da kapatılması | 15 uyarı (FP) | KULLANICI ONAYI BEKLİYOR | Gerekçeler `PHASE_03S_REPORT.md` §6'da. Onaysız dismiss yapılmadı. |
+| SEC-01 | CodeQL yeniden analizi | 55 (+2 yeni) uyarı | **KAPANDI** | `a427621`: 44 fixed, 13 dismissed (gerekçeli), 0 açık. |
+| SEC-02 | Yanlış pozitiflerin GitHub'da kapatılması | 13 uyarı (FP; #52, #53 kodla kapandı) | **KAPANDI** | Kullanıcı izniyle tek tek, gerekçeli dismiss (`PHASE_03S_REPORT.md` §16.3). |
 | SEC-03 | `unsafe` blokların tam denetimi | `crates/s-system/src/win/*` (≈ 100 blok) | AÇIK | 03S'de yalnız CodeQL'in işaret ettiği `net.rs` ve benzer desenli `ports.rs` incelendi/sertleştirildi. |
 | SEC-04 | Gitleaks / kural tabanlı sır taraması | Tüm geçmiş | BLOCKED | Önceki oturumda ikili indirme engellendi; aşılmaya çalışılmadı. GitHub secret scanning 0 uyarı — bu, sır olmadığının kanıtı değildir. |
 | SEC-05 | `freezePrototype` | Tauri yapılandırması | AÇIK (öneri) | Prototip kirlenmesine karşı ek katman; three.js uyumluluğu ölçülmeden açılmadı. |

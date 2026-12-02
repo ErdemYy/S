@@ -1,6 +1,6 @@
 # S — Phase 03S Teslim Raporu: Security Hardening & CodeQL Triage
 
-**Durum:** REVIEW_REQUIRED — yerel düzeltmeler ve doğrulama tamamlandı. **Commit, push, CodeQL yeniden analizi, GitHub dismiss ve alpha.2 release yapılmadı** (kullanıcı onayı bekleniyor). Phase 04'e başlanmadı.
+**Durum:** **ACCEPTED / CLOSED** (kullanıcı kabulü + kapanış doğrulamaları, 2026-12-02). Güvenlik yamaları `f8b7908`, `a427621`; sürüm `v0.1.0-alpha.2` (yalnız kaynak kod). Kapanış ayrıntıları §16. Phase 04'e başlanmadı.
 **Tarih:** 2026-12-01 → 2026-12-02 · Başlangıç: HEAD = origin/main = `f63aa3f` · GitHub hesabı `ErdemYy` (doğrulandı).
 Uyarı bazında tam envanter: `PHASE_03S_PROGRESS.md` §3.
 
@@ -208,3 +208,62 @@ Düzeltilen 40 uyarının (DiD + CV) CodeQL yeniden analizinde kapanması **hede
 3. Onaylanan yanlış pozitiflerin tek tek, gerekçeli dismiss'i.
 4. Sürüm `0.1.0-alpha.2` (Cargo workspace + package.json, `check-version.mjs`), CHANGELOG "Security" bölümü.
 5. `v0.1.0-alpha.2` **yalnız kaynak kodlu** pre-release: EXE/installer yok, alpha.1 korunur.
+
+## 16. Kapanış ve v0.1.0-alpha.2 (2026-12-02)
+> §1–15 ilk inceleme anının durumudur; kesin sonuçlar bu bölümdedir.
+
+### 16.1 Son hedefli testler (store.ts URL parametreleri ve ikinci yama)
+| Test | Sonuç |
+|---|---|
+| `design/experience/tests/qa-urlparams.mjs` (yeni; geçerli/geçersiz/desteklenmeyen değerler, tema+dil, HTML enjeksiyonu, gezinme) | **31/31** |
+| Etkilenen prototip paketleri (URL parametresi kullananlar) `qa.mjs` / `qa-intel.mjs` / `qa-prod.mjs` | **142/142 · 173/173 · 206/206** |
+| İkinci yamadan sonra `qa-prod.mjs` / `qa-flows.mjs` / `qa-urlparams.mjs` | **206/206 · 41/41 · 31/31** |
+| `a11y.mjs` (URL parametresi kullanır) | ad eksiği 0, yinelenen id 0, %200'de taşma 0; açık temada Home/Projects/Project'te 4/9/1 kontrast uyarısı — 03S değişiklikleri geri alınarak ölçüldü, **aynı** → önceden var (A11Y-11) |
+| `pnpm test:unit` | **17/17** (+`num()`) |
+| Release yeniden derleme + `qa-security.mjs` | **33/33** (+5 üretim URL parametresi kontrolü) |
+| `qa-native.mjs` / `qa-system.mjs` | **109/109** (3 manuel) / **80/80** |
+| `cargo fmt --check`, `clippy -D warnings`, `cargo test` | temiz / 0 uyarı / **83 geçti**, 2 ignored |
+| `pnpm build` (app + prototip), `check-version` | OK |
+| Gerçek kullanıcı veri tabanı | Her native koşuda SHA-256 ile **değişmedi** |
+
+QA-VIS-03 korunuyor: farklı boyutlu görüntü karşılaştırması (`home-light`) görsel regresyon kanıtı olarak kullanılmadı; geçerli kanıt aynı boyutlu önce/sonra karşılaştırmasıdır (§9).
+
+### 16.2 Yeniden analizde bulunan eksikler (dürüst kayıt)
+CodeQL'in `f8b7908` analizi ilk yamanın üç eksiğini gösterdi; hepsi `a427621` ile giderildi:
+1. **Prototip `automations.ts` bağlama göre kaçışı almamıştı** (yalnız yükleme doğrulaması taşınmıştı). §3.3'teki "düzeltildi" ifadesi o an için yanlıştı.
+2. **Üretim `apps/desktop/src/core/store.ts` URL parametreleri** de denetimsizdi (yalnız prototiptekini düzeltmiştim) → izin listesi.
+3. Otomasyonlarda sayısal koordinatlar (`style` / SVG `d`) ve `<select>` değerleri → `num()` zorlaması ve katalog sabitine kanonikleştirme. `contact-sheet.html` sabit liste üzerinde dönüyor. `net.rs` `IfTable` → `NonNull` (yeni #56/#57 bu yeni koddaydı).
+
+### 16.3 GitHub
+| | |
+|---|---|
+| Güvenlik commit'leri | `f8b7908` (ana yama), `a427621` (yeniden analiz sonrası) — yalnız `git push origin main`; yerel = uzak doğrulandı |
+| CI | `f8b7908` → success (run 46826567579); `a427621` → success (run 46829442238) |
+| CodeQL (yeni commit) | `f8b7908`: JS 24, Rust 4 sonuç. **`a427621`** (analizler 2294914139 JS / 2294946217 Rust): JS 11, Rust 2 — tümü aşağıda kapatılan 13 yanlış pozitif |
+| Otomatik kapanan (fixed) | **44**: #8–47, #52, #53, #56, #57 (#56/#57 ara analizde ortaya çıkıp ikinci yamayla kapandı) |
+| Gerekçeli kapatılan (dismissed) | **13** — aşağıda |
+| Açık kalan | **0** |
+| Yeni ortaya çıkan | #56, #57 (`rust/access-invalid-pointer`, `net.rs` yeni `IfTable` kodu) → `NonNull` ile kapandı. `a427621`'de yeni uyarı yok |
+
+**Dismiss kaydı** (her biri ayrı API çağrısı; gerekçe GitHub yorumuna yazıldı):
+| Alert | Kural | Neden (GitHub) | Teknik gerekçe ve kanıt | Neden gerçek açık değil |
+|---|---|---|---|---|
+| 1, 3, 4, 5, 6, 7 | js/bad-code-sanitization | used in tests | `perf-system.mjs:41`, `qa-flows.mjs:23`, `qa-intel.mjs:29`, `qa.mjs:33`, `qa-prod.mjs:33`, `studio/tests/qa.mjs:78`: test değeri `JSON.stringify(sel)` ile `page.eval(...)` ifadesine gömülür | Test sabiti, kendi test oturumunda CDP `Runtime.evaluate`; `JSON.stringify` her zaman geçerli JS değişmezi; HTML bağlamı yok; paketlenmez |
+| 2 | js/bad-code-sanitization | used in tests | `qa-system.mjs:182`: yerel bağdaştırıcı adı (`Get-NetAdapter`, kullanıcı tanımlı; SSID değil) `JSON.stringify` ile | Aynı; uzak kaynak yok |
+| 48, 50 | js/incomplete-multi-character-sanitization | false positive | `ui.ts:39` `logoSvg`: `logoRaw` = `design/brand/final/s-logo.svg?raw` (derleme zamanı gömülü) | Sanitizer değil; girdi depo dosyası; kullanıcı/uzak veri yok |
+| 49 | aynı | used in tests | `design/brand/build-ico.mjs:13`: `readFileSync` ile depodaki SVG | Yerel derleme betiği; güvenilir girdi; paketlenmez |
+| 51 | aynı | false positive | `design/studio/studio.js:97`: aynı kökenden depodaki logo SVG'si `fetch` edilir | Güvenilir girdi; paketlenmez |
+| 54, 55 | rust/hard-coded-cryptographic-value | false positive | `sampler.rs:405/634`: `iv` = `demand()`'ın `[u32; 12]` aralık dizisi → `collect_fast(..., iv, ...)` | `s-system`'de kriptografi bağımlılığı/kullanımı yok; ad sezgiseli |
+
+CodeQL kuralları ve analiz kapsamı **değiştirilmedi**; DiD/CV kapsamındaki hiçbir uyarı dismiss edilmedi (hepsi kod düzeltmesiyle kapandı).
+
+### 16.4 Sır taraması
+Gitleaks **BLOCKED** (aşılmaya çalışılmadı). Kendi regex taramam (524 dosya) yalnız dosya adı yanlış pozitifleri buldu — gitleaks'e eşdeğer değildir. GitHub secret scanning 0 uyarı — bu da sır olmadığını kanıtlamaz.
+
+### 16.5 Sürüm ve release
+- `0.1.0-alpha.2`: Cargo workspace + `apps/desktop/package.json` (+ `Cargo.lock` yalnız 5 workspace crate satırı); `tauri.conf.json` package.json'u okur; `check-version.mjs v0.1.0-alpha.2` tutarlı. README/README.tr, `docs/INDEX.tr.md`, hata şablonu güncellendi; CHANGELOG `[0.1.0-alpha.2]` "Security" bölümü.
+- Release: https://github.com/ErdemYy/S/releases/tag/v0.1.0-alpha.2 — pre-release, **yalnız kaynak kod**, yüklenen dosya yok. `v0.1.0-alpha.1` tag'i ve release'i değiştirilmedi.
+- Bağımlılık değişmedi → lisans uyumu değişmedi (cargo-deny ve `pnpm audit --prod` temiz).
+
+### 16.6 Graphify
+`graphify update .` (AST) kaynak değişikliklerinden sonra; `graphify cycles` → 0. Semantik analiz yok. **Token maliyeti: 0.**

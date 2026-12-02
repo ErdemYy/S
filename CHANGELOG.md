@@ -3,6 +3,26 @@
 All notable changes to S are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 versions follow [Semantic Versioning](https://semver.org/) (pre-1.0: anything may change).
 
+## [0.1.0-alpha.2] — 2026-12-02
+
+Security hardening pre-release. Alpha — not for production use. Source only (no binaries).
+
+### Security
+- Frontend: values rendered into HTML are encoded for their context (text/attribute, CSS selector, link); identifiers,
+  enum values and URL parameters are validated against allow-lists; links accept in-app routes only.
+- Saved automations are re-validated when loaded (strict ids, known node types, clipped text, numeric coordinates).
+- Native navigation restrictions: the main window stays on the bundled frontend and `window.open` opens nothing.
+  No new permissions; the Content-Security-Policy is unchanged and verified on the release build.
+- Rust memory-safety improvements in the network and port readers (owned table with a non-null type, row counts
+  bounded by the buffer).
+- Security regression tests: unit tests, a native security QA suite on the release build (isolated test data), Rust
+  tests for the navigation guard and buffer bounds, prototype URL-parameter QA.
+- GitHub CodeQL review: all 55 initial alerts triaged; 44 closed by fixes, 13 dismissed individually with technical
+  justification (test-only code or non-security heuristics); 0 open.
+
+### Unchanged
+- Features, approved screens and visuals (before/after visual comparison within run-to-run noise).
+
 ## [0.1.0-alpha.1] — 2026-12-01
 
 First public pre-release: **Native Foundation & System Intelligence**. Alpha — not for production use.
@@ -49,4 +69,5 @@ First public pre-release: **Native Foundation & System Intelligence**. Alpha —
 - Screen-reader, real high-contrast theme, 125/150 % scaling and second-monitor checks are still manual/open
   (`docs/QA_OPEN_ITEMS.md`).
 
+[0.1.0-alpha.2]: https://github.com/ErdemYy/S/releases/tag/v0.1.0-alpha.2
 [0.1.0-alpha.1]: https://github.com/ErdemYy/S/releases/tag/v0.1.0-alpha.1
