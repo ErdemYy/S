@@ -43,7 +43,7 @@ Bu belge, S'nin **gerçekte** hangi veriye nasıl erişebildiğini tanımlar. Bu
 
 | Entegrasyon | Kaynak | Durum (bu makine, P00) | Erişilemezse |
 |---|---|---|---|
-| Git | `gix` (saf Rust) | git 2.56.1 kurulu | `git` ikilisi gerekmez |
+| Git | `.git` dosya okuma + Git for Windows `git.exe` (kayıt defterinden konum, sabit argüman, `vet_repo` kapısı; ADR-0014 rev. 2) | git 2.56.1 kurulu | git yoksa veya depo Restricted ise değişiklik sayıları `Unavailable` + neden; dal/HEAD/uzak depolar yine dosyadan |
 | Docker | Docker Engine API, named pipe `\\.\pipe\docker_engine` (`bollard`) | Docker Desktop 29.9.3 kurulu; **P00-probe: pipe yok (Engine çalışmıyor)** | `Unavailable(SERVICE_NOT_RUNNING)`; S Docker'ı kendisi başlatmaz (kullanıcı eylemi) |
 | WSL | `wsl.exe --list --verbose` (`SafeCommand`, UTF-16LE çıktı) | wsl.exe mevcut | `Unavailable(NOT_INSTALLED)` |
 | Node/pnpm/Python/uv/Rust önbellekleri | Bilinen yollar + ortam değişkenleri (`npm config get cache` vb. yerine dosya sistemi + varsayılanlar) | Kurulu | Kategori gizlenir |

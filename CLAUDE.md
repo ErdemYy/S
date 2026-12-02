@@ -13,10 +13,10 @@ S: Windows 11 için local-first Personal Command Center. Tauri 2 (Rust) + React/
 - Phase 03 — Native System Engine & Live Hardware Intelligence: **ACCEPTED / CLOSED** (kullanıcı onayı, 2026-12-01; qa-system 79/79, qa-native 108/108). ADR-0013 **kabul edildi**: salt okunur süreç/servis/port okuyucuları şimdilik `s-system` içinde; Docker kaynak tüketimi metrikleri yok (DOCKER-01). Sistem erişimi salt okunur.
 - Phase 03R — GitHub Public Launch & Open Source Foundation: **ACCEPTED / CLOSED** (kullanıcı onayı, 2026-12-02). Depo https://github.com/ErdemYy/S (public, Apache-2.0), `v0.1.0-alpha.1` kaynak pre-release. Rapor: `docs/reports/PHASE_03R_REPORT.md`.
 - Phase 03S — Security Hardening & CodeQL Triage: **ACCEPTED / CLOSED** (2026-12-02). CodeQL 0 açık uyarı (44 fixed, 13 gerekçeli dismiss); `v0.1.0-alpha.2` kaynak pre-release. Ön yüz çıktı kodlama kuralı: `docs/SECURITY_MODEL.md` §15. Rapor: `docs/reports/PHASE_03S_REPORT.md`.
-- **Sıradaki: Phase 04 — Projects Engine** — kullanıcı onayı olmadan başlatılmaz.
+- Phase 04 — Projects Engine & Project Intelligence: **ACCEPTED / CLOSED** (kullanıcı onayı, 2026-12-02). ADR-0014 rev. 2 **kabul edildi** (Git: dosya okuma + `vet_repo` kapısından geçen sabit argümanlı `git.exe`; gix yok). Açık: PRJ-01/02 manuel, PRJ-03 büyük kök. Rapor: `docs/reports/PHASE_04_REPORT.md`.
 - **S Island (native karar):** ana pencereden bağımsız, frameless, üst-orta konumlu native pencere; gerçek uygulama Phase 13. Ayrıntı: `docs/PRODUCT_REQUIREMENTS.md` (S Island bölümü).
 - Kullanıcı açıkça onaylamadan bir sonraki faza geçme. Her faz `docs/reports/PHASE_NN_REPORT.md` ile kapanır.
-- Ürün kodu: `apps/desktop` (Tauri; frontend = terfi ettirilmiş prototip, ADR-0012), `crates/s-core`, `crates/s-persistence`, `crates/s-security`, `crates/s-system`. Derleme: `cd apps/desktop; pnpm tauri build --no-bundle` (CARGO_BUILD_JOBS=6). Native QA: `node apps/desktop/tests/qa-native.mjs` (kullanıcı DB'sini yedekler/geri yükler). `spikes/` ürün kodu değildir.
+- Ürün kodu: `apps/desktop` (Tauri; frontend = terfi ettirilmiş prototip, ADR-0012), `crates/s-core`, `crates/s-persistence`, `crates/s-security`, `crates/s-system`, `crates/s-projects`. Derleme: `cd apps/desktop; pnpm tauri build --no-bundle` (CARGO_BUILD_JOBS=6). Native QA: `node apps/desktop/tests/qa-native.mjs` (kullanıcı DB'sini yedekler/geri yükler). `spikes/` ürün kodu değildir.
 
 ## Önce oku
 `docs/ARCHITECTURE.md` (yapı) · `docs/MODULE_CATALOG.md` (sınırlar) · `docs/SECURITY_MODEL.md` (yasaklar) · `docs/IPC_CONTRACTS.md` · ilgili fazın `docs/ROADMAP.md` bölümü.
@@ -48,6 +48,14 @@ S: Windows 11 için local-first Personal Command Center. Tauri 2 (Rust) + React/
 - Smart App Control açıksa Rust derlemesi `os error 4551` ile engellenir (docs/ENVIRONMENT.md §4). Bunu kod sorunu sanma; kullanıcıya bildir, ayarı kendin değiştirme. Windows güvenlik ayarlarına (SAC, Defender, SmartScreen, güvenlik duvarı) dokunma.
 - Makineye özel Claude ayarları (mutlak yollu hook'lar) yalnız `.claude/settings.local.json` içine (gitignore'lu). `graphify claude install` yeniden çalıştırılırsa `.claude/settings.json` oluşturup oluşturmadığını kontrol et ve içeriği local'e taşı.
 - Git: global ayarları değiştirme; kimlik yalnız depo kapsamında. Otomatik push yok; commit yalnız kullanıcı isteyince (bkz. "Faz akışı, commit ve push").
+
+## Test ve doğrulama stratejisi (Phase 04+, bağlayıcı)
+- Önce değişen modülün hedefli testleri; erken derleme ve tip kontrolü. Her küçük değişiklikte eski paketlerin tamamı çalıştırılmaz.
+- Faz sonunda **tek** gerekli regresyon koşusu: fmt/clippy/cargo test, tsc + build + birim testler, yeni modülün native QA'sı, etkilenen native regresyonlar (qa-native, qa-security, qa-system). Etkilenmeyen prototip/UI paketleri (`design/experience/tests/*`) yalnız ortak bileşen değiştiyse ve gerekçesi rapora yazılarak çalıştırılır.
+- CI'da tekrar edilen ağır kontroller yerelde gereksiz yinelenmez; testler sırayla çalışır (RAM).
+- Aynı davranış birden çok katmanda tekrar test edilmez; test sayısı kalite göstergesi değildir. Görsel QA yalnız değişen ekran/durumlar için (her fazda tüm çözünürlük × tema × dil kombinasyonu yok).
+- Güvenlik, izin sınırları, veri bütünlüğü ve yeni temel işlevlerin testleri azaltılmaz; eski paketler silinmez, kapsamları yapay düşürülmez.
+- Gereksiz alt ajan yok; tamamlanmış iş yeni oturumda baştan yapılmaz; raporlar kısa, teknik, kanıt odaklı.
 
 ## Faz akışı, commit ve push (Phase 03R+; public depo `ErdemYy/S`)
 - Depo **public**: her commit dünyaya açıktır. Commit/push yalnız kullanıcı isteyince veya faz kapanış onayıyla.

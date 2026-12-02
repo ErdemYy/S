@@ -17,3 +17,4 @@ Biçim: Bağlam → Karar → Sonuçlar → Değerlendirilen alternatifler. Yeni
 | [0011](0011-s-island-native-window.md) | S Island ana pencereden bağımsız native penceredir | Kabul edildi |
 | [0012](0012-phase02-host-promoted-prototype-react-per-engine.md) | Phase 02 frontend: onaylı prototip terfi ettirilir; React motor fazlarında ekran ekran | Kabul edildi (2026-12-01) |
 | [0013](0013-phase03-system-engine-structure.md) | Phase 03 System Engine: tek örnekleyici, Channel abonelikleri, salt okunur sağlayıcılar | Kabul edildi (2026-12-01) |
+| [0014](0014-phase04-projects-engine-git-and-launch.md) | Phase 04 Projects Engine: dosya tabanlı + sabit argümanlı Git okuma, klasör seçici kapsamı, tipli başlatıcı | Kabul edildi (rev. 2, 2026-12-02) |

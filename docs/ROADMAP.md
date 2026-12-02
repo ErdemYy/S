@@ -54,7 +54,7 @@ Her fazın ortak kabul kriterleri (aşağıda tekrar edilmez):
 - **Manuel QA:** Görev Yöneticisi ile değer karşılaştırması (±%5), Docker kapalı/açık senaryosu.
 
 ## Phase 04 — Projects Engine
-- **Alt fazlar:** 04a Kök izni + keşif + teknoloji tespiti · 04b Git (gix) · 04c Faz/not/görev · 04d Proje-port eşleşmesi, IDE/terminal açma (SafeCommand) · 04e Projects UI (kütüphane + detay) ve Home'a son projeler.
+- **Alt fazlar:** 04a Kök izni + keşif + teknoloji tespiti · 04b Git (dosya okuma + vetted `git.exe`, ADR-0014 rev. 2) · 04c Faz/not/görev · 04d Proje-port eşleşmesi, IDE/terminal açma (SafeCommand) · 04e Projects UI (kütüphane + detay) ve Home'a son projeler.
 - **Bağımlılık:** 02, 03 (port eşleme için 03c).
 - **Testler:** Fikstür repo'larla git ayrıştırma; manifest tespit tabloları; SafeCommand negatif testleri.
 - **Kabul:** `C:\Proje` gibi bir kökte projeler doğru bulunuyor; proje klasörlerine yazılmıyor (doğrulanmış).

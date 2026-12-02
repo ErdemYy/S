@@ -59,7 +59,7 @@ Ek Rust kütüphane adayları (her biri kullanıldığı fazda ADR/PR notu ile d
 | WMI | `wmi` | Donanım envanteri (düşük frekans, asla sıcak yolda). |
 | NVIDIA | `nvml-wrapper` | İsteğe bağlı; NVML DLL yoksa `UNAVAILABLE`. |
 | Docker | `bollard` | Named pipe `//./pipe/docker_engine`. |
-| Git | `gix` (gitoxide) | Saf Rust, salt okunur işlemler; `git.exe` gerektirmez. |
+| Git | Dosya okuma + Git for Windows `git.exe` (yalnız `s-security::git`, ADR-0014 rev. 2) | Salt okunur; dal/HEAD/uzak depolar dosyadan; sayılar sabit argümanlı `git.exe` ile ve yalnız `vet_repo` yapılandırma kapısından geçen depoda (filtre/fsmonitor/include/… → Restricted, git çalışmaz). PATH'ten git alınmaz; `gix` kullanılmaz. |
 | Dosya izleme | `notify` | Otomasyon ve Knowledge. |
 | Gizli bilgi | `keyring` | Windows Credential Manager. |
 | Async | `tokio` | Tauri ile uyumlu. |
