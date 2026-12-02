@@ -53,11 +53,18 @@ fn table(tcp: bool, af: u32) -> Option<Vec<u64>> {
     None
 }
 
+/// Rows of a `MIB_*TABLE_OWNER_PID` buffer: `dwNumEntries: u32` followed by the row array.
+///
+/// # Safety
+/// `buf` must hold a table of `T` rows written by GetExtended{Tcp,Udp}Table. The entry count is
+/// additionally clamped to what fits in `buf`, so a bad count can never read past the buffer.
 unsafe fn rows<T>(buf: &[u64]) -> &[T] {
-    let n = buf[0] as u32 as usize;
-    let p =
-        unsafe { (buf.as_ptr() as *const u8).add(std::mem::align_of::<T>().max(4)) } as *const T;
-    unsafe { std::slice::from_raw_parts(p, n) }
+    let offset = std::mem::align_of::<T>().max(4);
+    let n = buf.first().map_or(0, |w| *w as u32 as usize);
+    let cap = (buf.len() * 8).saturating_sub(offset) / std::mem::size_of::<T>().max(1);
+    // u64 storage is 8-aligned; offset is a multiple of align_of::<T>() (T aligns to 4 or 8)
+    let p = unsafe { (buf.as_ptr() as *const u8).add(offset) } as *const T;
+    unsafe { std::slice::from_raw_parts(p, n.min(cap)) }
 }
 
 pub fn list(names: &HashMap<u32, String>) -> Result<Vec<PortRow>, (MetricStatus, &'static str)> {
@@ -154,6 +161,18 @@ pub fn list(names: &HashMap<u32, String>) -> Result<Vec<PortRow>, (MetricStatus,
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn row_count_is_clamped_to_the_buffer() {
+        // synthetic buffer: header claims 1,000,000 rows, buffer holds room for 2 TCP rows only
+        let row = std::mem::size_of::<MIB_TCPROW_OWNER_PID>();
+        let mut buf = vec![0u64; (4 + 2 * row).div_ceil(8)];
+        buf[0] = 1_000_000;
+        assert_eq!(unsafe { rows::<MIB_TCPROW_OWNER_PID>(&buf) }.len(), 2);
+        buf[0] = 1;
+        assert_eq!(unsafe { rows::<MIB_TCPROW_OWNER_PID>(&buf) }.len(), 1);
+        assert_eq!(unsafe { rows::<MIB_TCPROW_OWNER_PID>(&[]) }.len(), 0);
+    }
 
     #[test]
     fn bind_classes_and_port_byte_order() {

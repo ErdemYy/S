@@ -6,7 +6,7 @@ const ESC: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"
 export const esc = (s: unknown) => String(s ?? "").replace(/[&<>"']/g, (c) => ESC[c]);
 
 /** Tagged template: interpolated values are escaped unless wrapped with raw(). */
-export class Raw { constructor(public value: string) {} }
+export class Raw { readonly value: string; constructor(value: string) { this.value = value; } }
 export const raw = (s: string) => new Raw(s);
 export function html(strings: TemplateStringsArray, ...vals: unknown[]): Raw {
   let out = strings[0];

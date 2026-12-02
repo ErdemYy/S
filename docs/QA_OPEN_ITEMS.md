@@ -105,3 +105,16 @@ Yöntem: release `S.exe`, `tests/qa-system.mjs` (gerçek donanım, Windows araç
 | HW-02 (yeni) | **BİLGİ** | NVIDIA ayrıntıları (sıcaklık/güç/saat) yalnız System › Donanım açıkken okunur; hibrit dizüstülerde ayrık GPU'yu uyandırabilir. Kapatılabilir (Ayarlar › Sistem). Güç etkisi ölçülmedi (NOT_RUN). |
 | DOCKER-01 (yeni) | **BİLİNÇLİ SINIR** | Kapsayıcı kaynak kullanımı ve birim boyutları okunmuyor (kapsayıcı başına yavaş istek). |
 | A11Y-10 (yeni) | **NOT_RUN** | Canlı System ekranı ekran okuyucuyla dinlenmedi (A11Y-01 ile birlikte manuel). Değerler `aria-live` ile anons edilmez (saniyelik gürültü önlenir); durumlar metin + ikon ile verilir. |
+
+## Phase 03S — Security Hardening & CodeQL Triage
+
+| # | Madde | Kapsam | Durum | Not |
+|---|---|---|---|---|
+| SEC-01 | CodeQL yeniden analizi | 55 uyarı | NOT_RUN (push bekliyor) | Düzeltmeler yereldir; CodeQL yalnız push sonrası GitHub'da çalışır. Düzeltilen uyarıların kapanması doğrulanmadı. |
+| SEC-02 | Yanlış pozitiflerin GitHub’da kapatılması | 15 uyarı (FP) | KULLANICI ONAYI BEKLİYOR | Gerekçeler `PHASE_03S_REPORT.md` §6'da. Onaysız dismiss yapılmadı. |
+| SEC-03 | `unsafe` blokların tam denetimi | `crates/s-system/src/win/*` (≈ 100 blok) | AÇIK | 03S'de yalnız CodeQL'in işaret ettiği `net.rs` ve benzer desenli `ports.rs` incelendi/sertleştirildi. |
+| SEC-04 | Gitleaks / kural tabanlı sır taraması | Tüm geçmiş | BLOCKED | Önceki oturumda ikili indirme engellendi; aşılmaya çalışılmadı. GitHub secret scanning 0 uyarı — bu, sır olmadığının kanıtı değildir. |
+| SEC-05 | `freezePrototype` | Tauri yapılandırması | AÇIK (öneri) | Prototip kirlenmesine karşı ek katman; three.js uyumluluğu ölçülmeden açılmadı. |
+| SEC-06 | `window.__sqa` / `__s3d` tanı kancaları üretimde | Ön yüz | AÇIK (önceki istisna) | Yetki taşımıyorlar; test derlemesine taşınması ertelendi. |
+| QA-VIS-03 (yeni) | `visual.mjs` açık tema örneği yanlış boyutta | Home/Settings light | KIRILGAN (test) | Açık tema native örneği son döngü boyutunda (2560×1440) çekiliyor, prototip 1920×1080 → `home-light` %32,6 fark ölçüm hatasıdır; görsel inceleme aynı düzeni gösterdi. Düzeltilmedi (bu fazın kapsamı dışında, harness değişikliği). |
+| A11Y-11 (yeni, önceden var) | Açık tema metin kontrastı (otomatik tarama) | Home, Projects, Project Details (açık tema) | AÇIK | `a11y.mjs`: açık temada sırasıyla 4/38, 9/93, 1/57 kontrast uyarısı; koyu tema 0. 03S değişiklikleri geri alınarak ölçüldüğünde **aynı** sonuç → bu fazdan kaynaklanmıyor. Onaylı tasarım (01B.1) kapsamında; ayrı inceleme gerekir. |

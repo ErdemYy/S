@@ -2,6 +2,7 @@
 // page header, view tabs and the confirmation dialog (two-step pattern, ADR-0006).
 import { t, lang } from "../core/i18n";
 import { esc, $$ } from "../core/dom";
+import { oneOf } from "../core/safe";
 import { animate } from "../core/motion";
 import { router } from "../core/router";
 import type { Av, L, LoadState } from "../data/world";
@@ -17,6 +18,8 @@ export function av(v: Av<string>, opts: { bar?: number } = {}) {
 
 // ── demo load-state switcher (per screen, prototype only) ──
 const loadStates: LoadState[] = ["available", "loading", "empty", "unknown", "unavailable", "error"];
+/** DOM values (the demo <select>) are untrusted: only a known state passes, anything else is "available". */
+export const asLoadState = (v: unknown): LoadState => oneOf(v, loadStates, "available");
 export function stateSwitch(cur: LoadState) {
   return `<label class="demo-state"><span>${esc(t("in.demoState"))}</span><select data-demo-state aria-label="${esc(t("in.demoState"))}">${loadStates.map((s) => `<option value="${s}" ${s === cur ? "selected" : ""}>${esc(t(`ls.${s}`))}</option>`).join("")}</select></label>`;
 }
@@ -24,7 +27,7 @@ export function stateSwitch(cur: LoadState) {
 export function stateView(s: LoadState, what: string) {
   if (s === "loading") return `<div class="lstate" role="status" aria-busy="true"><div class="skel"><i></i><i></i><i></i><i></i></div><p>${esc(t("ls.loading.d", { what }))}</p></div>`;
   const icon = s === "empty" ? "info" : s === "unknown" ? "unknown" : s === "unavailable" ? "permission" : "error";
-  return `<div class="lstate lstate--${s}" role="status"><svg class="i" aria-hidden="true"><use href="#i-${icon}"/></svg><h3>${esc(t(`ls.${s}`))}</h3><p>${esc(t(`ls.${s}.d`, { what }))}</p>${s === "error" ? `<button type="button" class="btn btn--sm" data-demo-retry>${esc(t("ls.retry"))}</button>` : ""}</div>`;
+  return `<div class="lstate lstate--${esc(s)}" role="status"><svg class="i" aria-hidden="true"><use href="#i-${icon}"/></svg><h3>${esc(t(`ls.${s}`))}</h3><p>${esc(t(`ls.${s}.d`, { what }))}</p>${s === "error" ? `<button type="button" class="btn btn--sm" data-demo-retry>${esc(t("ls.retry"))}</button>` : ""}</div>`;
 }
 
 /** Screen header: editorial title + subtitle + demo chip + optional extra controls. */

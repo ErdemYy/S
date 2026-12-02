@@ -5,8 +5,9 @@
 import { store } from "../core/store";
 import { t } from "../core/i18n";
 import { esc, $, $$ } from "../core/dom";
+import { safeHref } from "../core/safe";
 import { router, type Route } from "../core/router";
-import { pageHead, stateSwitch, stateView } from "../components/intel";
+import { pageHead, stateSwitch, stateView, asLoadState } from "../components/intel";
 import { panzoom, type PanZoom } from "../components/panzoom";
 import { atlas, WS_OF, services, processes, sessions, containers, type AEntity, type AType, type ARel, type LoadState } from "../data/world";
 import { projects } from "../data/projects";
@@ -115,7 +116,7 @@ export function mountAtlas(view: HTMLElement, route: Route) {
       <p class="sheet__spec"><span class="state state--${e.active ? "on" : "off"}">${esc(t(e.active ? "at.active" : "at.passive"))}</span>${proc ? ` · ${esc(proc.app)}` : ""}</p>
       <p class="overline">${esc(t("at.rels", { n: rels.length }))}</p><ul class="at-rlist">${rels.map((r) => { const o = r.a === e.id ? r.b : r.a; return `<li><button type="button" data-aid="${esc(o)}"><span class="at-ev"><svg viewBox="0 0 28 8" aria-hidden="true"><line x1="1" y1="4" x2="27" y2="4" class="al al--${r.ev}"/></svg>${esc(t(`at.ev.${r.ev}`))}</span><b>${esc(evSentence(r))}</b>${r.ev === "inferred" ? `<small>${esc(t("at.infWhy"))}</small>` : ""}</button></li>`; }).join("")}</ul>
       <p class="overline">${esc(t("at.chain", { n: chain(e.id, R).size - 1 }))}</p>
-      <div class="sheet__acts">${go ? `<a class="btn btn--sm" href="${go}" data-go>${esc(t(`at.open.${e.type}`))}</a>` : ""}<button type="button" class="btn btn--sm btn--ghost" data-aclear>${esc(t("kn.clearSel"))}</button></div></aside>`;
+      <div class="sheet__acts">${go && safeHref(go) ? `<a class="btn btn--sm" href="${esc(safeHref(go))}" data-go>${esc(t(`at.open.${e.type}`))}</a>` : ""}<button type="button" class="btn btn--sm btn--ghost" data-aclear>${esc(t("kn.clearSel"))}</button></div></aside>`;
   }
   function list() {
     const types: AType[] = ["computer", "workspace", "project", "service", "process", "container", "port", "ai", "application", "storage"];
@@ -146,7 +147,7 @@ export function mountAtlas(view: HTMLElement, route: Route) {
     }
     const g = el.closest('[role="radiogroup"]'); if (g && view.contains(g) && (e.key === "ArrowRight" || e.key === "ArrowLeft")) { e.preventDefault(); const bs = $$<HTMLButtonElement>("button", g); const j = bs.indexOf(el as HTMLButtonElement); const n = bs[(j + (e.key === "ArrowRight" ? 1 : bs.length - 1)) % bs.length]; n.click(); n.focus(); }
   };
-  const onChange = (e: Event) => { const s = e.target as HTMLInputElement; if (s.id === "aproj") fa.project = s.value; else if (s.id === "atype") fa.type = s.value as AType | ""; else if (s.id === "apass") fa.passive = s.checked; else if (s.matches("[data-demo-state]")) load = s.value as LoadState; else return; renderMain(); };
+  const onChange = (e: Event) => { const s = e.target as HTMLInputElement; if (s.id === "aproj") fa.project = s.value; else if (s.id === "atype") fa.type = s.value as AType | ""; else if (s.id === "apass") fa.passive = s.checked; else if (s.matches("[data-demo-state]")) load = asLoadState(s.value); else return; renderMain(); };
   view.addEventListener("click", onClick); view.addEventListener("keydown", onKey); view.addEventListener("change", onChange);
   shell();
   const off = store.subscribe((_s, ch) => { if (ch.includes("lang")) shell(); });

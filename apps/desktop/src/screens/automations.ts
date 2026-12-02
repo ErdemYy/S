@@ -7,6 +7,7 @@ import "../styles/automations.css";
 import { store } from "../core/store";
 import { t, lang } from "../core/i18n";
 import { esc, $, $$ } from "../core/dom";
+import { sanitizeAutomationDefs } from "../core/safe";
 import { router, type Route } from "../core/router";
 import { reduced } from "../core/motion";
 import { live } from "../core/live";
@@ -30,7 +31,8 @@ function loadDefs() {
   if (defs.length) return;
   try {
     const raw = JSON.parse(kv.get(SAVE_KEY) || "null");
-    if (Array.isArray(raw)) defs = raw.filter((d) => d && typeof d.id === "string" && Array.isArray(d.nodes) && Array.isArray(d.edges) && d.nodes.every((n: AutomationNode) => CATALOG.some((c) => c.id === n.spec) && typeof n.x === "number" && typeof n.y === "number"));
+    // stored data is untrusted: strict ids, known specs, clipped strings (core/safe.ts)
+    defs = sanitizeAutomationDefs(raw, CATALOG.map((c) => c.id), TEMPLATES.map((tp) => tp.id));
   } catch { defs = []; }
   if (!defs.length) defs = TEMPLATES.map((tp) => fromTemplate(tp.id, lang()));
   if (!runs.length) { // two seeded demo runs so the history is not empty
@@ -64,7 +66,7 @@ export function mountAutomations(view: HTMLElement, route: Route) {
 
   // ── shell ──
   function shell() {
-    view.innerHTML = `<div class="au" data-view="${v}">
+    view.innerHTML = `<div class="au" data-view="${esc(v)}">
       ${pageHead(t("au.title"), t("au.sub"), "", t("au.kicker"))}
       ${viewTabs("automations", [...VIEWS], v, t("au.views"), "au.v")}
       <div class="au__body" id="au-body"></div></div>`;
@@ -86,17 +88,17 @@ export function mountAutomations(view: HTMLElement, route: Route) {
         <span>${esc(t("au.nNodes", { n: d.nodes.length }))} · ${riskTag(r, true)}${iss ? ` · <span class="au-bad">${esc(t("au.nIssues", { n: iss }))}</span>` : ""}${d.enabled ? "" : ` · ${esc(t("au.disabled"))}`}</span></button></li>`;
     }).join("")}</ul>
       <div class="au-flows__acts"><button type="button" class="btn btn--sm" data-act="new"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg>${esc(t("au.new"))}</button>
-      <label class="field au-tpl"><span class="sr-only">${esc(t("au.fromTpl"))}</span><select data-tpl aria-label="${esc(t("au.fromTpl"))}"><option value="">${esc(t("au.fromTpl"))}…</option>${TEMPLATES.map((tp) => `<option value="${tp.id}">${esc(tl(tp.name))}</option>`).join("")}</select></label></div></div>`;
+      <label class="field au-tpl"><span class="sr-only">${esc(t("au.fromTpl"))}</span><select data-tpl aria-label="${esc(t("au.fromTpl"))}"><option value="">${esc(t("au.fromTpl"))}…</option>${TEMPLATES.map((tp) => `<option value="${esc(tp.id)}">${esc(tl(tp.name))}</option>`).join("")}</select></label></div></div>`;
   }
   function library() {
     const q = libQ.trim().toLocaleLowerCase(lang() === "tr" ? "tr-TR" : "en-GB");
     const groups: NodeKind[] = ["trigger", "condition", "action"];
     return `<div class="au-lib"><p class="overline" id="au-lib-h">${esc(t("au.library"))}</p>
       <label class="field"><svg class="i" aria-hidden="true"><use href="#i-search"/></svg><input id="au-libq" type="search" value="${esc(libQ)}" placeholder="${esc(t("au.libSearch"))}" aria-label="${esc(t("au.libSearch"))}"></label>
-      ${groups.map((g) => { const items = CATALOG.filter((c) => c.kind === g && (!q || tl(c.label).toLocaleLowerCase().includes(q))); return items.length ? `<p class="au-lib__g">${esc(t(`au.kind.${g}`))}</p><ul role="list">${items.map((c) => `<li><button type="button" class="au-libitem" data-add="${c.id}" draggable="true" data-tip="${esc(tl(c.desc))}"><svg class="i" aria-hidden="true"><use href="#i-${c.icon}"/></svg><span>${esc(tl(c.label))}</span>${riskTag(c.risk, true)}</button></li>`).join("")}</ul>` : ""; }).join("")}
+      ${groups.map((g) => { const items = CATALOG.filter((c) => c.kind === g && (!q || tl(c.label).toLocaleLowerCase().includes(q))); return items.length ? `<p class="au-lib__g">${esc(t(`au.kind.${g}`))}</p><ul role="list">${items.map((c) => `<li><button type="button" class="au-libitem" data-add="${esc(c.id)}" draggable="true" data-tip="${esc(tl(c.desc))}"><svg class="i" aria-hidden="true"><use href="#i-${c.icon}"/></svg><span>${esc(tl(c.label))}</span>${riskTag(c.risk, true)}</button></li>`).join("")}</ul>` : ""; }).join("")}
       <p class="au-hint">${esc(t("au.libHint"))}</p></div>`;
   }
-  const riskTag = (r: Risk, compact = false) => `<span class="au-risk au-risk--${r}" ${compact ? `data-tip="${esc(t(`au.risk.${r}.d`))}"` : ""}><svg class="i" aria-hidden="true"><use href="#i-${RISK_ICON[r]}"/></svg>${esc(t(`au.risk.${r}`))}</span>`;
+  const riskTag = (r: Risk, compact = false) => `<span class="au-risk au-risk--${esc(r)}" ${compact ? `data-tip="${esc(t(`au.risk.${r}.d`))}"` : ""}><svg class="i" aria-hidden="true"><use href="#i-${RISK_ICON[r]}"/></svg>${esc(t(`au.risk.${r}`))}</span>`;
 
   // ── canvas ──
   function canvas() {
@@ -120,12 +122,12 @@ export function mountAutomations(view: HTMLElement, route: Route) {
   function nodeHtml(n: AutomationNode, is: Issue[]) {
     const s = spec(n.spec); const bad = nodeIssues(n.id, is).filter((i) => i.severity === "error"); const st = runOf(n.id);
     const summary = s.params.map((p) => { const v = n.params[p.key]; const o = p.options?.find((x) => x.v === v); return o ? tl(o.l) : String(v ?? ""); }).filter(Boolean).join(" · ");
-    return `<div class="au-node au-node--${s.kind}${sel.node === n.id ? " is-sel" : ""}${bad.length ? " is-bad" : ""}" data-node="${n.id}" data-risk="${s.risk}" ${st ? `data-run="${st.status}"` : ""} style="transform:translate(${n.x}px,${n.y}px)" tabindex="0"
+    return `<div class="au-node au-node--${esc(s.kind)}${sel.node === n.id ? " is-sel" : ""}${bad.length ? " is-bad" : ""}" data-node="${esc(n.id)}" data-risk="${esc(s.risk)}" ${st ? `data-run="${esc(st.status)}"` : ""} style="transform:translate(${n.x}px,${n.y}px)" tabindex="0"
       aria-label="${esc(`${t(`au.kind.${s.kind}`)}: ${tl(s.label)}. ${t(`au.risk.${s.risk}`)}.${summary ? " " + summary + "." : ""}${bad.length ? " " + t("au.nIssues", { n: bad.length }) + "." : ""}${st ? " " + t(`au.step.${st.status}`) : ""}`)}">
-      ${s.kind !== "trigger" ? `<span class="au-port au-port--in" data-in="${n.id}" aria-hidden="true"></span>` : ""}
-      <div class="au-node__top"><svg class="i" aria-hidden="true"><use href="#i-${s.icon}"/></svg><span class="au-node__k">${esc(t(`au.kind.${s.kind}`))}</span>${s.risk !== "read" ? `<span class="au-node__risk" title="${esc(t(`au.risk.${s.risk}`))}"><svg class="i" aria-hidden="true"><use href="#i-${RISK_ICON[s.risk]}"/></svg></span>` : ""}${bad.length ? `<span class="au-node__bad" title="${esc(t("au.nIssues", { n: bad.length }))}"><svg class="i" aria-hidden="true"><use href="#i-error"/></svg></span>` : ""}${st ? `<span class="au-node__st au-node__st--${st.status}">${esc(t(`au.step.${st.status}`))}</span>` : ""}</div>
+      ${s.kind !== "trigger" ? `<span class="au-port au-port--in" data-in="${esc(n.id)}" aria-hidden="true"></span>` : ""}
+      <div class="au-node__top"><svg class="i" aria-hidden="true"><use href="#i-${s.icon}"/></svg><span class="au-node__k">${esc(t(`au.kind.${s.kind}`))}</span>${s.risk !== "read" ? `<span class="au-node__risk" title="${esc(t(`au.risk.${s.risk}`))}"><svg class="i" aria-hidden="true"><use href="#i-${RISK_ICON[s.risk]}"/></svg></span>` : ""}${bad.length ? `<span class="au-node__bad" title="${esc(t("au.nIssues", { n: bad.length }))}"><svg class="i" aria-hidden="true"><use href="#i-error"/></svg></span>` : ""}${st ? `<span class="au-node__st au-node__st--${esc(st.status)}">${esc(t(`au.step.${st.status}`))}</span>` : ""}</div>
       <b class="au-node__t">${esc(tl(s.label))}</b><span class="au-node__s">${esc(summary || t(`au.risk.${s.risk}`))}</span>
-      <span class="au-port au-port--out" data-out="${n.id}" aria-hidden="true"></span></div>`;
+      <span class="au-port au-port--out" data-out="${esc(n.id)}" aria-hidden="true"></span></div>`;
   }
   const portOut = (n: AutomationNode) => ({ x: n.x + NW, y: n.y + NH / 2 }), portIn = (n: AutomationNode) => ({ x: n.x, y: n.y + NH / 2 });
   const curve = (a: { x: number; y: number }, b: { x: number; y: number }) => { const dx = Math.max(40, Math.abs(b.x - a.x) * 0.5); return `M${a.x} ${a.y}C${a.x + dx} ${a.y} ${b.x - dx} ${b.y} ${b.x} ${b.y}`; };
@@ -133,7 +135,7 @@ export function mountAutomations(view: HTMLElement, route: Route) {
     const svg = $("#au-edges", view); if (!svg) return; const is = issues();
     svg.innerHTML = `<defs><marker id="au-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8Z" fill="context-stroke"/></marker></defs>` +
       work.edges.map((e) => { const a = node(e.from), b = node(e.to); if (!a || !b) return ""; const bad = is.some((i) => i.edge === e.id || (i.code === "cycle" && i.node === e.from && is.some((j) => j.code === "cycle" && j.node === e.to))); const st = runOf(e.from);
-        return `<g class="au-edge${sel.edge === e.id ? " is-sel" : ""}${bad ? " is-bad" : ""}${st && (st.status === "ok") && runOf(e.to) ? " is-run" : ""}" data-edge="${e.id}"><path class="au-edge__hit" d="${curve(portOut(a), portIn(b))}"/><path class="au-edge__line" d="${curve(portOut(a), portIn(b))}" marker-end="url(#au-arrow)"/></g>`; }).join("") +
+        return `<g class="au-edge${sel.edge === e.id ? " is-sel" : ""}${bad ? " is-bad" : ""}${st && (st.status === "ok") && runOf(e.to) ? " is-run" : ""}" data-edge="${esc(e.id)}"><path class="au-edge__hit" d="${curve(portOut(a), portIn(b))}"/><path class="au-edge__line" d="${curve(portOut(a), portIn(b))}" marker-end="url(#au-arrow)"/></g>`; }).join("") +
       (temp ? `<path class="au-edge__temp" d="${curve(temp.a, temp.b)}"/>` : "");
   }
   function applyTransform() {
@@ -168,7 +170,7 @@ export function mountAutomations(view: HTMLElement, route: Route) {
   function listView() {
     const ord = order(work); const rest = work.nodes.filter((n) => !ord.includes(n.id)); const is = issues();
     const row = (n: AutomationNode, i: number | null) => { const s = spec(n.spec); const ins = work.edges.filter((e) => e.to === n.id).map((e) => tl(spec(node(e.from)!.spec).label)); const bad = nodeIssues(n.id, is);
-      return `<tr ${sel.node === n.id ? 'class="is-sel"' : ""}><td class="num">${i == null ? "—" : i + 1}</td><td><button type="button" class="linkbtn" data-pick="${n.id}">${esc(tl(s.label))}</button><br><span class="muted">${esc(t(`au.kind.${s.kind}`))}</span></td><td>${riskTag(s.risk)}</td><td>${esc(ins.join(", ") || "—")}</td><td>${bad.length ? bad.map((b) => `<span class="au-bad">${esc(t(`au.issue.${b.code}`))}</span>`).join("<br>") : `<span class="muted">${esc(t("au.ok"))}</span>`}</td></tr>`; };
+      return `<tr ${sel.node === n.id ? 'class="is-sel"' : ""}><td class="num">${i == null ? "—" : i + 1}</td><td><button type="button" class="linkbtn" data-pick="${esc(n.id)}">${esc(tl(s.label))}</button><br><span class="muted">${esc(t(`au.kind.${s.kind}`))}</span></td><td>${riskTag(s.risk)}</td><td>${esc(ins.join(", ") || "—")}</td><td>${bad.length ? bad.map((b) => `<span class="au-bad">${esc(t(`au.issue.${b.code}`))}</span>`).join("<br>") : `<span class="muted">${esc(t("au.ok"))}</span>`}</td></tr>`; };
     return `<div class="au-list"><p class="tblview__sum">${esc(t("au.listSum"))}</p><div class="tblwrap"><table class="dtable"><caption class="sr-only">${esc(work.name)}</caption>
       <thead><tr><th class="num">#</th><th>${esc(t("au.col.node"))}</th><th>${esc(t("au.col.risk"))}</th><th>${esc(t("au.col.from"))}</th><th>${esc(t("au.col.check"))}</th></tr></thead>
       <tbody>${ord.map((id, i) => row(node(id)!, i)).join("")}${rest.map((n) => row(n, null)).join("")}</tbody></table></div></div>`;
@@ -182,17 +184,17 @@ export function mountAutomations(view: HTMLElement, route: Route) {
       const targets = work.nodes.filter((x) => x.id !== n.id && !canConnect(work, n.id, x.id));
       return `<div class="au-p"><p class="overline">${esc(t(`au.kind.${s.kind}`))}</p><h2>${esc(tl(s.label))}</h2><p class="muted">${esc(tl(s.desc))}</p>${riskTag(s.risk)}<p class="au-p__rd">${esc(t(`au.risk.${s.risk}.d`))}</p>
         ${s.params.length ? `<div class="au-params">${s.params.map((p) => { const id = `pp-${p.key}`; const v = n.params[p.key] ?? "";
-          const input = p.type === "select" ? `<select id="${id}" data-param="${p.key}">${p.options!.map((o) => `<option value="${esc(o.v)}" ${o.v === v ? "selected" : ""}>${esc(tl(o.l))}</option>`).join("")}</select>`
-            : `<input id="${id}" data-param="${p.key}" type="${p.type === "number" ? "number" : p.type === "time" ? "time" : "text"}" value="${esc(v)}" ${p.min != null ? `min="${p.min}"` : ""} ${p.max != null ? `max="${p.max}"` : ""} maxlength="80">`;
-          return `<label for="${id}">${esc(tl(p.label))}</label><div class="field">${input}</div>`; }).join("")}</div>` : ""}
+          const input = p.type === "select" ? `<select id="${esc(id)}" data-param="${p.key}">${p.options!.map((o) => `<option value="${esc(o.v)}" ${o.v === v ? "selected" : ""}>${esc(tl(o.l))}</option>`).join("")}</select>`
+            : `<input id="${esc(id)}" data-param="${p.key}" type="${p.type === "number" ? "number" : p.type === "time" ? "time" : "text"}" value="${esc(v)}" ${p.min != null ? `min="${p.min}"` : ""} ${p.max != null ? `max="${p.max}"` : ""} maxlength="80">`;
+          return `<label for="${esc(id)}">${esc(tl(p.label))}</label><div class="field">${input}</div>`; }).join("")}</div>` : ""}
         <h3 class="h-sec">${esc(t("au.connections"))}</h3>
-        <ul class="au-conns" role="list">${[...ins.map((e) => [e, "in"] as const), ...outs.map((e) => [e, "out"] as const)].map(([e, d]) => `<li><span>${d === "in" ? "←" : "→"} ${esc(tl(spec(node(d === "in" ? e.from : e.to)!.spec).label))}</span><button type="button" class="btn btn--ghost btn--sm" data-unlink="${e.id}">${esc(t("au.unlink"))}</button></li>`).join("") || `<li class="muted">${esc(t("au.noConns"))}</li>`}</ul>
-        <label class="field au-connect"><span class="sr-only">${esc(t("au.connectTo"))}</span><select data-connect aria-label="${esc(t("au.connectTo"))}"><option value="">${esc(t("au.connectTo"))}…</option>${targets.map((x) => `<option value="${x.id}">${esc(tl(spec(x.spec).label))}</option>`).join("")}</select></label>
-        ${nodeIssues(n.id, is).map((i) => `<p class="au-issue au-issue--${i.severity}"><svg class="i" aria-hidden="true"><use href="#i-${i.severity === "error" ? "error" : "warning"}"/></svg>${esc(t(`au.issue.${i.code}`))}</p>`).join("")}
+        <ul class="au-conns" role="list">${[...ins.map((e) => [e, "in"] as const), ...outs.map((e) => [e, "out"] as const)].map(([e, d]) => `<li><span>${d === "in" ? "←" : "→"} ${esc(tl(spec(node(d === "in" ? e.from : e.to)!.spec).label))}</span><button type="button" class="btn btn--ghost btn--sm" data-unlink="${esc(e.id)}">${esc(t("au.unlink"))}</button></li>`).join("") || `<li class="muted">${esc(t("au.noConns"))}</li>`}</ul>
+        <label class="field au-connect"><span class="sr-only">${esc(t("au.connectTo"))}</span><select data-connect aria-label="${esc(t("au.connectTo"))}"><option value="">${esc(t("au.connectTo"))}…</option>${targets.map((x) => `<option value="${esc(x.id)}">${esc(tl(spec(x.spec).label))}</option>`).join("")}</select></label>
+        ${nodeIssues(n.id, is).map((i) => `<p class="au-issue au-issue--${esc(i.severity)}"><svg class="i" aria-hidden="true"><use href="#i-${i.severity === "error" ? "error" : "warning"}"/></svg>${esc(t(`au.issue.${i.code}`))}</p>`).join("")}
         <div class="au-p__acts"><button type="button" class="btn btn--sm" data-act="dupnode">${esc(t("au.duplicate"))}</button><button type="button" class="btn btn--sm" data-act="delnode"><svg class="i" aria-hidden="true"><use href="#i-trash"/></svg>${esc(t("au.delete"))}</button><button type="button" class="btn btn--ghost btn--sm" data-act="desel">${esc(t("au.done"))}</button></div></div>`;
     }
     if (sel.edge) {
-      const e = work.edges.find((x) => x.id === sel.edge); if (e) return `<div class="au-p"><p class="overline">${esc(t("au.edge"))}</p><h2>${esc(tl(spec(node(e.from)!.spec).label))} → ${esc(tl(spec(node(e.to)!.spec).label))}</h2><div class="au-p__acts"><button type="button" class="btn btn--sm" data-unlink="${e.id}"><svg class="i" aria-hidden="true"><use href="#i-trash"/></svg>${esc(t("au.unlink"))}</button><button type="button" class="btn btn--ghost btn--sm" data-act="desel">${esc(t("au.done"))}</button></div></div>`;
+      const e = work.edges.find((x) => x.id === sel.edge); if (e) return `<div class="au-p"><p class="overline">${esc(t("au.edge"))}</p><h2>${esc(tl(spec(node(e.from)!.spec).label))} → ${esc(tl(spec(node(e.to)!.spec).label))}</h2><div class="au-p__acts"><button type="button" class="btn btn--sm" data-unlink="${esc(e.id)}"><svg class="i" aria-hidden="true"><use href="#i-trash"/></svg>${esc(t("au.unlink"))}</button><button type="button" class="btn btn--ghost btn--sm" data-act="desel">${esc(t("au.done"))}</button></div></div>`;
     }
     const errs = blocking(is); const warns = is.filter((i) => i.severity === "warning"); const r = maxRisk(work);
     const lastRuns = runs.filter((x) => x.automationId === work.id).slice(-3).reverse();
@@ -202,25 +204,25 @@ export function mountAutomations(view: HTMLElement, route: Route) {
       <div class="au-p__row"><label class="chk"><input type="checkbox" id="au-enabled" ${work.enabled ? "checked" : ""}>${esc(t("au.enabled"))}</label>${riskTag(r)}</div>
       <div class="au-p__acts"><button type="button" class="btn btn--sm" data-act="save" ${dirty ? "" : "disabled"}>${esc(t(dirty ? "au.save" : "au.saved"))}</button><button type="button" class="btn btn--sm" data-act="copy">${esc(t("au.copy"))}</button><button type="button" class="btn btn--ghost btn--sm" data-act="delflow">${esc(t("au.deleteFlow"))}</button></div>
       <h3 class="h-sec">${esc(t("au.validation"))}</h3>
-      ${errs.length || warns.length ? `<ul class="au-issues" role="list">${[...errs, ...warns].map((i) => `<li class="au-issue au-issue--${i.severity}"><svg class="i" aria-hidden="true"><use href="#i-${i.severity === "error" ? "error" : "warning"}"/></svg><span>${esc(t(`au.issue.${i.code}`))}${i.node ? ` — <button type="button" class="linkbtn" data-pick="${i.node}">${esc(tl(spec(node(i.node)!.spec).label))}</button>` : ""}</span></li>`).join("")}</ul>` : `<p class="au-issue au-issue--ok"><svg class="i" aria-hidden="true"><use href="#i-ok"/></svg>${esc(t("au.valid"))}</p>`}
+      ${errs.length || warns.length ? `<ul class="au-issues" role="list">${[...errs, ...warns].map((i) => `<li class="au-issue au-issue--${esc(i.severity)}"><svg class="i" aria-hidden="true"><use href="#i-${i.severity === "error" ? "error" : "warning"}"/></svg><span>${esc(t(`au.issue.${i.code}`))}${i.node ? ` — <button type="button" class="linkbtn" data-pick="${esc(i.node)}">${esc(tl(spec(node(i.node)!.spec).label))}</button>` : ""}</span></li>`).join("")}</ul>` : `<p class="au-issue au-issue--ok"><svg class="i" aria-hidden="true"><use href="#i-ok"/></svg>${esc(t("au.valid"))}</p>`}
       <div class="au-run"><button type="button" class="btn btn--sm" data-act="dry" ${errs.length || activeRun?.status === "running" ? "disabled" : ""}>${esc(t("au.dry"))}</button>
         ${activeRun?.status === "running" ? `<button type="button" class="btn btn--sm btn--primary" data-act="stop"><svg class="i" aria-hidden="true"><use href="#i-pause"/></svg>${esc(t("au.stop"))}</button>` : `<button type="button" class="btn btn--sm btn--primary" data-act="run" ${errs.length ? `disabled aria-describedby="au-why"` : ""}><svg class="i" aria-hidden="true"><use href="#i-play"/></svg>${esc(t("au.run"))}</button>`}</div>
       ${errs.length ? `<p class="au-why" id="au-why">${esc(t("au.why", { n: errs.length }))}</p>` : `<p class="au-why">${esc(t("au.simNote"))}</p>`}
       ${activeRun ? runReport(activeRun) : ""}
       <h3 class="h-sec">${esc(t("au.history"))}</h3>
-      ${lastRuns.length ? `<ul class="au-hist" role="list">${lastRuns.map((x) => `<li><span class="au-rs au-rs--${x.status}">${esc(t(`au.rs.${x.status}`))}</span><span>${esc(t(`au.mode.${x.mode}`))} · ${esc(new Date(x.start).toLocaleString(lang() === "tr" ? "tr-TR" : "en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }))}</span></li>`).join("")}</ul><a class="linkbtn" href="#/automations/runs/${esc(work.id)}">${esc(t("au.allRuns"))}</a>` : `<p class="muted">${esc(t("au.noRuns"))}</p>`}
+      ${lastRuns.length ? `<ul class="au-hist" role="list">${lastRuns.map((x) => `<li><span class="au-rs au-rs--${esc(x.status)}">${esc(t(`au.rs.${x.status}`))}</span><span>${esc(t(`au.mode.${x.mode}`))} · ${esc(new Date(x.start).toLocaleString(lang() === "tr" ? "tr-TR" : "en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }))}</span></li>`).join("")}</ul><a class="linkbtn" href="#/automations/runs/${esc(work.id)}">${esc(t("au.allRuns"))}</a>` : `<p class="muted">${esc(t("au.noRuns"))}</p>`}
     </div>`;
   }
   function runReport(r: AutomationRun) {
     const done = r.steps.filter((s) => s.status !== "pending" && s.status !== "running").length;
-    return `<section class="au-report" aria-label="${esc(t("au.report"))}"><p class="overline">${esc(t(`au.mode.${r.mode}`))} · <span class="au-rs au-rs--${r.status}">${esc(t(`au.rs.${r.status}`))}</span> · ${done}/${r.steps.length}</p>
-      <ol>${r.steps.map((s) => { const n = node(s.node); return `<li class="au-step au-step--${s.status}"><span class="au-step__st">${esc(t(`au.step.${s.status}`))}</span><b>${esc(n ? tl(spec(n.spec).label) : s.node)}</b><span>${esc(tl(s.msg))}</span></li>`; }).join("")}</ol></section>`;
+    return `<section class="au-report" aria-label="${esc(t("au.report"))}"><p class="overline">${esc(t(`au.mode.${r.mode}`))} · <span class="au-rs au-rs--${esc(r.status)}">${esc(t(`au.rs.${r.status}`))}</span> · ${done}/${r.steps.length}</p>
+      <ol>${r.steps.map((s) => { const n = node(s.node); return `<li class="au-step au-step--${esc(s.status)}"><span class="au-step__st">${esc(t(`au.step.${s.status}`))}</span><b>${esc(n ? tl(spec(n.spec).label) : s.node)}</b><span>${esc(tl(s.msg))}</span></li>`; }).join("")}</ol></section>`;
   }
   function runsView() {
     const list = [...runs].reverse(); const focusId = route.params.sel;
     if (!list.length) return `<div class="lstate" role="status"><svg class="i" aria-hidden="true"><use href="#i-info"/></svg><h3>${esc(t("au.noRuns"))}</h3><p>${esc(t("au.simNote"))}</p></div>`;
-    return `<div class="au-runs">${list.map((r) => `<details class="au-runcard" ${r.automationId === focusId || r === list[0] ? "open" : ""}><summary><span class="au-rs au-rs--${r.status}">${esc(t(`au.rs.${r.status}`))}</span><b>${esc(r.name)}</b><span class="muted">${esc(t(`au.mode.${r.mode}`))} · ${esc(new Date(r.start).toLocaleString(lang() === "tr" ? "tr-TR" : "en-GB", { weekday: "short", hour: "2-digit", minute: "2-digit" }))} · ${esc(t("au.nSteps", { n: r.steps.length }))}</span></summary>
-      <ol>${r.steps.map((s) => { const d = defs.find((x) => x.id === r.automationId); const n = d?.nodes.find((x) => x.id === s.node); return `<li class="au-step au-step--${s.status}"><span class="au-step__st">${esc(t(`au.step.${s.status}`))}</span><b>${esc(n ? tl(spec(n.spec).label) : s.node)}</b><span>${esc(tl(s.msg))}</span></li>`; }).join("")}</ol></details>`).join("")}</div>`;
+    return `<div class="au-runs">${list.map((r) => `<details class="au-runcard" ${r.automationId === focusId || r === list[0] ? "open" : ""}><summary><span class="au-rs au-rs--${esc(r.status)}">${esc(t(`au.rs.${r.status}`))}</span><b>${esc(r.name)}</b><span class="muted">${esc(t(`au.mode.${r.mode}`))} · ${esc(new Date(r.start).toLocaleString(lang() === "tr" ? "tr-TR" : "en-GB", { weekday: "short", hour: "2-digit", minute: "2-digit" }))} · ${esc(t("au.nSteps", { n: r.steps.length }))}</span></summary>
+      <ol>${r.steps.map((s) => { const d = defs.find((x) => x.id === r.automationId); const n = d?.nodes.find((x) => x.id === s.node); return `<li class="au-step au-step--${esc(s.status)}"><span class="au-step__st">${esc(t(`au.step.${s.status}`))}</span><b>${esc(n ? tl(spec(n.spec).label) : s.node)}</b><span>${esc(tl(s.msg))}</span></li>`; }).join("")}</ol></details>`).join("")}</div>`;
   }
 
   // ── partial refreshers (no full re-render while dragging) ──
@@ -234,7 +236,7 @@ export function mountAutomations(view: HTMLElement, route: Route) {
     drawEdges(); drawMini(); refreshPanel(); refreshSide();
     $$("[data-act=undo],[data-act=redo]", view).forEach((b) => ((b as HTMLButtonElement).disabled = b.dataset.act === "undo" ? !past.length : !future.length));
     const em = $(".au-empty", view); if (em) em.hidden = work.nodes.length > 0;
-    if (focusedNode) ($(`[data-node="${focusedNode}"]`, view) as HTMLElement | null)?.focus({ preventScroll: true });
+    if (focusedNode) ($(`[data-node="${CSS.escape(String(focusedNode))}"]`, view) as HTMLElement | null)?.focus({ preventScroll: true });
   }
 
   // ── edit operations ──
@@ -246,12 +248,12 @@ export function mountAutomations(view: HTMLElement, route: Route) {
     while (work.nodes.some((m) => Math.abs(m.x - n.x) < 20 && Math.abs(m.y - n.y) < 20)) { n.x += 30; n.y += 30; }
     commit(() => work.nodes.push(n)); sel = { node: n.id }; refreshCanvas();
     toast(t("au.added", { n: tl(s.label) }));
-    requestAnimationFrame(() => ($(`[data-node="${n.id}"]`, view) as HTMLElement | null)?.focus());
+    requestAnimationFrame(() => ($(`[data-node="${CSS.escape(String(n.id))}"]`, view) as HTMLElement | null)?.focus());
   }
   function removeNode(id: string) { const n = node(id); if (!n) return; commit(() => { work.nodes = work.nodes.filter((x) => x.id !== id); work.edges = work.edges.filter((e) => e.from !== id && e.to !== id); }); sel = {}; refreshCanvas(); toast(t("au.removed", { n: tl(spec(n.spec).label) })); }
   function connect(from: string, to: string) {
     const why = canConnect(work, from, to);
-    if (why) { toast(t(`au.issue.${why}`)); const el = $(`[data-node="${to}"]`, view); el?.classList.add("is-deny"); setTimeout(() => el?.classList.remove("is-deny"), 700); return false; }
+    if (why) { toast(t(`au.issue.${why}`)); const el = $(`[data-node="${CSS.escape(String(to))}"]`, view); el?.classList.add("is-deny"); setTimeout(() => el?.classList.remove("is-deny"), 700); return false; }
     commit(() => work.edges.push({ id: `e${from}-${to}-${Date.now() % 1e6}`, from, to })); refreshCanvas(); return true;
   }
   function unlink(eid: string) { commit(() => (work.edges = work.edges.filter((e) => e.id !== eid))); if (sel.edge === eid) sel = {}; refreshCanvas(); }
@@ -329,12 +331,12 @@ export function mountAutomations(view: HTMLElement, route: Route) {
   const onMove = (e: PointerEvent) => {
     if (drag) { const dx = (e.clientX - drag.sx) / k, dy = (e.clientY - drag.sy) / k; if (!drag.moved && Math.hypot(dx, dy) < 3) return; drag.moved = true;
       const n = node(drag.id)!; n.x = Math.round((drag.ox + dx) / 10) * 10; n.y = Math.round((drag.oy + dy) / 10) * 10;
-      const el = $(`[data-node="${n.id}"]`, view); if (el) { el.style.transform = `translate(${n.x}px,${n.y}px)`; el.classList.add("is-drag"); } drawEdges(); return; }
+      const el = $(`[data-node="${CSS.escape(String(n.id))}"]`, view); if (el) { el.style.transform = `translate(${n.x}px,${n.y}px)`; el.classList.add("is-drag"); } drawEdges(); return; }
     if (wire) { const a = node(wire.from)!; drawEdges({ a: portOut(a), b: toWorld(e.clientX, e.clientY) }); return; }
     if (pan) { const dx = e.clientX - pan.sx, dy = e.clientY - pan.sy; if (Math.hypot(dx, dy) > 3) pan.moved = true; if (pan.moved) { px = pan.ox + dx; py = pan.oy + dy; applyTransform(); $("#au-canvas", view)?.classList.add("is-panning"); } }
   };
   const onUp = (e: PointerEvent) => {
-    if (drag) { const d = drag; drag = null; $(`[data-node="${d.id}"]`, view)?.classList.remove("is-drag");
+    if (drag) { const d = drag; drag = null; $(`[data-node="${CSS.escape(String(d.id))}"]`, view)?.classList.remove("is-drag");
       if (d.moved) { past.push(d.snap); future = []; dirty = true; drawMini(); refreshSide(); refreshPanel(); $$("[data-act=undo]", view).forEach((b) => ((b as HTMLButtonElement).disabled = false)); }
       else { sel = { node: d.id }; refreshCanvas(); } return; }
     if (wire) { const from = wire.from; wire = null; const over = document.elementFromPoint(e.clientX, e.clientY)?.closest("[data-in],[data-node]") as HTMLElement | null; const to = over?.dataset.in ?? over?.dataset.node;
@@ -352,14 +354,14 @@ export function mountAutomations(view: HTMLElement, route: Route) {
     if (b.dataset.flow) return selectFlow(b.dataset.flow);
     if (b.dataset.add) return addNode(b.dataset.add);
     if (b.dataset.unlink) return unlink(b.dataset.unlink);
-    if (b.dataset.pick) { sel = { node: b.dataset.pick }; if (v === "editor") { refreshCanvas(); ($(`[data-node="${b.dataset.pick}"]`, view) as HTMLElement | null)?.focus(); } else refreshCanvas(); return; }
+    if (b.dataset.pick) { sel = { node: b.dataset.pick }; if (v === "editor") { refreshCanvas(); ($(`[data-node="${CSS.escape(String(b.dataset.pick))}"]`, view) as HTMLElement | null)?.focus(); } else refreshCanvas(); return; }
     const a = b.dataset.act;
     if (a === "undo") undo(); else if (a === "redo") redo();
     else if (a === "zin") zoomAt(1.2); else if (a === "zout") zoomAt(1 / 1.2); else if (a === "fit") fit();
     else if (a === "mini") { showMini = !showMini; const m = $("#au-mini", view); if (m) m.hidden = !showMini; b.setAttribute("aria-pressed", String(showMini)); drawMini(); }
     else if (a === "delnode" && sel.node) removeNode(sel.node);
     else if (a === "dupnode" && sel.node) { const n = node(sel.node)!; const c: AutomationNode = { ...clone(n), id: newNodeId(), x: n.x + 30, y: n.y + 90 }; commit(() => work.nodes.push(c)); sel = { node: c.id }; refreshCanvas(); }
-    else if (a === "desel") { const was = sel.node; sel = {}; refreshCanvas(); if (was) ($(`[data-node="${was}"]`, view) as HTMLElement | null)?.focus(); }
+    else if (a === "desel") { const was = sel.node; sel = {}; refreshCanvas(); if (was) ($(`[data-node="${CSS.escape(String(was))}"]`, view) as HTMLElement | null)?.focus(); }
     else if (a === "save") save();
     else if (a === "copy") { const c = clone(work); c.id = `${work.template ?? "flow"}-${Date.now() % 1e6}`; c.name = t("au.copyName", { n: work.name }); c.updated = Date.now(); defs.push(c); persist(); toast(t("au.copied", { n: c.name })); selectFlow(c.id); }
     else if (a === "delflow") { if (defs.length <= 1) { toast(t("au.lastFlow")); return; } void confirmDialog({ title: t("au.deleteFlow"), body: `<p>${esc(t("au.deleteFlowBody", { n: work.name }))}</p>`, confirm: t("au.delete"), danger: true }).then((ok) => { if (!ok) return; defs = defs.filter((d) => d.id !== curId); persist(); dirty = false; selectFlow(defs[0].id); }); }
@@ -368,11 +370,11 @@ export function mountAutomations(view: HTMLElement, route: Route) {
   };
   const onChange = (e: Event) => {
     const tg = e.target as HTMLInputElement | HTMLSelectElement;
-    if (tg.matches("[data-tpl]") && tg.value) { const d = fromTemplate(tg.value, lang()); d.id = `${tg.value}-${Date.now() % 1e6}`; d.updated = Date.now(); defs.push(d); persist(); toast(t("au.fromTplDone", { n: d.name })); selectFlow(d.id); return; }
-    if (tg.matches("[data-connect]") && tg.value && sel.node) { connect(sel.node, tg.value); return; }
+    if (tg.matches("[data-tpl]") && TEMPLATES.some((tp) => tp.id === tg.value)) { const d = fromTemplate(tg.value, lang()); d.id = `${tg.value}-${Date.now() % 1e6}`; d.updated = Date.now(); defs.push(d); persist(); toast(t("au.fromTplDone", { n: d.name })); selectFlow(d.id); return; }
+    if (tg.matches("[data-connect]") && work.nodes.some((n) => n.id === tg.value) && sel.node) { connect(sel.node, tg.value); return; }
     if (tg.dataset.param && sel.node) { const n = node(sel.node)!; const p = spec(n.spec).params.find((x) => x.key === tg.dataset.param)!; let val: string | number = tg.value;
       if (p.type === "number") { val = Math.min(p.max ?? 1e9, Math.max(p.min ?? -1e9, Number(tg.value) || 0)); }
-      commit(() => (n.params[p.key] = typeof val === "string" ? val.slice(0, 80) : val)); const id = tg.id; refreshCanvas(); ($(`#${id}`, view) as HTMLElement | null)?.focus(); return; }
+      commit(() => (n.params[p.key] = typeof val === "string" ? val.slice(0, 80) : val)); const id = tg.id; refreshCanvas(); ($(`#${CSS.escape(String(id))}`, view) as HTMLElement | null)?.focus(); return; }
     if (tg.id === "au-enabled") { commit(() => (work.enabled = (tg as HTMLInputElement).checked)); refreshPanel(); refreshSide(); }
     if (tg.id === "au-name" || tg.id === "au-desc") { const val = tg.value.trim(); commit(() => { if (tg.id === "au-name") work.name = val || t("au.untitled"); else work.desc = val; }); refreshSide(); }
   };
@@ -386,8 +388,8 @@ export function mountAutomations(view: HTMLElement, route: Route) {
     const id = tg.dataset?.node; if (!id || typing) return;
     const n = node(id)!; const step = e.shiftKey ? 50 : 10;
     const mv: Record<string, [number, number]> = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] };
-    if (mv[e.key]) { e.preventDefault(); e.stopPropagation(); commit(() => { n.x += mv[e.key][0]; n.y += mv[e.key][1]; }); const el = $(`[data-node="${id}"]`, view)!; el.style.transform = `translate(${n.x}px,${n.y}px)`; drawEdges(); drawMini(); $$("[data-act=undo]", view).forEach((b) => ((b as HTMLButtonElement).disabled = false)); return; }
-    if (e.key === "Delete" || e.key === "Backspace") { e.preventDefault(); const list = work.nodes; const i = list.findIndex((x) => x.id === id); removeNode(id); const nx = work.nodes[Math.min(i, work.nodes.length - 1)]; if (nx) ($(`[data-node="${nx.id}"]`, view) as HTMLElement | null)?.focus(); else $("#au-canvas", view)?.focus(); return; }
+    if (mv[e.key]) { e.preventDefault(); e.stopPropagation(); commit(() => { n.x += mv[e.key][0]; n.y += mv[e.key][1]; }); const el = $(`[data-node="${CSS.escape(String(id))}"]`, view)!; el.style.transform = `translate(${n.x}px,${n.y}px)`; drawEdges(); drawMini(); $$("[data-act=undo]", view).forEach((b) => ((b as HTMLButtonElement).disabled = false)); return; }
+    if (e.key === "Delete" || e.key === "Backspace") { e.preventDefault(); const list = work.nodes; const i = list.findIndex((x) => x.id === id); removeNode(id); const nx = work.nodes[Math.min(i, work.nodes.length - 1)]; if (nx) ($(`[data-node="${CSS.escape(String(nx.id))}"]`, view) as HTMLElement | null)?.focus(); else $("#au-canvas", view)?.focus(); return; }
     if (e.key === "Enter" || e.key === " ") { e.preventDefault(); sel = { node: id }; refreshCanvas(); ($("#au-panel input, #au-panel select, #au-panel button", view) as HTMLElement | null)?.focus(); return; }
     if (e.key === "Escape") { sel = {}; refreshCanvas(); }
   };

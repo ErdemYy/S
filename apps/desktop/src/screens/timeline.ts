@@ -9,7 +9,7 @@ import { esc, $, $$ } from "../core/dom";
 import { router, type Route } from "../core/router";
 import * as focus from "../core/focus";
 import { live } from "../core/live";
-import { pageHead, stateSwitch, stateView } from "../components/intel";
+import { pageHead, stateSwitch, stateView, asLoadState } from "../components/intel";
 import { allEvents, summarize, union, clip, sessionsOf, dayStart, dayKey, parseKey, weekStart, fmtDur, KINDS, DAYS_BACK, type ActivityEvent, type ActKind, type Iv } from "../data/activity";
 import { projects, byId } from "../data/projects";
 import type { LoadState } from "../data/world";
@@ -211,7 +211,7 @@ export function mountTimeline(view: HTMLElement, route: Route) {
     const tg = e.target as HTMLInputElement | HTMLSelectElement;
     if (tg.id === "tl-pick") { const d = parseKey(tg.value); if (d != null) go(scale, Math.min(d, dayStart(Date.now()))); }
     else if (tg.id === "tl-proj") { f.project = tg.value; renderMain(); }
-    else if (tg.matches("[data-demo-state]")) { load = tg.value as LoadState; renderMain(); }
+    else if (tg.matches("[data-demo-state]")) { load = asLoadState(tg.value); renderMain(); }
   };
   const onInput = (e: Event) => { const tg = e.target as HTMLInputElement; if (tg.id === "tl-q") { f.q = tg.value; renderMain(); } };
   const onKey = (e: KeyboardEvent) => {

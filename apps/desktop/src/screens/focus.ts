@@ -26,11 +26,11 @@ export function mountFocus(view: HTMLElement, _route: Route) {
     const dash = 2 * Math.PI * 47; const prog = s.free ? (s.elapsed % 3600) / 3600 : s.progress;
     const todays = focus.sessions().filter((x) => x.start >= new Date().setHours(0, 0, 0, 0));
     const doneMin = Math.round(todays.reduce((a, x) => a + x.activeSec, 0) / 60);
-    view.innerHTML = `<div class="fo" data-status="${s.status}" data-phase="${s.phase}" data-zen="${zen}">
-      <div class="fo-atm fo-atm--${amb}" aria-hidden="true"><i></i><i></i><i></i></div>
+    view.innerHTML = `<div class="fo" data-status="${esc(s.status)}" data-phase="${esc(s.phase)}" data-zen="${esc(zen)}">
+      <div class="fo-atm fo-atm--${esc(amb)}" aria-hidden="true"><i></i><i></i><i></i></div>
       <h1 class="sr-only">${esc(t("nav.focus"))}</h1>
       <header class="fo-head"><p class="overline">${esc(t("fo.kicker"))} · <span>${esc(t(isNative ? "nat.local" : "app.prototype"))}</span></p>
-        <div class="fo-head__r"><button type="button" class="btn btn--ghost btn--sm" data-zen aria-pressed="${zen}">${esc(t(zen ? "fo.zenOff" : "fo.zenOn"))}</button></div></header>
+        <div class="fo-head__r"><button type="button" class="btn btn--ghost btn--sm" data-zen aria-pressed="${esc(zen)}">${esc(t(zen ? "fo.zenOff" : "fo.zenOn"))}</button></div></header>
       <section class="fo-core" aria-label="${esc(t("fo.timer"))}">
         <p class="fo-phase">${esc(t(`fo.st.${s.status}`, { phase: t(`fo.ph.${s.phase}`) }))}</p>
         <div class="fo-dial"><svg viewBox="0 0 100 100" aria-hidden="true"><circle class="fo-track" cx="50" cy="50" r="47"/><circle class="fo-prog" cx="50" cy="50" r="47" style="stroke-dasharray:${dash};stroke-dashoffset:${dash * (1 - prog)}"/></svg>
@@ -40,11 +40,11 @@ export function mountFocus(view: HTMLElement, _route: Route) {
         <p class="sr-only" aria-live="polite" id="fo-live">${esc(t(`fo.st.${s.status}`, { phase: t(`fo.ph.${s.phase}`) }))}</p>
       </section>
       <section class="fo-setup" aria-label="${esc(t("fo.setup"))}" ${idle || s.status === "breakDone" ? "" : "data-locked"}>
-        <div class="fo-row"><span class="fo-lbl" id="fo-preset-l">${esc(t("fo.preset"))}</span><div class="seg" role="radiogroup" aria-labelledby="fo-preset-l">${PRESETS.map((x) => `<button type="button" role="radio" data-preset="${x}" aria-checked="${p.preset === x}" ${idle || s.status === "breakDone" ? "" : "disabled"}>${esc(t(`fo.p.${x.replace("/", "_")}`))}</button>`).join("")}</div>
-          ${p.preset === "custom" ? `<label class="fo-num"><span>${esc(t("fo.work"))}</span><input type="number" id="fo-cmin" min="5" max="180" value="${p.customMin}" ${idle ? "" : "disabled"}><span>${esc(t("fo.min"))}</span></label><label class="fo-num"><span>${esc(t("fo.break"))}</span><input type="number" id="fo-bmin" min="1" max="60" value="${p.breakMin}" ${idle ? "" : "disabled"}><span>${esc(t("fo.min"))}</span></label>` : ""}</div>
+        <div class="fo-row"><span class="fo-lbl" id="fo-preset-l">${esc(t("fo.preset"))}</span><div class="seg" role="radiogroup" aria-labelledby="fo-preset-l">${PRESETS.map((x) => `<button type="button" role="radio" data-preset="${esc(x)}" aria-checked="${p.preset === x}" ${idle || s.status === "breakDone" ? "" : "disabled"}>${esc(t(`fo.p.${x.replace("/", "_")}`))}</button>`).join("")}</div>
+          ${p.preset === "custom" ? `<label class="fo-num"><span>${esc(t("fo.work"))}</span><input type="number" id="fo-cmin" min="5" max="180" value="${esc(p.customMin)}" ${idle ? "" : "disabled"}><span>${esc(t("fo.min"))}</span></label><label class="fo-num"><span>${esc(t("fo.break"))}</span><input type="number" id="fo-bmin" min="1" max="60" value="${esc(p.breakMin)}" ${idle ? "" : "disabled"}><span>${esc(t("fo.min"))}</span></label>` : ""}</div>
         <div class="fo-row"><label class="fo-lbl" for="fo-goal">${esc(t("fo.goal"))}</label><input class="fo-goalin" id="fo-goal" maxlength="120" value="${esc(s.status === "idle" ? p.goal : s.goal)}" placeholder="${esc(t("fo.goalPh"))}">
-          <label class="field fo-proj"><span class="sr-only">${esc(t("tl.project"))}</span><select id="fo-proj" aria-label="${esc(t("tl.project"))}">${projects.map((x) => `<option value="${x.id}" ${x.id === project ? "selected" : ""}>${esc(x.name)}</option>`).join("")}</select></label></div>
-        <div class="fo-row"><span class="fo-lbl" id="fo-amb-l">${esc(t("fo.ambient"))}</span><div class="seg" role="radiogroup" aria-labelledby="fo-amb-l">${AMBIENT.map((x) => `<button type="button" role="radio" data-amb="${x}" aria-checked="${amb === x}">${esc(t(`fo.a.${x}`))}</button>`).join("")}</div>
+          <label class="field fo-proj"><span class="sr-only">${esc(t("tl.project"))}</span><select id="fo-proj" aria-label="${esc(t("tl.project"))}">${projects.map((x) => `<option value="${esc(x.id)}" ${x.id === project ? "selected" : ""}>${esc(x.name)}</option>`).join("")}</select></label></div>
+        <div class="fo-row"><span class="fo-lbl" id="fo-amb-l">${esc(t("fo.ambient"))}</span><div class="seg" role="radiogroup" aria-labelledby="fo-amb-l">${AMBIENT.map((x) => `<button type="button" role="radio" data-amb="${esc(x)}" aria-checked="${amb === x}">${esc(t(`fo.a.${x}`))}</button>`).join("")}</div>
           <span class="fo-sound" data-tip="${esc(t("fo.soundTip"))}" tabindex="0"><svg class="i" aria-hidden="true"><use href="#i-info"/></svg>${esc(t("fo.sound"))}</span></div>
         <div class="fo-row"><label class="chk"><input type="checkbox" id="fo-hidedock" ${p.hideDock ? "checked" : ""}>${esc(t("fo.hideDock"))}</label>
           <a class="linkbtn fo-today" href="#/timeline/day">${esc(t("fo.today", { n: todays.length, m: doneMin }))}</a></div>
@@ -52,7 +52,7 @@ export function mountFocus(view: HTMLElement, _route: Route) {
     syncHidden();
   }
   function controls(s: ReturnType<typeof focus.focusState>) {
-    const b = (act: string, label: string, primary = false) => `<button type="button" class="btn ${primary ? "btn--primary" : ""} btn--lg" data-f="${act}">${esc(t(label))}</button>`;
+    const b = (act: string, label: string, primary = false) => `<button type="button" class="btn ${primary ? "btn--primary" : ""} btn--lg" data-f="${esc(act)}">${esc(t(label))}</button>`;
     if (s.status === "idle") return b("start", "fo.start", true);
     if (s.status === "running") return b("pause", "fo.pause", true) + b("end", s.phase === "break" ? "fo.skipBreak" : "fo.end") + b("reset", "fo.reset");
     if (s.status === "paused") return b("resume", "fo.resume", true) + b("end", s.phase === "break" ? "fo.skipBreak" : "fo.end") + b("reset", "fo.reset");
@@ -87,7 +87,7 @@ export function mountFocus(view: HTMLElement, _route: Route) {
     else if (tg.id === "fo-hidedock") { store.setPrefs({ focus: { ...pf, hideDock: tg.checked } }); syncHidden(); }
     else if (tg.id === "fo-proj") { project = tg.value; if (focus.focusState().status !== "idle") focus.setGoal(focus.focusState().goal, project); }
     else if (tg.id === "fo-goal") { if (focus.focusState().status === "idle") store.setPrefs({ focus: { ...pf, goal: tg.value.trim().slice(0, 120) } }); else focus.setGoal(tg.value.trim(), project); }
-    if (tg.id === "fo-cmin" || tg.id === "fo-bmin") { const id = tg.id; render(); ($(`#${id}`, view) as HTMLElement | null)?.focus(); }
+    if (tg.id === "fo-cmin" || tg.id === "fo-bmin") { const id = tg.id; render(); ($(`#${CSS.escape(String(id))}`, view) as HTMLElement | null)?.focus(); }
   };
   const onKey = (e: KeyboardEvent) => { if (e.key === "Escape" && zen) { zen = false; root.dataset.zen = "false"; render(); } };
   view.addEventListener("click", onClick); view.addEventListener("change", onChange); view.addEventListener("keydown", onKey);

@@ -39,7 +39,12 @@ pub fn create_main(app: &AppHandle) -> tauri::Result<WebviewWindow> {
     } else {
         tauri::window::Color(245, 245, 247, 255)
     };
-    let mut b = WebviewWindowBuilder::from_config(app, &cfg)?.background_color(bg);
+    let dev = cfg!(debug_assertions);
+    let mut b = WebviewWindowBuilder::from_config(app, &cfg)?
+        .background_color(bg)
+        // Phase 03S: stay on the bundled frontend; never open extra windows (see navguard.rs)
+        .on_navigation(move |url| crate::navguard::is_app_url(url, dev))
+        .on_new_window(|_, _| tauri::webview::NewWindowResponse::Deny);
     if let Some(d) = &st.webview_dir {
         b = b.data_directory(d.clone());
     }

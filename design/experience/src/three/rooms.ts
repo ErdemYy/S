@@ -200,6 +200,8 @@ function personal(): RoomDef {
 const BUILDERS: Record<RoomId, () => RoomDef> = { development, gamedev, study, creative, gaming, personal };
 /** One framing rule for all rooms: look at the plinth centre from each room's preferred direction. */
 export function buildRoom(id: RoomId): RoomDef {
+  // runtime guard: callers pass validated ids, but never call an inherited property (e.g. "constructor")
+  if (!Object.hasOwn(BUILDERS, id)) throw new Error(`unknown room: ${String(id).slice(0, 32)}`);
   const d = BUILDERS[id]();
   const p = new THREE.Vector3(...d.camera.pos), t = new THREE.Vector3(...d.camera.target);
   const dir = p.sub(t).normalize(); dir.y += 0.12; dir.normalize();

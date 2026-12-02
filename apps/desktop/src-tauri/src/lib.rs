@@ -5,6 +5,7 @@ mod datadir;
 mod geometry;
 mod keys;
 mod lifecycle;
+mod navguard;
 mod state;
 mod system_cmd;
 mod theme;

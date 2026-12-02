@@ -7,7 +7,7 @@ import { esc, $, $$ } from "../core/dom";
 import type { Route } from "../core/router";
 import { reduced } from "../core/motion";
 import { toast } from "../components/ui";
-import { av, tl, pageHead, stateSwitch, stateView, confirmDialog, gb, num } from "../components/intel";
+import { av, tl, pageHead, stateSwitch, stateView, asLoadState, confirmDialog, gb, num } from "../components/intel";
 import { parts, processes as P0, KERNEL_MB, RAM_USED_MB, services, ports, network, containers, dockerImages, DOCKER_VOLUMES_MB, wsl, type PartId, type Proc, type LoadState } from "../data/world";
 import { byId as projectById } from "../data/projects";
 import type { RuntimeApi } from "../three/runtime";
@@ -201,7 +201,7 @@ export function mountSystem(view: HTMLElement, route: Route) {
     const s = e.target as HTMLSelectElement | HTMLInputElement;
     if (s.id === "papp") { pq.app = s.value; renderMain(); ($("#papp", view) as HTMLElement).focus(); }
     else if (s.id === "pgroup") { pq.group = (s as HTMLInputElement).checked; renderMain(); ($("#pgroup", view) as HTMLElement).focus(); }
-    else if (s.matches("[data-demo-state]")) { load = s.value as LoadState; renderMain(); }
+    else if (s.matches("[data-demo-state]")) { load = asLoadState(s.value); renderMain(); }
   };
   const onKey = (e: KeyboardEvent) => {
     const g = (e.target as Element).closest('[role="radiogroup"]'); if (!g || !view.contains(g) || (e.key !== "ArrowRight" && e.key !== "ArrowLeft")) return;

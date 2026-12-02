@@ -18,7 +18,8 @@
   const sizes = [16, 24, 32, 48, 64, 256];
   const root = document.getElementById("root");
   const only = new URLSearchParams(location.search).get("only");
-  for (const id of (only ? only.split(",") : ["a", "b", "c"])) {
+  // ?only= is untrusted: only the three archived logo ids are accepted (Phase 03S)
+  for (const id of (only ? only.split(",").filter((x) => ["a", "b", "c"].includes(x)) : ["a", "b", "c"])) {
     for (const v of ["on-dark", "on-light"]) {
       const row = document.createElement("div");
       row.className = "row" + (v === "on-light" ? " light" : "");

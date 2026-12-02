@@ -35,3 +35,7 @@ not reachable from S (report those upstream).
 
 S runs without administrator rights, exposes only typed IPC commands validated in Rust, starts no shell, and in this
 release accesses the system **read-only**. See [docs/SECURITY_MODEL.md](docs/SECURITY_MODEL.md).
+
+The webview runs under a strict Content-Security-Policy (no inline scripts, no `eval`, IPC-only network access) and a
+native navigation guard keeps the window on the bundled frontend; values rendered into HTML are context-encoded and
+stored data is re-validated on load. Static analysis: GitHub CodeQL (default setup) on every push.

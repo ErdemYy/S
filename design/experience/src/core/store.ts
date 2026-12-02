@@ -182,10 +182,14 @@ export const store = {
 // URL overrides for review/QA (?theme=light&lang=en&motion=reduced&home=focus)
 const q = new URLSearchParams(location.search);
 const ov: Partial<State> = {};
-if (q.get("theme")) ov.theme = q.get("theme") as Theme;
-if (q.get("lang")) ov.lang = q.get("lang") as Lang;
-if (q.get("motion")) ov.motion = q.get("motion") as Motion;
-if (q.get("home")) ov.homeState = q.get("home") as HomeState;
-if (q.get("dock")) ov.dock = { ...state.dock, position: q.get("dock") as DockPos };
+// URL parameters are untrusted: only listed values are applied (Phase 03S)
+const qp = <T extends string>(k: string, allowed: readonly T[]): T | null => { const v = q.get(k); return v !== null && (allowed as readonly string[]).includes(v) ? (v as T) : null; };
+const qTheme = qp<Theme>("theme", ["system", "dark", "light"]), qLang = qp<Lang>("lang", ["tr", "en"]), qMotion = qp<Motion>("motion", ["system", "full", "reduced"]);
+const qHome = qp<HomeState>("home", ["neutral", "development", "gamedev", "study", "focus"]), qDock = qp<DockPos>("dock", ["bottom", "left"]);
+if (qTheme) ov.theme = qTheme;
+if (qLang) ov.lang = qLang;
+if (qMotion) ov.motion = qMotion;
+if (qHome) ov.homeState = qHome;
+if (qDock) ov.dock = { ...state.dock, position: qDock };
 if (q.has("fresh")) { state = structuredClone(DEFAULTS); }
 if (Object.keys(ov).length) state = { ...state, ...ov };

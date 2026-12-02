@@ -25,9 +25,9 @@ export function mountSettings(view: HTMLElement, route: Route) {
   const set = (patch: Partial<Prefs>) => store.setPrefs(patch);
 
   // ── control builders (standard, accessible) ──
-  const seg = (id: string, label: string, opts: [string, string][], cur: string) => `<div class="seg" role="radiogroup" aria-label="${esc(label)}" data-seg="${id}">${opts.map(([v, l]) => `<button type="button" role="radio" data-v="${esc(v)}" aria-checked="${v === cur}" tabindex="${v === cur ? 0 : -1}">${esc(l)}</button>`).join("")}</div>`;
-  const sw = (id: string, on: boolean, label: string, disabled = false) => `<input class="switch" type="checkbox" id="${id}" data-sw="${id}" ${on ? "checked" : ""} ${disabled ? "disabled" : ""} aria-label="${esc(label)}">`;
-  const sel = (id: string, label: string, opts: [string, string][], cur: string) => `<label class="field se-sel"><span class="sr-only">${esc(label)}</span><select id="${id}" data-sel="${id}" aria-label="${esc(label)}">${opts.map(([v, l]) => `<option value="${esc(v)}" ${v === cur ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></label>`;
+  const seg = (id: string, label: string, opts: [string, string][], cur: string) => `<div class="seg" role="radiogroup" aria-label="${esc(label)}" data-seg="${esc(id)}">${opts.map(([v, l]) => `<button type="button" role="radio" data-v="${esc(v)}" aria-checked="${v === cur}" tabindex="${v === cur ? 0 : -1}">${esc(l)}</button>`).join("")}</div>`;
+  const sw = (id: string, on: boolean, label: string, disabled = false) => `<input class="switch" type="checkbox" id="${esc(id)}" data-sw="${esc(id)}" ${on ? "checked" : ""} ${disabled ? "disabled" : ""} aria-label="${esc(label)}">`;
+  const sel = (id: string, label: string, opts: [string, string][], cur: string) => `<label class="field se-sel"><span class="sr-only">${esc(label)}</span><select id="${esc(id)}" data-sel="${esc(id)}" aria-label="${esc(label)}">${opts.map(([v, l]) => `<option value="${esc(v)}" ${v === cur ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></label>`;
   const future = (phase: string) => `<span class="se-future" data-tip="${esc(t("se.futureTip"))}" tabindex="0">${esc(t("se.future", { p: phase }))}</span>`;
   const applied = () => `<span class="se-live">${esc(t("se.applied"))}</span>`;
   const row = (title: string, desc: string, control: string, tag = "") => `<div class="set-group__row"><div class="se-txt"><b>${esc(title)}${tag ? ` ${tag}` : ""}</b>${desc ? `<span>${esc(desc)}</span>` : ""}</div><div class="se-ctl">${control}</div></div>`;
@@ -35,7 +35,7 @@ export function mountSettings(view: HTMLElement, route: Route) {
 
   function shell() {
     view.innerHTML = `<div class="se"><header class="se-head"><p class="overline">${esc(t("se.kicker"))}</p><h1>${esc(t("nav.settings"))}</h1><p class="in-head__sub">${esc(t("se.sub"))}</p></header>
-      <div class="se-body"><nav class="se-nav" aria-label="${esc(t("se.sections"))}"><ul role="list">${SECTIONS.map((s) => `<li><a href="#/settings/${s}" class="se-navitem" ${s === sec ? 'aria-current="page"' : ""}><svg class="i" aria-hidden="true"><use href="#i-${ICON[s]}"/></svg>${esc(t(`se.s.${s}`))}</a></li>`).join("")}</ul>
+      <div class="se-body"><nav class="se-nav" aria-label="${esc(t("se.sections"))}"><ul role="list">${SECTIONS.map((s) => `<li><a href="#/settings/${s}" class="se-navitem" ${s === sec ? 'aria-current="page"' : ""}><svg class="i" aria-hidden="true"><use href="#i-${esc(ICON[s])}"/></svg>${esc(t(`se.s.${s}`))}</a></li>`).join("")}</ul>
         <div class="se-nav__foot">${loadNote()}<button type="button" class="btn btn--ghost btn--sm" data-resetall>${esc(t("se.resetAll"))}</button></div></nav>
       <section class="se-main" id="se-main" aria-labelledby="se-h">${section()}</section></div></div>`;
   }
@@ -68,14 +68,14 @@ export function mountSettings(view: HTMLElement, route: Route) {
             row(t("se.iconSize"), "", seg("iconSize", t("se.iconSize"), [["normal", t("se.normal")], ["compact", t("set.compact")]], d.compact ? "compact" : "normal"), applied()) +
             row(t("se.autoHide"), t("se.autoHide.d"), seg("dockHide", t("se.autoHide"), [["never", t("se.never")], ["focus", t("se.inFocus")], ["always", t("se.always")]], hide), applied()) +
             row(t("se.tips"), t("se.tips.d"), seg("dockTips", t("se.tips"), [["on", t("se.on")], ["delay", t("se.delayed")], ["off", t("se.off")]], p.dockTips), applied())) +
-          group(t("se.g.dockMods"), `<p class="se-note">${esc(t("se.dockMods.d"))}</p><ul class="se-mods" role="list">${d.order.filter((id) => MODS.includes(id)).map((id, i, arr) => `<li><svg class="i" aria-hidden="true"><use href="#i-${ICONS[id]}"/></svg><span>${esc(t(id === "command" ? "nav.command" : id === "island" ? "nav.island" : `nav.${id}`))}</span>
-            <button type="button" class="btn btn--ghost btn--sm btn--icon" data-up="${id}" aria-label="${esc(t("dock.moveUp"))}: ${esc(t(`nav.${id}`))}" ${i === 0 ? "disabled" : ""}><svg class="i" aria-hidden="true"><use href="#i-chev-left" transform="rotate(90 10 10)"/></svg></button>
-            <button type="button" class="btn btn--ghost btn--sm btn--icon" data-down="${id}" aria-label="${esc(t("dock.moveDown"))}: ${esc(t(`nav.${id}`))}" ${i === arr.length - 1 ? "disabled" : ""}><svg class="i" aria-hidden="true"><use href="#i-chev-right" transform="rotate(90 10 10)"/></svg></button>
+          group(t("se.g.dockMods"), `<p class="se-note">${esc(t("se.dockMods.d"))}</p><ul class="se-mods" role="list">${d.order.filter((id) => MODS.includes(id)).map((id, i, arr) => `<li><svg class="i" aria-hidden="true"><use href="#i-${esc(ICONS[id])}"/></svg><span>${esc(t(id === "command" ? "nav.command" : id === "island" ? "nav.island" : `nav.${id}`))}</span>
+            <button type="button" class="btn btn--ghost btn--sm btn--icon" data-up="${esc(id)}" aria-label="${esc(t("dock.moveUp"))}: ${esc(t(`nav.${id}`))}" ${i === 0 ? "disabled" : ""}><svg class="i" aria-hidden="true"><use href="#i-chev-left" transform="rotate(90 10 10)"/></svg></button>
+            <button type="button" class="btn btn--ghost btn--sm btn--icon" data-down="${esc(id)}" aria-label="${esc(t("dock.moveDown"))}: ${esc(t(`nav.${id}`))}" ${i === arr.length - 1 ? "disabled" : ""}><svg class="i" aria-hidden="true"><use href="#i-chev-right" transform="rotate(90 10 10)"/></svg></button>
             ${sw(`pin.${id}`, d.pinned.includes(id), `${t("dock.pin")}: ${t(`nav.${id}`)}`)}</li>`).join("")}</ul>`);
       }
       case "island": {
         const i = p.island;
-        return h + `<div class="se-isl" aria-label="${esc(t("se.islPreview"))}" role="img"><div class="se-islp se-islp--${i.size}"><span class="se-islp__k">${esc(t("se.isl.idle"))}</span><i class="se-cap se-cap--idle"></i></div><div class="se-islp se-islp--${i.size}"><span class="se-islp__k">${esc(t("se.isl.compact"))}</span><i class="se-cap se-cap--compact"><b></b><em>24:12</em></i></div><div class="se-islp se-islp--${i.size}"><span class="se-islp__k">${esc(t("se.isl.expanded"))}</span><i class="se-cap se-cap--expanded"><b></b><em>24:12</em><u></u><u></u></i></div></div>` +
+        return h + `<div class="se-isl" aria-label="${esc(t("se.islPreview"))}" role="img"><div class="se-islp se-islp--${esc(i.size)}"><span class="se-islp__k">${esc(t("se.isl.idle"))}</span><i class="se-cap se-cap--idle"></i></div><div class="se-islp se-islp--${esc(i.size)}"><span class="se-islp__k">${esc(t("se.isl.compact"))}</span><i class="se-cap se-cap--compact"><b></b><em>24:12</em></i></div><div class="se-islp se-islp--${esc(i.size)}"><span class="se-islp__k">${esc(t("se.isl.expanded"))}</span><i class="se-cap se-cap--expanded"><b></b><em>24:12</em><u></u><u></u></i></div></div>` +
           group(t("se.g.islBasic"), row(t("se.isl.enabled"), t("se.isl.enabled.d"), sw("island.enabled", i.enabled, t("se.isl.enabled")), applied()) +
             row(t("se.isl.pos"), t("se.isl.pos.d"), `<span class="se-fixed">${esc(t("se.isl.topCenter"))}</span>`) +
             row(t("se.isl.expand"), t("se.isl.expand.d"), seg("islExpand", t("se.isl.expand"), [["click", t("se.click")], ["hover", t("se.hover")]], i.expand), applied()) +
@@ -93,7 +93,7 @@ export function mountSettings(view: HTMLElement, route: Route) {
             row(t("se.globalKey"), t("se.globalKey.d"), `<kbd>Win</kbd><kbd>Alt</kbd><kbd>S</kbd>`, future("13"))) +
           group(t("se.g.goKeys"), `<p class="se-note">${esc(t("se.goKeys.d"))}</p>${dup.size ? `<p class="se-conflict" role="alert"><svg class="i" aria-hidden="true"><use href="#i-warning"/></svg>${esc(t("se.conflict", { k: [...dup].map((x) => `G ${x.toUpperCase()}`).join(", ") }))}</p>` : ""}
             <table class="dtable se-keys"><caption class="sr-only">${esc(t("se.g.goKeys"))}</caption><thead><tr><th>${esc(t("se.col.module"))}</th><th>${esc(t("se.col.key"))}</th><th>${esc(t("se.col.state"))}</th></tr></thead><tbody>
-            ${Object.keys(GO_DEFAULT).map((id) => `<tr ${dup.has(go[id]) ? 'class="is-conflict"' : ""}><td><svg class="i" aria-hidden="true"><use href="#i-${ICONS[id]}"/></svg> ${esc(t(`nav.${id}`))}</td><td><span class="se-chord"><kbd>G</kbd><input class="se-key" data-key="${id}" value="${esc(go[id].toUpperCase())}" maxlength="1" aria-label="${esc(t("se.keyFor", { m: t(`nav.${id}`) }))}" ${dup.has(go[id]) ? 'aria-invalid="true"' : ""}></span></td><td>${dup.has(go[id]) ? `<span class="au-bad">${esc(t("se.conflictShort"))}</span>` : go[id] !== GO_DEFAULT[id] ? esc(t("se.changed")) : `<span class="muted">${esc(t("se.default"))}</span>`}</td></tr>`).join("")}</tbody></table>
+            ${Object.keys(GO_DEFAULT).map((id) => `<tr ${dup.has(go[id]) ? 'class="is-conflict"' : ""}><td><svg class="i" aria-hidden="true"><use href="#i-${esc(ICONS[id])}"/></svg> ${esc(t(`nav.${id}`))}</td><td><span class="se-chord"><kbd>G</kbd><input class="se-key" data-key="${esc(id)}" value="${esc(go[id].toUpperCase())}" maxlength="1" aria-label="${esc(t("se.keyFor", { m: t(`nav.${id}`) }))}" ${dup.has(go[id]) ? 'aria-invalid="true"' : ""}></span></td><td>${dup.has(go[id]) ? `<span class="au-bad">${esc(t("se.conflictShort"))}</span>` : go[id] !== GO_DEFAULT[id] ? esc(t("se.changed")) : `<span class="muted">${esc(t("se.default"))}</span>`}</td></tr>`).join("")}</tbody></table>
             <div class="se-acts"><button type="button" class="btn btn--sm" data-resetkeys>${esc(t("se.resetKeys"))}</button></div>`);
       }
       case "performance": {
@@ -152,7 +152,7 @@ export function mountSettings(view: HTMLElement, route: Route) {
   };
   const applySwitch = (id: string, on: boolean) => {
     const p = P(); const [a, b] = id.split(".");
-    if (a === "pin") { const d = S().dock; const pinned = on ? [...new Set([...d.pinned, b])] : d.pinned.filter((x) => x !== b); if (!pinned.length) { toast(t("se.lastPin")); return refresh(`[data-sw="${id}"]`); } store.set({ dock: { ...d, pinned } }); return; }
+    if (a === "pin") { const d = S().dock; const pinned = on ? [...new Set([...d.pinned, b])] : d.pinned.filter((x) => x !== b); if (!pinned.length) { toast(t("se.lastPin")); return refresh(`[data-sw="${CSS.escape(String(id))}"]`); } store.set({ dock: { ...d, pinned } }); return; }
     if (a === "glass") return set({ glass: on });
     if (a === "notify") return set({ notify: { ...p.notify, [b]: on } });
     if (a === "island") return set({ island: { ...p.island, [b === "startup2" ? "startup" : b]: on } });
@@ -163,8 +163,8 @@ export function mountSettings(view: HTMLElement, route: Route) {
   const onClick = async (e: Event) => {
     const b = (e.target as Element).closest("[data-seg] button,[data-up],[data-down],[data-resetall],[data-resetkeys],[data-wipe]") as HTMLElement | null; if (!b) return;
     const segEl = b.closest("[data-seg]") as HTMLElement | null;
-    if (segEl) { const id = segEl.dataset.seg!; applySeg(id, b.dataset.v!); refresh(`[data-seg="${id}"] [data-v="${b.dataset.v}"]`); return; }
-    if (b.dataset.up || b.dataset.down) { const id = (b.dataset.up || b.dataset.down)!; const d = S().dock; const order = [...d.order]; const i = order.indexOf(id); const j = i + (b.dataset.up ? -1 : 1); if (j >= 0 && j < order.length) { [order[i], order[j]] = [order[j], order[i]]; store.set({ dock: { ...d, order } }); } refresh(`[data-${b.dataset.up ? "up" : "down"}="${id}"]`); return; }
+    if (segEl) { const id = segEl.dataset.seg!; applySeg(id, b.dataset.v!); refresh(`[data-seg="${CSS.escape(String(id))}"] [data-v="${b.dataset.v}"]`); return; }
+    if (b.dataset.up || b.dataset.down) { const id = (b.dataset.up || b.dataset.down)!; const d = S().dock; const order = [...d.order]; const i = order.indexOf(id); const j = i + (b.dataset.up ? -1 : 1); if (j >= 0 && j < order.length) { [order[i], order[j]] = [order[j], order[i]]; store.set({ dock: { ...d, order } }); } refresh(`[data-${b.dataset.up ? "up" : "down"}="${CSS.escape(String(id))}"]`); return; }
     if (b.hasAttribute("data-resetkeys")) { set({ keys: { ...DEFAULT_PREFS.keys, go: { ...GO_DEFAULT } } }); refresh("[data-resetkeys]"); toast(t("se.keysReset")); return; }
     if (b.hasAttribute("data-resetall")) { const ok = await confirmDialog({ title: t("se.resetAll"), body: `<p>${esc(t("se.resetAll.d"))}</p>`, confirm: t("se.resetConfirm") }); if (!ok) return; const def = store.defaults(); store.set({ prefs: def.prefs, theme: def.theme, motion: def.motion, dock: def.dock }); shell(); toast(t("se.resetDone")); return; }
     if (b.hasAttribute("data-wipe")) { const ok = await confirmDialog({ title: t("se.wipe"), body: `<p>${esc(t("se.wipe.d"))}</p>`, confirm: t("se.wipeConfirm"), danger: true }); if (!ok) return; try { storedKeys().forEach(([k]) => localStorage.removeItem(k)); } catch { /* ignore */ } store.reset(); toast(t("se.wiped")); router.go("#/settings/privacy", { replace: true }); shell(); }

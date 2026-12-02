@@ -6,6 +6,7 @@ import "../styles/automations.css";
 import { store } from "../core/store";
 import { t, lang } from "../core/i18n";
 import { esc, $, $$ } from "../core/dom";
+import { sanitizeAutomationDefs } from "../core/safe";
 import { router, type Route } from "../core/router";
 import { reduced } from "../core/motion";
 import { live } from "../core/live";
@@ -29,7 +30,8 @@ function loadDefs() {
   if (defs.length) return;
   try {
     const raw = JSON.parse(localStorage.getItem(SAVE_KEY) || "null");
-    if (Array.isArray(raw)) defs = raw.filter((d) => d && typeof d.id === "string" && Array.isArray(d.nodes) && Array.isArray(d.edges) && d.nodes.every((n: AutomationNode) => CATALOG.some((c) => c.id === n.spec) && typeof n.x === "number" && typeof n.y === "number"));
+    // stored data is untrusted: strict ids, known specs, clipped strings (core/safe.ts)
+    defs = sanitizeAutomationDefs(raw, CATALOG.map((c) => c.id), TEMPLATES.map((tp) => tp.id));
   } catch { defs = []; }
   if (!defs.length) defs = TEMPLATES.map((tp) => fromTemplate(tp.id, lang()));
   if (!runs.length) { // two seeded demo runs so the history is not empty
@@ -367,8 +369,8 @@ export function mountAutomations(view: HTMLElement, route: Route) {
   };
   const onChange = (e: Event) => {
     const tg = e.target as HTMLInputElement | HTMLSelectElement;
-    if (tg.matches("[data-tpl]") && tg.value) { const d = fromTemplate(tg.value, lang()); d.id = `${tg.value}-${Date.now() % 1e6}`; d.updated = Date.now(); defs.push(d); persist(); toast(t("au.fromTplDone", { n: d.name })); selectFlow(d.id); return; }
-    if (tg.matches("[data-connect]") && tg.value && sel.node) { connect(sel.node, tg.value); return; }
+    if (tg.matches("[data-tpl]") && TEMPLATES.some((tp) => tp.id === tg.value)) { const d = fromTemplate(tg.value, lang()); d.id = `${tg.value}-${Date.now() % 1e6}`; d.updated = Date.now(); defs.push(d); persist(); toast(t("au.fromTplDone", { n: d.name })); selectFlow(d.id); return; }
+    if (tg.matches("[data-connect]") && work.nodes.some((n) => n.id === tg.value) && sel.node) { connect(sel.node, tg.value); return; }
     if (tg.dataset.param && sel.node) { const n = node(sel.node)!; const p = spec(n.spec).params.find((x) => x.key === tg.dataset.param)!; let val: string | number = tg.value;
       if (p.type === "number") { val = Math.min(p.max ?? 1e9, Math.max(p.min ?? -1e9, Number(tg.value) || 0)); }
       commit(() => (n.params[p.key] = typeof val === "string" ? val.slice(0, 80) : val)); const id = tg.id; refreshCanvas(); ($(`#${id}`, view) as HTMLElement | null)?.focus(); return; }

@@ -6,7 +6,7 @@ import { t } from "../core/i18n";
 import { esc, $, $$ } from "../core/dom";
 import { router, type Route } from "../core/router";
 import { toast } from "../components/ui";
-import { pageHead, stateSwitch, stateView, confirmDialog, gb, num, tl } from "../components/intel";
+import { pageHead, stateSwitch, stateView, asLoadState, confirmDialog, gb, num, tl } from "../components/intel";
 import { DISK, CAT_OF, CLEAN, HISTORY, leaves, findNode, type FNode, type Cat, type CleanId, type LoadState } from "../data/world";
 import { storage } from "../data/storageState";
 import { projects, byId as projectById } from "../data/projects";
@@ -258,7 +258,7 @@ export function mountStorage(view: HTMLElement, route: Route) {
     if (s.id === "smin") { f.min = +s.value; renderMain(); ($("#smin", view) as HTMLElement).focus(); }
     else if (s.dataset.pick) { s.checked ? picked.add(s.dataset.pick) : picked.delete(s.dataset.pick); renderMain(); ($(`[data-pick="${CSS.escape(s.dataset.pick)}"]`, view) as HTMLElement | null)?.focus(); }
     else if (s.dataset.cc) { s.checked ? cleanSel.add(s.dataset.cc as CleanId) : cleanSel.delete(s.dataset.cc as CleanId); renderMain(); ($(`[data-cc="${s.dataset.cc}"]`, view) as HTMLElement | null)?.focus(); }
-    else if (s.matches("[data-demo-state]")) { load = s.value as LoadState; renderMain(); }
+    else if (s.matches("[data-demo-state]")) { load = asLoadState(s.value); renderMain(); }
   };
   const onInput = (e: Event) => { const i = e.target as HTMLInputElement; if (i.id === "sq") { f.q = i.value; const pos = i.selectionStart; renderMain(); const n = $("#sq", view) as HTMLInputElement; n.focus(); n.setSelectionRange(pos, pos); } };
   view.addEventListener("click", onClick); view.addEventListener("keydown", onKey); view.addEventListener("change", onChange); view.addEventListener("input", onInput); view.addEventListener("pointermove", tip);

@@ -5,7 +5,7 @@ import { store } from "../core/store";
 import { t } from "../core/i18n";
 import { esc, $, $$ } from "../core/dom";
 import type { Route } from "../core/router";
-import { pageHead, stateSwitch, stateView, tl } from "../components/intel";
+import { pageHead, stateSwitch, stateView, asLoadState, tl } from "../components/intel";
 import { panzoom, type PanZoom } from "../components/panzoom";
 import { kNodes, kEdges, type KNode, type KType, type Rel, type LoadState } from "../data/world";
 import { projects } from "../data/projects";
@@ -176,7 +176,7 @@ export function mountKnowledge(view: HTMLElement, route: Route) {
     const g = el.closest('[role="radiogroup"]'); if (g && view.contains(g) && (e.key === "ArrowRight" || e.key === "ArrowLeft")) { e.preventDefault(); const bs = $$<HTMLButtonElement>("button", g); const i = bs.indexOf(el as HTMLButtonElement); bs[(i + (e.key === "ArrowRight" ? 1 : bs.length - 1)) % bs.length].click(); bs[(i + (e.key === "ArrowRight" ? 1 : bs.length - 1)) % bs.length].focus(); }
   };
   const onInput = (e: Event) => { const i = e.target as HTMLInputElement; if (i.id === "kq") { fk.q = i.value; sel = ""; renderMain(); } };
-  const onChange = (e: Event) => { const s = e.target as HTMLSelectElement; if (s.id === "kproj") { fk.project = s.value; renderMain(); } else if (s.matches("[data-demo-state]")) { load = s.value as LoadState; renderMain(); } };
+  const onChange = (e: Event) => { const s = e.target as HTMLSelectElement; if (s.id === "kproj") { fk.project = s.value; renderMain(); } else if (s.matches("[data-demo-state]")) { load = asLoadState(s.value); renderMain(); } };
   view.addEventListener("click", onClick); view.addEventListener("keydown", onKey); view.addEventListener("input", onInput); view.addEventListener("change", onChange);
   shell();
   const off = store.subscribe((_s, ch) => { if (ch.includes("lang")) shell(); });

@@ -7,7 +7,7 @@ import { esc, $, $$ } from "../core/dom";
 import type { Route } from "../core/router";
 import { reduced } from "../core/motion";
 import { toast } from "../components/ui";
-import { av, tl, pageHead, stateSwitch, stateView, num } from "../components/intel";
+import { av, tl, pageHead, stateSwitch, stateView, asLoadState, num } from "../components/intel";
 import { DEPTS, sessions, TOOLS, prompts, handoffs, type Dept, type Tool, type TaskState, type Session, type LoadState } from "../data/world";
 import { byId as projectById } from "../data/projects";
 import type { RuntimeApi } from "../three/runtime";
@@ -173,7 +173,7 @@ export function mountAI(view: HTMLElement, route: Route) {
       else renderMain();
       ($(`#${s.id}`, view) as HTMLElement | null)?.focus(); return; }
     if (s.id === "ptool") { pf.tool = s.value as Tool | ""; renderMain(); ($("#ptool", view) as HTMLElement).focus(); return; }
-    if (s.matches("[data-demo-state]")) { load = s.value as LoadState; renderMain(); }
+    if (s.matches("[data-demo-state]")) { load = asLoadState(s.value); renderMain(); }
   };
   const onInput = (e: Event) => { const i = e.target as HTMLInputElement; if (i.id === "pq2") { pf.q = i.value; const pos = i.selectionStart; renderMain(); const n = $("#pq2", view) as HTMLInputElement; n.focus(); n.setSelectionRange(pos, pos); } };
   const onKey = (e: KeyboardEvent) => { const g = (e.target as Element).closest('[role="radiogroup"]'); if (!g || !view.contains(g) || (e.key !== "ArrowRight" && e.key !== "ArrowLeft")) return; e.preventDefault(); const bs = $$<HTMLButtonElement>("button:not([disabled])", g); const i = bs.indexOf(e.target as HTMLButtonElement); bs[(i + (e.key === "ArrowRight" ? 1 : bs.length - 1)) % bs.length].click(); };

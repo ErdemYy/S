@@ -41,7 +41,7 @@ export function renderDock() {
   dockEl.innerHTML = `
     <button type="button" class="dock__logo" data-id="logo" data-tip="S · ${esc(t("nav.home"))}" aria-label="S — ${esc(t("nav.home"))}">${logoSvg("")}</button>
     <span class="dock__sep" aria-hidden="true"></span>
-    ${ids.map((id) => { const m = modules[id]; return `<button type="button" class="dock__item" draggable="true" data-id="${id}" data-tip="${esc(m.label())}" ${m.kbd ? `data-kbd="${m.kbd}"` : ""} aria-label="${esc(m.label())}" ${act === id ? 'aria-current="page"' : ""}><svg class="i" aria-hidden="true"><use href="#i-${m.icon}"/></svg></button>`; }).join("")}
+    ${ids.map((id) => { const m = modules[id]; return `<button type="button" class="dock__item" draggable="true" data-id="${esc(id)}" data-tip="${esc(m.label())}" ${m.kbd ? `data-kbd="${esc(m.kbd)}"` : ""} aria-label="${esc(m.label())}" ${act === id ? 'aria-current="page"' : ""}><svg class="i" aria-hidden="true"><use href="#i-${esc(m.icon)}"/></svg></button>`; }).join("")}
     ${overflow.length ? `<button type="button" class="dock__item${overflow.includes(act) ? " is-overflow-current" : ""}" data-id="more" data-tip="${esc(t("dock.more", { n: overflow.length }))}" aria-label="${esc(t("dock.more", { n: overflow.length }))}" aria-haspopup="menu"><svg class="i" aria-hidden="true"><use href="#i-more"/></svg></button>` : ""}
     <span class="dock__sep" aria-hidden="true"></span>
     <button type="button" class="dock__item" data-id="settings" data-tip="${esc(t("nav.settings"))}" aria-label="${esc(t("nav.settings"))}" aria-haspopup="dialog" aria-expanded="${!!popEl}"><svg class="i" aria-hidden="true"><use href="#i-settings"/></svg></button>`;
@@ -57,7 +57,7 @@ function move(id: string, delta: number) {
   const a = order.indexOf(id), b = order.indexOf(target);
   [order[a], order[b]] = [order[b], order[a]];
   store.set({ dock: { ...store.get().dock, order } });
-  requestAnimationFrame(() => (dockEl.querySelector(`[data-id="${id}"]`) as HTMLElement | null)?.focus());
+  requestAnimationFrame(() => (dockEl.querySelector(`[data-id="${CSS.escape(String(id))}"]`) as HTMLElement | null)?.focus());
 }
 function togglePin(id: string) {
   const d = store.get().dock;
@@ -147,7 +147,7 @@ function itemMenu(btn: HTMLElement, at?: { x: number; y: number }) {
 
 // ── settings popover ─────────────────────────────────────────────────────
 function seg(name: string, opts: [string, string][], cur: string) {
-  return `<div class="seg" role="radiogroup" aria-label="${esc(name)}">${opts.map(([v, l]) => `<button type="button" role="radio" data-v="${v}" aria-checked="${v === cur}">${esc(l)}</button>`).join("")}</div>`;
+  return `<div class="seg" role="radiogroup" aria-label="${esc(name)}">${opts.map(([v, l]) => `<button type="button" role="radio" data-v="${esc(v)}" aria-checked="${v === cur}">${esc(l)}</button>`).join("")}</div>`;
 }
 function renderSettings() {
   if (!popEl) return;
@@ -160,10 +160,10 @@ function renderSettings() {
     <div class="set-row"><label for="sw-compact">${esc(t("set.compact"))}</label><input id="sw-compact" class="switch" type="checkbox" ${s.dock.compact ? "checked" : ""}></div>
     <div class="set-row"><label for="sw-autohide">${esc(t("set.autohide"))}</label><input id="sw-autohide" class="switch" type="checkbox" ${s.dock.autoHideInFocus ? "checked" : ""}></div>
     <p class="overline" style="margin:14px 0 4px">${esc(t("dock.customize"))}</p>
-    <ul class="set-list">${s.dock.order.filter((id) => modules[id]).map((id, i, arr) => `<li><svg class="i" aria-hidden="true"><use href="#i-${modules[id].icon}"/></svg><span>${esc(modules[id].label())}</span>
-      <button type="button" class="btn btn--ghost btn--sm btn--icon" data-up="${id}" aria-label="${esc(t("dock.moveUp"))}: ${esc(modules[id].label())}" ${i === 0 ? "disabled" : ""}><svg class="i" aria-hidden="true"><use href="#i-chev-left"/></svg></button>
-      <button type="button" class="btn btn--ghost btn--sm btn--icon" data-down="${id}" aria-label="${esc(t("dock.moveDown"))}: ${esc(modules[id].label())}" ${i === arr.length - 1 ? "disabled" : ""}><svg class="i" aria-hidden="true"><use href="#i-chev-right"/></svg></button>
-      <input class="switch" type="checkbox" data-pin="${id}" aria-label="${esc(t("dock.pin"))}: ${esc(modules[id].label())}" ${s.dock.pinned.includes(id) ? "checked" : ""}></li>`).join("")}</ul>
+    <ul class="set-list">${s.dock.order.filter((id) => modules[id]).map((id, i, arr) => `<li><svg class="i" aria-hidden="true"><use href="#i-${esc(modules[id].icon)}"/></svg><span>${esc(modules[id].label())}</span>
+      <button type="button" class="btn btn--ghost btn--sm btn--icon" data-up="${esc(id)}" aria-label="${esc(t("dock.moveUp"))}: ${esc(modules[id].label())}" ${i === 0 ? "disabled" : ""}><svg class="i" aria-hidden="true"><use href="#i-chev-left"/></svg></button>
+      <button type="button" class="btn btn--ghost btn--sm btn--icon" data-down="${esc(id)}" aria-label="${esc(t("dock.moveDown"))}: ${esc(modules[id].label())}" ${i === arr.length - 1 ? "disabled" : ""}><svg class="i" aria-hidden="true"><use href="#i-chev-right"/></svg></button>
+      <input class="switch" type="checkbox" data-pin="${esc(id)}" aria-label="${esc(t("dock.pin"))}: ${esc(modules[id].label())}" ${s.dock.pinned.includes(id) ? "checked" : ""}></li>`).join("")}</ul>
     <div class="set-foot"><button type="button" class="btn btn--sm" data-all-settings>${esc(t("set.all"))}</button><button type="button" class="btn btn--ghost btn--sm" data-reset>${esc(t("set.reset"))}</button></div>`;
 }
 function openSettings(anchor: HTMLElement) {
@@ -187,7 +187,7 @@ function openSettings(anchor: HTMLElement) {
       if (j >= 0 && j < order.length) { [order[i], order[j]] = [order[j], order[i]]; store.set({ dock: { ...d, order } }); }
     } else if (b.hasAttribute("data-reset")) { store.reset(); toast(t("set.resetDone")); }
     else if (b.hasAttribute("data-all-settings")) { closeSettings(false); router.go("#/settings"); return; }
-    requestAnimationFrame(() => { const sel = k ? `[data-k="${k}"] [data-v="${b.dataset.v}"]` : b.dataset.up ? `[data-up="${b.dataset.up}"]` : b.dataset.down ? `[data-down="${b.dataset.down}"]` : ""; if (sel) ($(sel, popEl!) as HTMLElement | null)?.focus(); });
+    requestAnimationFrame(() => { const sel = k ? `[data-k="${CSS.escape(String(k))}"] [data-v="${b.dataset.v}"]` : b.dataset.up ? `[data-up="${b.dataset.up}"]` : b.dataset.down ? `[data-down="${b.dataset.down}"]` : ""; if (sel) ($(sel, popEl!) as HTMLElement | null)?.focus(); });
   });
   popEl.addEventListener("change", (e) => {
     const inp = e.target as HTMLInputElement; const d = store.get().dock;
