@@ -99,9 +99,58 @@ const MIGRATIONS: &[(i64, &str)] = &[
      );
      CREATE INDEX projects_root ON projects(root_id);",
     ),
+    (
+        4,
+        // v4 (Phase 05): workspaces (S's own records — deleting one never touches apps, projects or files),
+        // user-selected applications (vetted path + confirmed fingerprint), window-layout snapshots (app ids,
+        // geometry, monitor — never titles, documents or content) and a bounded activation history (S's own
+        // activations only; no general activity tracking). `project_id` is a soft link: removing a project keeps the
+        // workspace and shows the link as missing.
+        "CREATE TABLE workspaces (
+        id             TEXT    PRIMARY KEY,
+        name           TEXT    NOT NULL,
+        description    TEXT    NOT NULL DEFAULT '',
+        category       TEXT    NOT NULL,
+        project_id     TEXT,
+        favorite       INTEGER NOT NULL DEFAULT 0 CHECK (favorite IN (0, 1)),
+        archived       INTEGER NOT NULL DEFAULT 0 CHECK (archived IN (0, 1)),
+        spec           TEXT    NOT NULL CHECK (json_valid(spec)),
+        revision       INTEGER NOT NULL DEFAULT 1,
+        created_at     INTEGER NOT NULL,
+        updated_at     INTEGER NOT NULL,
+        last_activated INTEGER,
+        last_result    TEXT
+     );
+     CREATE TABLE custom_apps (
+        id       TEXT    PRIMARY KEY,
+        name     TEXT    NOT NULL,
+        path     TEXT    NOT NULL UNIQUE COLLATE NOCASE,
+        size     INTEGER NOT NULL,
+        mtime    INTEGER NOT NULL,
+        added_at INTEGER NOT NULL
+     );
+     CREATE TABLE workspace_snapshots (
+        id           INTEGER PRIMARY KEY AUTOINCREMENT,
+        workspace_id TEXT    NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+        name         TEXT    NOT NULL,
+        created_at   INTEGER NOT NULL,
+        data         TEXT    NOT NULL CHECK (json_valid(data))
+     );
+     CREATE TABLE workspace_activations (
+        id           INTEGER PRIMARY KEY AUTOINCREMENT,
+        workspace_id TEXT    NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+        kind         TEXT    NOT NULL CHECK (kind IN ('activate', 'restore')),
+        started_at   INTEGER NOT NULL,
+        finished_at  INTEGER NOT NULL,
+        result       TEXT    NOT NULL,
+        steps        TEXT    NOT NULL CHECK (json_valid(steps))
+     );
+     CREATE INDEX workspace_snapshots_ws ON workspace_snapshots(workspace_id);
+     CREATE INDEX workspace_activations_ws ON workspace_activations(workspace_id, started_at);",
+    ),
 ];
 
-pub const LATEST_VERSION: i64 = 3;
+pub const LATEST_VERSION: i64 = 4;
 #[cfg(test)]
 pub(crate) const MIGRATIONS_FOR_TEST: &[(i64, &str)] = MIGRATIONS;
 

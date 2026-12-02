@@ -17,9 +17,12 @@ pub const IPC_VERSION: u32 = 1;
 /// Risk label of every command (SECURITY_MODEL §3). A test checks this list against the main capability.
 #[cfg_attr(not(test), allow(dead_code))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[allow(clippy::enum_variant_names)] // names mirror SECURITY_MODEL §3 (LOW_RISK …)
 pub enum Risk {
     ReadOnly,
     LowRisk,
+    /// plan → single-use confirmation token → execute (SECURITY_MODEL §3)
+    ConfirmationRequired,
 }
 #[cfg_attr(not(test), allow(dead_code))]
 pub const COMMAND_RISK: &[(&str, Risk)] = &[
@@ -68,6 +71,32 @@ pub const COMMAND_RISK: &[(&str, Risk)] = &[
     ("projects_set_opened", Risk::LowRisk),
     ("projects_open", Risk::LowRisk),
     ("projects_open_web", Risk::LowRisk),
+    // Phase 05 workspaces: reads + plans (no system change), S-record edits, confirmed launch/arrange
+    ("workspaces_list", Risk::ReadOnly),
+    ("workspaces_get", Risk::ReadOnly),
+    ("workspaces_list_templates", Risk::ReadOnly),
+    ("workspaces_list_apps", Risk::ReadOnly),
+    ("workspaces_get_topology", Risk::ReadOnly),
+    ("workspaces_preset_slots", Risk::ReadOnly),
+    ("workspaces_list_windows", Risk::ReadOnly),
+    ("workspaces_get_status", Risk::ReadOnly),
+    ("workspaces_list_snapshots", Risk::ReadOnly),
+    ("workspaces_list_history", Risk::ReadOnly),
+    ("workspaces_plan_activation", Risk::ReadOnly),
+    ("workspaces_plan_restore", Risk::ReadOnly),
+    ("workspaces_discard_plan", Risk::ReadOnly),
+    ("workspaces_save", Risk::LowRisk),
+    ("workspaces_set_flags", Risk::LowRisk),
+    ("workspaces_duplicate", Risk::LowRisk),
+    ("workspaces_delete", Risk::LowRisk),
+    ("workspaces_create_from_template", Risk::LowRisk),
+    ("workspaces_snapshot_save", Risk::LowRisk),
+    ("workspaces_snapshot_delete", Risk::LowRisk),
+    ("workspaces_cancel", Risk::LowRisk),
+    ("workspaces_pick_app", Risk::LowRisk),
+    ("workspaces_remove_app", Risk::LowRisk),
+    ("workspaces_add_app", Risk::ConfirmationRequired),
+    ("workspaces_execute", Risk::ConfirmationRequired),
 ];
 
 // ── types ──
@@ -513,8 +542,14 @@ mod tests {
         sp.history = false;
         sp.alerts = false;
         let audit = s_security::audit::Audit::new(db.clone());
+        let projects = std::sync::Arc::new(s_projects::engine::Engine::new(db.clone()));
         AppState {
-            projects: std::sync::Arc::new(s_projects::engine::Engine::new(db.clone())),
+            workspaces: std::sync::Arc::new(s_workspaces::engine::Engine::new(
+                db.clone(),
+                projects.clone(),
+                audit.clone(),
+            )),
+            projects,
             system: s_system::sampler::Engine::start(sp, db.clone(), audit.clone()),
             audit,
             db,

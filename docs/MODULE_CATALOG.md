@@ -16,9 +16,9 @@ Kural: **Bir yüzey hiçbir zaman başka bir yüzeyin iç durumunu okumaz; ortak
 | **Persistence** (`s-persistence`) | SQLite bağlantı havuzu, migration, şema sürümleme, yedekleme, veri silme. | İş kuralı içermez. | core | 02 |
 | **System** (`s-system`) | CPU/GPU/RAM/disk/ağ/sensör örnekleme, adaptif örnekleme zamanlayıcısı, geçmiş downsampling, Docker ve WSL okuma; Phase 03'te süreç/servis/port **salt okunur** okuyucuları (ADR-0013). | Süreç sonlandırmaz; sistem durumunu değiştirmez. | core, persistence, security | 03 |
 | **Process Manager** (`s-process`) | Korumalı süreç listesi, onaylı süreç sonlandırma; ayrıldığında süreç/servis/port okuyucuları `s-system`'den buraya taşınır. | Uygulama başlatma (bkz. Workspace). | core, security | ilk yazma işlemiyle (Phase 03'te oluşturulmadı, ADR-0013) |
-| **Native Window Manager** (`s-window`) | Pencere numaralandırma, konum kaydı/geri yükleme, monitör topolojisi, tam ekran algılama, S pencereleri (main/command/island) yaşam döngüsü yardımcıları. | Uygulama başlatma. | core | 05 (temel 02) |
+| **Native Window Manager** (`s-window`) | Monitör topolojisi (çalışma alanı, DPI, negatif koordinat, yedek monitör), normalize geometri, hazır düzenler, başlıksız pencere numaralandırma, kimlik doğrulamalı yerleştirme (ADR-0015). | Uygulama başlatma; pencere kapatma/küçültme; başlık/içerik okuma. | — (yalnız `windows`) | 05 |
 | **Project** (`s-projects`) | Proje keşfi, teknoloji tespiti, git okuma (dosya + `s-security::git` vetted `git.exe`, ADR-0014), faz/not/görev, proje-port eşleşmesi. | Proje dosyalarını değiştirmez. | core, security, persistence, process (port eşleme) | 04 |
-| **Workspace** (`s-workspace`) | Workspace tanımları, başlatma planı, sıralı başlatma, nazik kapatma, pencere düzeni (window manager ile). | Süreç öldürmez. | core, security, persistence, window, projects | 05 |
+| **Workspace** (`s-workspaces`) | Çalışma alanı kayıtları, şablonlar, uygulama kaydı, plan → onay → başlat/bekle/yerleştir, iptal, düzen kayıtları, geçmiş (ADR-0015). | Süreç öldürmez; uygulama/pencere kapatmaz; Docker/WSL otomasyonu yok (Phase 09). | core, security, persistence, window, projects | 05 |
 | **Storage** (`s-storage`) | İzinli tarama (iptal/duraklat), boyut ağacı, büyük/yinelenen dosya, geliştirme önbellek dedektörleri, temizlik planı, Geri Dönüşüm Kutusu'na taşıma, işlem kaydı. | İzinsiz kök taramaz; başlangıçta tarama yapmaz. | core, security, persistence, projects (proje kökleri) | 06 |
 | **AI Integration** (`s-ai`) | Sağlayıcı adapter'ları, yetenek matrisi, CLI oturum okuyucular (izinli), prompt kütüphanesi, handoff, kullanım/maliyet (resmi API varsa), asistan için LLM istemcisi. | Araç yürütmez (Assistant → security üzerinden). | core, security, persistence | 07 |
 | **Knowledge** (`s-knowledge`) | İndeksleme kuyruğu, metin çıkarma (MD/kod/PDF/DOCX/PPTX), FTS5 indeksi, isteğe bağlı embedding, ilişki grafiği. | Harici sağlayıcıya içerik göndermez. | core, security, persistence | 08 |
@@ -35,7 +35,7 @@ Katman 1  s-persistence
 Katman 2  s-security
 Katman 3  s-system · s-process · s-window
 Katman 4  s-projects · s-storage · s-knowledge · s-ai · s-activity
-Katman 5  s-workspace · s-automation
+Katman 5  s-workspaces · s-automation
 Katman 6  apps/desktop/src-tauri  (IPC kabuğu: komut kaydı, state, pencereler)
 ```
 

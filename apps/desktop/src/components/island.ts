@@ -10,6 +10,11 @@ import { router } from "../core/router";
 import { logoSvg, toast } from "./ui";
 import { onProjects } from "../projects/live";
 import { islandProjectContext } from "../projects/adapters";
+import { onWorkspaces, workspacesState, running as wsRunning, cancelRun } from "../workspaces/live";
+
+/** Native: the workspace activation S runs (or ran last in this session) — real progress, no demo text. */
+function wsRun() { return isNative ? workspacesState().run : null; }
+const FINAL = new Set(["done", "launched", "adjusted", "skipped", "failed", "cancelled"]);
 
 const SCN: IslandScenario[] = ["idle", "workspace", "focus", "ai", "background", "warning", "automation"];
 const GLYPH: Record<IslandScenario, string> = { idle: "", workspace: "workspaces", focus: "", ai: "ai", background: "storage", warning: "warning", automation: "automations" };
@@ -31,7 +36,11 @@ function value(s: IslandScenario) {
   // native: the warning capsule reads the shared telemetry state (real alerts only; Phase 13 builds the real Island)
   if (s === "warning" && isNative) return islandWarning()?.v ?? t("sys.h.none");
   // native: the project the user last opened from S (shared project context); prototype keeps its demo text
-  if (s === "workspace" && isNative) { const c = islandProjectContext(); if (c) return c.name; }
+  if (s === "workspace" && isNative) {
+    const r = wsRun();
+    if (r) return wsRunning(r) ? t("isl.ws.running", { name: r.workspaceName, done: r.steps.filter((x) => FINAL.has(x.status)).length, n: r.steps.length }) : t("isl.ws.done", { name: r.workspaceName, state: t(`wl.st.${r.state}`) });
+    const c = islandProjectContext(); if (c) return c.name;
+  }
   return t(`isl.${s}.v`);
 }
 
@@ -41,7 +50,8 @@ function render() {
   const glyph = s === "idle" ? `<span class="island__glyph">${logoSvg("logo-glyph")}</span>` : s === "focus" ? `<span class="live-dot" aria-hidden="true"></span>` : `<span class="island__glyph"><svg class="i" aria-hidden="true"><use href="#i-${GLYPH[s]}"/></svg></span>`;
   const acts: Record<IslandScenario, string> = {
     idle: "",
-    workspace: isNative && islandProjectContext() ? `<button type="button" class="btn btn--sm" data-act="proj">${esc(t("isl.open"))}</button>` : `<button type="button" class="btn btn--sm" data-act="ws">${esc(t("isl.open"))}</button>`,
+    workspace: (wsRunning(wsRun()) ? `<button type="button" class="btn btn--sm" data-act="wsCancel">${esc(t("wl.cancel"))}</button>` : "")
+      + (wsRun() ? `<button type="button" class="btn btn--sm" data-act="wsOpen">${esc(t("isl.open"))}</button>` : isNative && islandProjectContext() ? `<button type="button" class="btn btn--sm" data-act="proj">${esc(t("isl.open"))}</button>` : `<button type="button" class="btn btn--sm" data-act="ws">${esc(t("isl.open"))}</button>`),
     focus: `<button type="button" class="btn btn--sm btn--primary" data-act="focus">${esc(t(focusLabel()))}</button><button type="button" class="btn btn--sm" data-act="openFocus">${esc(t("isl.open"))}</button>`,
     automation: live.run() ? `<button type="button" class="btn btn--sm" data-act="openAuto">${esc(t("isl.open"))}</button>` : "",
     ai: `<button type="button" class="btn btn--sm" data-act="proto">${esc(t("isl.open"))}</button>`,
@@ -51,8 +61,10 @@ function render() {
   el.innerHTML = `<button type="button" class="island__cap" aria-expanded="${open}" aria-controls="island-body" aria-label="${esc(t("isl.label"))}: ${esc(t(`isl.${s}`))} — ${esc(value(s))}. ${esc(t(open ? "isl.collapse" : "isl.expand"))}">
       ${glyph}<span class="island__k">${esc(t(`isl.${s}`))}</span><span class="island__v">${esc(value(s))}</span></button>
     ${s === "background" ? `<div class="island__prog" aria-hidden="true"><i style="--p:${bg}%"></i></div>` : ""}
+    ${s === "workspace" && wsRunning(wsRun()) ? `<div class="island__prog" aria-hidden="true"><i style="--p:${Math.round((100 * wsRun()!.steps.filter((x) => FINAL.has(x.status)).length) / Math.max(1, wsRun()!.steps.length))}%"></i></div>` : ""}
     <div class="island__body" id="island-body" ${open ? "" : "hidden"}>
-      <p>${esc(t(`isl.${s}.d`))} <span class="muted">· ${esc(t("isl.demo"))}</span></p>
+      <p>${esc(s === "workspace" && wsRun() ? t("wl.progress") : t(`isl.${s}.d`))}${s === "workspace" && wsRun() ? "" : ` <span class="muted">· ${esc(t("isl.demo"))}</span>`}</p>
+      ${s === "workspace" && wsRun() ? `<ul class="island__steps">${wsRun()!.steps.map((x) => `<li data-ss="${esc(x.status)}">${esc(x.label)} · ${esc(t(`wl.ss.st.${x.status}`))}</li>`).join("")}</ul>` : ""}
       <div class="island__acts">${acts[s]}</div>
       <div class="island__scn" role="radiogroup" aria-label="${esc(t("isl.scenario"))}"><p class="overline">${esc(t("isl.scenario"))} · ${esc(t("isl.demo"))}</p>
         ${SCN.map((x) => `<button type="button" class="chip" role="radio" aria-checked="${x === s}" aria-pressed="${x === s}" data-scn="${x}">${esc(t(`isl.${x}`))}</button>`).join("")}</div>
@@ -70,6 +82,13 @@ export function mountIsland() {
   el = document.createElement("section"); el.className = "island"; el.id = "island"; el.setAttribute("aria-label", "S Island");
   document.body.append(el);
   if (isNative) onProjects(() => { if (store.get().island === "workspace") render(); });
+  // a confirmed activation brings the workspace capsule forward once (when the user allows that content type)
+  let shownRun = 0;
+  if (isNative) onWorkspaces((w) => {
+    const r = w.run;
+    if (r && wsRunning(r) && r.run !== shownRun) { shownRun = r.run; if (store.get().island !== "workspace") { store.set({ island: "workspace" }); return; } }
+    if (store.get().island === "workspace") render();
+  });
   el.addEventListener("click", (e) => {
     const b = (e.target as Element).closest("button") as HTMLElement | null; if (!b) return;
     if (b.classList.contains("island__cap")) return toggleIsland();
@@ -80,6 +99,8 @@ export function mountIsland() {
     else if (a === "openAuto") router.go("#/automations");
     else if (a === "cancel") { clearInterval(bgTimer); store.set({ island: "idle" }); toast(t("cmd.protoToast", { label: t("isl.background") })); }
     else if (a === "ws") location.hash = "#/workspaces";
+    else if (a === "wsCancel") void cancelRun();
+    else if (a === "wsOpen") { const r = wsRun(); const w = r && workspacesState().list.find((x) => x.id === r.workspaceId); router.go(w ? `#/workspaces/${w.category}/${w.id}` : "#/workspaces"); }
     else if (a === "proj") { const c = islandProjectContext(); if (c) router.go(`#/projects/${encodeURIComponent(c.id)}`); }
     else if (a === "proto") toast(t("cmd.protoToast", { label: t(`isl.${store.get().island}`) }));
   });

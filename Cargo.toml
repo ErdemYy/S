@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["apps/desktop/src-tauri", "crates/s-core", "crates/s-persistence", "crates/s-security", "crates/s-system", "crates/s-projects"]
+members = ["apps/desktop/src-tauri", "crates/s-core", "crates/s-persistence", "crates/s-security", "crates/s-system", "crates/s-projects", "crates/s-window", "crates/s-workspaces"]
 
 [workspace.package]
 # Single source of truth for the S version; apps/desktop/package.json must match
@@ -23,6 +23,8 @@ s-persistence = { path = "crates/s-persistence" }
 s-security = { path = "crates/s-security" }
 s-system = { path = "crates/s-system" }
 s-projects = { path = "crates/s-projects" }
+s-window = { path = "crates/s-window" }
+s-workspaces = { path = "crates/s-workspaces" }
 # Read-only registry access (Microsoft windows-rs family, MIT/Apache-2.0); already used by the shell.
 windows-registry = "0.6"
 # Microsoft windows-rs (MIT/Apache-2.0). Same version Tauri already pulls in; features are opted in per crate.
@@ -51,6 +53,11 @@ windows = { version = "0.62", features = [
     "Win32_UI_Shell",
     "Win32_UI_Shell_Common",
     "Win32_UI_WindowsAndMessaging",
+    # Phase 05: monitor topology / DPI (GDI monitor API, HiDpi), DWM frame bounds + cloaking, random confirmation tokens
+    "Win32_Graphics_Gdi",
+    "Win32_Graphics_Dwm",
+    "Win32_UI_HiDpi",
+    "Win32_Security_Cryptography",
 ] }
 
 [profile.release]

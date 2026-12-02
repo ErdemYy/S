@@ -7,6 +7,7 @@ import { $, $$, esc } from "../core/dom";
 import { animate } from "../core/motion";
 import { projects } from "../data/projects";
 import { projectsState, reload as reloadProjects, stackOf, TECH_LABEL } from "../projects/live";
+import { workspacesState, reload as reloadWorkspaces, activate as activateWs } from "../workspaces/live";
 import { commands as ipc } from "../ipc/bindings";
 import { toast } from "./ui";
 import * as focus from "../core/focus";
@@ -87,7 +88,24 @@ function commands(): Cmd[] {
     { id: "a.island", group: "cmd.group.actions", icon: "island", label: t("cmd.a.island"), run: () => { const order = ["idle", "workspace", "focus", "ai", "background", "warning", "automation"] as const; store.set({ island: order[(order.indexOf(s.island) + 1) % order.length] }); } },
     { id: "a.cleanup", group: "cmd.group.actions", icon: "storage", label: t("cmd.a.cleanup"), risky: true, hint: t("cmd.proto") },
   ];
-  return [...nav, ...prod, ...rooms, ...projs, ...intel, ...files, ...actions];
+  const wss: Cmd[] = isNative ? liveWorkspaceCmds() : [];
+  return [...nav, ...prod, ...wss, ...rooms, ...projs, ...intel, ...files, ...actions];
+}
+
+/** Live workspace commands (Phase 05): activation always goes through the plan → confirmation dialog. */
+function liveWorkspaceCmds(): Cmd[] {
+  const list = workspacesState().list.filter((w) => !w.archived && w.spec);
+  const out: Cmd[] = [];
+  const ctx = projectsState().context;
+  const forProject = ctx ? list.find((w) => w.project?.id === ctx.id) : undefined;
+  if (forProject) out.push({ id: "wsl.project", group: "cmd.group.wsLive", icon: "workspaces", label: t("cmd.ws.project", { name: forProject.name }), sub: ctx!.name, keywords: "proje project calisma alani workspace", run: () => void activateWs(forProject.id) });
+  const dev = list.filter((w) => w.category === "development").sort((a, b) => Number(b.current) - Number(a.current) || Number(b.favorite) - Number(a.favorite) || (b.lastActivated ?? 0) - (a.lastActivated ?? 0))[0];
+  if (dev) out.push({ id: "wsl.dev", group: "cmd.group.wsLive", icon: "workspaces", label: t("cmd.ws.dev"), sub: dev.name, keywords: "development gelistirme gec switch", run: () => void activateWs(dev.id) });
+  for (const w of list) {
+    out.push({ id: `wsl.a.${w.id}`, group: "cmd.group.wsLive", icon: "workspaces", label: t("cmd.ws.open", { name: w.name }), sub: t(`ws.${w.category}`), keywords: `${w.category} workspace calisma alani etkinlestir activate`, run: () => void activateWs(w.id) });
+    out.push({ id: `wsl.l.${w.id}`, group: "cmd.group.wsLive", icon: "grid", label: t("cmd.ws.layout", { name: w.name }), keywords: "layout duzen pencere window", run: () => router.go(`#/workspaces/${w.category}/${w.id}/layout`) });
+  }
+  return out;
 }
 
 /** Live project commands: open, folder, Git, verified processes, installed IDE. Launches go through the typed
@@ -156,7 +174,7 @@ function understand(text: string): Cmd | null {
   if (/(turkce|turkish)/.test(q)) return { id: "nl.tr", group: "cmd.group.nl", icon: "settings", label: "Dil: Türkçe", run: () => store.set({ lang: "tr" }) };
   if (/(oyun|game)/.test(q)) return all.find((c) => c.id === "ws.gamedev")!;
   if (/(ders|study|calis(ma)? plan|sinav)/.test(q)) return all.find((c) => c.id === "ws.study")!;
-  if (/(gelistir|develop|kod|code)/.test(q)) return all.find((c) => c.id === "ws.development")!;
+  if (/(gelistir|develop|kod|code)/.test(q)) return all.find((c) => c.id === "wsl.dev") ?? all.find((c) => c.id === "ws.development")!;
   if (/(calisma alan|workspace|oda|room)/.test(q)) return all.find((c) => c.id === "nav.workspaces")!;
   if (/(proje|project)/.test(q)) return all.find((c) => c.id === "nav.projects")!;
   if (/(ana (ekran|alan|sayfa)|home|giris)/.test(q)) return all.find((c) => c.id === "nav.home")!;
@@ -172,6 +190,7 @@ export function openCommand(from?: HTMLElement | null) {
   if (scrim) return;
   // native: read S's project records once (no scan); the list re-renders when they arrive
   if (isNative && !projectsState().loaded) void reloadProjects().then(() => { if (scrim) render(); });
+  if (isNative && !workspacesState().loaded) void reloadWorkspaces().then(() => { if (scrim) render(); });
   opener = from ?? (document.activeElement as HTMLElement); mode = "search"; riskFor = null;
   scrim = document.createElement("div"); scrim.className = "cmd-scrim";
   scrim.innerHTML = `<div class="cmd" role="dialog" aria-modal="true" aria-label="S Command">

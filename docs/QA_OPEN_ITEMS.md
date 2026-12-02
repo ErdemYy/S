@@ -131,3 +131,14 @@ Yöntem: release `S.exe`, `tests/qa-system.mjs` (gerçek donanım, Windows araç
 | PRJ-06 | Süreç çalışma klasörü | Çalışma korelasyonu | BİLİNÇLİ SINIR | Güvenli okunamadığı için kullanılmaz; yalnız exe yolu / Compose etiketi. |
 | PRJ-07 | Storage ve AI Center proje adaptörü | Storage, AI Center | SINIR HAZIR | `projects/adapters.ts`: ortak `ProjectRef` (S proje id), `storageProjectFolders`, `aiProjectRefs`. Tarama/oturum eşleme yok (Phase 06/07). |
 | PRJ-08 | Island proje bağlamı | Island prototipi | **KAPANDI (prototip)** | Native modda "workspace" kapsülü S'de açılan son projeyi gösterir ve açar; native Island Phase 13. |
+
+## Phase 05 — Workspaces Engine
+
+| # | Madde | Kapsam | Durum | Not |
+|---|---|---|---|---|
+| WS-01 | Gerçek çok monitör / karışık DPI / monitör çıkarma-takma | Yerleştirme, düzen kaydı, yedek monitör | MANUAL | Geliştirme makinesi tek monitörlü. Negatif koordinat, DPI dönüşümü, yedek monitör ve topoloji imzası yalnız sentetik birim testleriyle doğrulandı — gerçek donanım doğrulaması değildir. |
+| WS-02 | Gerçek uygulamaların başlatılıp yerleştirilmesi (VS Code, Chrome/Edge, Unity Hub, Discord, Steam…) | Etkinleştirme | MANUAL | Otomatik QA yalnız zararsız test penceresi kopyalarını başlatır. Electron/Squirrel ve tek örnekli uygulamaların pencere eşlemesi elle denenmeli. |
+| WS-03 | Native .exe seçici | Düzenleyici › Program seç | MANUAL | QA'da seçici yanıtı test anahtarıyla verilir. |
+| WS-04 | Konsol araçları (Terminal, Claude/Codex CLI) düzeni | Etkinleştirme | BİLİNÇLİ SINIR | Başlatılır, yerleştirilmez (pencere terminal ana sürecine ait). AI CLI her seferinde ayrı onay. |
+| WS-05 | Büyütülmüş düzen kaydı geri yükleme odak davranışı | Düzen kaydı | BİLİNEN SINIR | `ShowWindow(SW_MAXIMIZE)` pencereyi etkinleştirebilir; yalnız kayıtta büyütülmüş pencerelerde kullanılır. |
+| WS-06 | Yükseltilmiş (yönetici) pencereler | Yerleştirme | BİLİNÇLİ SINIR | "İzin yok" olarak raporlanır; S yönetici yetkisi istemez. Elle doğrulama: yönetici olarak açılmış bir uygulama. |

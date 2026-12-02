@@ -1,8 +1,10 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "main",
-  "description": "Main window only. Typed S commands (Phase 03 system commands: READ_ONLY, except clearing S's own history; Phase 04 project commands: reads inside user-granted roots, LOW_RISK audited open/launch — no paths, executables or URLs accepted from the frontend) + the minimum window/event permissions the custom title bar needs. No shell, fs, sql, http or opener plugin.",
-  "windows": ["main"],
+  "description": "Main window only. Typed S commands (Phase 03 system commands: READ_ONLY, except clearing S's own history; Phase 04 project commands: reads inside user-granted roots, LOW_RISK audited open/launch — no paths, executables or URLs accepted from the frontend) + the minimum window/event permissions the custom title bar needs. Phase 05 workspace commands: reads, plans and S-record edits; launching / arranging only with a server-side single-use confirmation token — no executables, command lines or window handles accepted from the frontend. No shell, fs, sql, http or opener plugin.",
+  "windows": [
+    "main"
+  ],
   "permissions": [
     "core:event:allow-listen",
     "core:event:allow-unlisten",
@@ -53,6 +55,31 @@
     "allow-projects-remove",
     "allow-projects-set-opened",
     "allow-projects-open",
-    "allow-projects-open-web"
+    "allow-projects-open-web",
+    "allow-workspaces-list",
+    "allow-workspaces-get",
+    "allow-workspaces-list-templates",
+    "allow-workspaces-list-apps",
+    "allow-workspaces-get-topology",
+    "allow-workspaces-preset-slots",
+    "allow-workspaces-list-windows",
+    "allow-workspaces-get-status",
+    "allow-workspaces-list-snapshots",
+    "allow-workspaces-list-history",
+    "allow-workspaces-plan-activation",
+    "allow-workspaces-plan-restore",
+    "allow-workspaces-discard-plan",
+    "allow-workspaces-save",
+    "allow-workspaces-set-flags",
+    "allow-workspaces-duplicate",
+    "allow-workspaces-delete",
+    "allow-workspaces-create-from-template",
+    "allow-workspaces-snapshot-save",
+    "allow-workspaces-snapshot-delete",
+    "allow-workspaces-cancel",
+    "allow-workspaces-pick-app",
+    "allow-workspaces-remove-app",
+    "allow-workspaces-add-app",
+    "allow-workspaces-execute"
   ]
 }

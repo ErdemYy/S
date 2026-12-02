@@ -12,6 +12,7 @@ mod state;
 mod system_cmd;
 mod theme;
 mod tray;
+mod workspaces_cmd;
 
 use s_persistence::{Db, PersistError};
 use state::{AppState, DbInfo, LoadStatus};
@@ -62,6 +63,31 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
         projects_cmd::projects_set_opened,
         projects_cmd::projects_open,
         projects_cmd::projects_open_web,
+        workspaces_cmd::workspaces_list,
+        workspaces_cmd::workspaces_get,
+        workspaces_cmd::workspaces_list_templates,
+        workspaces_cmd::workspaces_list_apps,
+        workspaces_cmd::workspaces_get_topology,
+        workspaces_cmd::workspaces_preset_slots,
+        workspaces_cmd::workspaces_list_windows,
+        workspaces_cmd::workspaces_get_status,
+        workspaces_cmd::workspaces_list_snapshots,
+        workspaces_cmd::workspaces_list_history,
+        workspaces_cmd::workspaces_plan_activation,
+        workspaces_cmd::workspaces_plan_restore,
+        workspaces_cmd::workspaces_discard_plan,
+        workspaces_cmd::workspaces_save,
+        workspaces_cmd::workspaces_set_flags,
+        workspaces_cmd::workspaces_duplicate,
+        workspaces_cmd::workspaces_delete,
+        workspaces_cmd::workspaces_create_from_template,
+        workspaces_cmd::workspaces_snapshot_save,
+        workspaces_cmd::workspaces_snapshot_delete,
+        workspaces_cmd::workspaces_cancel,
+        workspaces_cmd::workspaces_pick_app,
+        workspaces_cmd::workspaces_remove_app,
+        workspaces_cmd::workspaces_add_app,
+        workspaces_cmd::workspaces_execute,
     ])
 }
 
@@ -128,8 +154,14 @@ fn setup(app: &mut tauri::App, started: Instant) -> Result<(), Box<dyn std::erro
     let system =
         s_system::sampler::Engine::start(s_core::prefs::system(&doc), db.clone(), audit.clone());
     let projects = Arc::new(s_projects::engine::Engine::new(db.clone()));
+    let workspaces = Arc::new(s_workspaces::engine::Engine::new(
+        db.clone(),
+        projects.clone(),
+        audit.clone(),
+    ));
     app.manage(AppState {
         projects,
+        workspaces,
         system,
         audit,
         db,

@@ -11,6 +11,7 @@ import { coverUrl } from "../data/covers";
 import { storage } from "../data/storageState";
 import { openCommand } from "../components/command";
 import { onProjects, projectsState, stackOf, TECH_LABEL } from "../projects/live";
+import { onWorkspaces, workspacesState, currentWs, favorites, activate as activateWs, running } from "../workspaces/live";
 
 const STATES: HomeState[] = ["neutral", "development", "gamedev", "study", "focus"];
 const HERO: Partial<Record<HomeState, string>> = { development: "s", gamedev: "wrong-floor" };
@@ -63,6 +64,16 @@ function rightPane(state: HomeState) {
   }
   const p = byId(HERO[state]!)!;
   return heroBlock(p, state);
+}
+
+/** Native: the workspace S activated most recently + up to three favourites as a quick switch (S records only). */
+function wsLine() {
+  const st = workspacesState(); if (!st.loaded) return "";
+  const cur = currentWs(); const favs = favorites().filter((w) => w.id !== cur?.id).slice(0, 3);
+  const busy = running(st.run);
+  const head = cur ? `<span>${esc(t("wh.current", { name: "" }))}<b>${esc(cur.name)}</b> · ${esc(t(`wl.st.${cur.state}`))}${cur.project?.name ? ` · ${esc(cur.project.name)}` : ""}</span>` : `<span>${esc(t("wh.none"))}</span>`;
+  const btn = (id: string, label: string, primary = false) => `<button type="button" class="btn btn--sm${primary ? "" : " btn--ghost"}" data-wsact="${esc(id)}" ${busy ? "disabled" : ""}>${esc(label)}</button>`;
+  return `${head}${cur ? btn(cur.id, t("wl.activate")) : ""}${favs.length ? `<span class="muted">${esc(t("wh.switch"))}:</span>${favs.map((w) => btn(w.id, w.name)).join("")}` : ""}<a class="btn btn--sm btn--ghost" href="#/workspaces">${esc(t("wh.manage"))}</a>`;
 }
 
 /** Native: S's real projects — favourites first, then the most recent S interactions (max 3). No covers are
@@ -121,7 +132,7 @@ export function mountHome(view: HTMLElement) {
       <div class="home__left">
         <p class="home__greet">${esc(t(`home.greet.${greetKey(d.getHours())}`))} · <span class="home__date">${esc(date)}</span></p>
         <p class="clock" id="clock" aria-label="${esc(d.toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" }))}">${clock()}</p>
-        <p class="home__ctx">${state !== "neutral" ? '<span class="live-dot" aria-hidden="true"></span>' : ""}${esc(t(`home.ctx.${state}`, { project: heroP?.name ?? "" }))}</p>${focusChip()}
+        <p class="home__ctx">${state !== "neutral" ? '<span class="live-dot" aria-hidden="true"></span>' : ""}${esc(t(`home.ctx.${state}`, { project: heroP?.name ?? "" }))}</p>${focusChip()}${isNative ? `<div class="hws" id="home-ws" aria-label="${esc(t("wh.title"))}">${wsLine()}</div>` : ""}
         <button type="button" class="home__quick" data-quick><svg class="i" aria-hidden="true"><use href="#i-search"/></svg><span>${esc(t("home.quick").replace(" Ctrl K", ""))}</span><kbd>Ctrl</kbd><kbd>K</kbd></button>
         <section class="today" aria-labelledby="today-h"><p class="overline" id="today-h">${esc(t("home.today"))}</p>
           <ol>${TODAY[state].map((x, i) => `<li><input type="checkbox" id="td-${i}"><label for="td-${i}">${esc(x[s.lang])}</label><span class="meta">${esc(x.meta)}</span></li>`).join("")}</ol></section>
@@ -132,12 +143,14 @@ export function mountHome(view: HTMLElement) {
   render();
   const offSys = isNative ? mountHomeLine(view) : () => {};
   const offProj = isNative ? onProjects(() => { const h = $("#home-projects", view); if (h) h.innerHTML = liveItems(); }) : () => {};
+  const offWs = isNative ? onWorkspaces(() => { const h = $("#home-ws", view); if (h) h.innerHTML = wsLine(); }) : () => {};
   // clock: update on minute boundaries only (no per-frame work)
   const schedule = () => { clockTimer = window.setTimeout(() => { const c = $("#clock", view); if (c) c.innerHTML = clock(); schedule(); }, 60000 - (Date.now() % 60000) + 20); };
   schedule();
 
   const onClick = (e: Event) => {
-    const b = (e.target as Element).closest("[data-state],[data-quick],[data-room],[data-f]") as HTMLElement | null; if (!b) return;
+    const b = (e.target as Element).closest("[data-state],[data-quick],[data-room],[data-f],[data-wsact]") as HTMLElement | null; if (!b) return;
+    if (b.dataset.wsact) { void activateWs(b.dataset.wsact); return; }
     if (b.dataset.state) { setState(b.dataset.state as HomeState); return; }
     if (b.hasAttribute("data-quick")) return openCommand(b);
     if (b.dataset.room) { const r = b.dataset.room; if (["development", "gamedev", "study"].includes(r)) setState(r as HomeState); else router.go(`#/workspaces/${r}`); return; }
@@ -171,5 +184,5 @@ export function mountHome(view: HTMLElement) {
     const ring = $(".focus__ring", view); if (ring) { ring.setAttribute("aria-valuenow", String(Math.round(f.progress * 100))); (ring.firstElementChild as HTMLElement).style.setProperty("--p", `${f.progress * 100}%`); }
     const tb = $('[data-f="toggle"]', view); if (tb) tb.textContent = t(f.running ? "home.focus.pause" : f.left < f.total ? "home.focus.resume" : "home.focus.start");
   });
-  return () => { clearTimeout(clockTimer); view.removeEventListener("click", onClick); view.removeEventListener("keydown", onKey); offStore(); offFocus(); offSys(); offProj(); delete root.dataset.home; };
+  return () => { clearTimeout(clockTimer); view.removeEventListener("click", onClick); view.removeEventListener("keydown", onKey); offStore(); offFocus(); offSys(); offProj(); offWs(); delete root.dataset.home; };
 }

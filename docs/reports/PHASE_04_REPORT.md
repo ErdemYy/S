@@ -108,3 +108,7 @@ PRJ-01 gerçek araç başlatma (manuel), PRJ-02 gerçek klasör seçici (manuel)
 - Mimari belgelerdeki `gix` ifadeleri ADR-0014 rev. 2 ile hizalandı (ARCHITECTURE, INTEGRATION_CAPABILITIES, MODULE_CATALOG, ROADMAP).
 - Manuel kontroller PASS sayılmadı: §13 listesi NOT_RUN; PRJ-01/02/03 QA_OPEN_ITEMS'ta açık.
 - Commit, main'e fast-forward ve `git push origin main`; CI/CodeQL sonucu: §15.
+
+## 15. GitHub doğrulaması (2026-12-02)
+- `main` = `3d18ebf` (fast-forward; force push yok, backup dalları yerel). CI run `46876241024` **success**; "Push on main" (CodeQL) `46876237507` **success**.
+- CodeQL `3d18ebf` analizleri: rust, javascript-typescript, python, actions — **0 açık uyarı**. Yayın engelleyici güvenlik sorunu yok.

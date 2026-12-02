@@ -86,14 +86,15 @@ fn failed_migration_rolls_back_and_keeps_data() {
         (1, "SELECT 1"),
         (2, "SELECT 1"),
         (3, "SELECT 1"),
+        (4, "SELECT 1"),
         (
-            4,
+            5,
             "CREATE TABLE extra (a INTEGER); INSERT INTO no_such_table VALUES (1);",
         ),
     ];
     let err = run(&conn, &path, true, "0.3.0", &steps).unwrap_err();
     assert!(
-        matches!(err, PersistError::Migration { version: 4, .. }),
+        matches!(err, PersistError::Migration { version: 5, .. }),
         "{err:?}"
     );
     let v: i64 = conn
@@ -256,7 +257,7 @@ fn v2_database_upgrades_to_v3_keeps_history_audit_and_prefs() {
         .unwrap();
     }
     let (db, rep) = Db::open(&path, "0.1.0-alpha.3").unwrap();
-    assert_eq!((rep.from_version, rep.to_version), (2, 3));
+    assert_eq!((rep.from_version, rep.to_version), (2, LATEST_VERSION));
     assert!(
         path.with_extension("v2.bak").exists(),
         "backup before the first v3 upgrade"
@@ -266,4 +267,130 @@ fn v2_database_upgrades_to_v3_keeps_history_audit_and_prefs() {
     assert!(db.roots_list().unwrap().is_empty());
     drop(db);
     let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn v3_database_upgrades_to_v4_keeps_projects_roots_and_prefs() {
+    let dir = tmp_dir("v3to4");
+    let path = dir.join("s.db");
+    {
+        let conn = Connection::open(&path).unwrap();
+        run(
+            &conn,
+            &path,
+            false,
+            "0.1.0-alpha.2",
+            &crate::migrations::MIGRATIONS_FOR_TEST[..3],
+        )
+        .unwrap();
+        conn.execute("INSERT INTO preferences (id, schema_version, document, updated_at) VALUES (1, 2, '{\"c\":3}', 0)", []).unwrap();
+        conn.execute(
+            "INSERT INTO project_roots (path, kind, added_at) VALUES ('C:/r', 'parent', 1)",
+            [],
+        )
+        .unwrap();
+        conn.execute(
+            "INSERT INTO projects (id, root_id, path, name, scan, status, favorite, notes, first_seen, last_scan) VALUES ('p0000000000000001', 1, 'C:/r/a', 'a', '{}', 'available', 1, 'not', 1, 1)",
+            [],
+        )
+        .unwrap();
+    }
+    let (db, rep) = Db::open(&path, "0.2.0-alpha.1").unwrap();
+    assert_eq!((rep.from_version, rep.to_version), (3, 4));
+    assert!(
+        path.with_extension("v3.bak").exists(),
+        "backup before the v4 upgrade"
+    );
+    assert_eq!(db.prefs_get().unwrap().unwrap().1, r#"{"c":3}"#);
+    let p = db.project_get("p0000000000000001").unwrap().unwrap();
+    assert!(p.favorite && p.notes == "not", "user project fields kept");
+    assert_eq!(db.roots_list().unwrap().len(), 1);
+    assert!(
+        db.workspaces_list().unwrap().is_empty() && db.custom_apps_list().unwrap().is_empty(),
+        "v4 tables empty"
+    );
+    drop(db);
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn workspace_records_snapshots_history_and_cascade() {
+    use crate::workspaces::{ACTIVATIONS_KEPT, ActivationRow, WorkspaceRow};
+    let db = Db::open_in_memory("t").unwrap();
+    let mut w = WorkspaceRow {
+        id: "w0000000000000001".into(),
+        name: "Dev".into(),
+        description: String::new(),
+        category: "development".into(),
+        project_id: Some("p0000000000000001".into()),
+        favorite: false,
+        archived: false,
+        spec: "{\"v\":1}".into(),
+        revision: 0,
+        created_at: 0,
+        updated_at: 0,
+        last_activated: None,
+        last_result: None,
+    };
+    db.workspace_insert(&w).unwrap();
+    assert_eq!(db.workspace_get(&w.id).unwrap().unwrap().revision, 1);
+    w.name = "Dev 2".into();
+    assert!(db.workspace_update(&w).unwrap());
+    let got = db.workspace_get(&w.id).unwrap().unwrap();
+    assert_eq!(
+        (got.name.as_str(), got.revision),
+        ("Dev 2", 2),
+        "revision bumps on change"
+    );
+    assert!(
+        db.workspace_insert(&WorkspaceRow {
+            spec: "not json".into(),
+            id: "w2".into(),
+            ..w.clone()
+        })
+        .is_err(),
+        "invalid JSON refused"
+    );
+    let sid = db.snapshot_insert(&w.id, "s", "[]").unwrap();
+    assert_eq!(db.snapshots_list(&w.id).unwrap().len(), 1);
+    for i in 0..(ACTIVATIONS_KEPT + 5) {
+        db.activation_insert(&ActivationRow {
+            id: 0,
+            workspace_id: w.id.clone(),
+            kind: "activate".into(),
+            started_at: i,
+            finished_at: i,
+            result: "active".into(),
+            steps: "[]".into(),
+        })
+        .unwrap();
+    }
+    let h = db.activations_list(Some(&w.id), 500).unwrap();
+    assert_eq!(h.len() as i64, ACTIVATIONS_KEPT, "history bounded");
+    assert_eq!(h[0].started_at, ACTIVATIONS_KEPT + 4, "newest first");
+    let id = db
+        .custom_app_upsert("c1", "Tool", "C:/x/Tool.exe", 2, 3)
+        .unwrap();
+    assert_eq!(
+        db.custom_app_upsert("c2", "Tool", "c:/X/tool.exe", 5, 6)
+            .unwrap(),
+        id,
+        "same path (any case) keeps the id"
+    );
+    assert_eq!(
+        db.custom_apps_list().unwrap()[0].size,
+        5,
+        "re-confirmed fingerprint stored"
+    );
+    assert!(db.workspace_delete(&w.id).unwrap());
+    assert!(
+        db.snapshot_get(sid).unwrap().is_none()
+            && db.activations_list(None, 10).unwrap().is_empty(),
+        "cascade"
+    );
+    assert_eq!(
+        db.custom_apps_list().unwrap().len(),
+        1,
+        "apps are not owned by a workspace"
+    );
 }

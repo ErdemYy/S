@@ -1,4 +1,4 @@
-// Hash router: #/home · #/projects · #/projects/<id>[/<tab>] · #/workspaces[/<room>]
+// Hash router: #/home · #/projects · #/projects/<id>[/<tab>] · #/workspaces[/<room>[/<workspace id>[/<pane>]]]
 export type IntelName = "system" | "storage" | "ai" | "knowledge" | "atlas";
 export const INTEL: IntelName[] = ["system", "storage", "ai", "knowledge", "atlas"];
 export type ProdName = "automations" | "timeline" | "focus" | "assistant" | "settings";
@@ -12,7 +12,7 @@ export function parse(hash = location.hash): Route {
   if (parts[0] === "projects") return { name: "projects", params: {} };
   // #/<intel>[/<view>[/<selection>]]  e.g. #/system/docker/agnobet-postgres
   if ((INTEL as string[]).includes(parts[0]) || (PROD as string[]).includes(parts[0])) return { name: parts[0] as IntelName | ProdName, params: { view: parts[1] || "", sel: parts.slice(2).join("/") } };
-  if (parts[0] === "workspaces") return { name: "workspaces", params: { room: parts[1] || "development" } };
+  if (parts[0] === "workspaces") return { name: "workspaces", params: { room: parts[1] || "development", ws: parts[2] || "", pane: parts[3] || "" } };
   return { name: "home", params: { empty: parts.length ? "" : "1" } };
 }
 

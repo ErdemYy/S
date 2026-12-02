@@ -36,6 +36,8 @@ s-persistence.workspace = true
 s-security.workspace = true
 s-system.workspace = true
 s-projects.workspace = true
+s-window.workspace = true
+s-workspaces.workspace = true
 
 [target.'cfg(windows)'.dependencies]
 # Read-only: HKCU ...\Themes\Personalize\SystemUsesLightTheme → pick the white or black official tray icon.

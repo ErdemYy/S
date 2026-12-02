@@ -2,15 +2,18 @@
 // Computer → hardware / network adapter, Process → Application (file description), Process → Port (owning PID),
 // Service → Process (SCM PID), Container → Published port (Docker API), and (Phase 04) Project → running
 // components only where the projects engine has evidence (program inside the project folder, Compose label).
-// Demo projects are never connected to real processes.
+// Demo projects are never connected to real processes. Phase 05: Workspace → Project / Application / Monitor come
+// from S's own records (declared), Application → Process only from an open window S verified (observed).
 import { t, lang } from "../core/i18n";
 import { esc } from "../core/dom";
 import { subscribe, live } from "./telemetry";
 import { bytes, type Lang } from "./format";
 import type { LiveState } from "./types";
 import { onProjects, projectsState, refreshRunning } from "../projects/live";
+import { onWorkspaces, workspacesState, appKey } from "../workspaces/live";
+import { commands, type Topology, type WindowInfo } from "../ipc/bindings";
 
-export interface Rel { from: string; verb: string; to: string; href?: string; evidence: "observed" }
+export interface Rel { from: string; verb: string; to: string; href?: string; evidence: "observed" | "declared" }
 
 /** Pure: derive verifiable relations from the shared live state (unit-tested). */
 export function relations(s: LiveState, l: Lang = "tr"): Record<string, Rel[]> {
@@ -48,13 +51,37 @@ function projectRels(): Rel[] {
     .map((p) => ({ from: p.name, verb: "at.live.projRun", to: t(`pl.rt.${st.running.get(p.id)}`), href: `#/projects/${p.id}/runtime`, evidence: "observed" as const }));
 }
 
+/** Workspace relations: one window/topology read when Atlas opens (no polling). */
+let wsWins: WindowInfo[] = []; let wsTopo: Topology | null = null;
+function workspaceRels(): Rel[] {
+  const out: Rel[] = [];
+  const labels = new Map<string, string>();
+  for (const w of wsWins) if (w.app && w.appLabel) labels.set(appKey(w.app), w.appLabel);
+  for (const w of workspacesState().list.filter((x) => !x.archived && x.spec)) {
+    const href = `#/workspaces/${w.category}/${w.id}`;
+    if (w.project?.name) out.push({ from: w.name, verb: "at.live.wsProject", to: w.project.name, href: `#/projects/${w.project.id}`, evidence: "declared" });
+    for (const a of w.spec!.apps) {
+      const k = appKey(a.app); const name = labels.get(k) ?? (a.app.kind === "known" ? a.app.id : k);
+      out.push({ from: w.name, verb: "at.live.wsApp", to: name, href, evidence: "declared" });
+      const mi = a.slot && wsTopo ? wsTopo.monitors.findIndex((m) => m.key === a.slot!.monitor.key) : -1;
+      if (mi >= 0) out.push({ from: `${w.name} · ${name}`, verb: "at.live.wsMonitor", to: t("ls.monitor", { n: mi + 1 }), href: `${href}/layout`, evidence: "declared" });
+    }
+  }
+  const seen = new Set<string>();
+  for (const w of wsWins) {
+    if (!w.app || !w.appLabel) continue; const k = `${appKey(w.app)}:${w.pid}`; if (seen.has(k)) continue; seen.add(k);
+    out.push({ from: w.appLabel, verb: "at.live.appProc", to: `PID ${w.pid}`, href: `#/system/processes/${w.pid}`, evidence: "observed" });
+  }
+  return out;
+}
+
 function html(): string {
   const r = relations(live(), lang() as Lang);
   const sec = (k: string, list: Rel[]) => `<section class="at-live__sec"><h3 class="h-sec">${esc(t(`at.live.g.${k}`))} <span class="muted">· ${list.length}</span></h3>${list.length
-    ? `<ul class="at-live__list">${list.slice(0, 80).map((x) => `<li><span>${esc(x.from)}</span><span class="muted">${esc(t(x.verb, { n: x.to }))}</span>${x.verb === "at.live.procs" ? "" : x.href ? `<a href="${esc(x.href)}">${esc(x.to)}</a>` : `<span>${esc(x.to)}</span>`}<small class="at-live__ev">${esc(t("at.ev.observed"))}</small></li>`).join("")}</ul>`
+    ? `<ul class="at-live__list">${list.slice(0, 80).map((x) => `<li><span>${esc(x.from)}</span><span class="muted">${esc(t(x.verb, { n: x.to }))}</span>${x.verb === "at.live.procs" ? "" : x.href ? `<a href="${esc(x.href)}">${esc(x.to)}</a>` : `<span>${esc(x.to)}</span>`}<small class="at-live__ev">${esc(t(`at.ev.${x.evidence}`))}</small></li>`).join("")}</ul>`
     : `<p class="muted">${esc(t("at.live.none"))}</p>`}</section>`;
   return `<div class="at-live"><p class="at-live__note"><span class="proto-chip proto-chip--live">${esc(t("sys.live.chip"))}</span> ${esc(t("at.live.note"))}</p>
-    ${sec("projects", projectRels())}${sec("hardware", r.hardware)}${sec("services", r.services)}${sec("ports", r.ports)}${sec("containers", r.containers)}${sec("apps", r.apps)}
+    ${sec("projects", projectRels())}${sec("workspaces", workspaceRels())}${sec("hardware", r.hardware)}${sec("services", r.services)}${sec("ports", r.ports)}${sec("containers", r.containers)}${sec("apps", r.apps)}
     <p class="muted">${esc(t("at.live.projects"))}</p></div>`;
 }
 
@@ -65,6 +92,10 @@ export function mountAtlasLive(host: HTMLElement): () => void {
   paint();
   const off = subscribe("atlas", ["inventory", "network", "processes", "services", "ports", "docker"], "slow", () => { if (!pending) pending = window.setTimeout(paint, 250); });
   const offProj = onProjects(() => { if (!pending) pending = window.setTimeout(paint, 250); });
+  const offWs = onWorkspaces(() => { if (!pending) pending = window.setTimeout(paint, 250); });
+  let dead = false;
+  void Promise.all([commands.workspacesListWindows().catch(() => [] as WindowInfo[]), commands.workspacesGetTopology().catch(() => null)])
+    .then(([w, tp]) => { if (dead) return; wsWins = w; wsTopo = tp; if (!pending) pending = window.setTimeout(paint, 0); });
   const tick = () => void refreshRunning(); const first = window.setTimeout(tick, 2000); const iv = window.setInterval(tick, 15000);
-  return () => { clearTimeout(pending); clearTimeout(first); clearInterval(iv); off(); offProj(); };
+  return () => { dead = true; clearTimeout(pending); clearTimeout(first); clearInterval(iv); off(); offProj(); offWs(); };
 }

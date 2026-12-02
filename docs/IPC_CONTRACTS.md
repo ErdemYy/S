@@ -156,3 +156,18 @@ Toplam **23** tipli komut (13 Phase 02 + 10 Phase 03). Yeni komutlar `system_` /
 | `projects_open_web(id, remote)` | LOW_RISK | URL projenin kendi Git remote'undan yeniden hesaplanır ve doğrulanır; audit |
 
 Kimlik biçimi `p` + 16 küçük onaltılık (`check_id`). Olay: `projects://scan-done { rootId, report }`. Hiçbir komut dosya yolu, exe, URL veya komut satırı kabul etmez. `capabilities/main.json` 40 komut (23 + 17). Not: `pick`, `remove`, `set_opened` önekleri §2 tablosunda yoktu; LOW_RISK olarak etiketlendi.
+
+## 12. Phase 05 — çalışma alanı komutları (gerçek durum, 2026-12-02)
+| Komut | Risk | Not |
+|---|---|---|
+| `workspaces_list`, `workspaces_get(id)`, `workspaces_list_templates`, `workspaces_list_apps`, `workspaces_get_topology`, `workspaces_preset_slots(preset, monitor≤15)` | READ_ONLY | S kayıtları; kurulum durumu dosya varlığından; topoloji Win32 |
+| `workspaces_list_windows` | READ_ONLY | yalnız oturumluk `h`+16 hex pencere jetonu, uygulama kimliği, exe adı, PID, çerçeve, monitör, durum; **başlık yok** |
+| `workspaces_get_status`, `workspaces_list_snapshots(id)`, `workspaces_list_history(id?, limit 1..200)` | READ_ONLY | yalnız S'nin kendi etkinleştirmeleri |
+| `workspaces_plan_activation(id)`, `workspaces_plan_restore(snapshotId, launchMissing)`, `workspaces_discard_plan(token)` | READ_ONLY | plan Rust'ta; 120 sn tek kullanımlık jeton; hiçbir şey başlatılmaz/taşınmaz |
+| `workspaces_save(id?, input, revision?)`, `workspaces_set_flags`, `workspaces_duplicate`, `workspaces_create_from_template` | LOW_RISK | `deny_unknown_fields`; ad ≤ 80, açıklama ≤ 500, kontrol karakteri yok; ≤ 12 uygulama; düzen 0..1 içinde ve ≥ %5; revizyon çakışması reddedilir |
+| `workspaces_delete(id)`, `workspaces_snapshot_save`, `workspaces_snapshot_delete`, `workspaces_remove_app(id)` | LOW_RISK | yalnız S kayıtları; pencere/uygulama kapanmaz; silme audit'li |
+| `workspaces_pick_app`, `workspaces_cancel` | LOW_RISK | native .exe seçici → Rust denetimi → aday jetonu; iptal adımlar arasında |
+| `workspaces_add_app(token)` | CONFIRMATION_REQUIRED | yalnız seçicinin verdiği tek kullanımlık aday jetonu (ön yüz yol gönderemez) |
+| `workspaces_execute(confirmation)` | CONFIRMATION_REQUIRED | plan jetonu + planın kendi aday pencereleri + onaylanan AI adımları; revizyon/topoloji/aday değiştiyse `stale` |
+
+Kimlikler: çalışma alanı `w`+16 hex, özel uygulama `c`+16 hex, pencere `h`+16 hex, jeton 32 hex. Olay: `workspaces://progress` (`ActivationStatus`: durum, adım sonuçları, hedef/gerçek çerçeve). Hiçbir komut exe yolu, HWND, komut satırı veya URL kabul etmez. `capabilities/main.json` 65 komut (40 + 25).

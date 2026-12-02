@@ -2864,6 +2864,8 @@ dependencies = [
  "s-projects",
  "s-security",
  "s-system",
+ "s-window",
+ "s-workspaces",
  "serde",
  "serde_json",
  "specta",
@@ -2923,6 +2925,30 @@ dependencies = [
  "specta",
  "windows",
  "windows-registry",
+]
+
+[[package]]
+name = "s-window"
+version = "0.1.0-alpha.2"
+dependencies = [
+ "serde",
+ "serde_json",
+ "specta",
+ "windows",
+]
+
+[[package]]
+name = "s-workspaces"
+version = "0.1.0-alpha.2"
+dependencies = [
+ "s-core",
+ "s-persistence",
+ "s-projects",
+ "s-security",
+ "s-window",
+ "serde",
+ "serde_json",
+ "specta",
 ]
 
 [[package]]

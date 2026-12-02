@@ -1,0 +1,19 @@
+[package]
+name = "s-window"
+description = "S native window manager (MODULE_CATALOG layer 3): monitor topology and DPI, manageable top-level window inventory (no titles, no content), identity-checked placement of user-selected windows, layout geometry. Never closes, minimises or reads windows."
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[dependencies]
+serde.workspace = true
+specta.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true

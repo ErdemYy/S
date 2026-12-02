@@ -5,6 +5,7 @@
 mod error;
 mod migrations;
 pub mod projects;
+pub mod workspaces;
 
 use rusqlite::{Connection, OpenFlags, OptionalExtension, params};
 use std::path::Path;

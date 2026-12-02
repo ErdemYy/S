@@ -13,6 +13,8 @@ import { pageHead, stateSwitch, stateView, asLoadState } from "../components/int
 import { allEvents, summarize, union, clip, sessionsOf, dayStart, dayKey, parseKey, weekStart, fmtDur, KINDS, DAYS_BACK, type ActivityEvent, type ActKind, type Iv } from "../data/activity";
 import { projects, byId } from "../data/projects";
 import type { LoadState } from "../data/world";
+import { isNative } from "../platform/native";
+import { wsHistoryHtml, loadWsHistory } from "../workspaces/timeline";
 
 type Scale = "day" | "week" | "month";
 const SCALES: Scale[] = ["day", "week", "month"];
@@ -28,6 +30,8 @@ export function mountTimeline(view: HTMLElement, route: Route) {
   const [dk, evId] = (route.params.sel || "").split("/");
   let date = Math.min(dayStart(Date.now()), parseKey(dk ?? "") ?? dayStart(Date.now()));
   let sel = evId || ""; let load: LoadState = "available";
+  // Phase 05: S's own workspace activations (read once per visit; the demo history stays separate)
+  if (isNative) void loadWsHistory().then(() => { const h = $("#tl-ws", view); if (h) h.innerHTML = wsHistoryHtml(); });
   const L = () => lang();
   const time = (ts: number) => { const d = new Date(ts); return store.get().prefs.clock === "12h" ? d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }) : `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`; };
   const dateLabel = (ts: number, opts: Intl.DateTimeFormatOptions = { weekday: "long", day: "numeric", month: "long" }) => { const fm = store.get().prefs.dateFmt; return fm === "iso" ? dayKey(ts) : fm === "numeric" ? new Date(ts).toLocaleDateString(locale()) : new Date(ts).toLocaleDateString(locale(), opts); };
@@ -57,6 +61,7 @@ export function mountTimeline(view: HTMLElement, route: Route) {
         <label class="field tl-proj"><span class="sr-only">${esc(t("tl.project"))}</span><select id="tl-proj" aria-label="${esc(t("tl.project"))}"><option value="">${esc(t("tl.allProjects"))}</option>${projects.map((p) => `<option value="${p.id}" ${f.project === p.id ? "selected" : ""}>${esc(p.name)}</option>`).join("")}</select></label>
         <label class="field tl-search"><svg class="i" aria-hidden="true"><use href="#i-search"/></svg><input type="search" id="tl-q" value="${esc(f.q)}" placeholder="${esc(t("tl.search"))}" aria-label="${esc(t("tl.search"))}" aria-describedby="tl-qn"></label><span class="tl-qn muted" id="tl-qn" aria-live="polite"></span>
       </div>
+      ${isNative ? `<section class="tl-wsruns" id="tl-ws" aria-labelledby="tl-ws-h">${wsHistoryHtml()}</section>` : ""}
       <div class="tl-body"><section class="tl-main" id="tl-main" aria-labelledby="tl-date"></section><aside class="tl-panel" id="tl-panel" aria-label="${esc(t("tl.details"))}"></aside></div></div>`;
     renderMain();
   }

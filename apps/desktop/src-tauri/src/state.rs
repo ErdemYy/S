@@ -34,6 +34,8 @@ pub struct AppState {
     pub system: s_system::sampler::Engine,
     /// Phase 04 projects engine (records, user-started scans, Git cache, launch planning)
     pub projects: Arc<s_projects::engine::Engine>,
+    /// Phase 05 workspaces engine (records, registry, confirmed activation, window layout)
+    pub workspaces: Arc<s_workspaces::engine::Engine>,
     pub audit: s_security::audit::Audit,
     pub db_info: DbInfo,
     pub prefs: Mutex<Value>,

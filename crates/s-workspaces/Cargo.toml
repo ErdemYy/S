@@ -1,0 +1,19 @@
+[package]
+name = "s-workspaces"
+description = "S Workspaces engine (MODULE_CATALOG layer 5): workspace records and room templates, application registry, confirmed activation plans (launch + arrange) with per-step results, window-layout snapshots. Never closes, kills or minimises anything."
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+specta.workspace = true
+s-core.workspace = true
+s-persistence.workspace = true
+s-security.workspace = true
+s-window.workspace = true
+s-projects.workspace = true

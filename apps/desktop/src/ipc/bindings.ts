@@ -71,9 +71,119 @@ export const commands = {
 	projectsOpen: (id: string, tool: ToolId, options?: InvokeOptions) => __TAURI_INVOKE<null>("projects_open", { id, tool }, options),
 	/**  Open the project's repository page (from its own Git remote, validated) in the default browser. */
 	projectsOpenWeb: (id: string, remote: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("projects_open_web", { id, remote }, options),
+	workspacesList: (options?: InvokeOptions) => __TAURI_INVOKE<Workspace_Serialize[]>("workspaces_list", undefined, options),
+	workspacesGet: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<Workspace_Serialize>("workspaces_get", { id }, options),
+	workspacesListTemplates: (options?: InvokeOptions) => __TAURI_INVOKE<Template_Serialize[]>("workspaces_list_templates", undefined, options),
+	/**  Known apps (installed or not — never "available" unless resolved) and registered user-selected apps. */
+	workspacesListApps: (options?: InvokeOptions) => __TAURI_INVOKE<RegisteredApp_Serialize[]>("workspaces_list_apps", undefined, options),
+	workspacesGetTopology: (options?: InvokeOptions) => __TAURI_INVOKE<Topology>("workspaces_get_topology", undefined, options),
+	workspacesPresetSlots: (preset: Preset, monitor: number, options?: InvokeOptions) => __TAURI_INVOKE<PresetSlot[]>("workspaces_preset_slots", { preset, monitor }, options),
+	/**  Visible app windows (no titles, no content), each with a temporary token. On demand only — no polling worker. */
+	workspacesListWindows: (options?: InvokeOptions) => __TAURI_INVOKE<WindowInfo_Serialize[]>("workspaces_list_windows", undefined, options),
+	workspacesGetStatus: (options?: InvokeOptions) => __TAURI_INVOKE<ActivationStatus_Serialize | null>("workspaces_get_status", undefined, options),
+	workspacesListSnapshots: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<Snapshot_Serialize[]>("workspaces_list_snapshots", { id }, options),
+	/**  S's own activation history (Timeline adapter); `id = None` = all workspaces. */
+	workspacesListHistory: (id: string | null, limit: number, options?: InvokeOptions) => __TAURI_INVOKE<ActivationRecord_Serialize[]>("workspaces_list_history", { id, limit }, options),
+	/**  Build the activation plan (nothing is started or moved) and return it with a single-use confirmation token. */
+	workspacesPlanActivation: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<ActivationPlan_Serialize>("workspaces_plan_activation", { id }, options),
+	workspacesPlanRestore: (snapshotId: number, launchMissing: boolean, options?: InvokeOptions) => __TAURI_INVOKE<ActivationPlan_Serialize>("workspaces_plan_restore", { snapshotId, launchMissing }, options),
+	workspacesDiscardPlan: (token: string, options?: InvokeOptions) => __TAURI_INVOKE<void>("workspaces_discard_plan", { token }, options),
+	workspacesSave: (id: string | null, input: WorkspaceInput_Deserialize, revision: number | null, options?: InvokeOptions) => __TAURI_INVOKE<string>("workspaces_save", { id, input, revision }, options),
+	workspacesSetFlags: (id: string, flags: WorkspaceFlags_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<null>("workspaces_set_flags", { id, flags }, options),
+	workspacesDuplicate: (id: string, name: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("workspaces_duplicate", { id, name }, options),
+	/**  Delete S's workspace record (with its snapshots and S's activation history). Apps, projects and files stay. */
+	workspacesDelete: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("workspaces_delete", { id }, options),
+	workspacesCreateFromTemplate: (room: Room, name: string, projectId: string | null, options?: InvokeOptions) => __TAURI_INVOKE<string>("workspaces_create_from_template", { room, name, projectId }, options),
+	workspacesSnapshotSave: (id: string, name: string, picks: SnapPick[], options?: InvokeOptions) => __TAURI_INVOKE<number>("workspaces_snapshot_save", { id, name, picks }, options),
+	workspacesSnapshotDelete: (snapshotId: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("workspaces_snapshot_delete", { snapshotId }, options),
+	/**  Stop the running activation after the current step (started apps are not closed). */
+	workspacesCancel: (options?: InvokeOptions) => __TAURI_INVOKE<boolean>("workspaces_cancel", undefined, options),
+	/**  Open the native file dialog (executables only). Returns a candidate that must be confirmed; `None` = cancelled. */
+	workspacesPickApp: (options?: InvokeOptions) => __TAURI_INVOKE<AppCandidate | null>("workspaces_pick_app", undefined, options),
+	workspacesRemoveApp: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("workspaces_remove_app", { id }, options),
+	/**  Register the user-selected executable the user just confirmed (token from `workspaces_pick_app`). */
+	workspacesAddApp: (token: string, options?: InvokeOptions) => __TAURI_INVOKE<AppRef>("workspaces_add_app", { token }, options),
+	/**  Execute a confirmed plan: launch, wait for windows, arrange. Progress: `workspaces://progress`. */
+	workspacesExecute: (confirmation: Confirmation_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<number>("workspaces_execute", { confirmation }, options),
 };
 
 /* Types */
+export type ActivationPlan = ActivationPlan_Serialize | ActivationPlan_Deserialize;
+
+export type ActivationPlan_Deserialize = {
+	token: string,
+	kind: PlanKind,
+	workspaceId: string,
+	workspaceName: string,
+	project?: ProjectLink_Deserialize | null,
+	steps: PlanStep_Deserialize[],
+	/**  i18n keys (e.g. a missing monitor fallback) */
+	warnings: string[],
+	expiresInMs: number,
+	focus: FocusPref,
+};
+
+export type ActivationPlan_Serialize = {
+	token: string,
+	kind: PlanKind,
+	workspaceId: string,
+	workspaceName: string,
+	project: ProjectLink_Serialize | null,
+	steps: PlanStep_Serialize[],
+	/**  i18n keys (e.g. a missing monitor fallback) */
+	warnings: string[],
+	expiresInMs: number,
+	focus: FocusPref,
+};
+
+export type ActivationRecord = ActivationRecord_Serialize | ActivationRecord_Deserialize;
+
+export type ActivationRecord_Deserialize = {
+	id: number,
+	workspaceId: string,
+	kind: PlanKind,
+	startedAt: number | null,
+	finishedAt: number | null,
+	state: WsState,
+	steps: StepResult_Deserialize[],
+};
+
+export type ActivationRecord_Serialize = {
+	id: number,
+	workspaceId: string,
+	kind: PlanKind,
+	startedAt: number | null,
+	finishedAt: number | null,
+	state: WsState,
+	steps: StepResult_Serialize[],
+};
+
+export type ActivationStatus = ActivationStatus_Serialize | ActivationStatus_Deserialize;
+
+export type ActivationStatus_Deserialize = {
+	run: number,
+	kind: PlanKind,
+	workspaceId: string,
+	workspaceName: string,
+	state: WsState,
+	steps: StepResult_Deserialize[],
+	startedAt: number | null,
+	finishedAt?: number | null,
+	focus: FocusPref,
+};
+
+export type ActivationStatus_Serialize = {
+	run: number,
+	kind: PlanKind,
+	workspaceId: string,
+	workspaceName: string,
+	state: WsState,
+	steps: StepResult_Serialize[],
+	startedAt: number | null,
+	finishedAt: number | null,
+	focus: FocusPref,
+};
+
 export type AdapterKind = "ethernet" | "wifi" | "virtual" | "other";
 
 export type AdapterLive = AdapterLive_Serialize | AdapterLive_Deserialize;
@@ -134,6 +244,14 @@ export type Alert_Serialize = {
 	threshold: number | null,
 };
 
+export type AppCandidate = {
+	/**  confirm with `workspaces_add_app` within 120 s */
+	token: string,
+	name: string,
+	/**  shortened for display only */
+	location: string,
+};
+
 export type AppInfo = AppInfo_Serialize | AppInfo_Deserialize;
 
 export type AppInfo_Deserialize = {
@@ -162,6 +280,23 @@ export type AppInfo_Serialize = {
 	uptimeMs: number | null,
 };
 
+/**  An application reference: a known app (closed set) or a user-selected executable registered by S (`c` + 16 hex). */
+export type AppRef = { kind: "known"; id: KnownApp } | { kind: "custom"; id: string };
+
+export type AppSource = 
+/**  fixed per-product install location */
+"installDir" | 
+/**  `HKCU/HKLM\Software\Microsoft\Windows\CurrentVersion\App Paths` */
+"appPaths" | 
+/**  Phase 04 tool discovery */
+"toolDiscovery" | 
+/**  picked by the user in the file dialog */
+"userSelected";
+
+export type AppStatus = "available" | "notInstalled" | 
+/**  a user-selected executable changed (or moved) since it was confirmed */
+"changed";
+
 export type AuditEntry = {
 	at: number | null,
 	kind: string,
@@ -170,6 +305,36 @@ export type AuditEntry = {
 };
 
 export type Availability<T> = { state: "available"; value: T } | { state: "unknown"; reason: string } | { state: "unavailable"; reason: string } | { state: "permissionRequired"; permission: string };
+
+export type Candidate = Candidate_Serialize | Candidate_Deserialize;
+
+export type Candidate_Deserialize = {
+	token: string,
+	frame: Rect,
+	monitor?: number | null,
+	state: WinState,
+};
+
+export type Candidate_Serialize = {
+	token: string,
+	frame: Rect,
+	monitor: number | null,
+	state: WinState,
+};
+
+export type Choice = Choice_Serialize | Choice_Deserialize;
+
+export type Choice_Deserialize = {
+	idx: number,
+	/**  one of the step's candidate tokens; None = leave that app out */
+	window?: string | null,
+};
+
+export type Choice_Serialize = {
+	idx: number,
+	/**  one of the step's candidate tokens; None = leave that app out */
+	window: string | null,
+};
 
 export type ClearScope = "user" | "demo" | "all";
 
@@ -211,6 +376,22 @@ export type ComputerInfo_Serialize = {
 };
 
 export type Confidence = "verified" | "probable" | "unknown";
+
+export type Confirmation = Confirmation_Serialize | Confirmation_Deserialize;
+
+export type Confirmation_Deserialize = {
+	token: string,
+	choices: Choice_Deserialize[],
+	/**  AI CLI step indices the user explicitly approved in this dialog */
+	approvedAi: number[],
+};
+
+export type Confirmation_Serialize = {
+	token: string,
+	choices: Choice_Serialize[],
+	/**  AI CLI step indices the user explicitly approved in this dialog */
+	approvedAi: number[],
+};
 
 export type Container = Container_Serialize | Container_Deserialize;
 
@@ -450,6 +631,12 @@ export type ErrorCode = "INVALID_INPUT" | "OUT_OF_SCOPE" | "PERMISSION_REQUIRED"
 export type Evidence = {
 	tech: Tech,
 	file: string,
+};
+
+export type FocusPref = {
+	/**  start a Focus session after a successful activation (only when the user chose it) */
+	start: boolean,
+	minutes: number,
 };
 
 /**  One push to one subscriber: only the topics it asked for that changed since its last frame. */
@@ -745,6 +932,8 @@ export type Inventory_Serialize = {
 	disks: DiskInfo_Serialize[],
 };
 
+export type KnownApp = "explorer" | "terminal" | "vsCode" | "visualStudio" | "jetBrains" | "claudeCli" | "codexCli" | "unityHub" | "blender" | "obsidian" | "figma" | "notepadPlusPlus" | "chrome" | "edge" | "firefox" | "steam" | "discord" | "spotify";
+
 export type LoadStatus = 
 /**  nothing stored yet: defaults in use */
 "fresh" | "ok" | 
@@ -754,6 +943,19 @@ export type LoadStatus =
 "repaired" | 
 /**  the stored record was unusable; defaults in use, the raw record was kept in app_meta */
 "corrupt";
+
+/**  Whether S may move a window. */
+export type Manage = "manageable" | 
+/**  the process runs elevated (S never asks for administrator rights) */
+"elevated" | 
+/**  S cannot inspect the process (protected / other user) — treated as permission denied */
+"restricted" | 
+/**  shell, desktop, taskbar, lock / sign-in and other system surfaces */
+"system" | 
+/**  no caption (splash, overlay) or a UWP frame host whose content belongs to another process */
+"unsupported" | 
+/**  not responding: S does not wait on hung windows */
+"hung";
 
 export type Media = "ssd" | "hdd" | "unknown";
 
@@ -877,6 +1079,45 @@ export type Metric_Serialize = {
 	reason: string | null,
 };
 
+export type Monitor = {
+	/**  stable-per-session device key (e.g. `\\.\DISPLAY1`); used to recognise a saved monitor */
+	key: string,
+	/**  0-based, ordered left→right, then top→bottom */
+	index: number,
+	primary: boolean,
+	/**  full monitor rectangle (physical px) */
+	bounds: Rect,
+	/**  work area: bounds minus taskbar / app bars (physical px) */
+	work: Rect,
+	/**  effective DPI (96 = 100 %) */
+	dpi: number,
+};
+
+export type MonitorMatch = 
+/**  the saved monitor is connected */
+"exact" | 
+/**  saved monitor missing; the saved one was primary → current primary */
+"primary" | 
+/**  saved monitor missing; same position in the left→right order */
+"byIndex" | 
+/**  saved monitor missing; nothing better than the primary monitor */
+"fallback";
+
+/**  Where a saved slot lives: the monitor's device key plus its order and primary flag, for fallback. */
+export type MonitorRef = {
+	key: string,
+	index: number,
+	primary: boolean,
+};
+
+/**  Rectangle relative to a monitor work area, each value in 0..=1. */
+export type NRect = {
+	x: number | null,
+	y: number | null,
+	w: number | null,
+	h: number | null,
+};
+
 export type NetworkFrame = NetworkFrame_Serialize | NetworkFrame_Deserialize;
 
 export type NetworkFrame_Deserialize = {
@@ -899,6 +1140,47 @@ export type PersistenceInfo = {
 	createdThisLaunch: boolean,
 	migratedFrom: number,
 	backupTaken: boolean,
+};
+
+export type PlanKind = "activate" | "restore";
+
+export type PlanStep = PlanStep_Serialize | PlanStep_Deserialize;
+
+export type PlanStep_Deserialize = {
+	idx: number,
+	app: AppRef,
+	label: string,
+	action: StepAction,
+	/**  opens the bound project (Phase 04 tool) */
+	withProject: boolean,
+	slot?: PlannedSlot | null,
+	candidates: Candidate_Deserialize[],
+	/**  i18n key explaining a skip / limitation */
+	note?: string | null,
+	/**  AI CLI: runs only if the user ticks it in this confirmation */
+	ai: boolean,
+};
+
+export type PlanStep_Serialize = {
+	idx: number,
+	app: AppRef,
+	label: string,
+	action: StepAction,
+	/**  opens the bound project (Phase 04 tool) */
+	withProject: boolean,
+	slot: PlannedSlot | null,
+	candidates: Candidate_Serialize[],
+	/**  i18n key explaining a skip / limitation */
+	note: string | null,
+	/**  AI CLI: runs only if the user ticks it in this confirmation */
+	ai: boolean,
+};
+
+export type PlannedSlot = {
+	monitor: number,
+	matched: MonitorMatch,
+	target: Rect,
+	maximized: boolean,
 };
 
 export type PortFrame = PortFrame_Serialize | PortFrame_Deserialize;
@@ -969,6 +1251,16 @@ export type PortRow_Serialize = {
 
 /**  Preference document submitted by the frontend. Untrusted: rebuilt field by field in `s_core::prefs`. */
 export type PrefsDocument = unknown;
+
+export type Preset = "full" | "split50" | "split60" | "split70" | "threeColumns" | "mainTwo" | "quad" | 
+/**  one full work-area slot per connected monitor */
+"multiMonitor";
+
+export type PresetSlot = {
+	/**  index into the current monitor list */
+	monitor: number,
+	rect: NRect,
+};
 
 export type ProcRow = ProcRow_Serialize | ProcRow_Deserialize;
 
@@ -1078,6 +1370,22 @@ export type ProjectDetail_Serialize = {
 	firstSeen: number | null,
 };
 
+export type ProjectLink = ProjectLink_Serialize | ProjectLink_Deserialize;
+
+export type ProjectLink_Deserialize = {
+	id: string,
+	/**  None when the project record no longer exists */
+	name?: string | null,
+	available: boolean,
+};
+
+export type ProjectLink_Serialize = {
+	id: string,
+	/**  None when the project record no longer exists */
+	name: string | null,
+	available: boolean,
+};
+
 /**  User-editable fields (each optional; `None` = unchanged). Length and control characters checked in the engine. */
 export type ProjectPatch = ProjectPatch_Serialize | ProjectPatch_Deserialize;
 
@@ -1177,6 +1485,47 @@ export type Rate =
 /**  background widgets (~10 s) */
 "slow";
 
+export type Rect = {
+	x: number,
+	y: number,
+	w: number,
+	h: number,
+};
+
+export type RegisteredApp = RegisteredApp_Serialize | RegisteredApp_Deserialize;
+
+export type RegisteredApp_Deserialize = {
+	app: AppRef,
+	label: string,
+	status: AppStatus,
+	source?: AppSource | null,
+	/**  shortened for display (`%LOCALAPPDATA%\…`); never accepted back as input */
+	location?: string | null,
+	/**  console program: launch only, its window is hosted by the terminal */
+	console: boolean,
+	ai: boolean,
+	/**  can open a bound project (Phase 04 tool) */
+	projectTool: boolean,
+	/**  open manageable windows right now (None = not checked) */
+	windows?: number | null,
+};
+
+export type RegisteredApp_Serialize = {
+	app: AppRef,
+	label: string,
+	status: AppStatus,
+	source: AppSource | null,
+	/**  shortened for display (`%LOCALAPPDATA%\…`); never accepted back as input */
+	location: string | null,
+	/**  console program: launch only, its window is hosted by the terminal */
+	console: boolean,
+	ai: boolean,
+	/**  can open a bound project (Phase 04 tool) */
+	projectTool: boolean,
+	/**  open manageable windows right now (None = not checked) */
+	windows: number | null,
+};
+
 export type RemoteInfo = RemoteInfo_Serialize | RemoteInfo_Deserialize;
 
 export type RemoteInfo_Deserialize = {
@@ -1202,6 +1551,9 @@ export type RemoteInfo_Serialize = {
 	/**  https web page built from validated owner/repo (known providers only) */
 	webUrl: string | null,
 };
+
+/**  The six approved rooms; a workspace belongs to one. */
+export type Room = "development" | "gamedev" | "study" | "creative" | "gaming" | "personal";
 
 export type RootInfo = RootInfo_Serialize | RootInfo_Deserialize;
 
@@ -1420,6 +1772,48 @@ export type SettingsSnapshot = {
 	persisted: boolean,
 };
 
+export type Slot = {
+	monitor: MonitorRef,
+	/**  normalised to the monitor's work area */
+	rect: NRect,
+	maximized: boolean,
+};
+
+export type SnapItem = {
+	app: AppRef,
+	monitor: MonitorRef,
+	rect: NRect,
+	/**  physical frame at save time (used as-is when the same monitor with the same work area is connected) */
+	frame: Rect,
+	work: Rect,
+	maximized: boolean,
+};
+
+export type SnapPick = {
+	window: string,
+	app: AppRef,
+};
+
+export type Snapshot = Snapshot_Serialize | Snapshot_Deserialize;
+
+export type Snapshot_Deserialize = {
+	id: number,
+	workspaceId: string,
+	name: string,
+	createdAt: number | null,
+	/**  None = damaged record */
+	items?: SnapItem[] | null,
+};
+
+export type Snapshot_Serialize = {
+	id: number,
+	workspaceId: string,
+	name: string,
+	createdAt: number | null,
+	/**  None = damaged record */
+	items: SnapItem[] | null,
+};
+
 /**  Where a value came from. Shown in the technical detail panel. */
 export type Source = 
 /**  Performance Data Helper counters (English counter paths) */
@@ -1460,6 +1854,40 @@ export type StateEntry = {
 
 export type StateScope = "user" | "demo";
 
+export type StepAction = 
+/**  an open window of this app is reused (not launched again) */
+"reuse" | "launch" | 
+/**  several open windows: the user picks one (or none) */
+"choose" | "skip";
+
+export type StepResult = StepResult_Serialize | StepResult_Deserialize;
+
+export type StepResult_Deserialize = {
+	idx: number,
+	label: string,
+	status: StepStatus,
+	reason?: string | null,
+	target?: Rect | null,
+	actual?: Rect | null,
+};
+
+export type StepResult_Serialize = {
+	idx: number,
+	label: string,
+	status: StepStatus,
+	reason: string | null,
+	target: Rect | null,
+	actual: Rect | null,
+};
+
+export type StepStatus = "pending" | "launching" | "waiting" | "placing" | 
+/**  placed exactly / reused as asked */
+"done" | 
+/**  launched, no layout requested (or console host) */
+"launched" | 
+/**  placed, but the window kept a different size (minimum size) or position */
+"adjusted" | "skipped" | "failed" | "cancelled";
+
 export type SvcRow = SvcRow_Serialize | SvcRow_Deserialize;
 
 export type SvcRow_Deserialize = {
@@ -1492,6 +1920,26 @@ export type SvcRow_Serialize = {
 
 export type Tech = "node" | "react" | "nextJs" | "vue" | "python" | "fastApi" | "django" | "flask" | "rust" | "tauri" | "unity" | "unreal" | "dotNet" | "java" | "go" | "cpp" | "dockerCompose" | "flutter" | "git";
 
+export type Template = Template_Serialize | Template_Deserialize;
+
+export type TemplateApp = {
+	app: KnownApp,
+	label: string,
+	installed: boolean,
+};
+
+export type Template_Deserialize = {
+	room: Room,
+	apps: TemplateApp[],
+	preset?: Preset | null,
+};
+
+export type Template_Serialize = {
+	room: Room,
+	apps: TemplateApp[],
+	preset: Preset | null,
+};
+
 export type ToolId = "folder" | "terminal" | "vsCode" | "visualStudio" | "unity" | "jetBrains" | "claudeCli" | "codexCli";
 
 export type ToolInfo = ToolInfo_Serialize | ToolInfo_Deserialize;
@@ -1511,6 +1959,12 @@ export type ToolInfo_Serialize = {
 };
 
 export type Topic = "cpu" | "memory" | "gpu" | "disk" | "network" | "processes" | "services" | "ports" | "docker" | "wsl" | "inventory" | "health";
+
+export type Topology = {
+	monitors: Monitor[],
+	/**  physical px of the virtual desktop bounding box (for the schematic) */
+	desktop: Rect,
+};
 
 export type Unit = "percent" | "bytes" | "bytesPerSec" | "bitsPerSec" | "mhz" | "celsius" | "watts" | "milliseconds" | "seconds" | "count";
 
@@ -1540,6 +1994,40 @@ export type VolumeLive_Serialize = {
 	diskIndex: number | null,
 };
 
+export type WinState = "normal" | "minimized" | "maximized";
+
+export type WindowInfo = WindowInfo_Serialize | WindowInfo_Deserialize;
+
+export type WindowInfo_Deserialize = {
+	/**  temporary handle issued by S for this session; validated again before every use */
+	token: string,
+	app?: AppRef | null,
+	appLabel?: string | null,
+	/**  executable file name only (no folder) */
+	exeName?: string | null,
+	pid: number,
+	frame: Rect,
+	monitor?: number | null,
+	state: WinState,
+	manage: Manage,
+	resizable: boolean,
+};
+
+export type WindowInfo_Serialize = {
+	/**  temporary handle issued by S for this session; validated again before every use */
+	token: string,
+	app: AppRef | null,
+	appLabel: string | null,
+	/**  executable file name only (no folder) */
+	exeName: string | null,
+	pid: number,
+	frame: Rect,
+	monitor: number | null,
+	state: WinState,
+	manage: Manage,
+	resizable: boolean,
+};
+
 export type WindowState = {
 	maximized: boolean,
 	minimized: boolean,
@@ -1548,6 +2036,122 @@ export type WindowState = {
 	scaleFactor: number | null,
 	restoredFromSaved: boolean,
 };
+
+export type Workspace = Workspace_Serialize | Workspace_Deserialize;
+
+export type WorkspaceFlags = WorkspaceFlags_Serialize | WorkspaceFlags_Deserialize;
+
+export type WorkspaceFlags_Deserialize = {
+	favorite?: boolean | null,
+	archived?: boolean | null,
+};
+
+export type WorkspaceFlags_Serialize = {
+	favorite: boolean | null,
+	archived: boolean | null,
+};
+
+/**  Create / edit input (whole editable record). */
+export type WorkspaceInput = WorkspaceInput_Serialize | WorkspaceInput_Deserialize;
+
+/**  Create / edit input (whole editable record). */
+export type WorkspaceInput_Deserialize = {
+	name: string,
+	description: string,
+	category: Room,
+	projectId?: string | null,
+	spec: WorkspaceSpec_Deserialize,
+};
+
+/**  Create / edit input (whole editable record). */
+export type WorkspaceInput_Serialize = {
+	name: string,
+	description: string,
+	category: Room,
+	projectId: string | null,
+	spec: WorkspaceSpec_Serialize,
+};
+
+export type WorkspaceSpec = WorkspaceSpec_Serialize | WorkspaceSpec_Deserialize;
+
+export type WorkspaceSpec_Deserialize = {
+	v: number,
+	apps: WsApp_Deserialize[],
+	/**  last preset used in Layout Studio (informational) */
+	preset?: Preset | null,
+	focus: FocusPref,
+};
+
+export type WorkspaceSpec_Serialize = {
+	v: number,
+	apps: WsApp_Serialize[],
+	/**  last preset used in Layout Studio (informational) */
+	preset: Preset | null,
+	focus: FocusPref,
+};
+
+export type Workspace_Deserialize = {
+	id: string,
+	name: string,
+	description: string,
+	category: Room,
+	project?: ProjectLink_Deserialize | null,
+	favorite: boolean,
+	archived: boolean,
+	revision: number,
+	createdAt: number | null,
+	updatedAt: number | null,
+	lastActivated?: number | null,
+	/**  last activation outcome (`Idle` = never activated) */
+	state: WsState,
+	/**  `None` = the stored record is damaged (shown with an error, cannot be activated) */
+	spec?: WorkspaceSpec_Deserialize | null,
+	/**  the workspace S activated most recently */
+	current: boolean,
+};
+
+export type Workspace_Serialize = {
+	id: string,
+	name: string,
+	description: string,
+	category: Room,
+	project: ProjectLink_Serialize | null,
+	favorite: boolean,
+	archived: boolean,
+	revision: number,
+	createdAt: number | null,
+	updatedAt: number | null,
+	lastActivated: number | null,
+	/**  last activation outcome (`Idle` = never activated) */
+	state: WsState,
+	/**  `None` = the stored record is damaged (shown with an error, cannot be activated) */
+	spec: WorkspaceSpec_Serialize | null,
+	/**  the workspace S activated most recently */
+	current: boolean,
+};
+
+export type WsApp = WsApp_Serialize | WsApp_Deserialize;
+
+export type WsApp_Deserialize = {
+	app: AppRef,
+	/**  open the bound project with this app (Phase 04 tool: folder, terminal, IDE, AI CLI) */
+	withProject: boolean,
+	/**  start it when no window is open; false = only arrange an already open window */
+	launch: boolean,
+	slot?: Slot | null,
+};
+
+export type WsApp_Serialize = {
+	app: AppRef,
+	/**  open the bound project with this app (Phase 04 tool: folder, terminal, IDE, AI CLI) */
+	withProject: boolean,
+	/**  start it when no window is open; false = only arrange an already open window */
+	launch: boolean,
+	slot: Slot | null,
+};
+
+/**  Outcome of the last activation S performed. */
+export type WsState = "idle" | "preparing" | "awaitingConfirmation" | "launching" | "arranging" | "active" | "partiallyActive" | "failed" | "cancelled" | "unknown";
 
 export type WslFrame = WslFrame_Serialize | WslFrame_Deserialize;
 

@@ -5,6 +5,89 @@
 use std::path::PathBuf;
 
 pub const TEST_ENV: &str = "S_TEST_PICK_FOLDER";
+/// Test mode only: answers the executable dialog with a file inside a `s-test-*` folder directly in temp. Several
+/// files may be given separated by `;` — each call returns the next one (cycling).
+pub const TEST_FILE_ENV: &str = "S_TEST_PICK_FILE";
+static TEST_FILE_CALLS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+/// Native "open file" dialog limited to executables (Phase 05: user-selected workspace apps). Shortcuts are not
+/// followed (the chosen file itself is returned and vetted by `s-security::apps`). `Ok(None)` = cancelled.
+pub fn pick_exe(owner: Option<isize>, title: &str) -> Result<Option<PathBuf>, ()> {
+    if crate::datadir::test_data_dir().is_some() {
+        let all = std::env::var(TEST_FILE_ENV).unwrap_or_default();
+        let list: Vec<&str> = all.split(';').filter(|x| !x.is_empty()).collect();
+        if list.is_empty() {
+            return Ok(None);
+        }
+        let i = TEST_FILE_CALLS.fetch_add(1, std::sync::atomic::Ordering::Relaxed) % list.len();
+        return Ok(Some(PathBuf::from(list[i])).filter(|p| {
+            p.parent()
+                .and_then(|d| crate::datadir::validate(d, &std::env::temp_dir()))
+                .is_some()
+        }));
+    }
+    let title: Vec<u16> = title.encode_utf16().chain(std::iter::once(0)).collect();
+    std::thread::Builder::new()
+        .name("s-file-picker".into())
+        .spawn(move || file_dialog(owner, &title))
+        .map_err(|_| ())?
+        .join()
+        .map_err(|_| ())?
+}
+
+#[cfg(windows)]
+fn file_dialog(owner: Option<isize>, title: &[u16]) -> Result<Option<PathBuf>, ()> {
+    use windows::Win32::Foundation::HWND;
+    use windows::Win32::System::Com::{
+        CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE, CoCreateInstance,
+        CoInitializeEx, CoTaskMemFree, CoUninitialize,
+    };
+    use windows::Win32::UI::Shell::Common::COMDLG_FILTERSPEC;
+    use windows::Win32::UI::Shell::{
+        FOS_FILEMUSTEXIST, FOS_FORCEFILESYSTEM, FOS_NOCHANGEDIR, FOS_NODEREFERENCELINKS,
+        FileOpenDialog, IFileOpenDialog, SIGDN_FILESYSPATH,
+    };
+    use windows::core::{PCWSTR, w};
+    unsafe {
+        let init = CoInitializeEx(None, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
+        let res = (|| -> Result<Option<PathBuf>, ()> {
+            let d: IFileOpenDialog =
+                CoCreateInstance(&FileOpenDialog, None, CLSCTX_INPROC_SERVER).map_err(|_| ())?;
+            let opts = d.GetOptions().map_err(|_| ())?;
+            d.SetOptions(
+                opts | FOS_FILEMUSTEXIST
+                    | FOS_FORCEFILESYSTEM
+                    | FOS_NOCHANGEDIR
+                    | FOS_NODEREFERENCELINKS,
+            )
+            .map_err(|_| ())?;
+            let filter = [COMDLG_FILTERSPEC {
+                pszName: w!("Programs (*.exe)"),
+                pszSpec: w!("*.exe"),
+            }];
+            d.SetFileTypes(&filter).map_err(|_| ())?;
+            let _ = d.SetTitle(PCWSTR(title.as_ptr()));
+            let hwnd = owner.map(|h| HWND(h as *mut _));
+            if d.Show(hwnd).is_err() {
+                return Ok(None);
+            }
+            let item = d.GetResult().map_err(|_| ())?;
+            let p = item.GetDisplayName(SIGDN_FILESYSPATH).map_err(|_| ())?;
+            let s = p.to_string().map_err(|_| ());
+            CoTaskMemFree(Some(p.0 as *const _));
+            Ok(Some(PathBuf::from(s?)))
+        })();
+        if init.is_ok() {
+            CoUninitialize();
+        }
+        res
+    }
+}
+
+#[cfg(not(windows))]
+fn file_dialog(_owner: Option<isize>, _title: &[u16]) -> Result<Option<PathBuf>, ()> {
+    Err(())
+}
 
 /// `Ok(None)` = the user cancelled.
 pub fn pick_folder(owner: Option<isize>, title: &str) -> Result<Option<PathBuf>, ()> {

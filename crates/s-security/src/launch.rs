@@ -47,7 +47,7 @@ impl ToolId {
         }
     }
     /// console tools get their own visible console window; GUI tools start detached
-    fn console(self) -> bool {
+    pub fn console(self) -> bool {
         matches!(
             self,
             ToolId::Terminal | ToolId::ClaudeCli | ToolId::CodexCli
@@ -240,31 +240,45 @@ pub fn plan(
 impl LaunchPlan {
     /// Start the program and return immediately (S does not wait for, manage or end it).
     pub fn spawn(&self) -> Result<u32, LaunchError> {
-        let mut cmd = Command::new(&self.exe);
-        cmd.args(&self.args).current_dir(&self.cwd);
-        for k in [
-            "GIT_DIR",
-            "GIT_WORK_TREE",
-            "S_TEST_DATA_DIR",
-            "WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS",
-        ] {
-            cmd.env_remove(k);
-        }
-        #[cfg(windows)]
-        {
-            use std::os::windows::process::CommandExt;
-            const CREATE_NEW_CONSOLE: u32 = 0x0000_0010;
-            const CREATE_NEW_PROCESS_GROUP: u32 = 0x0000_0200;
-            const DETACHED_PROCESS: u32 = 0x0000_0008;
-            cmd.creation_flags(if self.tool.console() {
-                CREATE_NEW_CONSOLE
-            } else {
-                DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP
-            });
-        }
-        let child = cmd.spawn().map_err(|_| LaunchError::Spawn)?;
-        Ok(child.id())
+        spawn_program(&self.exe, &self.args, &self.cwd, self.tool.console())
     }
+}
+
+/// Start a resolved program detached from S (S does not wait for, manage or end it). Shared by project tools and
+/// workspace applications: test/IPC-related environment variables are never inherited; console programs get
+/// their own visible console, GUI programs start detached.
+pub(crate) fn spawn_program(
+    exe: &Path,
+    args: &[OsString],
+    cwd: &Path,
+    console: bool,
+) -> Result<u32, LaunchError> {
+    let mut cmd = Command::new(exe);
+    cmd.args(args).current_dir(cwd);
+    for k in [
+        "GIT_DIR",
+        "GIT_WORK_TREE",
+        "S_TEST_DATA_DIR",
+        "S_TEST_PICK_FOLDER",
+        "S_TEST_PICK_FILE",
+        "WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS",
+    ] {
+        cmd.env_remove(k);
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NEW_CONSOLE: u32 = 0x0000_0010;
+        const CREATE_NEW_PROCESS_GROUP: u32 = 0x0000_0200;
+        const DETACHED_PROCESS: u32 = 0x0000_0008;
+        cmd.creation_flags(if console {
+            CREATE_NEW_CONSOLE
+        } else {
+            DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP
+        });
+    }
+    let child = cmd.spawn().map_err(|_| LaunchError::Spawn)?;
+    Ok(child.id())
 }
 
 /// Open a repository web page in the default browser. Only `https://<known host>/<owner>/<repo>` with plain
@@ -341,13 +355,13 @@ fn safe_arg_path(p: &Path) -> bool {
         && !s.chars().any(|c| c.is_control() || c == '"')
 }
 
-fn is_exe(p: &Path) -> bool {
+pub(crate) fn is_exe(p: &Path) -> bool {
     p.is_file() && p.extension().is_some_and(|e| e.eq_ignore_ascii_case("exe"))
 }
-fn first_exe(c: &[Option<PathBuf>]) -> Option<PathBuf> {
+pub(crate) fn first_exe(c: &[Option<PathBuf>]) -> Option<PathBuf> {
     c.iter().flatten().find(|p| is_exe(p)).cloned()
 }
-fn env_dir(k: &str) -> Option<PathBuf> {
+pub(crate) fn env_dir(k: &str) -> Option<PathBuf> {
     let v = PathBuf::from(std::env::var_os(k)?);
     v.is_absolute().then_some(v)
 }
@@ -433,14 +447,14 @@ fn jetbrains() -> Option<(PathBuf, String)> {
 }
 
 #[cfg(windows)]
-fn windows_dir() -> Option<PathBuf> {
+pub(crate) fn windows_dir() -> Option<PathBuf> {
     use windows::Win32::System::SystemInformation::GetWindowsDirectoryW;
     let mut buf = [0u16; 260];
     let n = unsafe { GetWindowsDirectoryW(Some(&mut buf)) } as usize;
     (n > 0 && n < buf.len()).then(|| PathBuf::from(String::from_utf16_lossy(&buf[..n])))
 }
 #[cfg(not(windows))]
-fn windows_dir() -> Option<PathBuf> {
+pub(crate) fn windows_dir() -> Option<PathBuf> {
     None
 }
 
