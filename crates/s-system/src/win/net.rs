@@ -5,6 +5,7 @@ use crate::calc;
 use crate::model::{AdapterKind, AdapterLive, NetworkFrame};
 use s_core::{Metric, MetricStatus, Quality, Source, Unit};
 use std::collections::HashMap;
+use std::ptr::NonNull;
 use windows::Win32::NetworkManagement::IpHelper::{
     FreeMibTable, GetIfTable2, MIB_IF_ROW2, MIB_IF_TABLE2,
 };
@@ -17,7 +18,8 @@ const IF_TYPE_WIFI: u32 = 71;
 
 /// Owns the table `GetIfTable2` allocates and frees it exactly once (also on early return or unwind).
 /// Rows are only reachable through `rows()`, whose borrow cannot outlive the table.
-struct IfTable(*mut MIB_IF_TABLE2);
+/// `NonNull` makes "never null" a property of the type: an `IfTable` cannot exist without a table.
+struct IfTable(NonNull<MIB_IF_TABLE2>);
 
 impl IfTable {
     /// `None` when the call fails or returns no table; the OS error code is passed back for classification.
@@ -28,19 +30,16 @@ impl IfTable {
         if r.0 != 0 {
             return Err(r.0);
         }
-        if t.is_null() {
-            return Err(0);
-        }
-        Ok(Self(t))
+        NonNull::new(t).map(Self).ok_or(0)
     }
 
     fn rows(&self) -> &[MIB_IF_ROW2] {
-        // SAFETY: self.0 is the non-null table returned by GetIfTable2 and stays valid until Drop.
+        // SAFETY: self.0 is the table returned by GetIfTable2 (non-null by type) and stays valid until Drop.
         // API contract: `Table` holds `NumEntries` contiguous, OS-aligned MIB_IF_ROW2 entries
         // (MIB_IF_TABLE2 is a header followed by a variable-length array declared as `Table[ANY_SIZE]`).
         unsafe {
-            let n = (*self.0).NumEntries as usize;
-            std::slice::from_raw_parts((*self.0).Table.as_ptr(), n)
+            let t = self.0.as_ref();
+            std::slice::from_raw_parts(t.Table.as_ptr(), t.NumEntries as usize)
         }
     }
 }
@@ -48,7 +47,7 @@ impl IfTable {
 impl Drop for IfTable {
     fn drop(&mut self) {
         // SAFETY: allocated by GetIfTable2, freed once here.
-        unsafe { FreeMibTable(self.0 as *const _) };
+        unsafe { FreeMibTable(self.0.as_ptr() as *const _) };
     }
 }
 

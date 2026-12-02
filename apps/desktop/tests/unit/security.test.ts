@@ -4,7 +4,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { esc, html, raw } from "../../src/core/dom.ts";
-import { isSafeId, oneOf, safeHref, sanitizeAutomationDefs } from "../../src/core/safe.ts";
+import { isSafeId, num, oneOf, safeHref, sanitizeAutomationDefs } from "../../src/core/safe.ts";
 
 const PAYLOADS = [
   `"><img src=x onerror=alert(1)>`,
@@ -45,6 +45,12 @@ test("oneOf(): DOM/stored enum values outside the list fall back", () => {
   const S = ["available", "loading", "error"] as const;
   assert.equal(oneOf("loading", S, "available"), "loading");
   for (const bad of [`error" onmouseover="x`, "constructor", "__proto__", "", 1, null]) assert.equal(oneOf(bad, S, "available"), "available");
+});
+
+test("num(): only finite numbers reach style/SVG attributes", () => {
+  assert.equal(num(42), 42); assert.equal(num(-3.5), -3.5); assert.equal(num("12"), 12);
+  for (const bad of [`0px);background:url(x)`, `1" onmouseover="x`, NaN, Infinity, -Infinity, undefined, {}, "abc"]) assert.equal(num(bad), 0, String(bad));
+  assert.equal(num("x", 7), 7);
 });
 
 test("safeHref(): only in-app routes (and https: when allowed); other protocols are refused", () => {

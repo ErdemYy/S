@@ -62,7 +62,7 @@ Sınıflar: **CV** = CONFIRMED_VULNERABILITY · **DiD** = DEFENSE_IN_DEPTH · **
 | 24, 25 | components/dock.ts:41, 155 | 8, 9 | DiD (düzeltildi) |
 | 50 | components/ui.ts:39 | 48 | FP |
 | 26, 27, 30, 38, 36, 39 | screens/{ai:44, atlas:86, knowledge:96, storage:80, system:43, timeline:71} | 10, 11, 15, 21, 22, 23 | DiD (düzeltildi) |
-| 29, 31, 32, 33, 34 | screens/automations.ts:75, 133, 226, 229, 232 | 13–18 | DiD (düzeltildi; prototipte kayıt `localStorage`) |
+| 29, 31, 32, 33, 34 | screens/automations.ts:75, 133, 226, 229, 232 | 13–18 | DiD — **düzeltme gecikmeli uygulandı:** ilk yamada yalnız yükleme doğrulaması prototipe taşınmıştı, bağlama göre kaçış (37 nokta) taşınmamıştı; CodeQL yeniden analizi (`f8b7908`) bunu gösterdi ve ikinci yamada tamamlandı. Kayıt `localStorage` |
 | 28 | screens/focus.ts:27 | 12 | DiD (düzeltildi) |
 | 35, 37 | screens/settings.ts:37, 133 | 19, 20 | DiD (düzeltildi) |
 | 52 | three/rooms.ts:203 (`js/unvalidated-dynamic-method-call`) | — | FP: `buildRoom` çağıranları `RoomId` izin listesiyle doğrular (`concepts.ts:8`, `devScene` tipli). Ek olarak `Object.hasOwn` çalışma zamanı koruması eklendi (her iki projede) |
@@ -91,3 +91,11 @@ Sınıflar: **CV** = CONFIRMED_VULNERABILITY · **DiD** = DEFENSE_IN_DEPTH · **
 - `rooms.ts`: `Object.hasOwn` koruması. `contact-sheet.html`: sorgu izin listesi.
 - Rust: `navguard.rs` (gezinme koruması + `window.open` reddi), `net.rs` RAII `IfTable`, `ports.rs` satır sayısı arabellek sınırına kırpılır.
 - Testler: `tests/unit/security.test.ts` (7), `tests/qa-security.mjs` (native), Rust `navguard` (3) + `ports` (1).
+
+## 5. Yeniden analiz sonrası (CodeQL `f8b7908`)
+- 29 uyarı otomatik kapandı. Açık kalanların veri akışları SARIF'ten okundu (JS SARIF bu kez indirildi):
+  - Otomasyon akışları: kaynak `<select>.value` (şablon/bağlantı) + üretim `store.ts` URL parametreleri; sink'ler sayısal koordinatlar (`translate(${n.x}px…)`, SVG `d`) — `clone()` JSON gidiş-dönüşü tüm nesneyi kirli sayıyor. Prototipte ayrıca kaçışsız kimlikler (yukarıdaki gecikme).
+  - **Kaçırılan kaynak:** üretim `apps/desktop/src/core/store.ts` URL parametreleri de denetimsizdi (prototipteki ile aynı kod) → aynı izin listesi eklendi.
+  - `contact-sheet.html`: süzme düzeltmesi tanınmadı → artık sabit liste üzerinde dönülüyor (URL dizesi sink'e hiç ulaşmaz).
+  - Yeni #56, #57 (`net.rs` `IfTable::rows`): yalnız null olmayan tabloyla kurulabilen tip; değişmez `NonNull` ile tipe taşındı.
+- İkinci yama: `num()` sayısal öznitelik zorlaması, `<select>` değerlerinin katalog sabitine kanonikleştirilmesi, prototip kaçışı, üretim URL izin listesi, `NonNull`.

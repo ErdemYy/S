@@ -6,6 +6,9 @@
 export const SAFE_ID = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,95}$/;
 export const isSafeId = (v: unknown): v is string => typeof v === "string" && SAFE_ID.test(v);
 
+/** Numbers placed in attributes (style, SVG path): anything non-finite becomes the fallback, never text. */
+export const num = (v: unknown, fallback = 0): number => { const n = Number(v); return Number.isFinite(n) ? n : fallback; };
+
 /** Enum values read back from the DOM or storage: only a listed value passes, anything else → fallback. */
 export const oneOf = <T extends string>(v: unknown, allowed: readonly T[], fallback: T): T => ((allowed as readonly unknown[]).includes(v) ? (v as T) : fallback);
 

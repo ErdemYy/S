@@ -18,8 +18,9 @@
   const sizes = [16, 24, 32, 48, 64, 256];
   const root = document.getElementById("root");
   const only = new URLSearchParams(location.search).get("only");
-  // ?only= is untrusted: only the three archived logo ids are accepted (Phase 03S)
-  for (const id of (only ? only.split(",").filter((x) => ["a", "b", "c"].includes(x)) : ["a", "b", "c"])) {
+  // ?only= is untrusted: it only selects among the three archived logo ids; the rendered id is always the constant (Phase 03S)
+  const ALL = ["a", "b", "c"], want = only ? only.split(",") : ALL;
+  for (const id of ALL.filter((x) => want.includes(x))) {
     for (const v of ["on-dark", "on-light"]) {
       const row = document.createElement("div");
       row.className = "row" + (v === "on-light" ? " light" : "");

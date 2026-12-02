@@ -7,7 +7,7 @@ import "../styles/automations.css";
 import { store } from "../core/store";
 import { t, lang } from "../core/i18n";
 import { esc, $, $$ } from "../core/dom";
-import { sanitizeAutomationDefs } from "../core/safe";
+import { num, sanitizeAutomationDefs } from "../core/safe";
 import { router, type Route } from "../core/router";
 import { reduced } from "../core/motion";
 import { live } from "../core/live";
@@ -122,7 +122,7 @@ export function mountAutomations(view: HTMLElement, route: Route) {
   function nodeHtml(n: AutomationNode, is: Issue[]) {
     const s = spec(n.spec); const bad = nodeIssues(n.id, is).filter((i) => i.severity === "error"); const st = runOf(n.id);
     const summary = s.params.map((p) => { const v = n.params[p.key]; const o = p.options?.find((x) => x.v === v); return o ? tl(o.l) : String(v ?? ""); }).filter(Boolean).join(" · ");
-    return `<div class="au-node au-node--${esc(s.kind)}${sel.node === n.id ? " is-sel" : ""}${bad.length ? " is-bad" : ""}" data-node="${esc(n.id)}" data-risk="${esc(s.risk)}" ${st ? `data-run="${esc(st.status)}"` : ""} style="transform:translate(${n.x}px,${n.y}px)" tabindex="0"
+    return `<div class="au-node au-node--${esc(s.kind)}${sel.node === n.id ? " is-sel" : ""}${bad.length ? " is-bad" : ""}" data-node="${esc(n.id)}" data-risk="${esc(s.risk)}" ${st ? `data-run="${esc(st.status)}"` : ""} style="transform:translate(${num(n.x)}px,${num(n.y)}px)" tabindex="0"
       aria-label="${esc(`${t(`au.kind.${s.kind}`)}: ${tl(s.label)}. ${t(`au.risk.${s.risk}`)}.${summary ? " " + summary + "." : ""}${bad.length ? " " + t("au.nIssues", { n: bad.length }) + "." : ""}${st ? " " + t(`au.step.${st.status}`) : ""}`)}">
       ${s.kind !== "trigger" ? `<span class="au-port au-port--in" data-in="${esc(n.id)}" aria-hidden="true"></span>` : ""}
       <div class="au-node__top"><svg class="i" aria-hidden="true"><use href="#i-${s.icon}"/></svg><span class="au-node__k">${esc(t(`au.kind.${s.kind}`))}</span>${s.risk !== "read" ? `<span class="au-node__risk" title="${esc(t(`au.risk.${s.risk}`))}"><svg class="i" aria-hidden="true"><use href="#i-${RISK_ICON[s.risk]}"/></svg></span>` : ""}${bad.length ? `<span class="au-node__bad" title="${esc(t("au.nIssues", { n: bad.length }))}"><svg class="i" aria-hidden="true"><use href="#i-error"/></svg></span>` : ""}${st ? `<span class="au-node__st au-node__st--${esc(st.status)}">${esc(t(`au.step.${st.status}`))}</span>` : ""}</div>
@@ -130,7 +130,7 @@ export function mountAutomations(view: HTMLElement, route: Route) {
       <span class="au-port au-port--out" data-out="${esc(n.id)}" aria-hidden="true"></span></div>`;
   }
   const portOut = (n: AutomationNode) => ({ x: n.x + NW, y: n.y + NH / 2 }), portIn = (n: AutomationNode) => ({ x: n.x, y: n.y + NH / 2 });
-  const curve = (a: { x: number; y: number }, b: { x: number; y: number }) => { const dx = Math.max(40, Math.abs(b.x - a.x) * 0.5); return `M${a.x} ${a.y}C${a.x + dx} ${a.y} ${b.x - dx} ${b.y} ${b.x} ${b.y}`; };
+  const curve = (a: { x: number; y: number }, b: { x: number; y: number }) => { const ax = num(a.x), ay = num(a.y), bx = num(b.x), by = num(b.y); const dx = Math.max(40, Math.abs(bx - ax) * 0.5); return `M${ax} ${ay}C${ax + dx} ${ay} ${bx - dx} ${by} ${bx} ${by}`; };
   function drawEdges(temp?: { a: { x: number; y: number }; b: { x: number; y: number } }) {
     const svg = $("#au-edges", view); if (!svg) return; const is = issues();
     svg.innerHTML = `<defs><marker id="au-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8Z" fill="context-stroke"/></marker></defs>` +
@@ -370,8 +370,10 @@ export function mountAutomations(view: HTMLElement, route: Route) {
   };
   const onChange = (e: Event) => {
     const tg = e.target as HTMLInputElement | HTMLSelectElement;
-    if (tg.matches("[data-tpl]") && TEMPLATES.some((tp) => tp.id === tg.value)) { const d = fromTemplate(tg.value, lang()); d.id = `${tg.value}-${Date.now() % 1e6}`; d.updated = Date.now(); defs.push(d); persist(); toast(t("au.fromTplDone", { n: d.name })); selectFlow(d.id); return; }
-    if (tg.matches("[data-connect]") && work.nodes.some((n) => n.id === tg.value) && sel.node) { connect(sel.node, tg.value); return; }
+    const tpl = tg.matches("[data-tpl]") ? TEMPLATES.find((x) => x.id === tg.value) : undefined;
+    if (tpl) { const d = fromTemplate(tpl.id, lang()); d.id = `${tpl.id}-${Date.now() % 1e6}`; d.updated = Date.now(); defs.push(d); persist(); toast(t("au.fromTplDone", { n: d.name })); selectFlow(d.id); return; }
+    const target = tg.matches("[data-connect]") ? work.nodes.find((n) => n.id === tg.value) : undefined;
+    if (target && sel.node) { connect(sel.node, target.id); return; }
     if (tg.dataset.param && sel.node) { const n = node(sel.node)!; const p = spec(n.spec).params.find((x) => x.key === tg.dataset.param)!; let val: string | number = tg.value;
       if (p.type === "number") { val = Math.min(p.max ?? 1e9, Math.max(p.min ?? -1e9, Number(tg.value) || 0)); }
       commit(() => (n.params[p.key] = typeof val === "string" ? val.slice(0, 80) : val)); const id = tg.id; refreshCanvas(); ($(`#${CSS.escape(String(id))}`, view) as HTMLElement | null)?.focus(); return; }

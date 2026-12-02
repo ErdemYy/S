@@ -93,6 +93,18 @@ try {
     check(`${h}: forged load-state value is not reflected into markup`, r === "ok", r);
   }
 
+  // ═════ 2b. URL parameters (same-origin reload with a query) are allow-listed ═════
+  group = "url-params";
+  for (const qs of [`lang=${encodeURIComponent(`en" id="${MARK}u`)}`, `theme=${encodeURIComponent(`"><img id=${MARK}v src=x>`)}`, "dock=right", "motion=fast"]) {
+    await page.eval(`location.replace(location.origin + "/index.html?${qs}#/home")`).catch(() => {});
+    await sleep(1200); await until(page, "!!document.querySelector('#view > *')");
+    const r = await page.eval(`({ lang: document.documentElement.lang, theme: document.documentElement.dataset.theme ?? "system", dock: document.documentElement.dataset.dock, motion: document.documentElement.dataset.motion ?? "system", injected: !!document.querySelector('[id^="${MARK}"]') || document.documentElement.outerHTML.includes("${MARK}") })`);
+    check(`unsupported/hostile ?${qs.split("=")[0]} ignored, nothing injected`, !r.injected && ["tr", "en"].includes(r.lang) && ["system", "dark", "light"].includes(r.theme) && ["bottom", "left"].includes(r.dock) && ["system", "full", "reduced"].includes(r.motion), JSON.stringify(r));
+  }
+  await page.eval(`location.replace(location.origin + "/index.html?lang=en#/home")`).catch(() => {}); await sleep(1200); await until(page, "!!document.querySelector('#view > *')");
+  check("valid ?lang=en applied", (await page.eval("document.documentElement.lang")) === "en");
+  await page.eval(`location.replace(location.origin + "/index.html#/home")`).catch(() => {}); await sleep(1200); await until(page, "!!document.querySelector('#view > *')");
+
   // ═════ 3. release CSP is enforced ═════
   group = "csp";
   const csp = await page.eval(`(async () => {
