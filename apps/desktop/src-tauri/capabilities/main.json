@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "main",
-  "description": "Main window only. Typed S commands (Phase 03 system commands: READ_ONLY, except clearing S's own history) + the minimum window/event permissions the custom title bar needs. No shell, fs, sql, http or opener plugin.",
+  "description": "Main window only. Typed S commands (Phase 03 system commands: READ_ONLY, except clearing S's own history; Phase 04 project commands: reads inside user-granted roots, LOW_RISK audited open/launch — no paths, executables or URLs accepted from the frontend) + the minimum window/event permissions the custom title bar needs. No shell, fs, sql, http or opener plugin.",
   "windows": ["main"],
   "permissions": [
     "core:event:allow-listen",
@@ -36,6 +36,23 @@
     "allow-system-clear-history",
     "allow-system-get-status",
     "allow-security-list-sources",
-    "allow-security-list-audit"
+    "allow-security-list-audit",
+    "allow-projects-list",
+    "allow-projects-get",
+    "allow-projects-list-roots",
+    "allow-projects-get-scan-status",
+    "allow-projects-start-scan",
+    "allow-projects-cancel-scan",
+    "allow-projects-get-git",
+    "allow-projects-get-runtime",
+    "allow-projects-list-tools",
+    "allow-projects-list-running",
+    "allow-projects-pick-root",
+    "allow-projects-remove-root",
+    "allow-projects-update",
+    "allow-projects-remove",
+    "allow-projects-set-opened",
+    "allow-projects-open",
+    "allow-projects-open-web"
   ]
 }

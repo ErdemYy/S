@@ -20,3 +20,8 @@
   .wincap:hover, .wincap:focus-visible { background: Highlight; color: HighlightText; outline: 2px solid ButtonText; }
   .wincap--close:hover { background: Highlight; color: HighlightText; }
 }
+
+/* Phase 04: Home "continuing" strip with live projects — monogram instead of a cover image (same 56×40 slot) */
+.cont__mono { display: grid; place-items: center; width: 56px; height: 40px; border-radius: 8px; font: 600 18px/1 var(--s-font-display); color: var(--s-p-pearl); background: var(--s-p-graphite); }
+.hgit { font-style: normal; }
+.hgit--modified { color: var(--s-warning); }

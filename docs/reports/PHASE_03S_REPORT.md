@@ -267,3 +267,7 @@ Gitleaks **BLOCKED** (aşılmaya çalışılmadı). Kendi regex taramam (524 dos
 
 ### 16.6 Graphify
 `graphify update .` (AST) kaynak değişikliklerinden sonra; `graphify cycles` → 0. Semantik analiz yok. **Token maliyeti: 0.**
+
+### 16.7 Kapanış doğrulaması (yayın sonrası)
+- Sürüm commit'i `97cc8a5`: CI success (run 46831206393), CodeQL success (run 46831205337; JS 11 / Rust 2 sonuç = dismiss edilmiş 13 FP), **0 açık uyarı**.
+- `v0.1.0-alpha.2` etiketi `97cc8a5` üzerinde; release yayında (pre-release, 0 dosya). `v0.1.0-alpha.1` değişmedi. Uzakta yalnız `main` + iki etiket.

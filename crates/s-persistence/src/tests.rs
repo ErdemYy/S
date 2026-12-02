@@ -85,14 +85,15 @@ fn failed_migration_rolls_back_and_keeps_data() {
     let steps: Vec<(i64, &str)> = vec![
         (1, "SELECT 1"),
         (2, "SELECT 1"),
+        (3, "SELECT 1"),
         (
-            3,
+            4,
             "CREATE TABLE extra (a INTEGER); INSERT INTO no_such_table VALUES (1);",
         ),
     ];
     let err = run(&conn, &path, true, "0.3.0", &steps).unwrap_err();
     assert!(
-        matches!(err, PersistError::Migration { version: 3, .. }),
+        matches!(err, PersistError::Migration { version: 4, .. }),
         "{err:?}"
     );
     let v: i64 = conn
@@ -205,7 +206,7 @@ fn audit_log_is_bounded() {
 }
 
 #[test]
-fn v1_database_upgrades_to_v2_with_backup_and_keeps_data() {
+fn v1_database_upgrades_to_latest_with_backup_and_keeps_data() {
     let dir = tmp_dir("v1to2");
     let path = dir.join("s.db");
     {
@@ -221,10 +222,48 @@ fn v1_database_upgrades_to_v2_with_backup_and_keeps_data() {
         conn.execute("INSERT INTO preferences (id, schema_version, document, updated_at) VALUES (1, 2, '{\"a\":1}', 0)", []).unwrap();
     }
     let (db, rep) = Db::open(&path, "0.3.0").unwrap();
-    assert_eq!((rep.from_version, rep.to_version), (1, 2));
+    assert_eq!((rep.from_version, rep.to_version), (1, LATEST_VERSION));
     assert!(rep.backup.is_some() && path.with_extension("v1.bak").exists());
     assert_eq!(db.prefs_get().unwrap().unwrap().1, r#"{"a":1}"#);
     assert_eq!(db.history_stats().unwrap().0, 0);
+    assert!(
+        db.roots_list().unwrap().is_empty() && db.projects_list().unwrap().is_empty(),
+        "v3 tables created empty"
+    );
+    drop(db);
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn v2_database_upgrades_to_v3_keeps_history_audit_and_prefs() {
+    let dir = tmp_dir("v2to3");
+    let path = dir.join("s.db");
+    {
+        let conn = Connection::open(&path).unwrap();
+        run(
+            &conn,
+            &path,
+            false,
+            "0.1.0-alpha.2",
+            &crate::migrations::MIGRATIONS_FOR_TEST[..2],
+        )
+        .unwrap();
+        conn.execute("INSERT INTO preferences (id, schema_version, document, updated_at) VALUES (1, 2, '{\"b\":2}', 0)", []).unwrap();
+        conn.execute(
+            "INSERT INTO audit_log (at, kind, subject) VALUES (1, 'k', 's')",
+            [],
+        )
+        .unwrap();
+    }
+    let (db, rep) = Db::open(&path, "0.1.0-alpha.3").unwrap();
+    assert_eq!((rep.from_version, rep.to_version), (2, 3));
+    assert!(
+        path.with_extension("v2.bak").exists(),
+        "backup before the first v3 upgrade"
+    );
+    assert_eq!(db.prefs_get().unwrap().unwrap().1, r#"{"b":2}"#);
+    assert_eq!(db.audit_list(10).unwrap().len(), 1);
+    assert!(db.roots_list().unwrap().is_empty());
     drop(db);
     let _ = fs::remove_dir_all(&dir);
 }

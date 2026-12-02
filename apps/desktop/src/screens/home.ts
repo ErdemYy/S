@@ -10,6 +10,7 @@ import { byId, type Project } from "../data/projects";
 import { coverUrl } from "../data/covers";
 import { storage } from "../data/storageState";
 import { openCommand } from "../components/command";
+import { onProjects, projectsState, stackOf, TECH_LABEL } from "../projects/live";
 
 const STATES: HomeState[] = ["neutral", "development", "gamedev", "study", "focus"];
 const HERO: Partial<Record<HomeState, string>> = { development: "s", gamedev: "wrong-floor" };
@@ -64,7 +65,18 @@ function rightPane(state: HomeState) {
   return heroBlock(p, state);
 }
 
+/** Native: S's real projects — favourites first, then the most recent S interactions (max 3). No covers are
+ *  fetched; a monogram stands in. Nothing is invented when there are no projects yet. */
+function liveItems() {
+  const st = projectsState(); if (!st.loaded) return "";
+  const l = st.projects.filter((p) => !p.hidden && !p.archived && p.status === "available");
+  const pick = [...l.filter((p) => p.favorite), ...l.filter((p) => !p.favorite && p.lastInteraction).sort((a, b) => (b.lastInteraction ?? 0) - (a.lastInteraction ?? 0))].slice(0, 3);
+  if (!pick.length) return `<a class="cont" href="#/projects"><span class="cont__mono" aria-hidden="true">+</span><div><b>${esc(t("hp.add"))}</b><span>${esc(t("hp.add.d"))}</span></div></a>`;
+  return pick.map((p) => `<a class="cont" href="#/projects/${esc(p.id)}"><span class="cont__mono" aria-hidden="true">${esc((p.name[0] ?? "?").toLocaleUpperCase("tr-TR"))}</span><div><b>${esc(p.name)}</b><span>${esc(stackOf(p.techs).slice(0, 3).map((x) => TECH_LABEL[x]).join(" · ") || t("hp.unknown"))}${p.lastInteraction ? "" : ` · ${esc(t("hp.never"))}`}${p.git ? ` · <i class="hgit hgit--${esc(p.git.state)}" title="${esc(t("hp.git.tip"))}">${esc(p.git.state === "modified" ? t("hp.git.modified", { n: p.git.changes ?? 0 }) : t(`hp.git.${p.git.state}`))}</i>` : ""}</span></div></a>`).join("");
+}
+
 function continuing(state: HomeState) {
+  if (isNative) return `<div class="continuing" id="home-projects" aria-label="${esc(t("home.inProgress"))}">${liveItems()}</div>`;
   const ids = CONT[state]; if (!ids) return "";
   const lang = store.get().lang;
   return `<div class="continuing" aria-label="${esc(t("home.inProgress"))}">${ids.map((id) => { const p = byId(id)!; return `<a class="cont" href="#/projects/${p.id}"><img src="${coverUrl(p.id)}" alt="" loading="lazy"><div><b>${esc(p.name)}</b><span>${esc(ago(p.lastWorkedMin))} · ${esc(p.tagline[lang])}</span></div></a>`; }).join("")}</div>`;
@@ -119,6 +131,7 @@ export function mountHome(view: HTMLElement) {
   };
   render();
   const offSys = isNative ? mountHomeLine(view) : () => {};
+  const offProj = isNative ? onProjects(() => { const h = $("#home-projects", view); if (h) h.innerHTML = liveItems(); }) : () => {};
   // clock: update on minute boundaries only (no per-frame work)
   const schedule = () => { clockTimer = window.setTimeout(() => { const c = $("#clock", view); if (c) c.innerHTML = clock(); schedule(); }, 60000 - (Date.now() % 60000) + 20); };
   schedule();
@@ -158,5 +171,5 @@ export function mountHome(view: HTMLElement) {
     const ring = $(".focus__ring", view); if (ring) { ring.setAttribute("aria-valuenow", String(Math.round(f.progress * 100))); (ring.firstElementChild as HTMLElement).style.setProperty("--p", `${f.progress * 100}%`); }
     const tb = $('[data-f="toggle"]', view); if (tb) tb.textContent = t(f.running ? "home.focus.pause" : f.left < f.total ? "home.focus.resume" : "home.focus.start");
   });
-  return () => { clearTimeout(clockTimer); view.removeEventListener("click", onClick); view.removeEventListener("keydown", onKey); offStore(); offFocus(); offSys(); delete root.dataset.home; };
+  return () => { clearTimeout(clockTimer); view.removeEventListener("click", onClick); view.removeEventListener("keydown", onKey); offStore(); offFocus(); offSys(); offProj(); delete root.dataset.home; };
 }

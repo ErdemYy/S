@@ -45,3 +45,17 @@ if (isNative) addOverrides({
   "se.wipe": "Delete all local S data", "se.wipe.d": "Preferences, demo flows, notes and Focus history are removed from S's local database. Other files on the computer are not affected.", "se.wiped": "Local S data deleted",
   "se.version": "Version", "au.savedToast": "Flow saved (demo, on this computer)", "project.noteSaved": "Note saved on this computer (demo project).", "set.resetDone": "Preferences reset",
 });
+// Phase 04 — live project strings used by always-loaded surfaces (Home strip, S Command)
+addDict({
+  "hp.add": "Projelerini ekle", "hp.add.d": "S yalnız seçtiğin klasörleri okur", "hp.never": "S'de açılmadı", "hp.unknown": "Tür bilinmiyor",
+  "cmd.pj.folder": "{name} · klasörü aç", "cmd.pj.git": "{name} · Git durumu", "cmd.pj.rt": "{name} · doğrulanmış süreçler", "cmd.pj.ide": "{name} · kurulu IDE'de aç",
+  "cmd.pj.noIde": "Kurulu bir IDE bulunamadı (VS Code, Visual Studio, JetBrains, Unity)", "cmd.pj.opened": "{tool} açıldı", "cmd.pj.failed": "Açılamadı",
+  "hp.git.clean": "Git temiz", "hp.git.modified": "Git: {n} değişiklik", "hp.git.unknown": "Git bilinmiyor", "hp.git.unavailable": "Git kullanılamıyor", "hp.git.tip": "Son tarama veya ayrıntılar ekranındaki okuma",
+  "pl.rt.running": "Çalışıyor", "pl.rt.noVerified": "Doğrulanmış bileşen yok", "pl.rt.partial": "Kısmen algılandı", "pl.rt.unknown": "Bilinmiyor",
+}, {
+  "hp.add": "Add your projects", "hp.add.d": "S only reads the folders you choose", "hp.never": "Not opened in S", "hp.unknown": "Type unknown",
+  "cmd.pj.folder": "{name} · open folder", "cmd.pj.git": "{name} · Git status", "cmd.pj.rt": "{name} · verified processes", "cmd.pj.ide": "{name} · open in installed IDE",
+  "cmd.pj.noIde": "No installed IDE found (VS Code, Visual Studio, JetBrains, Unity)", "cmd.pj.opened": "{tool} opened", "cmd.pj.failed": "Could not open",
+  "hp.git.clean": "Git clean", "hp.git.modified": "Git: {n} changes", "hp.git.unknown": "Git unknown", "hp.git.unavailable": "Git unavailable", "hp.git.tip": "Read at the last scan or in details",
+  "pl.rt.running": "Running", "pl.rt.noVerified": "No verified components", "pl.rt.partial": "Partially detected", "pl.rt.unknown": "Unknown",
+});

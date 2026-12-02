@@ -13,10 +13,12 @@ serde.workspace = true
 specta.workspace = true
 s-core.workspace = true
 s-persistence.workspace = true
+# Unity Hub install-path file (launch); already a workspace dependency.
+serde_json.workspace = true
 
 [target.'cfg(windows)'.dependencies]
 # GetSystemDirectoryW: SafeCommand resolves programs from the real System32, never from PATH or env vars.
 windows = { workspace = true }
+# Git for Windows install location (git.exe is never taken from PATH).
+windows-registry = { workspace = true }
 
-[dev-dependencies]
-serde_json.workspace = true

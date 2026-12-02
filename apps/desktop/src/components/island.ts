@@ -8,6 +8,8 @@ import * as focus from "../core/focus";
 import { live } from "../core/live";
 import { router } from "../core/router";
 import { logoSvg, toast } from "./ui";
+import { onProjects } from "../projects/live";
+import { islandProjectContext } from "../projects/adapters";
 
 const SCN: IslandScenario[] = ["idle", "workspace", "focus", "ai", "background", "warning", "automation"];
 const GLYPH: Record<IslandScenario, string> = { idle: "", workspace: "workspaces", focus: "", ai: "ai", background: "storage", warning: "warning", automation: "automations" };
@@ -28,6 +30,8 @@ function value(s: IslandScenario) {
   if (s === "automation") { const r = live.run(); return r ? (r.status === "running" ? t("isl.automation.v", { s: r.step, n: r.total }) : t(`au.rs.${r.status}`)) : t("isl.automation.idle"); }
   // native: the warning capsule reads the shared telemetry state (real alerts only; Phase 13 builds the real Island)
   if (s === "warning" && isNative) return islandWarning()?.v ?? t("sys.h.none");
+  // native: the project the user last opened from S (shared project context); prototype keeps its demo text
+  if (s === "workspace" && isNative) { const c = islandProjectContext(); if (c) return c.name; }
   return t(`isl.${s}.v`);
 }
 
@@ -37,7 +41,7 @@ function render() {
   const glyph = s === "idle" ? `<span class="island__glyph">${logoSvg("logo-glyph")}</span>` : s === "focus" ? `<span class="live-dot" aria-hidden="true"></span>` : `<span class="island__glyph"><svg class="i" aria-hidden="true"><use href="#i-${GLYPH[s]}"/></svg></span>`;
   const acts: Record<IslandScenario, string> = {
     idle: "",
-    workspace: `<button type="button" class="btn btn--sm" data-act="ws">${esc(t("isl.open"))}</button>`,
+    workspace: isNative && islandProjectContext() ? `<button type="button" class="btn btn--sm" data-act="proj">${esc(t("isl.open"))}</button>` : `<button type="button" class="btn btn--sm" data-act="ws">${esc(t("isl.open"))}</button>`,
     focus: `<button type="button" class="btn btn--sm btn--primary" data-act="focus">${esc(t(focusLabel()))}</button><button type="button" class="btn btn--sm" data-act="openFocus">${esc(t("isl.open"))}</button>`,
     automation: live.run() ? `<button type="button" class="btn btn--sm" data-act="openAuto">${esc(t("isl.open"))}</button>` : "",
     ai: `<button type="button" class="btn btn--sm" data-act="proto">${esc(t("isl.open"))}</button>`,
@@ -65,6 +69,7 @@ export function toggleIsland(force?: boolean) {
 export function mountIsland() {
   el = document.createElement("section"); el.className = "island"; el.id = "island"; el.setAttribute("aria-label", "S Island");
   document.body.append(el);
+  if (isNative) onProjects(() => { if (store.get().island === "workspace") render(); });
   el.addEventListener("click", (e) => {
     const b = (e.target as Element).closest("button") as HTMLElement | null; if (!b) return;
     if (b.classList.contains("island__cap")) return toggleIsland();
@@ -75,6 +80,7 @@ export function mountIsland() {
     else if (a === "openAuto") router.go("#/automations");
     else if (a === "cancel") { clearInterval(bgTimer); store.set({ island: "idle" }); toast(t("cmd.protoToast", { label: t("isl.background") })); }
     else if (a === "ws") location.hash = "#/workspaces";
+    else if (a === "proj") { const c = islandProjectContext(); if (c) router.go(`#/projects/${encodeURIComponent(c.id)}`); }
     else if (a === "proto") toast(t("cmd.protoToast", { label: t(`isl.${store.get().island}`) }));
   });
   el.addEventListener("keydown", (e) => { if (e.key === "Escape" && open) { e.preventDefault(); toggleIsland(false); } });

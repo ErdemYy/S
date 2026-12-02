@@ -1,0 +1,88 @@
+/* Phase 04 — live Projects / Mission Space additions. Only tokens; the approved gallery and Mission layouts
+   (app.css: .pg, .posters, .poster, .mission, .m-hero, .rail …) are reused unchanged. Signal Orange stays limited to
+   focus, selection and the single primary action. */
+
+/* generated cover: dark studio artwork in both themes (like the approved concept covers) */
+.pcover { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: flex-end; padding: 16px 18px;
+  background: color-mix(in srgb, var(--s-p-graphite) calc(var(--pc-l, 12%) * 4), var(--s-p-void)); color: var(--s-p-pearl); overflow: hidden; }
+.pcover__pattern { position: absolute; inset: 0; opacity: .18; }
+.pcover__pattern line { stroke: var(--s-p-neutral-350); stroke-width: 1; }
+.pcover__mono { position: absolute; right: 14px; top: 2px; font: 600 clamp(64px, 8vw, 120px)/1 var(--s-font-display); letter-spacing: -.04em; color: color-mix(in srgb, var(--s-p-pearl) 16%, transparent); }
+.pcover__stack { position: relative; font: 500 11px/1.3 var(--s-font-mono); color: var(--s-p-neutral-350); letter-spacing: .02em; }
+.pcover--big .pcover__mono { font-size: clamp(160px, 22vw, 320px); right: var(--edge, 48px); top: 8%; }
+.pcover--big .pcover__stack { display: none; }
+.mission--live .m-hero .pcover { z-index: -1; }
+
+.pg--live .pg-tools { flex-wrap: wrap; justify-content: flex-end; }
+.pg--live .poster.is-archived { opacity: .62; }
+.tag--muted { color: var(--s-text-muted); background: transparent; box-shadow: inset 0 0 0 1px var(--s-border-subtle); }
+.tag--git { color: var(--s-text-secondary); }
+.pcheck { display: inline-flex; align-items: center; gap: 6px; font-size: var(--s-type-label-size); color: var(--s-text-secondary); }
+
+/* status colours for live statuses beyond the prototype set */
+.status[data-pstatus="missing"]::before, .status[data-pstatus="error"]::before, .status[data-pstatus="permissionDenied"]::before { background: var(--s-warning); }
+
+/* runtime badge (only for verified / partial / unknown — "no verified components" shows nothing on cards) */
+.prt { display: inline-flex; align-items: center; gap: 6px; height: 22px; padding: 0 8px; border-radius: 6px; font-size: 11px; color: var(--s-text-secondary); box-shadow: inset 0 0 0 1px var(--s-border-subtle); }
+.prt::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--s-text-muted); }
+.prt--running::before { background: var(--s-success); }
+.prt--partial::before { background: transparent; box-shadow: inset 0 0 0 1.5px var(--s-success); }
+.prt--noVerified::before { background: transparent; box-shadow: inset 0 0 0 1.5px var(--s-text-muted); }
+
+/* confidence label: verified = solid, probable = outlined (never styled as certain) */
+.pconf { display: inline-block; padding: 1px 6px; border-radius: 4px; font: 500 10.5px/1.5 var(--s-font-ui); letter-spacing: .02em; }
+.pconf--verified { color: var(--s-success); background: var(--s-success-subtle); }
+.pconf--probable { color: var(--s-warning); box-shadow: inset 0 0 0 1px var(--s-warning); }
+.pconf--unknown { color: var(--s-text-muted); box-shadow: inset 0 0 0 1px var(--s-border-subtle); }
+
+/* scan progress (no fake liveness: shown only while Rust reports a running scan) */
+.pscan { display: flex; align-items: center; gap: 12px; margin: -12px 0 20px; padding: 10px 14px; border-radius: 12px; background: var(--s-surface-raised); font-size: 13px; color: var(--s-text-secondary); }
+.pscan__dot { width: 7px; height: 7px; border-radius: 50%; background: var(--s-info); }
+@media (prefers-reduced-motion: no-preference) { :root:not([data-motion="reduced"]) .pscan__dot { animation: pscan 1.2s ease-in-out infinite; } }
+@keyframes pscan { 50% { opacity: .35; } }
+
+/* first use */
+.pfirst { max-width: 640px; margin: 48px auto; padding: 36px; border-radius: 20px; background: var(--s-surface-raised); text-align: left; }
+.pfirst h2 { margin: 0 0 12px; font: 500 32px/1.1 var(--s-font-display); letter-spacing: -.02em; }
+.pfirst p { color: var(--s-text-secondary); line-height: 1.55; }
+.pfirst__acts { display: flex; gap: 10px; margin: 22px 0 14px; }
+.pfirst__note { font-size: 12.5px; }
+
+/* discovery scope */
+.proots { margin: -8px 0 28px; padding: 6px 0; border-radius: 14px; background: var(--s-surface-raised); }
+.proots ul { list-style: none; margin: 0; padding: 0; }
+.proots li { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 10px 16px; }
+.proots li + li { border-top: 1px solid var(--s-border-subtle); }
+.proots li.is-missing b { color: var(--s-warning); }
+.proots__main { display: grid; gap: 2px; min-width: 0; font-size: 12.5px; }
+.proots__main b { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.proots__acts { display: flex; gap: 4px; flex: none; }
+
+/* list view monogram (no remote images) */
+.pname__mono { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 7px; margin-right: 10px; font: 600 13px/1 var(--s-font-display); color: var(--s-p-pearl); background: var(--s-p-graphite); }
+
+/* Mission Space */
+.ptools { display: flex; flex-wrap: wrap; gap: 8px; margin: 20px var(--edge, 48px) 0; }
+.ptools .btn[aria-disabled="true"] { opacity: .5; }
+.pev { list-style: none; margin: 0 0 14px; padding: 0; display: grid; gap: 6px; font-size: 13px; }
+.pev li { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.pkv { margin-top: 8px; }
+.pkv dd { text-align: left; }
+.pdirs { display: flex; flex-wrap: wrap; gap: 6px; }
+.pmini { margin: 16px 0 8px; font: 600 11px/1.2 var(--s-font-ui); letter-spacing: .08em; text-transform: uppercase; color: var(--s-text-muted); }
+.pmono-wrap { font-size: 12px; overflow-wrap: anywhere; }
+.pwrap { white-space: normal !important; }
+.psmall { font-size: 12px; }
+.pwarn { padding: 8px 12px; border-radius: 10px; background: var(--s-warning-subtle); color: var(--s-text-primary); font-size: 13px; }
+.pgaps { margin: 8px 0 0; padding-left: 18px; color: var(--s-text-muted); font-size: 12.5px; }
+.pflags { display: flex; flex-wrap: wrap; gap: 8px; }
+.mission--live .notes textarea { min-height: 180px; }
+/* the selected-tab underline sits 1px below the tab bar; with overflow-x:auto that made a vertical scrollbar appear */
+.mission--live .tabs { overflow-y: hidden; }
+
+/* cached Git state on cards (clean / modified / unknown / unavailable) — dot + text, never colour alone */
+.pgit { display: inline-flex; align-items: center; gap: 6px; height: 22px; padding: 0 8px; border-radius: 6px; font: 500 11px/1 var(--s-font-mono); color: var(--s-text-secondary); box-shadow: inset 0 0 0 1px var(--s-border-subtle); }
+.pgit::before { content: ""; width: 6px; height: 6px; border-radius: 50%; }
+.pgit--clean::before { background: var(--s-success); }
+.pgit--modified::before { background: var(--s-warning); border-radius: 1px; }
+.pgit--unknown::before, .pgit--unavailable::before { background: transparent; box-shadow: inset 0 0 0 1.5px var(--s-text-muted); }

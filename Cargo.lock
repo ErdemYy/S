@@ -2861,6 +2861,7 @@ version = "0.1.0-alpha.2"
 dependencies = [
  "s-core",
  "s-persistence",
+ "s-projects",
  "s-security",
  "s-system",
  "serde",
@@ -2871,6 +2872,7 @@ dependencies = [
  "tauri-build",
  "tauri-plugin-single-instance",
  "tauri-specta",
+ "windows",
  "windows-registry",
 ]
 
@@ -2884,6 +2886,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "s-projects"
+version = "0.1.0-alpha.2"
+dependencies = [
+ "s-core",
+ "s-persistence",
+ "s-security",
+ "s-system",
+ "serde",
+ "serde_json",
+ "specta",
+]
+
+[[package]]
 name = "s-security"
 version = "0.1.0-alpha.2"
 dependencies = [
@@ -2893,6 +2908,7 @@ dependencies = [
  "serde_json",
  "specta",
  "windows",
+ "windows-registry",
 ]
 
 [[package]]

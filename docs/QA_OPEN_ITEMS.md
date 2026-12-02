@@ -118,3 +118,16 @@ Yöntem: release `S.exe`, `tests/qa-system.mjs` (gerçek donanım, Windows araç
 | SEC-06 | `window.__sqa` / `__s3d` tanı kancaları üretimde | Ön yüz | AÇIK (önceki istisna) | Yetki taşımıyorlar; test derlemesine taşınması ertelendi. |
 | QA-VIS-03 (yeni) | `visual.mjs` açık tema örneği yanlış boyutta | Home/Settings light | KIRILGAN (test) | Açık tema native örneği son döngü boyutunda (2560×1440) çekiliyor, prototip 1920×1080 → `home-light` %32,6 fark ölçüm hatasıdır; görsel inceleme aynı düzeni gösterdi. Düzeltilmedi (bu fazın kapsamı dışında, harness değişikliği). |
 | A11Y-11 (yeni, önceden var) | Açık tema metin kontrastı (otomatik tarama) | Home, Projects, Project Details (açık tema) | AÇIK | `a11y.mjs`: açık temada sırasıyla 4/38, 9/93, 1/57 kontrast uyarısı; koyu tema 0. 03S değişiklikleri geri alınarak ölçüldüğünde **aynı** sonuç → bu fazdan kaynaklanmıyor. Onaylı tasarım (01B.1) kapsamında; ayrı inceleme gerekir. |
+
+## Phase 04 — Projects Engine
+
+| # | Madde | Kapsam | Durum | Not |
+|---|---|---|---|---|
+| PRJ-01 | Gerçek araç başlatma (Explorer, terminal, VS Code, Visual Studio, Unity, JetBrains, Claude/Codex CLI) | Project Details araç satırı, S Command | MANUAL | Otomatik testler araç açmaz (yalnız ret yolları + argüman/plan birim testleri). Konsol araçlarının GUI süreçten `CREATE_NEW_CONSOLE` ile açılan pencerede etkileşimli çalıştığı elle doğrulanmalı. |
+| PRJ-02 | Native klasör seçici | Projeler › Proje/Klasör ekle | MANUAL | QA test modunda seçici yanıtı ortam değişkeniyle verilir; gerçek diyalog elle denenmeli (iptal, sürücü kökü reddi, ağ yolu reddi). |
+| PRJ-03 | Büyük gerçek kök performansı | Keşif | KISMİ | Sentetik 150 proje / 600 gürültü klasörü: tümü bir kez, 818 klasör, ~107 ms (debug). Yüzlerce projelik **gerçek** kök ölçülmedi. |
+| PRJ-04 | Depo yapılandırmasıyla kod yürütme | Git | **KAPANDI** | ADR-0014 rev. 2: izin listesi kapısı + sertleştirme; kontrol/S karşılaştırmalı testler. |
+| PRJ-05 | Galeri ve Home Git göstergesi | Galeri, Home | **KAPANDI** | Temiz / N değişiklik / bilinmiyor / kullanılamıyor; tarama ve ayrıntı okumasından önbellek (kart başına sorgu yok); galeri Git filtresi. |
+| PRJ-06 | Süreç çalışma klasörü | Çalışma korelasyonu | BİLİNÇLİ SINIR | Güvenli okunamadığı için kullanılmaz; yalnız exe yolu / Compose etiketi. |
+| PRJ-07 | Storage ve AI Center proje adaptörü | Storage, AI Center | SINIR HAZIR | `projects/adapters.ts`: ortak `ProjectRef` (S proje id), `storageProjectFolders`, `aiProjectRefs`. Tarama/oturum eşleme yok (Phase 06/07). |
+| PRJ-08 | Island proje bağlamı | Island prototipi | **KAPANDI (prototip)** | Native modda "workspace" kapsülü S'de açılan son projeyi gösterir ve açar; native Island Phase 13. |

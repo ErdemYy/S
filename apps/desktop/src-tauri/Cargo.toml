@@ -35,7 +35,10 @@ s-core.workspace = true
 s-persistence.workspace = true
 s-security.workspace = true
 s-system.workspace = true
+s-projects.workspace = true
 
 [target.'cfg(windows)'.dependencies]
 # Read-only: HKCU ...\Themes\Personalize\SystemUsesLightTheme → pick the white or black official tray icon.
 windows-registry.workspace = true
+# Phase 04: native folder picker (IFileOpenDialog, COM) — the frontend never supplies a path.
+windows = { workspace = true }

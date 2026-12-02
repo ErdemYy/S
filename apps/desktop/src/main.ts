@@ -84,6 +84,9 @@ const LAZY: Record<ProdName, () => Promise<Mount>> = {
   settings: () => import("./screens/settings").then((m) => m.mountSettings),
 };
 const LIVE_SYSTEM = () => import("./screens/system/index").then((m) => m.mountSystemLive);
+// Phase 04: real projects (native only); the browser prototype keeps the labelled demo gallery
+const LIVE_PROJECTS = () => import("./screens/projects-live/index").then((m) => m.mountProjectsLive);
+const LIVE_PROJECT = () => import("./screens/projects-live/index").then((m) => m.mountProjectLive);
 let navToken = 0;
 function mountLazy(name: ProdName, r: Route, load: () => Promise<Mount> = LAZY[name as keyof typeof LAZY]): Handle {
   const my = ++navToken; let latest = r; let real: Handle | null = null; let dead = false;
@@ -106,8 +109,8 @@ function show(r: Route) {
   handle?.destroy(); handle = null; mounted = r.name;
   view.innerHTML = "";
   if (r.name === "home") { const off = mountHome(view); handle = { destroy: off }; }
-  else if (r.name === "projects") { const off = mountProjects(view); handle = { destroy: off }; }
-  else if (r.name === "project") handle = mountProject(view, r);
+  else if (r.name === "projects") { if (isNative) handle = mountLazy("projects" as ProdName, r, LIVE_PROJECTS); else { const off = mountProjects(view); handle = { destroy: off }; } }
+  else if (r.name === "project") handle = isNative ? mountLazy("project" as ProdName, r, LIVE_PROJECT) : mountProject(view, r);
   else if (r.name === "workspaces") handle = mountWorkspaces(view, r);
   // native: live React screen (Phase 03, real data only); browser prototype: the labelled demo screen
   else if (r.name === "system") handle = isNative ? mountLazy("system" as ProdName, r, LIVE_SYSTEM) : mountSystem(view, r);

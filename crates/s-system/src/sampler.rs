@@ -319,6 +319,32 @@ impl Engine {
         self.inner.cv.notify_all();
     }
 
+    /// Latest cached processes, ports and containers (never triggers sampling; the caller subscribes first).
+    pub fn runtime_snapshot(&self) -> RuntimeSnapshot {
+        let s = self.inner.lock();
+        RuntimeSnapshot {
+            procs: s
+                .cache
+                .processes
+                .as_ref()
+                .filter(|f| f.status == MetricStatus::Available)
+                .map(|f| f.procs.clone()),
+            ports: s
+                .cache
+                .ports
+                .as_ref()
+                .filter(|f| f.status == MetricStatus::Available)
+                .map(|f| f.ports.clone()),
+            containers: s
+                .cache
+                .docker
+                .as_ref()
+                .filter(|f| f.state == "running")
+                .map(|f| f.containers.clone()),
+            at: now_ms(),
+        }
+    }
+
     pub fn process_start(&self, pid: u32) -> Option<f64> {
         self.inner
             .lock()

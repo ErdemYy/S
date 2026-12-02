@@ -19,6 +19,8 @@ pub enum DataSource {
     Wsl,
     /// downsampled history in S's own database
     History,
+    /// Phase 04: folders the user granted in Projects (consent is per folder: added / removed there)
+    ProjectFolders,
 }
 
 #[derive(Debug, Clone, Serialize, Type)]
@@ -37,6 +39,10 @@ pub struct SourceInfo {
 }
 
 pub fn allowed(src: DataSource, p: &SystemPrefs) -> bool {
+    // per-folder consent, independent of the system telemetry master switch
+    if src == DataSource::ProjectFolders {
+        return true;
+    }
     if !p.enabled {
         return false;
     }
@@ -49,6 +55,7 @@ pub fn allowed(src: DataSource, p: &SystemPrefs) -> bool {
         DataSource::Docker => p.docker,
         DataSource::Wsl => p.wsl,
         DataSource::History => p.history,
+        DataSource::ProjectFolders => true,
     }
 }
 
@@ -128,6 +135,17 @@ pub fn sources(p: &SystemPrefs) -> Vec<SourceInfo> {
             "history",
             &["S database (metric_history)"],
         ),
+        mk(
+            DataSource::ProjectFolders,
+            false,
+            "projectFolders",
+            &[
+                "Folders chosen in the Windows folder dialog (IFileOpenDialog)",
+                "File metadata + bounded manifest/README reads (no writes)",
+                "git.exe status / log -1 (fixed arguments, no fetch)",
+                "Launch: typed tool list (folder, terminal, IDEs, AI CLIs)",
+            ],
+        ),
     ]
 }
 
@@ -148,8 +166,13 @@ mod tests {
         st["prefs"]["system"]["enabled"] = serde_json::json!(false);
         let p = prefs::system(&st);
         for s in sources(&p) {
-            assert!(!s.enabled, "{:?} must be off when telemetry is off", s.id);
             assert_eq!(s.access, "READ_ONLY");
+            if s.id == DataSource::ProjectFolders {
+                // consent is per granted folder (Projects), not the system telemetry switch
+                assert!(s.enabled && !s.can_disable);
+                continue;
+            }
+            assert!(!s.enabled, "{:?} must be off when telemetry is off", s.id);
         }
     }
 }

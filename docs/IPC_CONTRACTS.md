@@ -142,3 +142,17 @@ Toplam **23** tipli komut (13 Phase 02 + 10 Phase 03). Yeni komutlar `system_` /
 **Hız → aralık (dengeli profil):** live: hızlı metrikler 1 sn, süreçler 2 sn, portlar 5 sn, Docker 15 sn · normal (Home): 3 sn / 5 sn · slow (Atlas): 10 sn. Servisler 30 sn, WSL 60 sn, envanter talep üzerine (10 dk önbellek). "Tasarruflu" ×2; "Ayrıntılı" süreçler 1 sn.
 
 **ACL:** `capabilities/main.json` yalnız bu 23 komutu verir; `shell/fs/sql/http/opener/process` eklentisi yok (Rust testi). Native QA'da `plugin:shell|execute`, `plugin:fs|read_file`, `plugin:process|kill`, `system_kill_process`, `system_run_command`, `docker_exec` reddedildi.
+
+## 11. Phase 04 — proje komutları (gerçek durum, 2026-12-02)
+| Komut | Risk | Not |
+|---|---|---|
+| `projects_list`, `projects_get(id)`, `projects_list_roots`, `projects_get_scan_status` | READ_ONLY | S veritabanından |
+| `projects_start_scan(rootId?)`, `projects_cancel_scan` | READ_ONLY | izinli köklerde arka plan meta veri okuması |
+| `projects_get_git(id, force)`, `projects_get_runtime(id)`, `projects_list_running`, `projects_list_tools(id)` | READ_ONLY | Git önbelleği 20 sn; çalışma bilgisi örnekleyici önbelleğinden |
+| `projects_pick_root(kind)` | LOW_RISK | Windows klasör seçici; ön yüz yol gönderemez |
+| `projects_remove_root(id)`, `projects_remove(id)` | LOW_RISK | yalnız S kayıtları; audit |
+| `projects_update(id, patch)`, `projects_set_opened(id)` | LOW_RISK | `deny_unknown_fields`; not ≤ 4000, kategori ≤ 40 karakter, kontrol karakteri yok |
+| `projects_open(id, tool)` | LOW_RISK | kapalı `ToolId`; exe/argüman Rust'ta; audit |
+| `projects_open_web(id, remote)` | LOW_RISK | URL projenin kendi Git remote'undan yeniden hesaplanır ve doğrulanır; audit |
+
+Kimlik biçimi `p` + 16 küçük onaltılık (`check_id`). Olay: `projects://scan-done { rootId, report }`. Hiçbir komut dosya yolu, exe, URL veya komut satırı kabul etmez. `capabilities/main.json` 40 komut (23 + 17). Not: `pick`, `remove`, `set_opened` önekleri §2 tablosunda yoktu; LOW_RISK olarak etiketlendi.

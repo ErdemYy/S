@@ -50,6 +50,24 @@ pub const COMMAND_RISK: &[(&str, Risk)] = &[
     ("system_get_status", Risk::ReadOnly),
     ("security_list_sources", Risk::ReadOnly),
     ("security_list_audit", Risk::ReadOnly),
+    // Phase 04 — projects: reads stay inside user-granted roots; opening a tool / web page is LOW_RISK (audited)
+    ("projects_list", Risk::ReadOnly),
+    ("projects_get", Risk::ReadOnly),
+    ("projects_list_roots", Risk::ReadOnly),
+    ("projects_get_scan_status", Risk::ReadOnly),
+    ("projects_start_scan", Risk::ReadOnly),
+    ("projects_cancel_scan", Risk::ReadOnly),
+    ("projects_get_git", Risk::ReadOnly),
+    ("projects_get_runtime", Risk::ReadOnly),
+    ("projects_list_tools", Risk::ReadOnly),
+    ("projects_list_running", Risk::ReadOnly),
+    ("projects_pick_root", Risk::LowRisk),
+    ("projects_remove_root", Risk::LowRisk),
+    ("projects_update", Risk::LowRisk),
+    ("projects_remove", Risk::LowRisk),
+    ("projects_set_opened", Risk::LowRisk),
+    ("projects_open", Risk::LowRisk),
+    ("projects_open_web", Risk::LowRisk),
 ];
 
 // ── types ──
@@ -496,6 +514,7 @@ mod tests {
         sp.alerts = false;
         let audit = s_security::audit::Audit::new(db.clone());
         AppState {
+            projects: std::sync::Arc::new(s_projects::engine::Engine::new(db.clone())),
             system: s_system::sampler::Engine::start(sp, db.clone(), audit.clone()),
             audit,
             db,

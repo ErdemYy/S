@@ -36,6 +36,41 @@ export const commands = {
 	systemGetStatus: (options?: InvokeOptions) => __TAURI_INVOKE<EngineStatus>("system_get_status", undefined, options),
 	securityListSources: (options?: InvokeOptions) => __TAURI_INVOKE<SourceInfo[]>("security_list_sources", undefined, options),
 	securityListAudit: (limit: number, options?: InvokeOptions) => __TAURI_INVOKE<AuditEntry[]>("security_list_audit", { limit }, options),
+	projectsList: (options?: InvokeOptions) => __TAURI_INVOKE<ProjectSummary_Serialize[]>("projects_list", undefined, options),
+	projectsGet: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<ProjectDetail_Serialize>("projects_get", { id }, options),
+	projectsListRoots: (options?: InvokeOptions) => __TAURI_INVOKE<RootInfo_Serialize[]>("projects_list_roots", undefined, options),
+	projectsGetScanStatus: (options?: InvokeOptions) => __TAURI_INVOKE<ScanStatus_Serialize>("projects_get_scan_status", undefined, options),
+	/**  Rescan one root (or all). Reads folder metadata inside granted roots only; runs in the background. */
+	projectsStartScan: (rootId: number | null, options?: InvokeOptions) => __TAURI_INVOKE<null>("projects_start_scan", { rootId }, options),
+	projectsCancelScan: (options?: InvokeOptions) => __TAURI_INVOKE<boolean>("projects_cancel_scan", undefined, options),
+	projectsGetGit: (id: string, force: boolean, options?: InvokeOptions) => __TAURI_INVOKE<GitInfo_Serialize>("projects_get_git", { id, force }, options),
+	/**
+	 *  Evidence-based runtime links. Needs the processes / ports / Docker topics (the Projects screen subscribes to
+	 *  them with client `projects`); missing inputs are reported as gaps, never guessed.
+	 */
+	projectsGetRuntime: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<RuntimeInfo>("projects_get_runtime", { id }, options),
+	projectsListTools: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<ToolInfo_Serialize[]>("projects_list_tools", { id }, options),
+	/**  Runtime state of every project (one process walk), for the gallery's "verified running" filter. */
+	projectsListRunning: (options?: InvokeOptions) => __TAURI_INVOKE<RunningRow[]>("projects_list_running", undefined, options),
+	/**
+	 *  Open the native folder dialog; a chosen folder becomes a discovery root and is scanned in the background.
+	 *  `Ok(None)` = cancelled.
+	 */
+	projectsPickRoot: (kind: RootKind, options?: InvokeOptions) => __TAURI_INVOKE<RootInfo_Serialize | null>("projects_pick_root", { kind }, options),
+	/**  Stop using a root: its scan stops and S's records of its projects are deleted. No file is touched. */
+	projectsRemoveRoot: (id: number, options?: InvokeOptions) => __TAURI_INVOKE<number>("projects_remove_root", { id }, options),
+	projectsUpdate: (id: string, patch: ProjectPatch_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<null>("projects_update", { id, patch }, options),
+	/**  Remove S's record of a project (the folder is untouched). */
+	projectsRemove: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("projects_remove", { id }, options),
+	/**  The user opened this project in S (Project Details) — the only "activity" S records in this phase. */
+	projectsSetOpened: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("projects_set_opened", { id }, options),
+	/**
+	 *  Open the project with an installed tool (explicit user action). Executable, arguments and working directory
+	 *  are decided by `s-security::launch`; S does not wait for, manage or end the started program.
+	 */
+	projectsOpen: (id: string, tool: ToolId, options?: InvokeOptions) => __TAURI_INVOKE<null>("projects_open", { id, tool }, options),
+	/**  Open the project's repository page (from its own Git remote, validated) in the default browser. */
+	projectsOpenWeb: (id: string, remote: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("projects_open_web", { id, remote }, options),
 };
 
 /* Types */
@@ -139,13 +174,21 @@ export type Availability<T> = { state: "available"; value: T } | { state: "unkno
 export type ClearScope = "user" | "demo" | "all";
 
 /**  Which surface subscribes (for diagnostics and per-client limits; validated by serde). */
-export type Client = "system" | "home" | "command" | "atlas" | "island" | "settings";
+export type Client = "system" | "home" | "command" | "atlas" | "island" | "settings" | 
+/**  Phase 04: Projects / Project Details runtime correlation (processes, ports, Docker) */
+"projects";
 
 export type CloseChoice = "tray" | "quit" | 
 /**  the frontend received the close request and is asking the user (keeps Rust from deciding on its own) */
 "handling" | 
 /**  the user cancelled the close dialog */
 "cancel";
+
+/**  A part of a multi-component project (monorepo package, `backend/`, `src-tauri/`, …). `path` is relative. */
+export type Component = {
+	path: string,
+	techs: Tech[],
+};
 
 export type ComputerInfo = ComputerInfo_Serialize | ComputerInfo_Deserialize;
 
@@ -167,6 +210,8 @@ export type ComputerInfo_Serialize = {
 	osBuild: string | null,
 };
 
+export type Confidence = "verified" | "probable" | "unknown";
+
 export type Container = Container_Serialize | Container_Deserialize;
 
 export type Container_Deserialize = {
@@ -176,6 +221,12 @@ export type Container_Deserialize = {
 	state: string,
 	status: string,
 	ports: PortMap_Deserialize[],
+	/**
+	 *  Docker Compose labels (Phase 04 project correlation): `com.docker.compose.project` and
+	 *  `com.docker.compose.project.working_dir`. Only these two labels are read; other labels are ignored.
+	 */
+	composeProject?: string | null,
+	composeDir?: string | null,
 };
 
 export type Container_Serialize = {
@@ -185,6 +236,12 @@ export type Container_Serialize = {
 	state: string,
 	status: string,
 	ports: PortMap_Serialize[],
+	/**
+	 *  Docker Compose labels (Phase 04 project correlation): `com.docker.compose.project` and
+	 *  `com.docker.compose.project.working_dir`. Only these two labels are read; other labels are ignored.
+	 */
+	composeProject: string | null,
+	composeDir: string | null,
 };
 
 export type CpuFrame = CpuFrame_Serialize | CpuFrame_Deserialize;
@@ -247,7 +304,9 @@ export type DataSource =
 /**  NVIDIA driver library for temperature/power/clocks */
 "gpuVendor" | "processes" | "services" | "ports" | "docker" | "wsl" | 
 /**  downsampled history in S's own database */
-"history";
+"history" | 
+/**  Phase 04: folders the user granted in Projects (consent is per folder: added / removed there) */
+"projectFolders";
 
 export type DiskFrame = DiskFrame_Serialize | DiskFrame_Deserialize;
 
@@ -387,6 +446,12 @@ export type EngineUse = {
 
 export type ErrorCode = "INVALID_INPUT" | "OUT_OF_SCOPE" | "PERMISSION_REQUIRED" | "CONFIRMATION_INVALID" | "NOT_FOUND" | "UNAVAILABLE" | "CANCELLED" | "TIMEOUT" | "INTERNAL" | "FORBIDDEN";
 
+/**  Why a technology was detected: the file (relative to the project root) that proves it. */
+export type Evidence = {
+	tech: Tech,
+	file: string,
+};
+
 /**  One push to one subscriber: only the topics it asked for that changed since its last frame. */
 export type Frame = Frame_Serialize | Frame_Deserialize;
 
@@ -428,6 +493,93 @@ export type Frame_Serialize = {
 	wsl: WslFrame_Serialize | null,
 	inventory: Inventory_Serialize | null,
 	health: HealthFrame_Serialize | null,
+};
+
+export type GitAvailability = "available" | "notRepository" | 
+/**  git.exe not installed: file-based facts only, counts unknown */
+"gitNotInstalled" | 
+/**  e.g. gitdir outside the granted root */
+"unsupported" | 
+/**
+ *  the repository's own config could make git run a program (filter, fsmonitor, include, …): S runs no git
+ *  there; file-based facts only, counts and last commit unavailable
+ */
+"restricted" | "error";
+
+export type GitInfo = GitInfo_Serialize | GitInfo_Deserialize;
+
+export type GitInfo_Deserialize = {
+	availability: GitAvailability,
+	branch?: string | null,
+	detached: boolean,
+	head?: string | null,
+	commitTime?: number | null,
+	commitSubject?: string | null,
+	staged?: number | null,
+	unstaged?: number | null,
+	untracked?: number | null,
+	conflicted?: number | null,
+	/**  merge | rebase | cherryPick | revert | bisect */
+	operation?: string | null,
+	upstream?: string | null,
+	/**  relative to the last fetch (local refs only — S never fetches) */
+	ahead?: number | null,
+	behind?: number | null,
+	/**  FETCH_HEAD modification time (when the user last fetched), if any */
+	lastFetch?: number | null,
+	remotes: RemoteInfo_Deserialize[],
+	/**  first config entry that prevented git from running (`filter.clean`, `core.fsmonitor`, `include`, …) */
+	restricted?: string | null,
+	at: number | null,
+};
+
+export type GitInfo_Serialize = {
+	availability: GitAvailability,
+	branch: string | null,
+	detached: boolean,
+	head: string | null,
+	commitTime: number | null,
+	commitSubject: string | null,
+	staged: number | null,
+	unstaged: number | null,
+	untracked: number | null,
+	conflicted: number | null,
+	/**  merge | rebase | cherryPick | revert | bisect */
+	operation: string | null,
+	upstream: string | null,
+	/**  relative to the last fetch (local refs only — S never fetches) */
+	ahead: number | null,
+	behind: number | null,
+	/**  FETCH_HEAD modification time (when the user last fetched), if any */
+	lastFetch: number | null,
+	remotes: RemoteInfo_Serialize[],
+	/**  first config entry that prevented git from running (`filter.clean`, `core.fsmonitor`, `include`, …) */
+	restricted: string | null,
+	at: number | null,
+};
+
+export type GitState = "clean" | "modified" | 
+/**  the last read failed or timed out */
+"unknown" | 
+/**  Git not installed, repository config restricted (ADR-0014), or git dir outside scope */
+"unavailable";
+
+export type GitSummary = GitSummary_Serialize | GitSummary_Deserialize;
+
+export type GitSummary_Deserialize = {
+	state: GitState,
+	/**  staged + unstaged + untracked + conflicted (when known) */
+	changes?: number | null,
+	/**  when S read it (ms) */
+	at: number | null,
+};
+
+export type GitSummary_Serialize = {
+	state: GitState,
+	/**  staged + unstaged + untracked + conflicted (when known) */
+	changes: number | null,
+	/**  when S read it (ms) */
+	at: number | null,
 };
 
 export type GpuFrame = GpuFrame_Serialize | GpuFrame_Deserialize;
@@ -910,6 +1062,89 @@ export type ProcessFrame_Serialize = {
 	cpuSum: number | null,
 };
 
+export type ProjectDetail = ProjectDetail_Serialize | ProjectDetail_Deserialize;
+
+export type ProjectDetail_Deserialize = {
+	summary: ProjectSummary_Deserialize,
+	scan: ScanInfo_Deserialize,
+	notes: string,
+	firstSeen: number | null,
+};
+
+export type ProjectDetail_Serialize = {
+	summary: ProjectSummary_Serialize,
+	scan: ScanInfo_Serialize,
+	notes: string,
+	firstSeen: number | null,
+};
+
+/**  User-editable fields (each optional; `None` = unchanged). Length and control characters checked in the engine. */
+export type ProjectPatch = ProjectPatch_Serialize | ProjectPatch_Deserialize;
+
+/**  User-editable fields (each optional; `None` = unchanged). Length and control characters checked in the engine. */
+export type ProjectPatch_Deserialize = {
+	favorite?: boolean | null,
+	archived?: boolean | null,
+	hidden?: boolean | null,
+	category?: string | null,
+	notes?: string | null,
+};
+
+/**  User-editable fields (each optional; `None` = unchanged). Length and control characters checked in the engine. */
+export type ProjectPatch_Serialize = {
+	favorite: boolean | null,
+	archived: boolean | null,
+	hidden: boolean | null,
+	category: string | null,
+	notes: string | null,
+};
+
+export type ProjectStatus = "available" | "discovering" | "updating" | "missing" | "permissionDenied" | "unsupported" | "error";
+
+export type ProjectSummary = ProjectSummary_Serialize | ProjectSummary_Deserialize;
+
+export type ProjectSummary_Deserialize = {
+	id: string,
+	rootId: number,
+	name: string,
+	path: string,
+	status: ProjectStatus,
+	techs: Tech[],
+	languages: string[],
+	description?: string | null,
+	hasGit: boolean,
+	/**  cached Git state (`None` = not a repository) */
+	git?: GitSummary_Deserialize | null,
+	favorite: boolean,
+	archived: boolean,
+	hidden: boolean,
+	category: string,
+	/**  last interaction S itself performed or observed (opened from S, tool launched) — not general activity */
+	lastInteraction?: number | null,
+	lastScan: number | null,
+};
+
+export type ProjectSummary_Serialize = {
+	id: string,
+	rootId: number,
+	name: string,
+	path: string,
+	status: ProjectStatus,
+	techs: Tech[],
+	languages: string[],
+	description: string | null,
+	hasGit: boolean,
+	/**  cached Git state (`None` = not a repository) */
+	git: GitSummary_Serialize | null,
+	favorite: boolean,
+	archived: boolean,
+	hidden: boolean,
+	category: string,
+	/**  last interaction S itself performed or observed (opened from S, tool launched) — not general activity */
+	lastInteraction: number | null,
+	lastScan: number | null,
+};
+
 export type ProviderMode = 
 /**  real data from this computer */
 "native" | 
@@ -942,6 +1177,68 @@ export type Rate =
 /**  background widgets (~10 s) */
 "slow";
 
+export type RemoteInfo = RemoteInfo_Serialize | RemoteInfo_Deserialize;
+
+export type RemoteInfo_Deserialize = {
+	name: string,
+	/**  credentials (user:token@) removed */
+	url: string,
+	/**  github | gitlab | bitbucket | azure | other */
+	provider: string,
+	owner?: string | null,
+	repo?: string | null,
+	/**  https web page built from validated owner/repo (known providers only) */
+	webUrl?: string | null,
+};
+
+export type RemoteInfo_Serialize = {
+	name: string,
+	/**  credentials (user:token@) removed */
+	url: string,
+	/**  github | gitlab | bitbucket | azure | other */
+	provider: string,
+	owner: string | null,
+	repo: string | null,
+	/**  https web page built from validated owner/repo (known providers only) */
+	webUrl: string | null,
+};
+
+export type RootInfo = RootInfo_Serialize | RootInfo_Deserialize;
+
+export type RootInfo_Deserialize = {
+	id: number,
+	path: string,
+	kind: RootKind,
+	addedAt: number | null,
+	lastScan?: number | null,
+	last?: ScanReport_Deserialize | null,
+	/**  the folder is currently reachable */
+	available: boolean,
+};
+
+export type RootInfo_Serialize = {
+	id: number,
+	path: string,
+	kind: RootKind,
+	addedAt: number | null,
+	lastScan: number | null,
+	last: ScanReport_Serialize | null,
+	/**  the folder is currently reachable */
+	available: boolean,
+};
+
+export type RootKind = 
+/**  the folder is one project */
+"single" | 
+/**  projects are discovered below the folder */
+"parent";
+
+/**  Runtime state per project (gallery filter); one process walk for all projects. */
+export type RunningRow = {
+	id: string,
+	state: RuntimeState,
+};
+
 export type RuntimeCapabilities = {
 	native: boolean,
 	platform: string,
@@ -951,6 +1248,46 @@ export type RuntimeCapabilities = {
 	providers: ProviderStatus[],
 };
 
+export type RuntimeContainer = {
+	name: string,
+	state: string,
+	published: number[],
+	confidence: Confidence,
+	evidence: string,
+};
+
+export type RuntimeInfo = {
+	state: RuntimeState,
+	processes: RuntimeProcess[],
+	ports: RuntimePort[],
+	containers: RuntimeContainer[],
+	/**  which inputs were missing (`proj.rt.noProcesses`, `proj.rt.noDocker`, …) */
+	gaps: string[],
+	at: number | null,
+};
+
+export type RuntimePort = {
+	port: number,
+	proto: string,
+	bind: string,
+	pid: number,
+	confidence: Confidence,
+	evidence: string,
+};
+
+export type RuntimeProcess = {
+	pid: number,
+	start: number | null,
+	name: string,
+	confidence: Confidence,
+	/**  i18n key of the evidence (`proj.ev.exeUnderRoot`, …) */
+	evidence: string,
+};
+
+export type RuntimeState = "running" | 
+/**  nothing verified — not proof that the project is stopped */
+"noVerified" | "partial" | "unknown";
+
 /**  Error returned over IPC. `details` is always redacted (no paths, no secrets, no user content). */
 export type SError = {
 	code: ErrorCode,
@@ -958,6 +1295,103 @@ export type SError = {
 	messageKey: string,
 	details: { [key in string]: string },
 	retryable: boolean,
+};
+
+/**  Detection result stored with the project record (JSON) — facts read from manifests and file signatures. */
+export type ScanInfo = ScanInfo_Serialize | ScanInfo_Deserialize;
+
+/**  Detection result stored with the project record (JSON) — facts read from manifests and file signatures. */
+export type ScanInfo_Deserialize = {
+	techs: Tech[],
+	evidence: Evidence[],
+	components: Component[],
+	languages: string[],
+	packageManagers: string[],
+	buildSystems: string[],
+	manifests: string[],
+	/**  first paragraph of README / manifest description — plain text, ≤ 240 chars, rendered as text only */
+	description?: string | null,
+	unityVersion?: string | null,
+	/**  `.sln` directly in the root (relative) */
+	solution?: string | null,
+	hasGit: boolean,
+	/**  top-level folders and file count seen during detection (structure summary, bounded) */
+	topDirs: string[],
+	topFiles: number,
+	/**  last known Git state (computed at scan time and whenever Project Details reads Git; never per card) */
+	gitSummary?: GitSummary_Deserialize | null,
+};
+
+/**  Detection result stored with the project record (JSON) — facts read from manifests and file signatures. */
+export type ScanInfo_Serialize = {
+	techs: Tech[],
+	evidence: Evidence[],
+	components: Component[],
+	languages: string[],
+	packageManagers: string[],
+	buildSystems: string[],
+	manifests: string[],
+	/**  first paragraph of README / manifest description — plain text, ≤ 240 chars, rendered as text only */
+	description: string | null,
+	unityVersion: string | null,
+	/**  `.sln` directly in the root (relative) */
+	solution: string | null,
+	hasGit: boolean,
+	/**  top-level folders and file count seen during detection (structure summary, bounded) */
+	topDirs: string[],
+	topFiles: number,
+	/**  last known Git state (computed at scan time and whenever Project Details reads Git; never per card) */
+	gitSummary: GitSummary_Serialize | null,
+};
+
+export type ScanPhase = "idle" | "discovering" | "updating";
+
+export type ScanReport = ScanReport_Serialize | ScanReport_Deserialize;
+
+export type ScanReport_Deserialize = {
+	projects: number,
+	dirsVisited: number,
+	skippedReparse: number,
+	skippedExcluded: number,
+	skippedDenied: number,
+	/**  the directory limit was reached before the walk finished */
+	truncated: boolean,
+	cancelled: boolean,
+	timedOut: boolean,
+	ms: number,
+	/**  i18n key when the root itself could not be scanned */
+	error?: string | null,
+};
+
+export type ScanReport_Serialize = {
+	projects: number,
+	dirsVisited: number,
+	skippedReparse: number,
+	skippedExcluded: number,
+	skippedDenied: number,
+	/**  the directory limit was reached before the walk finished */
+	truncated: boolean,
+	cancelled: boolean,
+	timedOut: boolean,
+	ms: number,
+	/**  i18n key when the root itself could not be scanned */
+	error: string | null,
+};
+
+export type ScanStatus = ScanStatus_Serialize | ScanStatus_Deserialize;
+
+export type ScanStatus_Deserialize = {
+	phase: ScanPhase,
+	rootId?: number | null,
+	dirsVisited: number,
+	found: number,
+};
+
+export type ScanStatus_Serialize = {
+	phase: ScanPhase,
+	rootId: number | null,
+	dirsVisited: number,
+	found: number,
 };
 
 export type ServiceFrame = ServiceFrame_Serialize | ServiceFrame_Deserialize;
@@ -1054,6 +1488,26 @@ export type SvcRow_Serialize = {
 	kind: string,
 	/**  windows (binary under the Windows directory) | application | unknown */
 	category: string,
+};
+
+export type Tech = "node" | "react" | "nextJs" | "vue" | "python" | "fastApi" | "django" | "flask" | "rust" | "tauri" | "unity" | "unreal" | "dotNet" | "java" | "go" | "cpp" | "dockerCompose" | "flutter" | "git";
+
+export type ToolId = "folder" | "terminal" | "vsCode" | "visualStudio" | "unity" | "jetBrains" | "claudeCli" | "codexCli";
+
+export type ToolInfo = ToolInfo_Serialize | ToolInfo_Deserialize;
+
+export type ToolInfo_Deserialize = {
+	id: ToolId,
+	available: boolean,
+	label: string,
+	reason?: string | null,
+};
+
+export type ToolInfo_Serialize = {
+	id: ToolId,
+	available: boolean,
+	label: string,
+	reason: string | null,
 };
 
 export type Topic = "cpu" | "memory" | "gpu" | "disk" | "network" | "processes" | "services" | "ports" | "docker" | "wsl" | "inventory" | "health";

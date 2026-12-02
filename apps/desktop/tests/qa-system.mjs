@@ -66,9 +66,9 @@ try {
 
   // ═════ idle demand ═════
   group = "sampler";
-  await go(page, "#/projects"); await sleep(1500);
+  await go(page, "#/focus"); await sleep(1500);
   let st = await status(page);
-  check("no UI subscriber on Projects → processes/services/docker/wsl idle", iv(st).processes === 0 && iv(st).services === 0 && iv(st).docker === 0 && iv(st).wsl === 0, JSON.stringify(iv(st)));
+  check("no UI subscriber (Focus) → processes/services/docker/wsl idle", iv(st).processes === 0 && iv(st).services === 0 && iv(st).docker === 0 && iv(st).wsl === 0, JSON.stringify(iv(st)));
   check("history baseline only: CPU sampled every 5 s", iv(st).cpu === 5000, `cpu=${iv(st).cpu}`);
 
   // ═════ hardware, compared with Windows ═════
@@ -199,7 +199,7 @@ try {
   for (let i = 0; i < 5; i++) {
     await go(page, "#/system/hardware"); await until(page, "!!document.querySelector('.hwlab canvas')", 8000); await sleep(400);
     await go(page, "#/system/processes"); await until(page, "document.querySelectorAll('.procview tbody tr').length > 5", 8000);
-    await go(page, "#/projects"); await sleep(400);
+    await go(page, "#/focus"); await sleep(400);
   }
   check("after leaving: React root unmounted", await page.eval(`!document.querySelector('.react-host')`));
   check("after leaving: WebGL canvas released (0 canvases)", (await page.eval(`document.querySelectorAll('canvas').length`)) === 0);
@@ -222,12 +222,12 @@ try {
   await page.eval(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
   await go(page, "#/atlas/live");
   check("Atlas live layer shows verified relations, separate from the demo map", await until(page, "document.querySelectorAll('.at-live__list li').length > 3", 10000));
-  check("Atlas live: projects stay UNKNOWN", await page.eval(`/Phase 04/.test(document.querySelector('.at-live')?.textContent ?? '')`));
+  check("Atlas live: project links only with evidence (no guessed links)", await page.eval(`/kanıt|evidence/i.test(document.querySelector('.at-live')?.textContent ?? '') && !document.querySelector('.at-live a[href*="#/projects/"]:not([href*="/runtime"])')`));
 
   // ═════ settings drive native behaviour ═════
   group = "settings";
   await go(page, "#/settings/system");
-  check("Permission Center lists sources", await until(page, "document.querySelectorAll('#sys-perm tr[data-src]').length === 8", 8000));
+  check("Permission Center lists sources", await until(page, "document.querySelectorAll('#sys-perm tr[data-src]').length === 9", 8000));
   await page.eval(`document.querySelector('[data-sw="src.processes"]').click()`); await sleep(600);
   await go(page, "#/system/processes");
   check("processes switched off → explicit 'disabled' state, no demo fallback", await until(page, `/Ayarlar|Settings/.test(document.querySelector('.sys__main')?.textContent ?? '') && !document.querySelector('.procview tbody tr[data-key]')`, 6000));

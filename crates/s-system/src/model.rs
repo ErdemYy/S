@@ -72,6 +72,18 @@ pub enum Client {
     Atlas,
     Island,
     Settings,
+    /// Phase 04: Projects / Project Details runtime correlation (processes, ports, Docker)
+    Projects,
+}
+
+/// Read-only copy of the sampler's latest process / port / Docker caches for project runtime correlation
+/// (Phase 04). `None` = that source has not been sampled (no subscriber, disabled, or not yet collected).
+#[derive(Debug, Clone, Default)]
+pub struct RuntimeSnapshot {
+    pub procs: Option<Vec<ProcRow>>,
+    pub ports: Option<Vec<PortRow>>,
+    pub containers: Option<Vec<Container>>,
+    pub at: f64,
 }
 
 // ── inventory (static) ──
@@ -426,6 +438,10 @@ pub struct Container {
     pub state: String,
     pub status: String,
     pub ports: Vec<PortMap>,
+    /// Docker Compose labels (Phase 04 project correlation): `com.docker.compose.project` and
+    /// `com.docker.compose.project.working_dir`. Only these two labels are read; other labels are ignored.
+    pub compose_project: Option<String>,
+    pub compose_dir: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Type)]

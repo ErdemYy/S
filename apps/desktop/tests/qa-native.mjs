@@ -64,13 +64,13 @@ try {
   group = "start";
   let { pid, page } = await start("fresh profile");
   const caps = await invoke(page, "app_get_capabilities");
-  check("fresh database created (migrations v1+v2)", caps.persistence.state === "available" && caps.persistence.value.createdThisLaunch && caps.persistence.value.schemaVersion === 2);
+  check("fresh database created (migrations v1–v3)", caps.persistence.state === "available" && caps.persistence.value.createdThisLaunch && caps.persistence.value.schemaVersion === 3);
   check("preferences + system are native; 7 providers labelled demo (Phase 03)", caps.providers[0].mode === "native" && caps.providers[1].id === "system" && caps.providers[1].mode === "native" && caps.providers.slice(2).every((x) => x.mode === "fixture"));
   const tables = dbSnapshot((d) => d.prepare("SELECT name FROM sqlite_master WHERE type='table' ORDER BY name").all().map((r) => r.name));
-  check("schema has only Phase 02 + Phase 03 tables", JSON.stringify(tables) === JSON.stringify(["app_meta", "audit_log", "local_state", "metric_history", "preferences", "schema_migrations", "sqlite_sequence", "window_state"]), tables.join(","));
+  check("schema has only Phase 02–04 tables", JSON.stringify(tables) === JSON.stringify(["app_meta", "audit_log", "local_state", "metric_history", "preferences", "project_roots", "projects", "schema_migrations", "sqlite_sequence", "window_state"]), tables.join(","));
 
   group = "screens";
-  const SCREENS = [["#/home", "S · Ana alan"], ["#/projects", "Projeler"], ["#/projects/s", "Projeler"], ["#/workspaces", "Çalışma alanları"], ["#/system", "Sistem"], ["#/storage", "Depolama"], ["#/ai", "AI"], ["#/knowledge", "Bilgi"], ["#/atlas", "Atlas"], ["#/automations", "Otomasyon"], ["#/timeline", "Zaman"], ["#/focus", "Odak"], ["#/assistant", "Asistan"], ["#/settings", "Ayarlar"]];
+  const SCREENS = [["#/home", "S · Ana alan"], ["#/projects", "Projeler"], ["#/workspaces", "Çalışma alanları"], ["#/system", "Sistem"], ["#/storage", "Depolama"], ["#/ai", "AI"], ["#/knowledge", "Bilgi"], ["#/atlas", "Atlas"], ["#/automations", "Otomasyon"], ["#/timeline", "Zaman"], ["#/focus", "Odak"], ["#/assistant", "Asistan"], ["#/settings", "Ayarlar"]];
   for (const [hash] of SCREENS) {
     await page.eval(`location.hash = ${JSON.stringify(hash)}`);
     const ok = await until(page, "!!document.querySelector('#view h1, #view h2, #view .home, #view canvas') && !document.querySelector('#view [aria-busy=true]') && !document.querySelector('.lstate--error[role=alert]')", 10000);
@@ -82,6 +82,9 @@ try {
     const broken = await page.eval("[...document.images].filter((i) => i.complete && i.naturalWidth === 0).map((i) => i.getAttribute('src'))");
     check(`${hash} no broken images`, broken.length === 0, broken.slice(0, 3).join(", "));
   }
+  // Phase 04: native Project Details shows real records only; an unknown id is a clean not-found state (no demo project)
+  await page.eval(`location.hash = "#/projects/p0000000000000000"`);
+  check("#/projects/<unknown id> → not-found state, no demo project", await until(page, "!!document.querySelector('#view .lstate--error[role=alert]') && !document.querySelector('.mission')", 8000));
   const shotTargets = ["#/home", "#/projects", "#/workspaces", "#/system", "#/ai", "#/automations", "#/focus", "#/settings"];
   for (const h of shotTargets) { await page.eval(`location.hash = ${JSON.stringify(h)}`); await until(page, "!document.querySelector('#view [aria-busy=true]')"); await sleep(h.includes("workspaces") || h.includes("system") || h.includes("ai") ? 1800 : 900); writeFileSync(join(OUT, `native-${h.replace(/[#/]/g, "") || "home"}-1440.png`), await page.screenshot()); }
 

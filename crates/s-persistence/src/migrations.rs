@@ -67,9 +67,41 @@ const MIGRATIONS: &[(i64, &str)] = &[
         detail  TEXT    NOT NULL DEFAULT ''
      );",
     ),
+    (
+        3,
+        // v3 (Phase 04): user-granted project discovery roots and S's own project records. Removing a root or a
+        // project deletes only these rows (never files). `scan` holds the detection result as JSON (technologies,
+        // components, manifest names, README summary); user fields (favourite, notes, …) survive rescans.
+        "CREATE TABLE project_roots (
+        id          INTEGER PRIMARY KEY AUTOINCREMENT,
+        path        TEXT    NOT NULL UNIQUE COLLATE NOCASE,
+        kind        TEXT    NOT NULL CHECK (kind IN ('single', 'parent')),
+        added_at    INTEGER NOT NULL,
+        last_scan   INTEGER,
+        last_result TEXT    NOT NULL DEFAULT '{}' CHECK (json_valid(last_result))
+     );
+     CREATE TABLE projects (
+        id               TEXT    PRIMARY KEY,
+        root_id          INTEGER NOT NULL REFERENCES project_roots(id) ON DELETE CASCADE,
+        path             TEXT    NOT NULL UNIQUE COLLATE NOCASE,
+        name             TEXT    NOT NULL,
+        scan             TEXT    NOT NULL CHECK (json_valid(scan)),
+        status           TEXT    NOT NULL,
+        favorite         INTEGER NOT NULL DEFAULT 0 CHECK (favorite IN (0, 1)),
+        archived         INTEGER NOT NULL DEFAULT 0 CHECK (archived IN (0, 1)),
+        hidden           INTEGER NOT NULL DEFAULT 0 CHECK (hidden IN (0, 1)),
+        category         TEXT    NOT NULL DEFAULT '',
+        notes            TEXT    NOT NULL DEFAULT '',
+        launch           TEXT    NOT NULL DEFAULT '{}' CHECK (json_valid(launch)),
+        first_seen       INTEGER NOT NULL,
+        last_scan        INTEGER NOT NULL,
+        last_interaction INTEGER
+     );
+     CREATE INDEX projects_root ON projects(root_id);",
+    ),
 ];
 
-pub const LATEST_VERSION: i64 = 2;
+pub const LATEST_VERSION: i64 = 3;
 #[cfg(test)]
 pub(crate) const MIGRATIONS_FOR_TEST: &[(i64, &str)] = MIGRATIONS;
 

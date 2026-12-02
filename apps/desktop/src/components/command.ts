@@ -6,6 +6,8 @@ import { router } from "../core/router";
 import { $, $$, esc } from "../core/dom";
 import { animate } from "../core/motion";
 import { projects } from "../data/projects";
+import { projectsState, reload as reloadProjects, stackOf, TECH_LABEL } from "../projects/live";
+import { commands as ipc } from "../ipc/bindings";
 import { toast } from "./ui";
 import * as focus from "../core/focus";
 
@@ -69,7 +71,8 @@ function commands(): Cmd[] {
     id: `ws.${id}`, group: "cmd.group.workspaces", icon: "workspaces", label: t(`ws.${id}`), sub: t(`ws.d.${id}`), keywords: id,
     run: () => { if (hs) { store.set({ homeState: hs }); router.go("#/home"); } else router.go(`#/workspaces/${id}`); },
   }));
-  const projs: Cmd[] = projects.map((p) => ({ id: `p.${p.id}`, group: "cmd.group.projects", icon: "repo", label: p.name, sub: p.tagline[s.lang], keywords: p.stack.join(" "), run: () => router.go(`#/projects/${p.id}`) }));
+  // native: S's real projects (never the demo set); browser prototype: the labelled demo projects
+  const projs: Cmd[] = isNative ? liveProjectCmds() : projects.map((p) => ({ id: `p.${p.id}`, group: "cmd.group.projects", icon: "repo", label: p.name, sub: p.tagline[s.lang], keywords: p.stack.join(" "), run: () => router.go(`#/projects/${p.id}`) }));
   const files: Cmd[] = [
     { id: "f.report", group: "cmd.group.files", icon: "file", label: "PHASE_01B_1_REPORT.md", sub: "S · docs/reports", proto: true },
     { id: "f.tokens", group: "cmd.group.files", icon: "file", label: "tokens.json", sub: "S · design/tokens", proto: true },
@@ -85,6 +88,29 @@ function commands(): Cmd[] {
     { id: "a.cleanup", group: "cmd.group.actions", icon: "storage", label: t("cmd.a.cleanup"), risky: true, hint: t("cmd.proto") },
   ];
   return [...nav, ...prod, ...rooms, ...projs, ...intel, ...files, ...actions];
+}
+
+/** Live project commands: open, folder, Git, verified processes, installed IDE. Launches go through the typed
+ *  `projects_open` command (Rust decides executable and arguments); nothing here builds a command line. */
+function liveProjectCmds(): Cmd[] {
+  const st = projectsState(); const out: Cmd[] = [];
+  const openWith = async (id: string, tools: ("folder" | "vsCode" | "visualStudio" | "jetBrains" | "unity")[]) => {
+    try {
+      const avail = await ipc.projectsListTools(id);
+      const tool = tools.map((x) => avail.find((a) => a.id === x && a.available)).find(Boolean);
+      if (!tool) { toast(t("cmd.pj.noIde")); return; }
+      await ipc.projectsOpen(id, tool.id); toast(t("cmd.pj.opened", { tool: tool.label }));
+    } catch { toast(t("cmd.pj.failed")); }
+  };
+  for (const p of st.projects.filter((x) => !x.hidden && x.status === "available")) {
+    const kw = stackOf(p.techs).map((x) => TECH_LABEL[x]).join(" ");
+    out.push({ id: `p.${p.id}`, group: "cmd.group.projects", icon: "repo", label: p.name, sub: kw || t("hp.unknown"), keywords: `${kw} ${p.category}`, run: () => router.go(`#/projects/${p.id}`) });
+    out.push({ id: `pf.${p.id}`, group: "cmd.group.projects", icon: "projects", label: t("cmd.pj.folder", { name: p.name }), keywords: "klasor folder explorer", run: () => void openWith(p.id, ["folder"]) });
+    out.push({ id: `pg.${p.id}`, group: "cmd.group.projects", icon: "branch", label: t("cmd.pj.git", { name: p.name }), keywords: "git branch dal", run: () => router.go(`#/projects/${p.id}/git`) });
+    out.push({ id: `pr.${p.id}`, group: "cmd.group.projects", icon: "timeline", label: t("cmd.pj.rt", { name: p.name }), keywords: "process surec port", run: () => router.go(`#/projects/${p.id}/runtime`) });
+    out.push({ id: `pi.${p.id}`, group: "cmd.group.projects", icon: "command", label: t("cmd.pj.ide", { name: p.name }), keywords: "ide code editor vscode", run: () => void openWith(p.id, ["vsCode", "visualStudio", "jetBrains", "unity"]) });
+  }
+  return out;
 }
 
 // ── natural language (local rules; not AI) ───────────────────────────────
@@ -111,8 +137,17 @@ function understand(text: string): Cmd | null {
   if (/(\bai\b|yapay zeka|ofis|office|claude|codex|gemini)/.test(q)) return all.find((c) => c.id === "i.office")!;
   if (/(depolama|storage|\bdisk\b|treemap)/.test(q)) return all.find((c) => c.id === "i.map")!;
   if (/(donanim|hardware|\bsistem\b|\bsystem\b|gpu|cpu|ram)/.test(q)) return all.find((c) => c.id === "i.explode")!;
-  const proj = projects.find((p) => wq.includes(words(norm(p.name))) || wq.includes(words(p.id)));
-  if (proj) return all.find((c) => c.id === `p.${proj.id}`)!;
+  if (isNative) {
+    // live project + supported verb → the matching typed action (unsupported phrases fall through, never executed)
+    const lp = projectsState().projects.find((p) => !p.hidden && words(norm(p.name)).trim() && wq.includes(words(norm(p.name))));
+    if (lp) {
+      const verb = /(klasor|folder|explorer|gezgin)/.test(q) ? "pf" : /(git|branch|dal|commit)/.test(q) ? "pg" : /(surec|process|calisan|running|port)/.test(q) ? "pr" : /(ide|vs ?code|editor|visual studio|rider|pycharm|unity)/.test(q) ? "pi" : "p";
+      return all.find((c) => c.id === `${verb}.${lp.id}`) ?? null;
+    }
+  } else {
+    const proj = projects.find((p) => wq.includes(words(norm(p.name))) || wq.includes(words(p.id)));
+    if (proj) return all.find((c) => c.id === `p.${proj.id}`)!;
+  }
   if (/(odak|focus|konsantr)/.test(q)) return all.find((c) => c.id === "a.focus")!;
   if (/(temizle|clean|onbellek|cache)/.test(q)) return all.find((c) => c.id === "a.cleanup")!;
   if (/(acik tema|light|aydinlik|tema(yi)? ac)/.test(q)) return { id: "nl.light", group: "cmd.group.nl", icon: "settings", label: t("set.theme") + ": " + t("set.light"), run: () => store.set({ theme: "light" }) };
@@ -135,6 +170,8 @@ let mode: "search" | "nl" = "search"; let visible: Cmd[] = []; let active = 0; l
 export const commandOpen = () => !!scrim;
 export function openCommand(from?: HTMLElement | null) {
   if (scrim) return;
+  // native: read S's project records once (no scan); the list re-renders when they arrive
+  if (isNative && !projectsState().loaded) void reloadProjects().then(() => { if (scrim) render(); });
   opener = from ?? (document.activeElement as HTMLElement); mode = "search"; riskFor = null;
   scrim = document.createElement("div"); scrim.className = "cmd-scrim";
   scrim.innerHTML = `<div class="cmd" role="dialog" aria-modal="true" aria-label="S Command">

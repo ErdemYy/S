@@ -25,6 +25,23 @@ fn main() {
         "system_get_status",
         "security_list_sources",
         "security_list_audit",
+        "projects_list",
+        "projects_get",
+        "projects_list_roots",
+        "projects_get_scan_status",
+        "projects_start_scan",
+        "projects_cancel_scan",
+        "projects_get_git",
+        "projects_get_runtime",
+        "projects_list_tools",
+        "projects_list_running",
+        "projects_pick_root",
+        "projects_remove_root",
+        "projects_update",
+        "projects_remove",
+        "projects_set_opened",
+        "projects_open",
+        "projects_open_web",
     ];
     tauri_build::try_build(
         tauri_build::Attributes::new()

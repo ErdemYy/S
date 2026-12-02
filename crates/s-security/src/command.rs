@@ -55,50 +55,60 @@ impl SafeCommand {
     pub fn run(self) -> Result<CmdOutput, CmdError> {
         let exe = self.resolve().ok_or(CmdError::NotFound)?;
         let mut cmd = Command::new(exe);
-        cmd.args(self.args())
-            .stdin(Stdio::null())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::null());
-        #[cfg(windows)]
-        {
-            use std::os::windows::process::CommandExt;
-            const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-            cmd.creation_flags(CREATE_NO_WINDOW);
+        cmd.args(self.args());
+        run_captured(cmd, self.timeout(), 64 * 1024)
+    }
+}
+
+/// Shared runner for every captured external call (SafeCommand, Git): stdin closed, stderr discarded, no console
+/// window, stdout read up to `limit` bytes, child killed after `timeout`.
+pub(crate) fn run_captured(
+    mut cmd: Command,
+    timeout: Duration,
+    limit: u64,
+) -> Result<CmdOutput, CmdError> {
+    cmd.stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null());
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        cmd.creation_flags(CREATE_NO_WINDOW);
+    }
+    let mut child = cmd.spawn().map_err(|_| CmdError::Spawn)?;
+    let mut out = child.stdout.take().ok_or(CmdError::Spawn)?;
+    let (tx, rx) = mpsc::channel();
+    std::thread::Builder::new()
+        .name("s-safecmd-read".into())
+        .spawn(move || {
+            let mut buf = Vec::new();
+            let _ = out.by_ref().take(limit).read_to_end(&mut buf);
+            let _ = tx.send(buf);
+        })
+        .map_err(|_| CmdError::Spawn)?;
+    match rx.recv_timeout(timeout) {
+        Ok(stdout) => {
+            let code = child.wait().ok().and_then(|s| s.code());
+            Ok(CmdOutput { code, stdout })
         }
-        let mut child = cmd.spawn().map_err(|_| CmdError::Spawn)?;
-        let mut out = child.stdout.take().ok_or(CmdError::Spawn)?;
-        let (tx, rx) = mpsc::channel();
-        std::thread::Builder::new()
-            .name("s-safecmd-read".into())
-            .spawn(move || {
-                let mut buf = Vec::new();
-                let _ = out.by_ref().take(64 * 1024).read_to_end(&mut buf);
-                let _ = tx.send(buf);
-            })
-            .map_err(|_| CmdError::Spawn)?;
-        match rx.recv_timeout(self.timeout()) {
-            Ok(stdout) => {
-                let code = child.wait().ok().and_then(|s| s.code());
-                Ok(CmdOutput { code, stdout })
-            }
-            Err(_) => {
-                let _ = child.kill();
-                let _ = child.wait();
-                Err(CmdError::Timeout)
-            }
+        Err(_) => {
+            let _ = child.kill();
+            let _ = child.wait();
+            Err(CmdError::Timeout)
         }
     }
 }
 
 #[cfg(windows)]
-fn system_dir() -> Option<PathBuf> {
+pub(crate) fn system_dir() -> Option<PathBuf> {
     use windows::Win32::System::SystemInformation::GetSystemDirectoryW;
     let mut buf = [0u16; 260];
     let n = unsafe { GetSystemDirectoryW(Some(&mut buf)) } as usize;
     (n > 0 && n < buf.len()).then(|| PathBuf::from(String::from_utf16_lossy(&buf[..n])))
 }
 #[cfg(not(windows))]
-fn system_dir() -> Option<PathBuf> {
+pub(crate) fn system_dir() -> Option<PathBuf> {
     None
 }
 

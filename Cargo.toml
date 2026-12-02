@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["apps/desktop/src-tauri", "crates/s-core", "crates/s-persistence", "crates/s-security", "crates/s-system"]
+members = ["apps/desktop/src-tauri", "crates/s-core", "crates/s-persistence", "crates/s-security", "crates/s-system", "crates/s-projects"]
 
 [workspace.package]
 # Single source of truth for the S version; apps/desktop/package.json must match
@@ -22,6 +22,7 @@ s-core = { path = "crates/s-core" }
 s-persistence = { path = "crates/s-persistence" }
 s-security = { path = "crates/s-security" }
 s-system = { path = "crates/s-system" }
+s-projects = { path = "crates/s-projects" }
 # Read-only registry access (Microsoft windows-rs family, MIT/Apache-2.0); already used by the shell.
 windows-registry = "0.6"
 # Microsoft windows-rs (MIT/Apache-2.0). Same version Tauri already pulls in; features are opted in per crate.
@@ -45,6 +46,11 @@ windows = { version = "0.62", features = [
     "Win32_NetworkManagement_Ndis",
     "Win32_Networking_WinSock",
     "Wdk_System_SystemInformation",
+    # Phase 04: native folder picker (IFileOpenDialog) and opening a validated https URL in the default browser
+    "Win32_System_Com",
+    "Win32_UI_Shell",
+    "Win32_UI_Shell_Common",
+    "Win32_UI_WindowsAndMessaging",
 ] }
 
 [profile.release]

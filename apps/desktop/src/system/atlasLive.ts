@@ -1,12 +1,14 @@
 // System Atlas — live layer (native only). Lists only relations S can verify on this computer right now:
 // Computer → hardware / network adapter, Process → Application (file description), Process → Port (owning PID),
-// Service → Process (SCM PID), Container → Published port (Docker API). Project links stay UNKNOWN until the
-// Phase 04 discovery engine exists; demo projects are never connected to real processes.
+// Service → Process (SCM PID), Container → Published port (Docker API), and (Phase 04) Project → running
+// components only where the projects engine has evidence (program inside the project folder, Compose label).
+// Demo projects are never connected to real processes.
 import { t, lang } from "../core/i18n";
 import { esc } from "../core/dom";
 import { subscribe, live } from "./telemetry";
 import { bytes, type Lang } from "./format";
 import type { LiveState } from "./types";
+import { onProjects, projectsState, refreshRunning } from "../projects/live";
 
 export interface Rel { from: string; verb: string; to: string; href?: string; evidence: "observed" }
 
@@ -39,13 +41,20 @@ export function relations(s: LiveState, l: Lang = "tr"): Record<string, Rel[]> {
   return out;
 }
 
+/** Verified project runtime states from the projects engine (one process walk, evidence rules in Rust). */
+function projectRels(): Rel[] {
+  const st = projectsState();
+  return st.projects.filter((p) => { const s = st.running.get(p.id); return s === "running" || s === "partial"; })
+    .map((p) => ({ from: p.name, verb: "at.live.projRun", to: t(`pl.rt.${st.running.get(p.id)}`), href: `#/projects/${p.id}/runtime`, evidence: "observed" as const }));
+}
+
 function html(): string {
   const r = relations(live(), lang() as Lang);
   const sec = (k: string, list: Rel[]) => `<section class="at-live__sec"><h3 class="h-sec">${esc(t(`at.live.g.${k}`))} <span class="muted">· ${list.length}</span></h3>${list.length
-    ? `<ul class="at-live__list">${list.slice(0, 80).map((x) => `<li><span>${esc(x.from)}</span><span class="muted">${esc(t(x.verb, { n: x.to }))}</span>${x.verb === "at.live.procs" ? "" : x.href ? `<a href="${x.href}">${esc(x.to)}</a>` : `<span>${esc(x.to)}</span>`}<small class="at-live__ev">${esc(t("at.ev.observed"))}</small></li>`).join("")}</ul>`
+    ? `<ul class="at-live__list">${list.slice(0, 80).map((x) => `<li><span>${esc(x.from)}</span><span class="muted">${esc(t(x.verb, { n: x.to }))}</span>${x.verb === "at.live.procs" ? "" : x.href ? `<a href="${esc(x.href)}">${esc(x.to)}</a>` : `<span>${esc(x.to)}</span>`}<small class="at-live__ev">${esc(t("at.ev.observed"))}</small></li>`).join("")}</ul>`
     : `<p class="muted">${esc(t("at.live.none"))}</p>`}</section>`;
   return `<div class="at-live"><p class="at-live__note"><span class="proto-chip proto-chip--live">${esc(t("sys.live.chip"))}</span> ${esc(t("at.live.note"))}</p>
-    ${sec("hardware", r.hardware)}${sec("services", r.services)}${sec("ports", r.ports)}${sec("containers", r.containers)}${sec("apps", r.apps)}
+    ${sec("projects", projectRels())}${sec("hardware", r.hardware)}${sec("services", r.services)}${sec("ports", r.ports)}${sec("containers", r.containers)}${sec("apps", r.apps)}
     <p class="muted">${esc(t("at.live.projects"))}</p></div>`;
 }
 
@@ -55,5 +64,7 @@ export function mountAtlasLive(host: HTMLElement): () => void {
   const paint = () => { pending = 0; host.innerHTML = html(); };
   paint();
   const off = subscribe("atlas", ["inventory", "network", "processes", "services", "ports", "docker"], "slow", () => { if (!pending) pending = window.setTimeout(paint, 250); });
-  return () => { clearTimeout(pending); off(); };
+  const offProj = onProjects(() => { if (!pending) pending = window.setTimeout(paint, 250); });
+  const tick = () => void refreshRunning(); const first = window.setTimeout(tick, 2000); const iv = window.setInterval(tick, 15000);
+  return () => { clearTimeout(pending); clearTimeout(first); clearInterval(iv); off(); offProj(); };
 }

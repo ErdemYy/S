@@ -6,6 +6,8 @@ mod geometry;
 mod keys;
 mod lifecycle;
 mod navguard;
+mod picker;
+mod projects_cmd;
 mod state;
 mod system_cmd;
 mod theme;
@@ -43,6 +45,23 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
         system_cmd::system_get_status,
         system_cmd::security_list_sources,
         system_cmd::security_list_audit,
+        projects_cmd::projects_list,
+        projects_cmd::projects_get,
+        projects_cmd::projects_list_roots,
+        projects_cmd::projects_get_scan_status,
+        projects_cmd::projects_start_scan,
+        projects_cmd::projects_cancel_scan,
+        projects_cmd::projects_get_git,
+        projects_cmd::projects_get_runtime,
+        projects_cmd::projects_list_tools,
+        projects_cmd::projects_list_running,
+        projects_cmd::projects_pick_root,
+        projects_cmd::projects_remove_root,
+        projects_cmd::projects_update,
+        projects_cmd::projects_remove,
+        projects_cmd::projects_set_opened,
+        projects_cmd::projects_open,
+        projects_cmd::projects_open_web,
     ])
 }
 
@@ -108,7 +127,9 @@ fn setup(app: &mut tauri::App, started: Instant) -> Result<(), Box<dyn std::erro
     let audit = s_security::audit::Audit::new(db.clone());
     let system =
         s_system::sampler::Engine::start(s_core::prefs::system(&doc), db.clone(), audit.clone());
+    let projects = Arc::new(s_projects::engine::Engine::new(db.clone()));
     app.manage(AppState {
+        projects,
         system,
         audit,
         db,

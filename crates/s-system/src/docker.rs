@@ -85,6 +85,14 @@ fn s(v: &Value) -> String {
     v.as_str().unwrap_or_default().to_owned()
 }
 
+/// One container label as a bounded string (never the whole label map).
+fn label(c: &Value, key: &str) -> Option<String> {
+    c["Labels"][key]
+        .as_str()
+        .filter(|v| !v.is_empty() && v.len() <= 1024)
+        .map(str::to_owned)
+}
+
 pub fn containers(v: &Value) -> Vec<Container> {
     v.as_array()
         .map(|a| {
@@ -98,6 +106,8 @@ pub fn containers(v: &Value) -> Vec<Container> {
                         .map(|n| s(n).trim_start_matches('/').to_owned())
                         .unwrap_or_default(),
                     image: s(&c["Image"]),
+                    compose_project: label(c, "com.docker.compose.project"),
+                    compose_dir: label(c, "com.docker.compose.project.working_dir"),
                     state: s(&c["State"]),
                     status: s(&c["Status"]),
                     ports: c["Ports"]
@@ -198,8 +208,11 @@ mod tests {
     #[test]
     fn maps_containers_images_volumes() {
         let c = serde_json::json!([{ "Id": "0123456789abcdef", "Names": ["/db"], "Image": "postgres:16", "State": "running", "Status": "Up 2 hours",
-            "Ports": [{ "PrivatePort": 5432, "PublicPort": 5432, "Type": "tcp", "IP": "0.0.0.0" }, { "PrivatePort": 9000, "Type": "tcp" }] }]);
+            "Ports": [{ "PrivatePort": 5432, "PublicPort": 5432, "Type": "tcp", "IP": "0.0.0.0" }, { "PrivatePort": 9000, "Type": "tcp" }],
+            "Labels": { "com.docker.compose.project": "shop", "com.docker.compose.project.working_dir": "C:/fixture/shop", "secret.token": "x" } }]);
         let x = containers(&c);
+        assert_eq!(x[0].compose_project.as_deref(), Some("shop"));
+        assert_eq!(x[0].compose_dir.as_deref(), Some("C:/fixture/shop"));
         assert_eq!(
             (x[0].id.as_str(), x[0].name.as_str(), x[0].state.as_str()),
             ("0123456789ab", "db", "running")

@@ -4,6 +4,7 @@
 //! migrated is left untouched on disk and the caller runs without persistence (reported as Unavailable).
 mod error;
 mod migrations;
+pub mod projects;
 
 use rusqlite::{Connection, OpenFlags, OptionalExtension, params};
 use std::path::Path;

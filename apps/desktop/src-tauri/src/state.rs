@@ -32,6 +32,8 @@ pub struct AppState {
     pub db: Option<Arc<Db>>,
     /// Phase 03 native system engine (read-only telemetry, sampler threads)
     pub system: s_system::sampler::Engine,
+    /// Phase 04 projects engine (records, user-started scans, Git cache, launch planning)
+    pub projects: Arc<s_projects::engine::Engine>,
     pub audit: s_security::audit::Audit,
     pub db_info: DbInfo,
     pub prefs: Mutex<Value>,
