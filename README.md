@@ -31,7 +31,7 @@
 <p align="center"><img src="docs/assets/screenshots/system-hardware.webp" alt="S Hardware Laboratory showing live CPU data of the computer it runs on" width="900"></p>
 
 > [!WARNING]
-> **S is alpha software (`v0.2.0-alpha.1`).** The native shell, the System Engine, Projects and Workspaces are real; many other screens are
+> **S is alpha software (`v0.3.0-alpha.1`).** The native shell, the System Engine, Projects, Workspaces and Storage are real; many other screens are
 > **interactive prototypes with clearly labelled demo data**. Expect breaking changes. Not ready for production use.
 
 ## What S is
@@ -69,7 +69,7 @@ Screens without an engine show a "Demo data" label.
 
 | Feature | Status |
 |---|---|
-| Storage analysis and cleanup | Prototype UI · planned (Phase 06) |
+| Storage analysis and cleanup | **Real** — granted roots, metadata-only scans, developer artefacts; cleanup is a verified preview (nothing is deleted) |
 | AI tool sessions and integrations | Prototype UI · planned (Phase 07) |
 | Knowledge indexing | Prototype UI · planned (Phase 08) |
 | Automation engine | Prototype editor · planned (Phase 09) |
@@ -92,7 +92,7 @@ All screenshots come from the real application (release build, English, dark the
 
 ## Install and run
 
-There is **no signed installer or binary download yet**; `v0.2.0-alpha.1` is a source release. Build it yourself:
+There is **no signed installer or binary download yet**; `v0.3.0-alpha.1` is a source release. Build it yourself:
 
 **Requirements:** Windows 10/11 x64 · [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/)
 (preinstalled on Windows 11) · Rust stable with the MSVC toolchain · Visual Studio 2022 Build Tools (C++ workload,
@@ -119,6 +119,10 @@ crates/s-core            shared types: errors, Metric/Availability, preference s
 crates/s-persistence     SQLite (bundled), versioned migrations, history and audit tables
 crates/s-security        SafeCommand allowlist, data-source permission policy, audit, redaction
 crates/s-system          read-only telemetry: one adaptive sampler, Windows collectors, history, health rules
+crates/s-projects        project discovery, tech detection, git state, typed launchers
+crates/s-window          monitor topology, title-less window inventory, identity-checked placement
+crates/s-workspaces      workspace records, plan → confirm → launch/arrange, layout snapshots
+crates/s-storage         granted metadata-only scans, size tree, developer artefacts, verified cleanup preview
 design/                  design tokens, brand assets, fonts (OFL), the approved interactive prototype
 docs/                    architecture, security, IPC contracts, ADRs, phase reports (mostly Turkish)
 ```
@@ -163,8 +167,8 @@ Your numbers will differ.
 
 ## Roadmap
 
-Phases 00–05 (foundation, brand, approved prototype, native shell, System Engine, Projects Engine, Workspaces) are
-complete. Next: **Phase 06 — Storage Intelligence** (authorised scans, developer artifacts, safe cleanup preview). Full plan: [ROADMAP](ROADMAP.md).
+Phases 00–06 (foundation, brand, approved prototype, native shell, System Engine, Projects Engine, Workspaces,
+Storage Intelligence) are complete. Next: **Phase 07 — AI Center** (real AI tool detection, observed sessions, safe launch). Full plan: [ROADMAP](ROADMAP.md).
 
 ## Contributing
 

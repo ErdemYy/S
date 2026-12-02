@@ -4,7 +4,7 @@
 
 S, Windows 11 için local-first, modüler, güvenli ve hafif bir **Personal Command Center**: projeler, çalışma ortamları, sistem durumu, depolama, bilgi, otomasyonlar ve yapay zekâ araçları tek bir **Spatial Command Center** deneyiminde birleşir.
 
-> **Durum (2026-12-02):** Phase 00–05, 03R ve 03S kabul edildi; güncel public alpha `v0.2.0-alpha.1` (önceki: `v0.1.0-alpha.2`, `v0.1.0-alpha.1`). Faz raporları: [reports/](reports/).
+> **Durum (2026-12-02):** Phase 00–06, 03R ve 03S kabul edildi; güncel public alpha `v0.3.0-alpha.1` (önceki: `v0.2.0-alpha.1`, `v0.1.0-alpha.2`, `v0.1.0-alpha.1`). Faz raporları: [reports/](reports/).
 
 ## İlkeler
 Gerçek veri (uydurma yok) · Local-first · İzin önce · Zarar vermez · Hafif · Klavye hızında · Özgün tasarım. Ayrıntı: [PRODUCT_VISION](PRODUCT_VISION.md).

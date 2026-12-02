@@ -31,7 +31,7 @@
 <p align="center"><img src="docs/assets/screenshots/system-hardware.webp" alt="Çalıştığı bilgisayarın canlı CPU verisini gösteren S Donanım Laboratuvarı" width="900"></p>
 
 > [!WARNING]
-> **S alpha aşamasındadır (`v0.2.0-alpha.1`).** Native kabuk, System Engine, Projeler ve Çalışma alanları gerçektir; diğer ekranların çoğu
+> **S alpha aşamasındadır (`v0.3.0-alpha.1`).** Native kabuk, System Engine, Projeler, Çalışma alanları ve Depolama gerçektir; diğer ekranların çoğu
 > **açıkça "Demo verisi" etiketli etkileşimli prototiplerdir**. Uyumsuz değişiklikler olacaktır. Üretim kullanımına hazır değildir.
 
 ## S nedir?
@@ -69,7 +69,7 @@ gelmez**. Motoru olmayan ekranlarda "Demo verisi" etiketi görünür.
 
 | Özellik | Durum |
 |---|---|
-| Depolama analizi ve temizlik | Prototip · planlandı (Phase 06) |
+| Depolama analizi ve temizlik | **Gerçek** — izinli kökler, yalnız meta veri taraması, geliştirici artefaktları; temizlik doğrulanmış önizlemedir (hiçbir şey silinmez) |
 | AI araç oturumları ve entegrasyonları | Prototip · planlandı (Phase 07) |
 | Bilgi indeksleme | Prototip · planlandı (Phase 08) |
 | Otomasyon motoru | Prototip editör · planlandı (Phase 09) |
@@ -92,7 +92,7 @@ Bütün görüntüler gerçek uygulamadan alındı (release derleme, İngilizce,
 
 ## Kurulum ve çalıştırma
 
-Henüz **imzalı kurulum paketi veya hazır EXE yok**; `v0.2.0-alpha.1` bir kaynak kodu sürümüdür. Kendiniz derleyin:
+Henüz **imzalı kurulum paketi veya hazır EXE yok**; `v0.3.0-alpha.1` bir kaynak kodu sürümüdür. Kendiniz derleyin:
 
 **Gereksinimler:** Windows 10/11 x64 · [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/)
 (Windows 11'de kurulu gelir) · MSVC araç zinciriyle Rust stable · Visual Studio 2022 Build Tools (C++ iş yükü, Windows
@@ -118,6 +118,10 @@ crates/s-core            ortak tipler: hatalar, Metric/Availability, tercih şem
 crates/s-persistence     SQLite (gömülü), sürümlü migration'lar, geçmiş ve audit tabloları
 crates/s-security        SafeCommand izin listesi, veri kaynağı politikası, audit, redaksiyon
 crates/s-system          salt okunur telemetri: tek adaptif örnekleyici, Windows collector'ları, geçmiş, sağlık kuralları
+crates/s-projects        proje keşfi, teknoloji tespiti, git durumu, tipli başlatıcılar
+crates/s-window          monitör topolojisi, başlıksız pencere envanteri, kimlik doğrulamalı yerleştirme
+crates/s-workspaces      çalışma alanı kayıtları, plan → onay → başlat/yerleştir, düzen kayıtları
+crates/s-storage         izinli metadata taraması, boyut ağacı, geliştirici artefaktları, doğrulanmış temizlik önizlemesi
 design/                  tasarım token'ları, marka varlıkları, fontlar (OFL), onaylı etkileşimli prototip
 docs/                    mimari, güvenlik, IPC sözleşmeleri, ADR'ler, faz raporları
 ```
@@ -154,8 +158,8 @@ Sıcak açılışta ilk ekran ≈ 0,85 sn. Yöntem ve bütçeler: [PERFORMANCE_B
 
 ## Yol haritası
 
-Phase 00–05 (temel, marka, onaylı prototip, native kabuk, System Engine, Projects Engine, Çalışma alanları)
-tamamlandı. Sıradaki: **Phase 06 — Storage Intelligence** (yetkili tarama, geliştirici artefaktları, güvenli temizlik önizlemesi). Tam plan: [ROADMAP](ROADMAP.md) · ayrıntılı faz planı: [docs/ROADMAP.md](docs/ROADMAP.md).
+Phase 00–06 (temel, marka, onaylı prototip, native kabuk, System Engine, Projects Engine, Çalışma alanları, Storage
+Intelligence) tamamlandı. Sıradaki: **Phase 07 — AI Center** (gerçek AI araç tespiti, gözlemlenen oturumlar, güvenli başlatma). Tam plan: [ROADMAP](ROADMAP.md) · ayrıntılı faz planı: [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Katkı
 

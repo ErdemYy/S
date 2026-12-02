@@ -3,6 +3,38 @@
 All notable changes to S are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 versions follow [Semantic Versioning](https://semver.org/) (pre-1.0: anything may change).
 
+## [0.3.0-alpha.1] — 2026-12-02
+
+**Storage Intelligence** pre-release (Phase 06). Alpha — not for production use. Source only (no binaries).
+
+### Added
+- **Storage Engine (`s-storage`):** scans only roots you grant (folder picker, a chosen local drive, or a registered
+  project), only when you start them, after the scope is shown; progress, cancel, rescan. Metadata only — file
+  contents are never opened.
+- Logical size and on-disk (allocated) size side by side; hard links counted once; unscanned drive space shown
+  explicitly. Bounded memory (folder/file node limits, collapsed deep folders keep exact totals).
+- Live **File Universe** (React, approved design): treemap, sunburst, folder tree, paged file list with search and
+  filters, "Show in Explorer", project sizes, scan history and comparison, drive-usage history.
+- Developer artefact classification by evidence (Node, Rust, Python, Unity, Unreal) with category, risk, rebuild
+  cost and reasons; protected source, `.git`, engine source and Windows folders.
+- Cleanup **preview**: server-side plan → single-use confirmation (120 s) → re-verification of path, identity and
+  content fingerprint. Integrations: Home, S Command, Atlas, Assistant, Settings, Project Details.
+- SQLite schema v5 (storage roots, scan summaries, drive samples) with bounded, clearable retention.
+
+### Security
+- Junctions, symlinks and mount points are never followed; cloud-only files are not downloaded; network, optical
+  and RAM drives are refused; no administrator rights. The frontend never sends paths.
+- **Nothing is moved or deleted:** cleanup execution is a verified dry run because Recycle-Bin-only behaviour cannot be
+  guaranteed by the Windows API; there is no permanent-delete fallback and the Recycle Bin is never emptied.
+- Audit entries carry counts and ids only (no paths); no per-file index is stored. CSP unchanged. ADR-0016 accepted.
+- Native QA now refuses to start while another S instance is running (single-instance routing could otherwise reach
+  real user data).
+
+### Known limitations
+- Real Recycle Bin moves are not implemented (STO-01). Full-drive scans, OneDrive placeholders, "Show in Explorer",
+  light theme/English and peak scan memory are manual/open (STO-02…08).
+- AI Center, Knowledge, Automations and other screens remain prototypes with labelled demo data.
+
 ## [0.2.0-alpha.1] — 2026-12-02
 
 **Projects & Workspaces** pre-release (Phase 04 + Phase 05). Alpha — not for production use. Source only (no binaries).
@@ -102,6 +134,7 @@ First public pre-release: **Native Foundation & System Intelligence**. Alpha —
 - Screen-reader, real high-contrast theme, 125/150 % scaling and second-monitor checks are still manual/open
   (`docs/QA_OPEN_ITEMS.md`).
 
+[0.3.0-alpha.1]: https://github.com/ErdemYy/S/releases/tag/v0.3.0-alpha.1
 [0.2.0-alpha.1]: https://github.com/ErdemYy/S/releases/tag/v0.2.0-alpha.1
 [0.1.0-alpha.2]: https://github.com/ErdemYy/S/releases/tag/v0.1.0-alpha.2
 [0.1.0-alpha.1]: https://github.com/ErdemYy/S/releases/tag/v0.1.0-alpha.1
