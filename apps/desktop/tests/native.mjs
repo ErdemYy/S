@@ -29,6 +29,21 @@ $all | Where-Object { $ids.Contains([int]$_.ProcessId) } | ForEach-Object { [psc
 }
 export const mb = (b) => Math.round((b / 1048576) * 10) / 10;
 
+// ── running-instance guard (Phase 06 closure) ──
+// S is single-instance: if any S.exe is already running (the user's app or a leftover), a test launch is handed to
+// that instance and runs against the user's real data. Every suite therefore stops before it starts anything.
+// The guard never closes or touches the running S — the user decides.
+const launched = new Set();
+export function foreignS() {
+  const out = ps("(@(Get-Process -Name S -ErrorAction SilentlyContinue) | ForEach-Object { $_.Id }) -join ' '; exit 0");
+  return out ? out.split(/\s+/).map(Number).filter((id) => id && !launched.has(id)) : [];
+}
+export function assertNoForeignS() {
+  const ids = foreignS();
+  if (ids.length) throw new Error(`another S instance is running (PID ${ids.join(", ")}) — close it first; native QA stops so the test cannot reach the user's data`);
+}
+{ const ids = foreignS(); if (ids.length) { console.error(`native QA stopped: another S instance is running (PID ${ids.join(", ")}). Close it and run again; S was not touched.`); process.exit(2); } }
+
 // ── test data isolation (Phase 03R) ──
 // Every S started by a test gets S_TEST_DATA_DIR = a fresh `s-test-*` directory directly in the temp folder.
 // S accepts nothing else (apps/desktop/src-tauri/src/datadir.rs), so tests never open, change or delete the
@@ -59,11 +74,13 @@ export function cleanupTestData() { try { rmSync(assertTestDir(), { recursive: t
 /** Launch S.exe against the isolated test data directory. `debugPort` enables CDP for this run only. */
 export function launch({ debugPort = 0, env = {} } = {}) {
   if (!existsSync(EXE)) throw new Error(`release build missing: ${EXE}`);
+  assertNoForeignS();
   mkdirSync(assertTestDir(), { recursive: true });
   const e = { ...process.env, ...env, S_TEST_DATA_DIR: TEST_DATA };
   if (debugPort) e.WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = `--remote-debugging-port=${debugPort} --remote-debugging-address=127.0.0.1`;
   const t0 = performance.now();
   const proc = spawn(EXE, [], { env: e, stdio: "ignore", detached: false });
+  launched.add(proc.pid);
   return { proc, pid: proc.pid, t0 };
 }
 

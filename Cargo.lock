@@ -2847,7 +2847,7 @@ checksum = "cf54715a573b99ac80df0bc206da022bcd442c974952c7b9720069370852e21f"
 
 [[package]]
 name = "s-core"
-version = "0.2.0-alpha.1"
+version = "0.3.0-alpha.1"
 dependencies = [
  "serde",
  "serde_json",
@@ -2857,12 +2857,13 @@ dependencies = [
 
 [[package]]
 name = "s-desktop"
-version = "0.2.0-alpha.1"
+version = "0.3.0-alpha.1"
 dependencies = [
  "s-core",
  "s-persistence",
  "s-projects",
  "s-security",
+ "s-storage",
  "s-system",
  "s-window",
  "s-workspaces",
@@ -2880,7 +2881,7 @@ dependencies = [
 
 [[package]]
 name = "s-persistence"
-version = "0.2.0-alpha.1"
+version = "0.3.0-alpha.1"
 dependencies = [
  "rusqlite",
  "serde_json",
@@ -2889,7 +2890,7 @@ dependencies = [
 
 [[package]]
 name = "s-projects"
-version = "0.2.0-alpha.1"
+version = "0.3.0-alpha.1"
 dependencies = [
  "s-core",
  "s-persistence",
@@ -2902,7 +2903,7 @@ dependencies = [
 
 [[package]]
 name = "s-security"
-version = "0.2.0-alpha.1"
+version = "0.3.0-alpha.1"
 dependencies = [
  "s-core",
  "s-persistence",
@@ -2914,8 +2915,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "s-storage"
+version = "0.3.0-alpha.1"
+dependencies = [
+ "s-core",
+ "s-persistence",
+ "s-security",
+ "serde",
+ "serde_json",
+ "specta",
+ "windows",
+]
+
+[[package]]
 name = "s-system"
-version = "0.2.0-alpha.1"
+version = "0.3.0-alpha.1"
 dependencies = [
  "s-core",
  "s-persistence",
@@ -2929,7 +2943,7 @@ dependencies = [
 
 [[package]]
 name = "s-window"
-version = "0.2.0-alpha.1"
+version = "0.3.0-alpha.1"
 dependencies = [
  "serde",
  "serde_json",
@@ -2939,7 +2953,7 @@ dependencies = [
 
 [[package]]
 name = "s-workspaces"
-version = "0.2.0-alpha.1"
+version = "0.3.0-alpha.1"
 dependencies = [
  "s-core",
  "s-persistence",

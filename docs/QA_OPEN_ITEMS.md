@@ -142,3 +142,17 @@ Yöntem: release `S.exe`, `tests/qa-system.mjs` (gerçek donanım, Windows araç
 | WS-04 | Konsol araçları (Terminal, Claude/Codex CLI) düzeni | Etkinleştirme | BİLİNÇLİ SINIR | Başlatılır, yerleştirilmez (pencere terminal ana sürecine ait). AI CLI her seferinde ayrı onay. |
 | WS-05 | Büyütülmüş düzen kaydı geri yükleme odak davranışı | Düzen kaydı | BİLİNEN SINIR | `ShowWindow(SW_MAXIMIZE)` pencereyi etkinleştirebilir; yalnız kayıtta büyütülmüş pencerelerde kullanılır. |
 | WS-06 | Yükseltilmiş (yönetici) pencereler | Yerleştirme | BİLİNÇLİ SINIR | "İzin yok" olarak raporlanır; S yönetici yetkisi istemez. Elle doğrulama: yönetici olarak açılmış bir uygulama. |
+
+## Phase 06 — Storage Intelligence
+
+| # | Madde | Kapsam | Durum | Not |
+|---|---|---|---|---|
+| STO-01 | Gerçek Geri Dönüşüm Kutusu'na taşıma | Temizlik yürütme | BİLİNÇLİ SINIR | Phase 06 yürütmesi dry-run (ADR-0016 §9). Gerçek taşıma ayrı ADR ve garanti kanıtı gerektirir. |
+| STO-02 | Tam sürücü taraması (C:, yüz binlerce klasör) | Tarama süresi, bellek sınırı, "taranmamış alan" | MANUAL | Otomatik QA yalnız sentetik ağaçlar (≤ 24 000 dosya) kullanır; kullanıcı diski taranmaz. |
+| STO-03 | OneDrive/bulut yer tutucuları, sıkıştırılmış/seyrek dosyalar | Bulut sayımı, diskte boyut | MANUAL | Yer tutucu öznitelikleri birim testte değil; gerçek OneDrive klasöründe elle doğrulanmalı (indirme tetiklenmemeli). |
+| STO-04 | Explorer'da göster | Gezgin açılır, dosya seçili | MANUAL | QA test modunda yalnız doğrulama yapar, Explorer açmaz. |
+| STO-05 | Açık tema + EN dil görsel kontrolü | Depolama ekranı | MANUAL | Otomatik ekran görüntüleri koyu tema / TR. |
+| STO-06 | Çok büyük klasörlerde düğüm sınırı (`collapsed`) | Ağaç derinliği | KISMİ | Birim testte küçük sınırla doğrulandı; gerçek 300k klasör sınırı ölçülmedi. |
+| STO-07 | `app_get_capabilities` sağlayıcı modları | project/workspace/storage hâlâ "fixture" | BİLİNEN | Phase 04/05'ten süren tutarsızlık; ayrı düzeltme önerilir. |
+| STO-08 | Tarama sırasında tepe RAM | Büyük kök | NOT_MEASURED | Sentetik taramalar örnekleme aralığından kısa; gerçek büyük kökte ölçülmeli. |
+| STO-09 | Graphify `fsx.rs → fsx.rs` döngü kaydı | Graphify | BİLİNEN (yanlış pozitif) | Aynı dosyadaki `mod win { use super::*; }`; gerçek modül döngüsü değil. Kayıt gerekçesiyle korunur. |

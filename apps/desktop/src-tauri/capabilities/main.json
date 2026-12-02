@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "main",
-  "description": "Main window only. Typed S commands (Phase 03 system commands: READ_ONLY, except clearing S's own history; Phase 04 project commands: reads inside user-granted roots, LOW_RISK audited open/launch — no paths, executables or URLs accepted from the frontend) + the minimum window/event permissions the custom title bar needs. Phase 05 workspace commands: reads, plans and S-record edits; launching / arranging only with a server-side single-use confirmation token — no executables, command lines or window handles accepted from the frontend. No shell, fs, sql, http or opener plugin.",
+  "description": "Main window only. Typed S commands (Phase 03 system commands: READ_ONLY, except clearing S's own history; Phase 04 project commands: reads inside user-granted roots, LOW_RISK audited open/launch — no paths, executables or URLs accepted from the frontend) + the minimum window/event permissions the custom title bar needs. Phase 05 workspace commands: reads, plans and S-record edits; launching / arranging only with a server-side single-use confirmation token — no executables, command lines or window handles accepted from the frontend. Phase 06 storage commands: metadata-only scans of roots chosen in the native folder dialog, an explicitly chosen local drive or a registered project — no paths accepted from the frontend; cleanup is a verified dry run behind a single-use confirmation token. No shell, fs, sql, http or opener plugin.",
   "windows": [
     "main"
   ],
@@ -80,6 +80,27 @@
     "allow-workspaces-pick-app",
     "allow-workspaces-remove-app",
     "allow-workspaces-add-app",
-    "allow-workspaces-execute"
+    "allow-workspaces-execute",
+    "allow-storage-get-overview",
+    "allow-storage-get-status",
+    "allow-storage-get-view",
+    "allow-storage-list-files",
+    "allow-storage-list-extensions",
+    "allow-storage-list-candidates",
+    "allow-storage-list-projects",
+    "allow-storage-get-history",
+    "allow-storage-compare",
+    "allow-storage-volume-history",
+    "allow-storage-start-scan",
+    "allow-storage-cancel",
+    "allow-storage-plan-cleanup",
+    "allow-storage-discard-plan",
+    "allow-storage-pick-root",
+    "allow-storage-add-volume",
+    "allow-storage-add-project",
+    "allow-storage-remove-root",
+    "allow-storage-clear-history",
+    "allow-storage-reveal",
+    "allow-storage-execute-cleanup"
   ]
 }

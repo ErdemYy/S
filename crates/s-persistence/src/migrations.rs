@@ -148,9 +148,44 @@ const MIGRATIONS: &[(i64, &str)] = &[
      CREATE INDEX workspace_snapshots_ws ON workspace_snapshots(workspace_id);
      CREATE INDEX workspace_activations_ws ON workspace_activations(workspace_id, started_at);",
     ),
+    (
+        5,
+        // v5 (Phase 06): user-granted storage scan roots (a folder picked in the native dialog, a volume the user
+        // chose, or a registered project addressed by its id) and bounded scan summaries. A summary holds totals,
+        // top-level folders, categories, developer artifacts and per-project sizes — never a per-file index.
+        // Volume capacity history is sampled at most every few hours. All rows are S's own records: deleting them
+        // never touches files.
+        "CREATE TABLE storage_roots (
+        id         INTEGER PRIMARY KEY AUTOINCREMENT,
+        path       TEXT    NOT NULL UNIQUE COLLATE NOCASE,
+        kind       TEXT    NOT NULL CHECK (kind IN ('folder', 'volume', 'project')),
+        project_id TEXT,
+        added_at   INTEGER NOT NULL
+     );
+     CREATE TABLE storage_scans (
+        id          INTEGER PRIMARY KEY AUTOINCREMENT,
+        root_id     INTEGER NOT NULL REFERENCES storage_roots(id) ON DELETE CASCADE,
+        started_at  INTEGER NOT NULL,
+        finished_at INTEGER NOT NULL,
+        state       TEXT    NOT NULL,
+        logical     INTEGER NOT NULL,
+        allocated   INTEGER,
+        files       INTEGER NOT NULL,
+        dirs        INTEGER NOT NULL,
+        summary     TEXT    NOT NULL CHECK (json_valid(summary))
+     );
+     CREATE INDEX storage_scans_root ON storage_scans(root_id, started_at);
+     CREATE TABLE storage_volume_history (
+        volume TEXT    NOT NULL,
+        at     INTEGER NOT NULL,
+        total  INTEGER NOT NULL CHECK (total >= 0),
+        free   INTEGER NOT NULL CHECK (free >= 0),
+        PRIMARY KEY (volume, at)
+     ) WITHOUT ROWID;",
+    ),
 ];
 
-pub const LATEST_VERSION: i64 = 4;
+pub const LATEST_VERSION: i64 = 5;
 #[cfg(test)]
 pub(crate) const MIGRATIONS_FOR_TEST: &[(i64, &str)] = MIGRATIONS;
 

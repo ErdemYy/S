@@ -1,0 +1,35 @@
+/* Phase 06 — live File Universe additions. The approved layout and visualisation styles stay in intel.css
+   (.stor, .drive, .tmap, .sun, .clist, .ftree, .dtable, .pstore, .hist, .clean); only the scope bar, state chips
+   and small helpers are new. Tokens only. */
+.sl-scope { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; margin: 0 0 14px; }
+.sl-roots { display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; }
+.sl-root { display: inline-flex; align-items: stretch; border-radius: 12px; background: var(--s-surface-raised); box-shadow: inset 0 0 0 1px var(--s-border-subtle); }
+.sl-root.is-on { box-shadow: inset 0 0 0 1px var(--s-selection-indicator); background: var(--s-selection-bg); }
+.sl-root__b { display: grid; gap: 1px; max-width: 260px; padding: 7px 4px 7px 12px; border: 0; background: none; color: var(--s-text-primary); text-align: left; cursor: pointer; border-radius: 12px 0 0 12px; }
+.sl-root__b b { font-weight: 600; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sl-root__b small, .sl-root__k { font-size: 11px; color: var(--s-text-secondary); }
+.sl-root__k { text-transform: uppercase; letter-spacing: .04em; color: var(--s-text-muted); }
+.sl-root__x { width: 28px; border: 0; border-radius: 0 12px 12px 0; background: none; color: var(--s-text-muted); cursor: pointer; font-size: 16px; }
+.sl-root__x:hover { color: var(--s-text-primary); background: var(--s-hover-overlay); }
+.sl-root__b:focus-visible, .sl-root__x:focus-visible { outline: 2px solid var(--s-focus-ring); outline-offset: -2px; }
+.sl-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.sl-progress { font-size: 12px; color: var(--s-text-secondary); font-variant-numeric: tabular-nums; }
+.sl-err { margin: 0 0 10px; color: var(--s-error); }
+.sl-state { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; color: var(--s-text-secondary); background: var(--s-surface-elevated); box-shadow: inset 0 0 0 1px var(--s-border-subtle); }
+.sl-state--partial, .sl-state--stale, .sl-state--cancelled { color: var(--s-warning); }
+.sl-state--error, .sl-state--permissionDenied, .sl-state--unsupported { color: var(--s-error); }
+.sl-note { margin: 10px 0 0; font-size: 12px; color: var(--s-text-muted); }
+.sl-tag { color: var(--s-text-muted); font-size: 11px; }
+.sl-folder { max-width: 340px; overflow-wrap: anywhere; font-size: 12px; color: var(--s-text-secondary); }
+.sl-pager { display: flex; gap: 8px; align-items: center; justify-content: flex-end; margin-top: 10px; font-size: 12px; color: var(--s-text-secondary); }
+.sl-pager span { margin-right: auto; }
+.sl-cmp, .sl .hist + section, .sl-result { margin-top: 22px; }
+.sl-cmp h2, .sl section > h2, .sl-result h2 { margin: 0 0 8px; font: 500 18px/1.2 var(--s-font-display); }
+.sl-mode { margin: 0 0 14px; padding: 10px 14px; border-radius: 12px; font-size: 13px; color: var(--s-text-secondary); background: var(--s-surface-raised); box-shadow: inset 0 0 0 1px var(--s-border-subtle); }
+.sl-mode b { color: var(--s-text-primary); }
+.sl-path { margin: 0 0 10px; overflow-wrap: anywhere; font-size: 12px; color: var(--s-text-secondary); }
+.sl-plist { list-style: none; display: grid; gap: 4px; max-height: 320px; overflow: auto; margin: 0; padding: 0; }
+.sl .tm-node[role="button"]:focus-visible .tm-cell { stroke: var(--s-focus-ring); stroke-width: 3; }
+.sl .tm-denied { fill-opacity: .55; }
+.sl .hist figcaption .seg { margin-left: 12px; }
+.sl .drive__b:disabled { cursor: not-allowed; opacity: .55; }

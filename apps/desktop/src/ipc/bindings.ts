@@ -105,6 +105,50 @@ export const commands = {
 	workspacesAddApp: (token: string, options?: InvokeOptions) => __TAURI_INVOKE<AppRef>("workspaces_add_app", { token }, options),
 	/**  Execute a confirmed plan: launch, wait for windows, arrange. Progress: `workspaces://progress`. */
 	workspacesExecute: (confirmation: Confirmation_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<number>("workspaces_execute", { confirmation }, options),
+	/**
+	 *  Volumes, granted roots with their latest scan, scan status, cleanup capability and limits. Also records a
+	 *  rate-limited capacity sample per local volume in S's own history (at most one per volume every 3 h).
+	 */
+	storageGetOverview: (options?: InvokeOptions) => __TAURI_INVOKE<Overview_Serialize>("storage_get_overview", undefined, options),
+	storageGetStatus: (options?: InvokeOptions) => __TAURI_INVOKE<StorageScanStatus_Serialize>("storage_get_status", undefined, options),
+	/**  Folder `node` of an in-memory scan, children to `depth` (1–3). Treemap and sunburst use the same response. */
+	storageGetView: (scanId: number, node: number, depth: number, options?: InvokeOptions) => __TAURI_INVOKE<TreeView_Serialize>("storage_get_view", { scanId, node, depth }, options),
+	storageListFiles: (scanId: number, query: FileQuery_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<FilePage_Serialize>("storage_list_files", { scanId, query }, options),
+	storageListExtensions: (scanId: number, options?: InvokeOptions) => __TAURI_INVOKE<ExtStat[]>("storage_list_extensions", { scanId }, options),
+	/**  Cleanup candidates with reasons and risk (running projects raise the risk). */
+	storageListCandidates: (scanId: number, options?: InvokeOptions) => __TAURI_INVOKE<CleanupCandidate_Serialize[]>("storage_list_candidates", { scanId }, options),
+	storageListProjects: (options?: InvokeOptions) => __TAURI_INVOKE<ProjectStorage_Serialize[]>("storage_list_projects", undefined, options),
+	storageGetHistory: (rootId: number | null, options?: InvokeOptions) => __TAURI_INVOKE<ScanHistoryRow_Serialize[]>("storage_get_history", { rootId }, options),
+	storageCompare: (rootId: number, options?: InvokeOptions) => __TAURI_INVOKE<Comparison_Serialize | null>("storage_compare", { rootId }, options),
+	storageVolumeHistory: (volume: string, options?: InvokeOptions) => __TAURI_INVOKE<VolumePoint[]>("storage_volume_history", { volume }, options),
+	/**  Start a metadata-only scan of one granted root (background thread; `storage://scan-done` when finished). */
+	storageStartScan: (rootId: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("storage_start_scan", { rootId }, options),
+	/**  Stop the running scan or cleanup verification. */
+	storageCancel: (options?: InvokeOptions) => __TAURI_INVOKE<boolean>("storage_cancel", undefined, options),
+	/**
+	 *  Build a verified cleanup plan from selected nodes (re-reads metadata of those folders). Returns a single-use
+	 *  token only when at least one item verified. Nothing is changed.
+	 */
+	storagePlanCleanup: (scanId: number, nodes: number[], options?: InvokeOptions) => __TAURI_INVOKE<CleanupPlan_Serialize>("storage_plan_cleanup", { scanId, nodes }, options),
+	storageDiscardPlan: (token: string, options?: InvokeOptions) => __TAURI_INVOKE<boolean>("storage_discard_plan", { token }, options),
+	/**  Native folder dialog; the chosen folder becomes a scan root. `Ok(None)` = cancelled. Does not start a scan. */
+	storagePickRoot: (options?: InvokeOptions) => __TAURI_INVOKE<StorageRoot_Serialize | null>("storage_pick_root", undefined, options),
+	storageAddVolume: (volume: string, options?: InvokeOptions) => __TAURI_INVOKE<StorageRoot_Serialize>("storage_add_volume", { volume }, options),
+	storageAddProject: (projectId: string, options?: InvokeOptions) => __TAURI_INVOKE<StorageRoot_Serialize>("storage_add_project", { projectId }, options),
+	/**  Stop using a root: its scan stops; S's cached tree and stored summaries for it are deleted. No file is touched. */
+	storageRemoveRoot: (id: number, options?: InvokeOptions) => __TAURI_INVOKE<number>("storage_remove_root", { id }, options),
+	/**  Delete S's storage history (scan summaries + volume samples). Roots stay; files are untouched. */
+	storageClearHistory: (options?: InvokeOptions) => __TAURI_INVOKE<number>("storage_clear_history", undefined, options),
+	/**
+	 *  Show a scanned folder (opened) or file (selected) in File Explorer. The path is rebuilt in Rust from the scan
+	 *  and must still resolve to the same place inside the root. Test mode validates without opening Explorer.
+	 */
+	storageReveal: (scanId: number, node: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("storage_reveal", { scanId, node }, options),
+	/**
+	 *  Execute a confirmed cleanup plan. Phase 06: **dry run** — every item is verified again and reported; nothing
+	 *  is moved, renamed or deleted. The token is consumed by the first call.
+	 */
+	storageExecuteCleanup: (token: string, options?: InvokeOptions) => __TAURI_INVOKE<CleanupResult_Serialize>("storage_execute_cleanup", { token }, options),
 };
 
 /* Types */
@@ -297,6 +341,12 @@ export type AppStatus = "available" | "notInstalled" |
 /**  a user-selected executable changed (or moved) since it was confirmed */
 "changed";
 
+/**
+ *  A recognised developer artifact folder. The table in `classify.rs` gives its category, base risk and rebuild
+ *  cost; recognition always needs evidence beyond the folder name (a sibling manifest or a marker file inside).
+ */
+export type ArtifactKind = "nodeModules" | "nextBuild" | "frameworkBuild" | "bundlerCache" | "nodeDist" | "pnpmStore" | "rustTarget" | "rustProfile" | "rustIncremental" | "pythonVenv" | "pythonBytecode" | "pythonToolCache" | "unityLibrary" | "unityShaderCache" | "unityTemp" | "unityLogs" | "unityObj" | "unityBuild" | "unrealIntermediate" | "unrealDdc" | "unrealBinaries" | "unrealSaved";
+
 export type AuditEntry = {
 	at: number | null,
 	kind: string,
@@ -322,6 +372,31 @@ export type Candidate_Serialize = {
 	state: WinState,
 };
 
+export type CatSize = CatSize_Serialize | CatSize_Deserialize;
+
+export type CatSize_Deserialize = {
+	category: Category,
+	logical: number | null,
+	allocated?: number | null,
+};
+
+export type CatSize_Serialize = {
+	category: Category,
+	logical: number | null,
+	allocated: number | null,
+};
+
+/**  What a folder holds. Every classification carries a reason (`StorageNode.reason`). */
+export type Category = "source" | "userData" | "dependency" | "generatedBuild" | "cache" | "temporary" | 
+/**  Windows / program folders (volume scans): reported, never a cleanup candidate */
+"system" | "unknown";
+
+export type Change = {
+	name: string,
+	before: number | null,
+	after: number | null,
+};
+
 export type Choice = Choice_Serialize | Choice_Deserialize;
 
 export type Choice_Deserialize = {
@@ -336,6 +411,114 @@ export type Choice_Serialize = {
 	window: string | null,
 };
 
+export type CleanupCandidate = CleanupCandidate_Serialize | CleanupCandidate_Deserialize;
+
+export type CleanupCandidate_Deserialize = {
+	id: number,
+	name: string,
+	/**  relative to the scan root (display only) */
+	relPath: string,
+	sizes: Sizes_Deserialize,
+	files: number,
+	category: Category,
+	ecosystem: Ecosystem,
+	artifact: ArtifactKind,
+	rebuild: RebuildCost,
+	risk: Risk,
+	/**  i18n keys: why it is a candidate, and every caution */
+	reasons: string[],
+	project?: ProjectRef | null,
+	/**  processes of the owning project are verifiably running (Phase 04 runtime evidence) */
+	projectRunning: boolean,
+	modified?: number | null,
+	/**  nested inside another candidate (e.g. `incremental` inside `target`) */
+	nested: boolean,
+};
+
+export type CleanupCandidate_Serialize = {
+	id: number,
+	name: string,
+	/**  relative to the scan root (display only) */
+	relPath: string,
+	sizes: Sizes_Serialize,
+	files: number,
+	category: Category,
+	ecosystem: Ecosystem,
+	artifact: ArtifactKind,
+	rebuild: RebuildCost,
+	risk: Risk,
+	/**  i18n keys: why it is a candidate, and every caution */
+	reasons: string[],
+	project: ProjectRef | null,
+	/**  processes of the owning project are verifiably running (Phase 04 runtime evidence) */
+	projectRunning: boolean,
+	modified: number | null,
+	/**  nested inside another candidate (e.g. `incremental` inside `target`) */
+	nested: boolean,
+};
+
+export type CleanupCapability = {
+	mode: CleanupMode,
+	/**  i18n key: why real cleanup is not enabled */
+	reason: string,
+	recycleBinOnly: boolean,
+	permanentDelete: boolean,
+};
+
+export type CleanupMode = 
+/**  verification only — nothing is moved or deleted */
+"dryRun";
+
+export type CleanupPlan = CleanupPlan_Serialize | CleanupPlan_Deserialize;
+
+export type CleanupPlan_Deserialize = {
+	/**  single-use, 120 s, bound to exactly these verified items */
+	token?: string | null,
+	expiresInMs: number,
+	mode: CleanupMode,
+	items: PlanItem_Deserialize[],
+	/**  verified items only */
+	total: Sizes_Deserialize,
+	/**  i18n keys (rebuild steps, Recycle Bin note, …) */
+	notes: string[],
+};
+
+export type CleanupPlan_Serialize = {
+	/**  single-use, 120 s, bound to exactly these verified items */
+	token: string | null,
+	expiresInMs: number,
+	mode: CleanupMode,
+	items: PlanItem_Serialize[],
+	/**  verified items only */
+	total: Sizes_Serialize,
+	/**  i18n keys (rebuild steps, Recycle Bin note, …) */
+	notes: string[],
+};
+
+export type CleanupResult = CleanupResult_Serialize | CleanupResult_Deserialize;
+
+export type CleanupResult_Deserialize = {
+	mode: CleanupMode,
+	/**  items re-verified at execution time */
+	verified: number,
+	/**  what a real cleanup would have moved to the Recycle Bin */
+	wouldMove: Sizes_Deserialize,
+	moved: number,
+	items: PlanItem_Deserialize[],
+	cancelled: boolean,
+};
+
+export type CleanupResult_Serialize = {
+	mode: CleanupMode,
+	/**  items re-verified at execution time */
+	verified: number,
+	/**  what a real cleanup would have moved to the Recycle Bin */
+	wouldMove: Sizes_Serialize,
+	moved: number,
+	items: PlanItem_Serialize[],
+	cancelled: boolean,
+};
+
 export type ClearScope = "user" | "demo" | "all";
 
 /**  Which surface subscribes (for diagnostics and per-client limits; validated by serde). */
@@ -348,6 +531,26 @@ export type CloseChoice = "tray" | "quit" |
 "handling" | 
 /**  the user cancelled the close dialog */
 "cancel";
+
+export type Comparison = Comparison_Serialize | Comparison_Deserialize;
+
+export type Comparison_Deserialize = {
+	rootId: number,
+	before: ScanHistoryRow_Deserialize,
+	after: ScanHistoryRow_Deserialize,
+	/**  top-level folders whose logical size changed the most (two separately measured scans) */
+	folders: Change[],
+	categories: Change[],
+};
+
+export type Comparison_Serialize = {
+	rootId: number,
+	before: ScanHistoryRow_Serialize,
+	after: ScanHistoryRow_Serialize,
+	/**  top-level folders whose logical size changed the most (two separately measured scans) */
+	folders: Change[],
+	categories: Change[],
+};
 
 /**  A part of a multi-component project (monorepo package, `backend/`, `src-tauri/`, …). `path` is relative. */
 export type Component = {
@@ -479,6 +682,11 @@ export type CpuInfo_Serialize = {
 	baseMhz: number | null,
 };
 
+export type Crumb = {
+	id: number,
+	name: string,
+};
+
 export type DataSource = 
 /**  CPU, memory, disk capacity/activity, network counters, GPU via DXGI/PDH (core telemetry) */
 "hardware" | 
@@ -488,6 +696,15 @@ export type DataSource =
 "history" | 
 /**  Phase 04: folders the user granted in Projects (consent is per folder: added / removed there) */
 "projectFolders";
+
+/**  Data state of a scan or view (ADR-0007: incomplete data is never presented as complete). */
+export type DataState = 
+/**  complete within the root: every folder was read */
+"available" | "scanning" | 
+/**  finished, but some folders were inaccessible, skipped or the time limit was reached */
+"partial" | "cancelled" | 
+/**  older than a day, or the explorable tree is no longer in memory (summary only) */
+"stale" | "permissionDenied" | "unsupported" | "error";
 
 export type DiskFrame = DiskFrame_Serialize | DiskFrame_Deserialize;
 
@@ -609,6 +826,8 @@ export type DockerVolume = {
 	driver: string,
 };
 
+export type Ecosystem = "node" | "rust" | "python" | "unity" | "unreal" | "git" | "none";
+
 export type EngineStatus = {
 	enabled: boolean,
 	visible: string,
@@ -632,6 +851,88 @@ export type Evidence = {
 	tech: Tech,
 	file: string,
 };
+
+export type ExtStat = {
+	ext: string,
+	files: number,
+	logical: number | null,
+};
+
+export type FilePage = FilePage_Serialize | FilePage_Deserialize;
+
+export type FilePage_Deserialize = {
+	total: number,
+	rows: FileRow_Deserialize[],
+	/**  files below the per-folder index threshold are not individually listed */
+	indexNote: boolean,
+};
+
+export type FilePage_Serialize = {
+	total: number,
+	rows: FileRow_Serialize[],
+	/**  files below the per-folder index threshold are not individually listed */
+	indexNote: boolean,
+};
+
+export type FileQuery = FileQuery_Serialize | FileQuery_Deserialize;
+
+export type FileQuery_Deserialize = {
+	node: number,
+	search?: string | null,
+	/**  lowercase extension without the dot */
+	ext?: string | null,
+	minSize?: number | null,
+	/**  only entries not changed for at least this many days */
+	olderThanDays?: number | null,
+	folders: boolean,
+	sort: FileSort,
+	offset: number,
+	limit: number,
+};
+
+export type FileQuery_Serialize = {
+	node: number,
+	search: string | null,
+	/**  lowercase extension without the dot */
+	ext: string | null,
+	minSize: number | null,
+	/**  only entries not changed for at least this many days */
+	olderThanDays: number | null,
+	folders: boolean,
+	sort: FileSort,
+	offset: number,
+	limit: number,
+};
+
+export type FileRow = FileRow_Serialize | FileRow_Deserialize;
+
+export type FileRow_Deserialize = {
+	id: number,
+	name: string,
+	/**  folder path relative to the scan root (display only) */
+	folder: string,
+	isDir: boolean,
+	ext?: string | null,
+	sizes: Sizes_Deserialize,
+	modified?: number | null,
+	category: Category,
+	artifact?: ArtifactKind | null,
+};
+
+export type FileRow_Serialize = {
+	id: number,
+	name: string,
+	/**  folder path relative to the scan root (display only) */
+	folder: string,
+	isDir: boolean,
+	ext: string | null,
+	sizes: Sizes_Serialize,
+	modified: number | null,
+	category: Category,
+	artifact: ArtifactKind | null,
+};
+
+export type FileSort = "size" | "name" | "modified";
 
 export type FocusPref = {
 	/**  start a Focus session after a successful activation (only when the user chose it) */
@@ -932,6 +1233,20 @@ export type Inventory_Serialize = {
 	disks: DiskInfo_Serialize[],
 };
 
+export type ItemStatus = 
+/**  verified: path, identity and content unchanged since the scan */
+"ok" | "protected" | "highRisk" | "notCandidate" | 
+/**  files were added, removed or modified since the scan — rescan first */
+"changed" | 
+/**  the item or something inside could not be read */
+"inaccessible" | 
+/**  path now resolves elsewhere (junction / symlink) or outside the root */
+"outOfScope" | 
+/**  too many entries to verify within the limit */
+"tooLarge" | 
+/**  already covered by a selected parent folder */
+"duplicate" | "gone" | "cancelled";
+
 export type KnownApp = "explorer" | "terminal" | "vsCode" | "visualStudio" | "jetBrains" | "claudeCli" | "codexCli" | "unityHub" | "blender" | "obsidian" | "figma" | "notepadPlusPlus" | "chrome" | "edge" | "firefox" | "steam" | "discord" | "spotify";
 
 export type LoadStatus = 
@@ -956,6 +1271,33 @@ export type Manage = "manageable" |
 "unsupported" | 
 /**  not responding: S does not wait on hung windows */
 "hung";
+
+/**  How sizes were measured — shown in the UI so nothing is implied. */
+export type MeasureInfo = MeasureInfo_Serialize | MeasureInfo_Deserialize;
+
+/**  How sizes were measured — shown in the UI so nothing is implied. */
+export type MeasureInfo_Deserialize = {
+	/**  `dirIndex` (allocation from the directory index) · `notMeasured` */
+	allocated: string,
+	/**  `withinScan` · `partial` (id set limit reached) · `notMeasured` (non-NTFS) */
+	hardlinks: string,
+	filesystem?: string | null,
+	/**  the per-file index kept in memory is limited; search covers indexed files only */
+	fileIndexLimited: boolean,
+	timedOut: boolean,
+};
+
+/**  How sizes were measured — shown in the UI so nothing is implied. */
+export type MeasureInfo_Serialize = {
+	/**  `dirIndex` (allocation from the directory index) · `notMeasured` */
+	allocated: string,
+	/**  `withinScan` · `partial` (id set limit reached) · `notMeasured` (non-NTFS) */
+	hardlinks: string,
+	filesystem: string | null,
+	/**  the per-file index kept in memory is limited; search covers indexed files only */
+	fileIndexLimited: boolean,
+	timedOut: boolean,
+};
 
 export type Media = "ssd" | "hdd" | "unknown";
 
@@ -1118,6 +1460,22 @@ export type NRect = {
 	h: number | null,
 };
 
+export type NamedSize = NamedSize_Serialize | NamedSize_Deserialize;
+
+export type NamedSize_Deserialize = {
+	name: string,
+	logical: number | null,
+	allocated?: number | null,
+	artifact?: ArtifactKind | null,
+};
+
+export type NamedSize_Serialize = {
+	name: string,
+	logical: number | null,
+	allocated: number | null,
+	artifact: ArtifactKind | null,
+};
+
 export type NetworkFrame = NetworkFrame_Serialize | NetworkFrame_Deserialize;
 
 export type NetworkFrame_Deserialize = {
@@ -1132,6 +1490,36 @@ export type NetworkFrame_Serialize = {
 	adapters: AdapterLive_Serialize[],
 };
 
+export type NodeKind = "dir" | "file" | 
+/**  remaining direct files of a folder that are not individually indexed */
+"otherFiles" | 
+/**  small children merged for display */
+"others" | 
+/**  volume space the scan did not see (system areas, other users, no access, metadata) */
+"unscanned";
+
+export type Overview = Overview_Serialize | Overview_Deserialize;
+
+export type Overview_Deserialize = {
+	volumes: VolumeInfo_Deserialize[],
+	roots: StorageRoot_Deserialize[],
+	scan: StorageScanStatus_Deserialize,
+	cleanup: CleanupCapability,
+	historyScans: number,
+	historySamples: number,
+	limits: StorageLimits,
+};
+
+export type Overview_Serialize = {
+	volumes: VolumeInfo_Serialize[],
+	roots: StorageRoot_Serialize[],
+	scan: StorageScanStatus_Serialize,
+	cleanup: CleanupCapability,
+	historyScans: number,
+	historySamples: number,
+	limits: StorageLimits,
+};
+
 export type PersistenceInfo = {
 	engine: string,
 	schemaVersion: number,
@@ -1140,6 +1528,44 @@ export type PersistenceInfo = {
 	createdThisLaunch: boolean,
 	migratedFrom: number,
 	backupTaken: boolean,
+};
+
+export type PlanItem = PlanItem_Serialize | PlanItem_Deserialize;
+
+export type PlanItem_Deserialize = {
+	id: number,
+	name: string,
+	relPath: string,
+	status: ItemStatus,
+	sizes: Sizes_Deserialize,
+	files: number,
+	risk: Risk,
+	rebuild: RebuildCost,
+	artifact?: ArtifactKind | null,
+	reasons: string[],
+	/**  files with more than one name (hard links): removing this item frees less than its size */
+	sharedFiles: number,
+	/**  links (junctions/symlinks) inside: the links would be removed, never their targets */
+	linksInside: number,
+	project?: ProjectRef | null,
+};
+
+export type PlanItem_Serialize = {
+	id: number,
+	name: string,
+	relPath: string,
+	status: ItemStatus,
+	sizes: Sizes_Serialize,
+	files: number,
+	risk: Risk,
+	rebuild: RebuildCost,
+	artifact: ArtifactKind | null,
+	reasons: string[],
+	/**  files with more than one name (hard links): removing this item frees less than its size */
+	sharedFiles: number,
+	/**  links (junctions/symlinks) inside: the links would be removed, never their targets */
+	linksInside: number,
+	project: ProjectRef | null,
 };
 
 export type PlanKind = "activate" | "restore";
@@ -1407,7 +1833,44 @@ export type ProjectPatch_Serialize = {
 	notes: string | null,
 };
 
+export type ProjectRef = {
+	id: string,
+	name: string,
+};
+
 export type ProjectStatus = "available" | "discovering" | "updating" | "missing" | "permissionDenied" | "unsupported" | "error";
+
+export type ProjectStorage = ProjectStorage_Serialize | ProjectStorage_Deserialize;
+
+export type ProjectStorage_Deserialize = {
+	project: ProjectRef,
+	scanId: number,
+	rootId: number,
+	measuredAt: number | null,
+	state: DataState,
+	total: Sizes_Deserialize,
+	byCategory: CatSize_Deserialize[],
+	artifacts: NamedSize_Deserialize[],
+	largeFiles: NamedSize_Deserialize[],
+	/**  change of the logical total since the previous scan that covered the project */
+	delta?: number | null,
+	previousAt?: number | null,
+};
+
+export type ProjectStorage_Serialize = {
+	project: ProjectRef,
+	scanId: number,
+	rootId: number,
+	measuredAt: number | null,
+	state: DataState,
+	total: Sizes_Serialize,
+	byCategory: CatSize_Serialize[],
+	artifacts: NamedSize_Serialize[],
+	largeFiles: NamedSize_Serialize[],
+	/**  change of the logical total since the previous scan that covered the project */
+	delta: number | null,
+	previousAt: number | null,
+};
 
 export type ProjectSummary = ProjectSummary_Serialize | ProjectSummary_Deserialize;
 
@@ -1485,6 +1948,16 @@ export type Rate =
 /**  background widgets (~10 s) */
 "slow";
 
+export type RebuildCost = 
+/**  recreated automatically, near-instant */
+"seconds" | 
+/**  one install / build command */
+"minutes" | 
+/**  long rebuild (Unity reimport, full engine build) */
+"long" | 
+/**  not reproducible from source (user data, deliverables) */
+"notRebuildable";
+
 export type Rect = {
 	x: number,
 	y: number,
@@ -1551,6 +2024,8 @@ export type RemoteInfo_Serialize = {
 	/**  https web page built from validated owner/repo (known providers only) */
 	webUrl: string | null,
 };
+
+export type Risk = "low" | "caution" | "high" | "protected" | "unknown";
 
 /**  The six approved rooms; a workspace belongs to one. */
 export type Room = "development" | "gamedev" | "study" | "creative" | "gaming" | "personal";
@@ -1647,6 +2122,80 @@ export type SError = {
 	messageKey: string,
 	details: { [key in string]: string },
 	retryable: boolean,
+};
+
+export type ScanBrief = ScanBrief_Serialize | ScanBrief_Deserialize;
+
+export type ScanBrief_Deserialize = {
+	scanId: number,
+	rootId: number,
+	state: DataState,
+	startedAt: number | null,
+	finishedAt: number | null,
+	sizes: Sizes_Deserialize,
+	counts: ScanCounts,
+	measure: MeasureInfo_Deserialize,
+	/**  the explorable tree is in memory (this session); otherwise only the stored summary exists */
+	explorable: boolean,
+	/**  older than 24 h */
+	old: boolean,
+};
+
+export type ScanBrief_Serialize = {
+	scanId: number,
+	rootId: number,
+	state: DataState,
+	startedAt: number | null,
+	finishedAt: number | null,
+	sizes: Sizes_Serialize,
+	counts: ScanCounts,
+	measure: MeasureInfo_Serialize,
+	/**  the explorable tree is in memory (this session); otherwise only the stored summary exists */
+	explorable: boolean,
+	/**  older than 24 h */
+	old: boolean,
+};
+
+export type ScanCounts = {
+	files: number,
+	dirs: number,
+	/**  folders S could not read (access denied); their size is not included */
+	denied: number,
+	/**  symlinks / junctions / mount points seen and not followed */
+	reparse: number,
+	/**  cloud placeholder files (content not downloaded; their local allocation is counted) */
+	cloud: number,
+	cloudLogical: number | null,
+	/**  entries that disappeared while the scan ran */
+	vanished: number,
+	/**  additional names of an already counted file (hard links) — counted once */
+	hardlinks: number,
+	sparse: number,
+	compressed: number,
+	/**  folders whose sub-folders were merged into them because the in-memory node limit was reached */
+	collapsed: number,
+};
+
+export type ScanHistoryRow = ScanHistoryRow_Serialize | ScanHistoryRow_Deserialize;
+
+export type ScanHistoryRow_Deserialize = {
+	scanId: number,
+	rootId: number,
+	startedAt: number | null,
+	finishedAt: number | null,
+	state: DataState,
+	sizes: Sizes_Deserialize,
+	files: number,
+};
+
+export type ScanHistoryRow_Serialize = {
+	scanId: number,
+	rootId: number,
+	startedAt: number | null,
+	finishedAt: number | null,
+	state: DataState,
+	sizes: Sizes_Serialize,
+	files: number,
 };
 
 /**  Detection result stored with the project record (JSON) — facts read from manifests and file signatures. */
@@ -1772,6 +2321,28 @@ export type SettingsSnapshot = {
 	persisted: boolean,
 };
 
+export type Sizes = Sizes_Serialize | Sizes_Deserialize;
+
+export type Sizes_Deserialize = {
+	/**  sum of file lengths (what Explorer calls "Size") */
+	logical: number | null,
+	/**
+	 *  bytes allocated on disk (cluster-rounded, compressed/sparse aware), hard links counted once within the
+	 *  scan; `None` when the filesystem did not report it — never substituted with `logical`
+	 */
+	allocated?: number | null,
+};
+
+export type Sizes_Serialize = {
+	/**  sum of file lengths (what Explorer calls "Size") */
+	logical: number | null,
+	/**
+	 *  bytes allocated on disk (cluster-rounded, compressed/sparse aware), hard links counted once within the
+	 *  scan; `None` when the filesystem did not report it — never substituted with `logical`
+	 */
+	allocated: number | null,
+};
+
 export type Slot = {
 	monitor: MonitorRef,
 	/**  normalised to the monitor's work area */
@@ -1888,6 +2459,115 @@ export type StepStatus = "pending" | "launching" | "waiting" | "placing" |
 /**  placed, but the window kept a different size (minimum size) or position */
 "adjusted" | "skipped" | "failed" | "cancelled";
 
+export type StorageLimits = {
+	maxNodes: number,
+	maxFileNodes: number,
+	scanTimeoutS: number,
+	verifyMaxEntries: number,
+	scansPerRoot: number,
+	volumeHistoryDays: number,
+};
+
+export type StorageNode = StorageNode_Serialize | StorageNode_Deserialize;
+
+export type StorageNode_Deserialize = {
+	/**  arena index (navigable for `dir`; files can be selected); synthetic nodes use `null` */
+	id?: number | null,
+	name: string,
+	kind: NodeKind,
+	sizes: Sizes_Deserialize,
+	files: number,
+	category: Category,
+	ecosystem: Ecosystem,
+	artifact?: ArtifactKind | null,
+	/**  i18n key explaining the classification */
+	reason?: string | null,
+	protected: boolean,
+	denied: boolean,
+	collapsed: boolean,
+	/**  latest change inside (folders) or last write (files), Unix ms */
+	modified?: number | null,
+	hasChildren: boolean,
+	children: StorageNode_Deserialize[],
+};
+
+export type StorageNode_Serialize = {
+	/**  arena index (navigable for `dir`; files can be selected); synthetic nodes use `null` */
+	id: number | null,
+	name: string,
+	kind: NodeKind,
+	sizes: Sizes_Serialize,
+	files: number,
+	category: Category,
+	ecosystem: Ecosystem,
+	artifact: ArtifactKind | null,
+	/**  i18n key explaining the classification */
+	reason: string | null,
+	protected: boolean,
+	denied: boolean,
+	collapsed: boolean,
+	/**  latest change inside (folders) or last write (files), Unix ms */
+	modified: number | null,
+	hasChildren: boolean,
+	children: StorageNode_Serialize[],
+};
+
+export type StorageRoot = StorageRoot_Serialize | StorageRoot_Deserialize;
+
+export type StorageRootKind = 
+/**  a folder the user picked in the native folder dialog */
+"folder" | 
+/**  a whole drive the user chose explicitly (fixed or removable; never network) */
+"volume" | 
+/**  a registered project (Phase 04 id), inside its granted project root */
+"project";
+
+export type StorageRoot_Deserialize = {
+	id: number,
+	kind: StorageRootKind,
+	/**  shown to the user (local UI only; never logged) */
+	path: string,
+	label: string,
+	projectId?: string | null,
+	available: boolean,
+	addedAt: number | null,
+	last?: ScanBrief_Deserialize | null,
+};
+
+export type StorageRoot_Serialize = {
+	id: number,
+	kind: StorageRootKind,
+	/**  shown to the user (local UI only; never logged) */
+	path: string,
+	label: string,
+	projectId: string | null,
+	available: boolean,
+	addedAt: number | null,
+	last: ScanBrief_Serialize | null,
+};
+
+export type StorageScanPhase = "idle" | "walking" | "summarising";
+
+export type StorageScanStatus = StorageScanStatus_Serialize | StorageScanStatus_Deserialize;
+
+export type StorageScanStatus_Deserialize = {
+	phase: StorageScanPhase,
+	rootId?: number | null,
+	files: number,
+	dirs: number,
+	logical: number | null,
+	elapsedMs: number,
+};
+
+export type StorageScanStatus_Serialize = {
+	phase: StorageScanPhase,
+	rootId: number | null,
+	files: number,
+	dirs: number,
+	logical: number | null,
+	elapsedMs: number,
+};
+
 export type SvcRow = SvcRow_Serialize | SvcRow_Deserialize;
 
 export type SvcRow_Deserialize = {
@@ -1966,7 +2646,51 @@ export type Topology = {
 	desktop: Rect,
 };
 
+export type TreeView = TreeView_Serialize | TreeView_Deserialize;
+
+export type TreeView_Deserialize = {
+	scan: ScanBrief_Deserialize,
+	path: Crumb[],
+	node: StorageNode_Deserialize,
+	/**  volume scans: capacity of the drive (to show unscanned space); `None` for folders */
+	volumeTotal?: number | null,
+};
+
+export type TreeView_Serialize = {
+	scan: ScanBrief_Serialize,
+	path: Crumb[],
+	node: StorageNode_Serialize,
+	/**  volume scans: capacity of the drive (to show unscanned space); `None` for folders */
+	volumeTotal: number | null,
+};
+
 export type Unit = "percent" | "bytes" | "bytesPerSec" | "bitsPerSec" | "mhz" | "celsius" | "watts" | "milliseconds" | "seconds" | "count";
+
+export type VolumeInfo = VolumeInfo_Serialize | VolumeInfo_Deserialize;
+
+export type VolumeInfo_Deserialize = {
+	/**  `C:\` */
+	root: string,
+	label?: string | null,
+	filesystem?: string | null,
+	kind: string,
+	total?: number | null,
+	free?: number | null,
+	/**  a whole-volume scan may be started (fixed/removable, local) */
+	scannable: boolean,
+};
+
+export type VolumeInfo_Serialize = {
+	/**  `C:\` */
+	root: string,
+	label: string | null,
+	filesystem: string | null,
+	kind: string,
+	total: number | null,
+	free: number | null,
+	/**  a whole-volume scan may be started (fixed/removable, local) */
+	scannable: boolean,
+};
 
 export type VolumeLive = VolumeLive_Serialize | VolumeLive_Deserialize;
 
@@ -1992,6 +2716,12 @@ export type VolumeLive_Serialize = {
 	free: Metric_Serialize,
 	usedPct: Metric_Serialize,
 	diskIndex: number | null,
+};
+
+export type VolumePoint = {
+	at: number | null,
+	total: number | null,
+	free: number | null,
 };
 
 export type WinState = "normal" | "minimized" | "maximized";

@@ -1,5 +1,6 @@
 import { store, type HomeState } from "../core/store";
 import { isNative } from "../platform/native";
+import "../core/i18n-storage-core";
 import { cmdSub } from "../system/glance";
 import { t, locale } from "../core/i18n";
 import { router } from "../core/router";
@@ -62,8 +63,14 @@ function commands(): Cmd[] {
     { id: "i.procs", group: "cmd.group.intel", icon: "timeline", label: t("cmd.i.procs"), sub: isNative ? t("cmd.live") : t("app.demoData"), run: () => router.go("#/system/processes") },
     { id: "i.docker", group: "cmd.group.intel", icon: "cube", label: t("cmd.i.docker"), sub: isNative ? t("cmd.live") : t("app.demoData"), run: () => router.go("#/system/docker") },
     { id: "i.explode", group: "cmd.group.intel", icon: "system", label: t("cmd.i.hardware"), sub: isNative ? t("sys.live.chip") : t("sys.hw.sampleChip"), run: () => router.go("#/system/hardware") },
-    { id: "i.clean", group: "cmd.group.intel", icon: "storage", label: t("cmd.i.clean"), sub: t("st.dlgNote"), run: () => router.go("#/storage/clean") },
-    { id: "i.map", group: "cmd.group.intel", icon: "storage", label: t("cmd.i.map"), run: () => router.go("#/storage/map") },
+    { id: "i.clean", group: "cmd.group.intel", icon: "storage", label: t("cmd.i.clean"), sub: isNative ? t("sl.cmd.dryRun") : t("st.dlgNote"), run: () => router.go("#/storage/clean") },
+    { id: "i.map", group: "cmd.group.intel", icon: "storage", label: t("cmd.i.map"), sub: isNative ? t("sl.cmd.mapSub") : undefined, run: () => router.go("#/storage/map") },
+    // Phase 06: live storage navigation only — S Command never deletes, moves or cleans files
+    ...(isNative ? [
+      { id: "i.stFiles", group: "cmd.group.intel", icon: "storage", label: t("sl.cmd.files"), keywords: "buyuk dosya large files disk", run: () => router.go("#/storage/files") },
+      { id: "i.stProjects", group: "cmd.group.intel", icon: "storage", label: t("sl.cmd.projects"), keywords: "proje boyut project size node_modules target library", run: () => router.go("#/storage/projects") },
+      { id: "i.stHistory", group: "cmd.group.intel", icon: "storage", label: t("sl.cmd.history"), keywords: "gecmis history disk usage kullanim", run: () => router.go("#/storage/history") },
+    ] as Cmd[] : []),
     { id: "i.office", group: "cmd.group.intel", icon: "ai", label: t("cmd.i.office"), sub: t("ai.demoScenario"), run: () => router.go("#/ai/office") },
     { id: "i.prompts", group: "cmd.group.intel", icon: "ai", label: t("ai.v.prompts"), run: () => router.go("#/ai/prompts") },
     { id: "i.atlasDocker", group: "cmd.group.intel", icon: "atlas", label: t("cmd.i.atlasPg"), run: () => router.go("#/atlas/map/c:agnobet-postgres") },
@@ -86,7 +93,8 @@ function commands(): Cmd[] {
     { id: "a.motion", group: "cmd.group.actions", icon: "settings", label: t("cmd.a.motion"), run: () => store.set({ motion: s.motion === "reduced" ? "full" : "reduced" }) },
     { id: "a.dock", group: "cmd.group.actions", icon: "settings", label: t("cmd.a.dock"), run: () => store.set({ dock: { ...s.dock, position: s.dock.position === "bottom" ? "left" : "bottom" } }) },
     { id: "a.island", group: "cmd.group.actions", icon: "island", label: t("cmd.a.island"), run: () => { const order = ["idle", "workspace", "focus", "ai", "background", "warning", "automation"] as const; store.set({ island: order[(order.indexOf(s.island) + 1) % order.length] }); } },
-    { id: "a.cleanup", group: "cmd.group.actions", icon: "storage", label: t("cmd.a.cleanup"), risky: true, hint: t("cmd.proto") },
+    isNative ? { id: "a.cleanup", group: "cmd.group.actions", icon: "storage", label: t("cmd.a.cleanup"), sub: t("sl.cmd.dryRun"), run: () => router.go("#/storage/clean") }
+      : { id: "a.cleanup", group: "cmd.group.actions", icon: "storage", label: t("cmd.a.cleanup"), risky: true, hint: t("cmd.proto") },
   ];
   const wss: Cmd[] = isNative ? liveWorkspaceCmds() : [];
   return [...nav, ...prod, ...wss, ...rooms, ...projs, ...intel, ...files, ...actions];

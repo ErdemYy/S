@@ -1,0 +1,20 @@
+[package]
+name = "s-storage"
+description = "S Storage engine (MODULE_CATALOG layer 4): user-granted, cancellable, metadata-only scans; bounded size tree; developer artifact classification; verified (dry-run) cleanup plans; bounded storage history. Never reads file content, never deletes."
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+specta.workspace = true
+s-core.workspace = true
+s-persistence.workspace = true
+s-security.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows.workspace = true

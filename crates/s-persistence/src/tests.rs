@@ -87,14 +87,15 @@ fn failed_migration_rolls_back_and_keeps_data() {
         (2, "SELECT 1"),
         (3, "SELECT 1"),
         (4, "SELECT 1"),
+        (5, "SELECT 1"),
         (
-            5,
+            6,
             "CREATE TABLE extra (a INTEGER); INSERT INTO no_such_table VALUES (1);",
         ),
     ];
     let err = run(&conn, &path, true, "0.3.0", &steps).unwrap_err();
     assert!(
-        matches!(err, PersistError::Migration { version: 5, .. }),
+        matches!(err, PersistError::Migration { version: 6, .. }),
         "{err:?}"
     );
     let v: i64 = conn
@@ -270,7 +271,7 @@ fn v2_database_upgrades_to_v3_keeps_history_audit_and_prefs() {
 }
 
 #[test]
-fn v3_database_upgrades_to_v4_keeps_projects_roots_and_prefs() {
+fn v3_database_upgrades_to_v5_keeps_projects_roots_and_prefs() {
     let dir = tmp_dir("v3to4");
     let path = dir.join("s.db");
     {
@@ -296,7 +297,7 @@ fn v3_database_upgrades_to_v4_keeps_projects_roots_and_prefs() {
         .unwrap();
     }
     let (db, rep) = Db::open(&path, "0.2.0-alpha.1").unwrap();
-    assert_eq!((rep.from_version, rep.to_version), (3, 4));
+    assert_eq!((rep.from_version, rep.to_version), (3, 5));
     assert!(
         path.with_extension("v3.bak").exists(),
         "backup before the v4 upgrade"
@@ -392,5 +393,129 @@ fn workspace_records_snapshots_history_and_cascade() {
         db.custom_apps_list().unwrap().len(),
         1,
         "apps are not owned by a workspace"
+    );
+}
+
+#[test]
+fn v4_database_upgrades_to_v5_keeps_projects_and_workspaces() {
+    let dir = tmp_dir("v4to5");
+    let path = dir.join("s.db");
+    {
+        let conn = Connection::open(&path).unwrap();
+        run(
+            &conn,
+            &path,
+            false,
+            "0.2.0-alpha.1",
+            &crate::migrations::MIGRATIONS_FOR_TEST[..4],
+        )
+        .unwrap();
+        conn.execute(
+            "INSERT INTO project_roots (path, kind, added_at) VALUES ('C:/r', 'parent', 1)",
+            [],
+        )
+        .unwrap();
+        conn.execute(
+            "INSERT INTO projects (id, root_id, path, name, scan, status, first_seen, last_scan) VALUES ('p0000000000000001', 1, 'C:/r/a', 'a', '{}', 'available', 1, 1)",
+            [],
+        )
+        .unwrap();
+        conn.execute(
+            "INSERT INTO workspaces (id, name, category, spec, created_at, updated_at) VALUES ('w0000000000000001', 'Dev', 'development', '{}', 1, 1)",
+            [],
+        )
+        .unwrap();
+    }
+    let (db, rep) = Db::open(&path, "0.2.0-alpha.1").unwrap();
+    assert_eq!((rep.from_version, rep.to_version), (4, 5));
+    assert!(
+        path.with_extension("v4.bak").exists(),
+        "backup before the v5 upgrade"
+    );
+    assert!(db.project_get("p0000000000000001").unwrap().is_some());
+    assert_eq!(db.workspaces_list().unwrap().len(), 1);
+    assert!(
+        db.storage_roots_list().unwrap().is_empty(),
+        "v5 tables empty"
+    );
+    drop(db);
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn storage_roots_scans_retention_and_history() {
+    use crate::storage::{SCANS_PER_ROOT, StorageScanRow, VOLUME_MIN_GAP_MS};
+    let db = Db::open_in_memory("t").unwrap();
+    let a = db.storage_root_add(r"C:\data", "folder", None).unwrap();
+    assert_eq!(
+        db.storage_root_add(r"c:\DATA", "folder", None).unwrap(),
+        a,
+        "same path (case-insensitive) → same root"
+    );
+    let b = db
+        .storage_root_add(r"C:\r\a", "project", Some("p0000000000000001"))
+        .unwrap();
+    assert!(
+        db.storage_root_add(r"C:\x", "everything", None).is_err(),
+        "kind is a closed set"
+    );
+    let row = |root: i64, at: i64| StorageScanRow {
+        id: 0,
+        root_id: root,
+        started_at: at,
+        finished_at: at + 1,
+        state: "available".into(),
+        logical: 10,
+        allocated: Some(12),
+        files: 1,
+        dirs: 1,
+        summary: "{}".into(),
+    };
+    for i in 0..(SCANS_PER_ROOT + 5) {
+        db.storage_scan_insert(&row(a, i)).unwrap();
+    }
+    db.storage_scan_insert(&row(b, 1)).unwrap();
+    assert_eq!(
+        db.storage_scans_list(Some(a), 1000).unwrap().len() as i64,
+        SCANS_PER_ROOT
+    );
+    assert_eq!(
+        db.storage_scans_list(Some(a), 1).unwrap()[0].started_at,
+        SCANS_PER_ROOT + 4,
+        "newest first"
+    );
+    assert!(
+        db.storage_scan_insert(&StorageScanRow {
+            summary: "not json".into(),
+            ..row(a, 99)
+        })
+        .is_err()
+    );
+    // volume samples are rate-limited
+    assert!(db.storage_volume_sample("C:", 1_000, 100, 50).unwrap());
+    assert!(!db.storage_volume_sample("C:", 2_000, 100, 49).unwrap());
+    assert!(
+        db.storage_volume_sample("C:", 1_000 + VOLUME_MIN_GAP_MS, 100, 40)
+            .unwrap()
+    );
+    assert_eq!(db.storage_volume_history("C:", 0).unwrap().len(), 2);
+    // removing a root removes only its summaries
+    assert_eq!(db.storage_root_remove(b).unwrap(), 1);
+    assert_eq!(
+        db.storage_scans_list(None, 1000).unwrap().len() as i64,
+        SCANS_PER_ROOT
+    );
+    assert_eq!(
+        db.storage_history_stats().unwrap(),
+        (SCANS_PER_ROOT as u64, 2)
+    );
+    assert_eq!(
+        db.storage_history_clear().unwrap() as i64,
+        SCANS_PER_ROOT + 2
+    );
+    assert_eq!(
+        db.storage_roots_list().unwrap().len(),
+        1,
+        "roots stay after a history clear"
     );
 }

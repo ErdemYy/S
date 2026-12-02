@@ -18,6 +18,8 @@ import "../core/i18n-sys";
 import "../styles/system-live.css";
 import * as tel from "../system/telemetry";
 import { bytes as fmtBytes } from "../system/format";
+import "../core/i18n-storage";
+import { commands } from "../ipc/bindings";
 
 const SECTIONS = ["general", "appearance", "dock", "island", "keyboard", "performance", "system", "privacy", "providers", "about"] as const;
 type Section = (typeof SECTIONS)[number];
@@ -126,6 +128,7 @@ export function mountSettings(view: HTMLElement, route: Route) {
           group(t("set.sys.alerts"), row(t("set.sys.alerts"), "", sw("sys.alerts", y.alerts.enabled, t("set.sys.alerts")), applied()) +
             row(t("set.sys.th.cpu"), "", th("sysCpu", t("set.sys.th.cpu"), y.alerts.cpuPct), applied()) + row(t("set.sys.th.ram"), "", th("sysRam", t("set.sys.th.ram"), y.alerts.ramPct), applied()) +
             row(t("set.sys.th.disk"), "", th("sysDisk", t("set.sys.th.disk"), y.alerts.diskPct), applied())) +
+          group(t("sl.set.title"), `<p class="se-note">${esc(t("sl.set.d"))}</p><div id="sys-storage" aria-busy="true"></div><div class="se-acts"><a class="btn btn--sm" href="#/storage">${esc(t("nav.storage"))}</a><button type="button" class="btn btn--sm btn--danger" data-stclear>${esc(t("sl.set.clear"))}</button></div>`) +
           group(t("perm.title"), `<p class="se-note">${esc(t("perm.d"))}</p><div id="sys-perm" aria-busy="true"></div>`) +
           group(t("perm.audit"), `<p class="se-note">${esc(t("perm.audit.d"))}</p><div id="sys-audit" aria-busy="true"></div>`);
       }
@@ -180,6 +183,14 @@ export function mountSettings(view: HTMLElement, route: Route) {
       const pm = $("#sys-perm", view); if (pm) { pm.removeAttribute("aria-busy"); pm.innerHTML = `<table class="dtable se-perm"><thead><tr><th>${esc(t("nat.col.source"))}</th><th>${esc(t("perm.mech"))}</th><th>${esc(t("nat.col.mode"))}</th></tr></thead><tbody>${src.map((x) => `<tr data-src="${esc(x.id)}"><td><b>${esc(t(x.whatKey))}</b><small class="muted">${esc(t(x.whyKey))}</small></td><td><small class="mono">${esc(x.mechanisms.join(" · "))}</small></td><td><span class="tag">${esc(t(`perm.access.${x.access}`))}</span> ${x.id === "hardware" || x.id === "history" ? `<span class="muted">${esc(t(x.enabled ? "perm.on" : "perm.off"))}</span>` : sw(swId[x.id], x.enabled, t(x.whatKey), !P().system.enabled)}</td></tr>`).join("")}</tbody></table>`; }
       const au = $("#sys-audit", view); if (au) { au.removeAttribute("aria-busy"); au.innerHTML = audit.length ? `<ol class="se-audit">${audit.map((a) => `<li><span class="num">${new Date(a.at ?? 0).toLocaleString(l === "tr" ? "tr-TR" : "en-GB")}</span> <code>${esc(a.kind)}</code> ${esc(a.subject)} <span class="muted">${esc(a.detail)}</span></li>`).join("")}</ol>` : `<p class="muted">${esc(t("perm.audit.none"))}</p>`; }
     } catch { /* engine unavailable: the static rows still say what each switch does */ }
+    // Phase 06 storage: granted roots, S's storage history size and the cleanup capability (dry run)
+    try {
+      const o = await commands.storageGetOverview(); if (my !== fillToken) return;
+      const el = $("#sys-storage", view); if (!el) return; el.removeAttribute("aria-busy");
+      el.innerHTML = `<ul class="se-roots" role="list">${o.roots.length ? o.roots.map((r) => `<li><code>${esc(r.path)}</code><span>${esc(t(`sl.rk.${r.kind}`))} · ${esc(t("sl.set.readOnly"))}</span></li>`).join("") : `<li><span>${esc(t("sl.set.noRoots"))}</span></li>`}</ul>
+        <p class="se-note" role="status">${esc(t("sl.set.stats", { scans: o.historyScans, samples: o.historySamples, per: o.limits.scansPerRoot, days: o.limits.volumeHistoryDays }))}</p>
+        <p class="se-note"><b>${esc(t("sl.clean.mode"))}</b> ${esc(t(o.cleanup.reason))}</p>`;
+    } catch { const el = $("#sys-storage", view); if (el) { el.removeAttribute("aria-busy"); el.textContent = t("errors.storage.noDatabase"); } }
   }
   const applySeg = (id: string, v: string) => {
     const p = P(), s = S(); const d = s.dock;
@@ -218,7 +229,8 @@ export function mountSettings(view: HTMLElement, route: Route) {
   };
 
   const onClick = async (e: Event) => {
-    const b = (e.target as Element).closest("[data-seg] button,[data-up],[data-down],[data-resetall],[data-resetkeys],[data-wipe],[data-sysclear]") as HTMLElement | null; if (!b) return;
+    const b = (e.target as Element).closest("[data-seg] button,[data-up],[data-down],[data-resetall],[data-resetkeys],[data-wipe],[data-sysclear],[data-stclear]") as HTMLElement | null; if (!b) return;
+    if (b.hasAttribute("data-stclear")) { const ok = await confirmDialog({ title: t("sl.set.clearTitle"), body: `<p>${esc(t("sl.set.clearBody"))}</p>`, confirm: t("sl.set.clear"), danger: true }); if (!ok) return; try { const n = await commands.storageClearHistory(); toast(t("sl.set.cleared", { n })); } catch { toast(t("errors.storage.db")); } void fillSystem(); return; }
     if (b.hasAttribute("data-sysclear")) { const ok = await confirmDialog({ title: t("set.sys.clearTitle"), body: `<p>${esc(t("set.sys.clearBody"))}</p>`, confirm: t("set.sys.clear"), danger: true }); if (!ok) return; const n = await tel.clearHistory().catch(() => 0); toast(t("set.sys.cleared", { n })); void fillSystem(); return; }
     const segEl = b.closest("[data-seg]") as HTMLElement | null;
     if (segEl) { const id = segEl.dataset.seg!; applySeg(id, b.dataset.v!); refresh(`[data-seg="${CSS.escape(String(id))}"] [data-v="${b.dataset.v}"]`); return; }

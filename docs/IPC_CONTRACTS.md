@@ -171,3 +171,16 @@ Kimlik biçimi `p` + 16 küçük onaltılık (`check_id`). Olay: `projects://sca
 | `workspaces_execute(confirmation)` | CONFIRMATION_REQUIRED | plan jetonu + planın kendi aday pencereleri + onaylanan AI adımları; revizyon/topoloji/aday değiştiyse `stale` |
 
 Kimlikler: çalışma alanı `w`+16 hex, özel uygulama `c`+16 hex, pencere `h`+16 hex, jeton 32 hex. Olay: `workspaces://progress` (`ActivationStatus`: durum, adım sonuçları, hedef/gerçek çerçeve). Hiçbir komut exe yolu, HWND, komut satırı veya URL kabul etmez. `capabilities/main.json` 65 komut (40 + 25).
+
+## 13. Phase 06 — depolama komutları (gerçek durum, 2026-12-02)
+| Komut | Risk | Not |
+|---|---|---|
+| `storage_get_overview`, `storage_get_status` | READ_ONLY | sürücüler (OS okuyucusu), kökler + son tarama özeti, tarama durumu, temizlik yeteneği (`dryRun`), sınırlar; overview sürücü başına en sık 3 saatte bir doluluk örneği kaydeder |
+| `storage_get_view(scanId>0, node, depth 1..3)`, `storage_list_files(scanId, FileQuery)`, `storage_list_extensions(scanId)` | READ_ONLY | bellekteki ağaçtan; `FileQuery` `deny_unknown_fields`, sayfa 1..200, arama ≤ 120 kontrol karakteri yok, uzantı `[a-z0-9]{1,10}` |
+| `storage_list_candidates(scanId)`, `storage_list_projects`, `storage_get_history(rootId?)`, `storage_compare(rootId)`, `storage_volume_history("X:\\")` | READ_ONLY | risk + gerekçe anahtarları; yalnız S özetleri |
+| `storage_start_scan(rootId)`, `storage_cancel` | READ_ONLY | yalnız kayıtlı kök; arka plan iş parçacığı; `storage://scan-done` olayı |
+| `storage_plan_cleanup(scanId, nodes 1..200)`, `storage_discard_plan(token)` | READ_ONLY | sunucu tarafı doğrulanmış plan; doğrulanan öğe varsa 120 sn tek kullanımlık jeton; hiçbir şey değişmez |
+| `storage_pick_root`, `storage_add_volume("X:\\")`, `storage_add_project(id)`, `storage_remove_root(id)`, `storage_clear_history`, `storage_reveal(scanId, node)` | LOW_RISK | yalnız S kayıtları; kök kaldırma dosyaya dokunmaz; reveal yalnız taramadan kurulan yol |
+| `storage_execute_cleanup(token)` | CONFIRMATION_REQUIRED | jeton tek kullanım; öğeler yeniden doğrulanır; **dry-run** (`moved = 0`) |
+
+Hiçbir komut dosya sistemi yolu almaz. Kimlikler: kök/tarama `u32 > 0`, düğüm indeksi, jeton 32 hex. Hata anahtarları `errors.storage.*`, `errors.input.*`.

@@ -10,6 +10,8 @@ import { router, type Route } from "../core/router";
 import { reduced } from "../core/motion";
 import * as focus from "../core/focus";
 import { live } from "../core/live";
+import { isNative } from "../platform/native";
+import { onStorage } from "../storage/live";
 import { toast } from "../components/ui";
 import { pageHead, tl, confirmDialog } from "../components/intel";
 import { recognise, answer, SUGGESTED, TOOLS, type AssistantMessage, type AssistantActionPlan, type Block } from "../data/assistant";
@@ -136,8 +138,9 @@ export function mountAssistant(view: HTMLElement, route: Route) {
   const pre = route.params.view === "ask" && route.params.sel ? decodeURIComponent(route.params.sel) : ""; if (pre) { ask(pre); router.go("#/assistant", { replace: true }); }
   (window as unknown as { __sas: unknown }).__sas = { messages: () => messages, ask };
   void lang;
+  const offSt = isNative ? onStorage(() => {}) : () => {};
   return {
     update(r: Route) { if (r.params.view === "ask" && r.params.sel) { ask(decodeURIComponent(r.params.sel)); router.go("#/assistant", { replace: true }); } },
-    destroy() { if (running) finish(running); clearTimeout(timer); view.removeEventListener("submit", onSubmit); view.removeEventListener("click", onClick); view.removeEventListener("keydown", onKey); view.removeEventListener("change", onChange); off(); },
+    destroy() { offSt(); if (running) finish(running); clearTimeout(timer); view.removeEventListener("submit", onSubmit); view.removeEventListener("click", onClick); view.removeEventListener("keydown", onKey); view.removeEventListener("change", onChange); off(); },
   };
 }

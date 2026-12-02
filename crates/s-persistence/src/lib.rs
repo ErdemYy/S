@@ -5,6 +5,7 @@
 mod error;
 mod migrations;
 pub mod projects;
+pub mod storage;
 pub mod workspaces;
 
 use rusqlite::{Connection, OpenFlags, OptionalExtension, params};

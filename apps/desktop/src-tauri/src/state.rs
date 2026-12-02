@@ -36,6 +36,8 @@ pub struct AppState {
     pub projects: Arc<s_projects::engine::Engine>,
     /// Phase 05 workspaces engine (records, registry, confirmed activation, window layout)
     pub workspaces: Arc<s_workspaces::engine::Engine>,
+    /// Phase 06 storage engine (user-granted scans, bounded trees, dry-run cleanup plans, storage history)
+    pub storage: Arc<s_storage::engine::Engine>,
     pub audit: s_security::audit::Audit,
     pub db_info: DbInfo,
     pub prefs: Mutex<Value>,

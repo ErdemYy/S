@@ -19,3 +19,4 @@ Biçim: Bağlam → Karar → Sonuçlar → Değerlendirilen alternatifler. Yeni
 | [0013](0013-phase03-system-engine-structure.md) | Phase 03 System Engine: tek örnekleyici, Channel abonelikleri, salt okunur sağlayıcılar | Kabul edildi (2026-12-01) |
 | [0014](0014-phase04-projects-engine-git-and-launch.md) | Phase 04 Projects Engine: dosya tabanlı + sabit argümanlı Git okuma, klasör seçici kapsamı, tipli başlatıcı | Kabul edildi (rev. 2, 2026-12-02) |
 | [0015](0015-phase05-workspaces-and-window-management.md) | Phase 05 Workspaces engine ve native pencere yönetimi: kimlik doğrulamalı yerleştirme, başlıksız numaralandırma, plan/onay jetonu | Kabul edildi (2026-12-02) |
+| [0016](0016-phase06-storage-engine-and-safe-cleanup.md) | Phase 06 Storage engine: izinli metadata taraması, reparse izlenmez, mantıksal/ayrılan boyut, sınırlı bellek/geçmiş; doğrulanmış plan + jeton, yürütme dry-run (kalıcı silme yok) | Kabul edildi (2026-12-02) |

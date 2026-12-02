@@ -283,6 +283,37 @@ pub(crate) fn spawn_program(
 
 /// Open a repository web page in the default browser. Only `https://<known host>/<owner>/<repo>` with plain
 /// name characters is accepted (the same rule S uses to build the link); anything else is refused.
+/// Show a validated location in File Explorer (Phase 06): a folder is opened, a file is selected in its folder.
+/// Only a `ScopedPath` is accepted (canonical, inside a granted root); the argument is quoted explicitly and
+/// `safe_arg_path` refuses quotes/control characters, so the path cannot add Explorer switches.
+pub fn reveal(p: &ScopedPath, is_dir: bool) -> Result<(), LaunchError> {
+    let path = p.as_path();
+    if !safe_arg_path(path) {
+        return Err(LaunchError::BadInput);
+    }
+    let exe = windows_dir()
+        .map(|w| w.join("explorer.exe"))
+        .filter(|e| is_exe(e))
+        .ok_or(LaunchError::NotInstalled)?;
+    let arg = if is_dir {
+        format!("\"{}\"", path.display())
+    } else {
+        format!("/select,\"{}\"", path.display())
+    };
+    let mut cmd = Command::new(exe);
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        cmd.raw_arg(arg);
+    }
+    #[cfg(not(windows))]
+    cmd.arg(arg);
+    for k in ["S_TEST_DATA_DIR", "WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS"] {
+        cmd.env_remove(k);
+    }
+    cmd.spawn().map(|_| ()).map_err(|_| LaunchError::Spawn)
+}
+
 pub fn open_web(url: &str) -> Result<(), LaunchError> {
     if !valid_web_url(url) {
         return Err(LaunchError::BadInput);

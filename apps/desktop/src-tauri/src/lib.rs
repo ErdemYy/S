@@ -9,6 +9,7 @@ mod navguard;
 mod picker;
 mod projects_cmd;
 mod state;
+mod storage_cmd;
 mod system_cmd;
 mod theme;
 mod tray;
@@ -88,6 +89,27 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
         workspaces_cmd::workspaces_remove_app,
         workspaces_cmd::workspaces_add_app,
         workspaces_cmd::workspaces_execute,
+        storage_cmd::storage_get_overview,
+        storage_cmd::storage_get_status,
+        storage_cmd::storage_get_view,
+        storage_cmd::storage_list_files,
+        storage_cmd::storage_list_extensions,
+        storage_cmd::storage_list_candidates,
+        storage_cmd::storage_list_projects,
+        storage_cmd::storage_get_history,
+        storage_cmd::storage_compare,
+        storage_cmd::storage_volume_history,
+        storage_cmd::storage_start_scan,
+        storage_cmd::storage_cancel,
+        storage_cmd::storage_plan_cleanup,
+        storage_cmd::storage_discard_plan,
+        storage_cmd::storage_pick_root,
+        storage_cmd::storage_add_volume,
+        storage_cmd::storage_add_project,
+        storage_cmd::storage_remove_root,
+        storage_cmd::storage_clear_history,
+        storage_cmd::storage_reveal,
+        storage_cmd::storage_execute_cleanup,
     ])
 }
 
@@ -159,9 +181,11 @@ fn setup(app: &mut tauri::App, started: Instant) -> Result<(), Box<dyn std::erro
         projects.clone(),
         audit.clone(),
     ));
+    let storage = Arc::new(s_storage::engine::Engine::new(db.clone()));
     app.manage(AppState {
         projects,
         workspaces,
+        storage,
         system,
         audit,
         db,

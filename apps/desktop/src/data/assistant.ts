@@ -8,6 +8,8 @@ import type { L } from "./world";
 import { processes, KERNEL_MB, RAM_USED_MB, RAM_TOTAL_MB, services, containers, WS_OF } from "./world";
 import { projects, byId, type Project } from "./projects";
 import { storage } from "./storageState";
+import { isNative } from "../platform/native";
+import { storageState, lowDisk } from "../storage/live";
 import { leaves } from "./world";
 import { allEvents, summarize, dayStart, fmtDur } from "./activity";
 import type { Risk } from "./automations";
@@ -16,6 +18,7 @@ export type IntentId = "ram" | "storageProjects" | "prepare" | "todayProjects" |
 /** Closed tool list: every tool is typed, read-only or plan-gated. */
 export const TOOLS: Record<string, { risk: Risk; label: L }> = {
   "system.processes.read": { risk: "read", label: { tr: "İşlem listesini oku", en: "Read the process list" } },
+  "storage.summary.read": { risk: "read", label: { tr: "S'nin depolama özetlerini oku", en: "Read S's storage summaries" } },
   "storage.tree.read": { risk: "read", label: { tr: "Depolama ağacını oku", en: "Read the storage tree" } },
   "timeline.read": { risk: "read", label: { tr: "Demo zaman çizelgesini oku", en: "Read the demo timeline" } },
   "services.read": { risk: "read", label: { tr: "Servis durumlarını oku", en: "Read service states" } },
@@ -74,6 +77,23 @@ export function recognise(text: string): { intent: IntentId; project?: Project }
 let seq = 0;
 const pid = () => `p${++seq}`;
 /** Build the deterministic answer for a recognised intent from the shared fixture world. */
+/** Native (Phase 06): facts from S's own storage summaries and the volume reader — never a scan, never demo data. */
+function liveStorageAnswer(intent: IntentId): Omit<AssistantMessage, "id" | "role" | "at"> {
+  const fmt = (n: number, loc: string) => { let v = n, i = 0; const u = ["B", "KB", "MB", "GB", "TB"]; while (v >= 1024 && i < 4) { v /= 1024; i++; } return `${v.toLocaleString(loc, { maximumFractionDigits: i ? 1 : 0 })} ${u[i]}`; };
+  const b = (n: number) => l(fmt(n, "tr-TR"), fmt(n, "en-GB"));
+  const roots = (storageState().overview?.roots ?? []).filter((r) => r.last).map((r) => ({ label: r.label, kind: r.kind, size: r.last!.sizes.allocated ?? r.last!.sizes.logical ?? 0, state: r.last!.state }))
+    .sort((a, c) => c.size - a.size);
+  const low = lowDisk();
+  const links = [{ label: l("Storage › Projeler", "Storage › Projects"), href: "#/storage/projects" }, { label: l("Temizlik önizlemesi", "Clean-up preview"), href: "#/storage/clean" }];
+  const lowTxt = low ? l(` Uyarı: ${low.root.slice(0, 2)} sürücüsünde yalnız ${b(low.free).tr} boş.`, ` Warning: only ${b(low.free).en} free on ${low.root.slice(0, 2)}.`) : l("", "");
+  if (!roots.length) return { intent, tools: ["storage.summary.read"], links,
+    answer: l(`Henüz taranmış bir klasör, sürücü veya proje yok; S kendiliğinden tarama yapmaz. Storage ekranından bir kök ekleyip taramayı başlatabilirsin.${lowTxt.tr}`, `Nothing has been scanned yet; S never scans on its own. Add a root on the Storage screen and start a scan.${lowTxt.en}`) };
+  const top = roots[0];
+  return { intent, tools: ["storage.summary.read"], links,
+    answer: l(`S'nin son taramalarına göre en büyük kök ${top.label} (${b(top.size).tr}). Ayrıntı ve yeniden oluşturulabilir klasörler Storage ekranında.${lowTxt.tr}`, `By S's latest scans the largest root is ${top.label} (${b(top.size).en}). Details and rebuildable folders are on the Storage screen.${lowTxt.en}`),
+    blocks: [{ kind: "rows", title: l("Taranan kökler (son tarama)", "Scanned roots (latest scan)"), rows: roots.slice(0, 8).map((r) => ({ k: r.label, v: b(r.size), p: r.size / (top.size || 1) })) }] };
+}
+
 export function answer(intent: IntentId, text: string, ctxProject?: string, project?: Project): Omit<AssistantMessage, "id" | "role" | "at"> {
   const p = project ?? (ctxProject ? byId(ctxProject) : undefined);
   switch (intent) {
@@ -87,6 +107,7 @@ export function answer(intent: IntentId, text: string, ctxProject?: string, proj
         links: [{ label: l("System › İşlemler, belleğe göre", "System › Processes, by memory"), href: "#/system/processes" }, { label: l("WSL dağıtımları", "WSL distributions"), href: "#/system/wsl" }] };
     }
     case "storageProjects": {
+      if (isNative) return liveStorageAnswer(intent);
       const by = new Map<string, number>(); leaves(storage.tree()).forEach((n) => { if (n.project) by.set(n.project, (by.get(n.project) ?? 0) + n.size); });
       const rows = [...by].sort((a, b) => b[1] - a[1]); const rb = leaves(storage.tree()).filter((n) => n.project && (n.kind === "build" || n.kind === "cache" || n.kind === "deps")).reduce((a, n) => a + n.size, 0);
       return { intent, tools: ["storage.tree.read"],
