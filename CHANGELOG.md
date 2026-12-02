@@ -3,6 +3,39 @@
 All notable changes to S are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 versions follow [Semantic Versioning](https://semver.org/) (pre-1.0: anything may change).
 
+## [0.2.0-alpha.1] — 2026-12-02
+
+**Projects & Workspaces** pre-release (Phase 04 + Phase 05). Alpha — not for production use. Source only (no binaries).
+
+### Added
+- **Projects Engine:** projects inside folders you grant (native folder picker, scoped paths); discovery and tech
+  detection (Node, Rust, Python, Unity, Unreal, .NET, …); git state from file reads plus a vetted, fixed-argument
+  `git.exe`; process → project links; audited open/launch with typed launchers (editor, terminal, Explorer, web).
+  Live Projects gallery, Project Details and mission view (React).
+- **Workspaces Engine:** saved app sets bound to projects, six room templates (installed apps only), known-app
+  registry plus user-chosen programs behind a vetting gate and explicit approval.
+- **Native window management:** monitor topology with DPI and negative coordinates, eight preset layouts, title-less
+  window inventory, identity-validated placement (`HWND + PID + process start time`), layout snapshots and restore.
+- Activation is plan → single-use server-side confirmation (120 s) → launch with back-off wait → place → per-step
+  report; cancellation; one activation at a time; stale plans rejected. Layout Studio (drag, resize, keyboard).
+- Integrations: Home quick switch, Project Details workspaces, S Command actions, in-window Island progress, Atlas
+  relations (declared vs. observed), Timeline activation block, optional Focus start.
+- SQLite schema v4 (projects, workspaces, custom apps, snapshots, activations) with automatic pre-migration backup.
+
+### Security
+- The frontend never sends paths, executables, command lines or window handles; windows are session tokens.
+- Window titles, contents and screenshots are never read or stored; S never closes or minimises windows; elevated,
+  system and UAC windows are reported as "no permission" and left alone. Still no administrator rights.
+- Every new IPC command carries a risk label, Rust-side validation and negative tests; capability permissions remain
+  typed S commands only (no shell/fs/sql/http/opener plugins); CSP unchanged.
+- ADR-0014 (projects, git, launch) and ADR-0015 (workspaces, window management) accepted.
+
+### Known limitations
+- Multi-monitor / mixed DPI verified with synthetic tests only (WS-01); real-app launching and the native program
+  picker need manual checks (WS-02/03); console tools are launched but not placed (WS-04); elevated windows are not
+  supported (WS-06). Large real project roots not yet measured (PRJ-03).
+- Storage, AI Center, Knowledge, Automations and other screens remain prototypes with labelled demo data.
+
 ## [0.1.0-alpha.2] — 2026-12-02
 
 Security hardening pre-release. Alpha — not for production use. Source only (no binaries).
@@ -69,5 +102,6 @@ First public pre-release: **Native Foundation & System Intelligence**. Alpha —
 - Screen-reader, real high-contrast theme, 125/150 % scaling and second-monitor checks are still manual/open
   (`docs/QA_OPEN_ITEMS.md`).
 
+[0.2.0-alpha.1]: https://github.com/ErdemYy/S/releases/tag/v0.2.0-alpha.1
 [0.1.0-alpha.2]: https://github.com/ErdemYy/S/releases/tag/v0.1.0-alpha.2
 [0.1.0-alpha.1]: https://github.com/ErdemYy/S/releases/tag/v0.1.0-alpha.1

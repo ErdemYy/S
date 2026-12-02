@@ -6,7 +6,8 @@ S is alpha software. Only the latest pre-release receives security fixes.
 
 | Version | Supported |
 |---|---|
-| `0.1.0-alpha.x` (latest) | ✅ |
+| `0.2.0-alpha.x` (latest) | ✅ |
+| `0.1.0-alpha.x` | ❌ |
 | older | ❌ |
 
 ## Reporting a vulnerability
@@ -33,8 +34,9 @@ not reachable from S (report those upstream).
 
 ## Security design
 
-S runs without administrator rights, exposes only typed IPC commands validated in Rust, starts no shell, and in this
-release accesses the system **read-only**. See [docs/SECURITY_MODEL.md](docs/SECURITY_MODEL.md).
+S runs without administrator rights, exposes only typed IPC commands validated in Rust, starts no shell, reads system
+data **read-only**, and performs actions (opening projects, launching/arranging workspace apps) only through typed
+launchers and, for workspaces, a single-use server-side confirmation. See [docs/SECURITY_MODEL.md](docs/SECURITY_MODEL.md).
 
 The webview runs under a strict Content-Security-Policy (no inline scripts, no `eval`, IPC-only network access) and a
 native navigation guard keeps the window on the bundled frontend; values rendered into HTML are context-encoded and

@@ -5,7 +5,7 @@ members = ["apps/desktop/src-tauri", "crates/s-core", "crates/s-persistence", "c
 [workspace.package]
 # Single source of truth for the S version; apps/desktop/package.json must match
 # (tauri.conf.json reads package.json; checked by scripts/check-version.mjs in CI).
-version = "0.1.0-alpha.2"
+version = "0.2.0-alpha.1"
 edition = "2024"
 publish = false
 license = "Apache-2.0"

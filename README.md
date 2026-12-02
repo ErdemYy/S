@@ -31,7 +31,7 @@
 <p align="center"><img src="docs/assets/screenshots/system-hardware.webp" alt="S Hardware Laboratory showing live CPU data of the computer it runs on" width="900"></p>
 
 > [!WARNING]
-> **S is alpha software (`v0.1.0-alpha.2`).** The native shell and the System Engine are real; many other screens are
+> **S is alpha software (`v0.2.0-alpha.1`).** The native shell, the System Engine, Projects and Workspaces are real; many other screens are
 > **interactive prototypes with clearly labelled demo data**. Expect breaking changes. Not ready for production use.
 
 ## What S is
@@ -55,6 +55,8 @@ Principles: **real data or an honest "unavailable" (never invented numbers)** ·
 | Docker · WSL | Docker Engine status, containers, images, volumes (local engine only, GET requests only); WSL distributions and running state |
 | History & alerts | 15-minute and 24-hour history in memory, optional 5-minute averages on disk (7 days by default); rule-based alerts with duration, hysteresis and cooldown |
 | Permission Center | Every system data source listed with what, why and which Windows mechanism; each can be switched off; bounded security log |
+| Projects Engine | Projects in folders you grant: discovery, tech detection, git state (file reads + a vetted fixed-argument `git.exe`), process → project links, audited open/launch with typed launchers |
+| Workspaces | Saved app sets with real window layouts across monitors (DPI aware), layout snapshots, Layout Studio; launching/arranging only after a single-use confirmation; window titles and contents are never read |
 | Everyday shell | SQLite-backed settings, Focus timer, floating **S Dock**, in-app **S Command** palette (Ctrl+K), light/dark theme, Turkish/English |
 
 Values S cannot read safely are shown as **Not supported / Unavailable / Permission required** — for example CPU
@@ -67,8 +69,6 @@ Screens without an engine show a "Demo data" label.
 
 | Feature | Status |
 |---|---|
-| Project discovery (git, tech detection) | Prototype UI · engine planned (Phase 04) |
-| Workspace launch and window layouts | Prototype UI · planned (Phase 05) |
 | Storage analysis and cleanup | Prototype UI · planned (Phase 06) |
 | AI tool sessions and integrations | Prototype UI · planned (Phase 07) |
 | Knowledge indexing | Prototype UI · planned (Phase 08) |
@@ -92,7 +92,7 @@ All screenshots come from the real application (release build, English, dark the
 
 ## Install and run
 
-There is **no signed installer or binary download yet**; `v0.1.0-alpha.2` is a source release. Build it yourself:
+There is **no signed installer or binary download yet**; `v0.2.0-alpha.1` is a source release. Build it yourself:
 
 **Requirements:** Windows 10/11 x64 · [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/)
 (preinstalled on Windows 11) · Rust stable with the MSVC toolchain · Visual Studio 2022 Build Tools (C++ workload,
@@ -136,12 +136,14 @@ Deep dives: [ARCHITECTURE](docs/ARCHITECTURE.md) · [IPC contracts](docs/IPC_CON
 - **Local-first.** No account, no cloud, no telemetry sent anywhere.
 - **Least privilege.** Runs as the normal user (`asInvoker`); never asks for administrator rights or changes Windows
   security settings.
-- **Read-only system access in this release.** S does not end processes, change services, start Docker or WSL, or
-  write anywhere except its own data folder.
+- **Minimal, confirmed actions.** System data is read-only. S does not end processes, change services, start Docker or
+  WSL, or write anywhere except its own data folder. It only opens projects with typed launchers and starts/arranges
+  workspace apps after an explicit single-use confirmation; it never closes or minimises your windows.
 - **Not collected:** command lines, environment variables, process memory, window titles, packet contents, remote
   IP addresses, Docker volume contents.
-- **Frontend is untrusted.** Every IPC input is validated in Rust; the only external program S can start is a fixed,
-  read-only `wsl.exe --list --running --quiet`.
+- **Frontend is untrusted.** Every IPC input is validated in Rust; the frontend never sends paths, executables, command
+  lines or window handles. External programs come only from an allow-list with typed arguments (no `cmd /c`, no
+  PowerShell); user-chosen programs must pass a vetting gate and an explicit approval.
 
 Details: [SECURITY_MODEL](docs/SECURITY_MODEL.md) · reporting a vulnerability: [SECURITY.md](SECURITY.md).
 
@@ -161,8 +163,8 @@ Your numbers will differ.
 
 ## Roadmap
 
-Phases 00–03 (foundation, brand, approved prototype, native shell, System Engine) are complete. Next: **Phase 04 —
-Projects Engine** (project discovery, git, process → project links). Full plan: [ROADMAP](ROADMAP.md).
+Phases 00–05 (foundation, brand, approved prototype, native shell, System Engine, Projects Engine, Workspaces) are
+complete. Next: **Phase 06 — Storage Intelligence** (authorised scans, developer artifacts, safe cleanup preview). Full plan: [ROADMAP](ROADMAP.md).
 
 ## Contributing
 

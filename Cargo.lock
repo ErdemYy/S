@@ -2847,7 +2847,7 @@ checksum = "cf54715a573b99ac80df0bc206da022bcd442c974952c7b9720069370852e21f"
 
 [[package]]
 name = "s-core"
-version = "0.1.0-alpha.2"
+version = "0.2.0-alpha.1"
 dependencies = [
  "serde",
  "serde_json",
@@ -2857,7 +2857,7 @@ dependencies = [
 
 [[package]]
 name = "s-desktop"
-version = "0.1.0-alpha.2"
+version = "0.2.0-alpha.1"
 dependencies = [
  "s-core",
  "s-persistence",
@@ -2880,7 +2880,7 @@ dependencies = [
 
 [[package]]
 name = "s-persistence"
-version = "0.1.0-alpha.2"
+version = "0.2.0-alpha.1"
 dependencies = [
  "rusqlite",
  "serde_json",
@@ -2889,7 +2889,7 @@ dependencies = [
 
 [[package]]
 name = "s-projects"
-version = "0.1.0-alpha.2"
+version = "0.2.0-alpha.1"
 dependencies = [
  "s-core",
  "s-persistence",
@@ -2902,7 +2902,7 @@ dependencies = [
 
 [[package]]
 name = "s-security"
-version = "0.1.0-alpha.2"
+version = "0.2.0-alpha.1"
 dependencies = [
  "s-core",
  "s-persistence",
@@ -2915,7 +2915,7 @@ dependencies = [
 
 [[package]]
 name = "s-system"
-version = "0.1.0-alpha.2"
+version = "0.2.0-alpha.1"
 dependencies = [
  "s-core",
  "s-persistence",
@@ -2929,7 +2929,7 @@ dependencies = [
 
 [[package]]
 name = "s-window"
-version = "0.1.0-alpha.2"
+version = "0.2.0-alpha.1"
 dependencies = [
  "serde",
  "serde_json",
@@ -2939,7 +2939,7 @@ dependencies = [
 
 [[package]]
 name = "s-workspaces"
-version = "0.1.0-alpha.2"
+version = "0.2.0-alpha.1"
 dependencies = [
  "s-core",
  "s-persistence",
