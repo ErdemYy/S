@@ -2,6 +2,9 @@
 // Screen-only strings live in i18n-{au,tl,fo,as,se}.ts and are registered when their lazy screen loads.
 type Dict = Record<string, string>;
 export const trProd: Dict = {
+  "au.cmd.started": "{n} başlatıldı", "au.cmd.pending": "Onay bekleyen otomasyon: {n}", "au.cmd.run": "Otomasyonu çalıştır: {n}", "au.cmd.waiting": "Onay bekliyor",
+  "au.home.title": "Otomasyonlar", "au.home.none": "Henüz otomasyon yok", "au.home.line": "{m} akıştan {n} etkin", "au.home.paused": "Tetikleyiciler duraklatıldı ({m} akış)",
+  "au.home.running": "{n} çalışıyor", "au.home.pending": "{n} adım onay bekliyor", "au.prj.title": "Bu projeyi kullanan otomasyonlar", "au.prj.none": "Bu projeye bağlı otomasyon yok.", "au.prj.run": "Çalıştır", "at.live.g.automations": "Otomasyon → proje / çalışma alanı (akış tanımından)", "au.at.uses": "kullanır", "au.prj.on": "etkin", "au.prj.off": "kapalı",
   "nav.automations": "Otomasyonlar", "au.title": "Automation Studio", "au.risk.read": "Salt okunur", "au.risk.low": "Düşük risk", "au.risk.confirm": "Onay gerekir", "au.risk.privileged": "Yetkili",
   "au.risk.read.d": "Yalnız okur; hiçbir şeyi değiştirmez.", "au.risk.low.d": "Geri alınabilir, yerel bir değişiklik yapar (uygulama açmak gibi).",
   "au.risk.confirm.d": "Dosya yazar, servis durdurur veya tarama ister: her çalıştırmada önizleme ve onay gerekir.",
@@ -20,6 +23,9 @@ export const trProd: Dict = {
   "as.noLlm": "Dil modeli bağlı değil", "se.kicker": "Control Preferences", "se.s.keyboard": "Klavye ve kısayollar",
 };
 export const enProd: Dict = {
+  "au.cmd.started": "{n} started", "au.cmd.pending": "Automation waiting for approval: {n}", "au.cmd.run": "Run automation: {n}", "au.cmd.waiting": "Waiting for approval",
+  "au.home.title": "Automations", "au.home.none": "No automations yet", "au.home.line": "{n} of {m} flows enabled", "au.home.paused": "Triggers paused ({m} flows)",
+  "au.home.running": "{n} running", "au.home.pending": "{n} steps waiting for approval", "au.prj.title": "Automations using this project", "au.prj.none": "No automation uses this project.", "au.prj.run": "Run", "at.live.g.automations": "Automation → project / workspace (from the flow definition)", "au.at.uses": "uses", "au.prj.on": "on", "au.prj.off": "off",
   "nav.automations": "Automations", "au.title": "Automation Studio", "au.risk.read": "Read-only", "au.risk.low": "Low risk", "au.risk.confirm": "Confirmation required",
   "au.risk.privileged": "Privileged", "au.risk.read.d": "Only reads; changes nothing.", "au.risk.low.d": "Makes a local, reversible change (such as opening an app).",
   "au.risk.confirm.d": "Writes a file, stops a service or requests a scan: every run needs a preview and your approval.",

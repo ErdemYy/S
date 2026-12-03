@@ -107,7 +107,7 @@ pub fn check_query(q: &FileQuery) -> Result<(), SError> {
 }
 
 /// Volumes from the system engine's reader (`GetDiskFreeSpaceExW`); network/optical drives are never queried.
-fn volumes() -> Vec<VolumeInfo> {
+pub(crate) fn volumes() -> Vec<VolumeInfo> {
     s_system::win::disk::volumes(s_storage::engine::now_ms(), 0)
         .into_iter()
         .map(|v| VolumeInfo {
@@ -151,7 +151,7 @@ pub struct ScanDonePayload {
     pub state: DataState,
 }
 
-fn notify(app: &AppHandle) -> s_storage::engine::ScanDone {
+pub(crate) fn notify(app: &AppHandle) -> s_storage::engine::ScanDone {
     let app = app.clone();
     Arc::new(move |root_id, scan_id, st| {
         let _ = app.emit(

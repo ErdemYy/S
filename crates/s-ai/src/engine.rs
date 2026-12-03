@@ -115,6 +115,16 @@ struct Inner {
     pruned: bool,
 }
 
+/// One accepted hook event, for other engines (Phase 09 automation triggers). Carries no content.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Signal {
+    pub provider: ProviderId,
+    pub event: EventKind,
+    pub project_id: Option<String>,
+    /// the user marked this session as testing
+    pub testing: bool,
+}
+
 pub struct Engine {
     db: Option<Arc<Db>>,
     home: PathBuf,
@@ -123,7 +133,11 @@ pub struct Engine {
     inner: Mutex<Inner>,
     plans: Confirmations<HookPlanInner>,
     notify: Mutex<Option<Box<dyn Fn() + Send + Sync>>>,
+    signal: Mutex<Option<SignalFn>>,
 }
+
+/// Callback for accepted events (Phase 09 automation triggers).
+pub type SignalFn = Box<dyn Fn(&Signal) + Send + Sync>;
 
 fn now_ms() -> i64 {
     s_persistence::now_ms()
@@ -208,6 +222,7 @@ impl Engine {
             inner: Mutex::new(Inner::default()),
             plans: Confirmations::new(Duration::from_secs(120)),
             notify: Mutex::new(None),
+            signal: Mutex::new(None),
         }
     }
 
@@ -216,6 +231,11 @@ impl Engine {
     }
     fn db(&self) -> Result<&Arc<Db>, AiError> {
         self.db.as_ref().ok_or(AiError::NoDatabase)
+    }
+
+    /// Phase 09: called once per **accepted** hook event (after it was validated and stored).
+    pub fn on_signal(&self, f: SignalFn) {
+        *self.signal.lock().unwrap_or_else(|p| p.into_inner()) = Some(f);
     }
 
     pub fn on_change(&self, f: Box<dyn Fn() + Send + Sync>) {
@@ -284,6 +304,16 @@ impl Engine {
     /// Accept one validated frame. `now` is S's clock (unix ms).
     pub fn ingest(&self, f: &Frame, now: i64) -> Result<(), Reject> {
         let r = self.ingest_inner(f, now);
+        if let Ok(sig) = &r
+            && let Some(cb) = self
+                .signal
+                .lock()
+                .unwrap_or_else(|p| p.into_inner())
+                .as_ref()
+        {
+            cb(sig);
+        }
+        let r = r.map(|_| ());
         {
             let mut g = self.lock();
             match r {
@@ -300,7 +330,7 @@ impl Engine {
         r
     }
 
-    fn ingest_inner(&self, f: &Frame, now: i64) -> Result<(), Reject> {
+    fn ingest_inner(&self, f: &Frame, now: i64) -> Result<Signal, Reject> {
         let db = self.db.as_ref().ok_or(Reject::NoDatabase)?;
         let mut g = self.lock();
         let provider = match f.provider {
@@ -387,7 +417,12 @@ impl Engine {
         db.ai_session_put(&row).map_err(|_| Reject::NoDatabase)?;
         db.ai_event_add(&row.id, at, f.event.as_str(), f.tool.as_deref())
             .map_err(|_| Reject::NoDatabase)?;
-        Ok(())
+        Ok(Signal {
+            provider,
+            event: f.event,
+            project_id: row.project_id.clone(),
+            testing: row.user_state.as_deref() == Some("testing"),
+        })
     }
 
     // ── providers ──

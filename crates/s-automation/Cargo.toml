@@ -1,0 +1,24 @@
+[package]
+name = "s-automation"
+description = "S Automation engine (MODULE_CATALOG layer 5): typed, versioned workflow definitions (finite DAGs), trigger registry, Kleene condition evaluation, an allowlisted action catalog, backend validation, dry-run, approvals bound to plan + version + parameters, a single execution coordinator with timeouts and cancellation, and bounded execution history. No script engine, no free commands."
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+specta.workspace = true
+s-core.workspace = true
+s-persistence.workspace = true
+s-security.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows.workspace = true
+
+[dev-dependencies]
+# tests only: tamper with a stored record to prove re-validation (same version as s-persistence; no new crate)
+rusqlite = { version = "0.43", features = ["bundled"] }

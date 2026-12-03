@@ -31,7 +31,7 @@
 <p align="center"><img src="docs/assets/screenshots/system-hardware.webp" alt="S Hardware Laboratory showing live CPU data of the computer it runs on" width="900"></p>
 
 > [!WARNING]
-> **S is alpha software (`v0.5.0-alpha.1`).** The native shell, the System Engine, Projects, Workspaces, Storage, the AI Center and Knowledge are real; many other screens are
+> **S is alpha software (`v0.6.0-alpha.1`).** The native shell, the System Engine, Projects, Workspaces, Storage, the AI Center, Knowledge and the Automation engine are real; many other screens are
 > **interactive prototypes with clearly labelled demo data**. Expect breaking changes. Not ready for production use.
 
 ## What S is
@@ -72,7 +72,7 @@ Screens without an engine show a "Demo data" label.
 | Storage analysis and cleanup | **Real** — granted roots, metadata-only scans, developer artefacts; cleanup is a verified preview (nothing is deleted) |
 | AI tool sessions and integrations | **Real, with limits** — Claude Code via official hooks (opt-in, previewed); Codex hooks prepared but **not verified**; Antigravity process-only; Gemini CLI not supported; Ollama only if you connect a local server. Metadata only — no prompts, transcripts or usage quotas |
 | Knowledge indexing | **Real** — only folders, files or projects you grant (metadata preview + confirmation); local FTS5 search with Turkish folding, notes, graph of stated links; PDF/Office parsed in an isolated helper. No OCR, no embeddings, nothing leaves the computer |
-| Automation engine | Prototype editor · planned (Phase 09) |
+| Automation engine | **Real** — closed set of typed triggers, conditions and actions (no shell, paths, URLs or deletion), dry run, per-run single-use approval for anything that opens something, cancellation, run history. Event-driven scheduler; nothing re-runs after a crash |
 | Activity timeline | Prototype UI · opt-in tracking planned (Phase 10) |
 | LLM-based S Assistant | Rule-based prototype · planned (Phase 11) |
 | Stand-alone native S Island | In-window prototype · planned (Phase 13) |
@@ -85,14 +85,14 @@ Screens without an engine show a "Demo data" label.
 | <img src="docs/assets/screenshots/home.webp" alt="Home with live system line"> Home — the system line is live; projects and tasks are demo data | <img src="docs/assets/screenshots/command.webp" alt="S Command palette"> S Command (Ctrl+K) |
 | <img src="docs/assets/screenshots/projects.webp" alt="Projects gallery (demo data)"> Projects (prototype, demo data) | <img src="docs/assets/screenshots/workspaces.webp" alt="Workspaces 3D room (demo data)"> Workspaces (prototype) |
 | <img src="docs/assets/screenshots/ai-center.webp" alt="AI Center office (demo scenario)"> AI Center (prototype, demo scenario) | <img src="docs/assets/screenshots/storage.webp" alt="Storage map (demo tree)"> Storage (prototype, demo tree) |
-| <img src="docs/assets/screenshots/automations.webp" alt="Automation studio (prototype)"> Automations (prototype editor) | |
+| <img src="docs/assets/screenshots/automations.webp" alt="Automation studio (prototype)"> Automations (prototype editor; the live Studio replaces it in the native app) | |
 
 All screenshots come from the real application (release build, English, dark theme, 1920×1080, isolated test profile).
 </details>
 
 ## Install and run
 
-There is **no signed installer or binary download yet**; `v0.5.0-alpha.1` is a source release. Build it yourself:
+There is **no signed installer or binary download yet**; `v0.6.0-alpha.1` is a source release. Build it yourself:
 
 **Requirements:** Windows 10/11 x64 · [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/)
 (preinstalled on Windows 11) · Rust stable with the MSVC toolchain · Visual Studio 2022 Build Tools (C++ workload,
@@ -168,8 +168,8 @@ Your numbers will differ.
 
 ## Roadmap
 
-Phases 00–08 (foundation, brand, approved prototype, native shell, System Engine, Projects Engine, Workspaces,
-Storage Intelligence, AI Center, Knowledge Engine) are complete. Next: **Phase 09 — Automation Engine** (validated finite workflows, typed triggers/conditions/actions, approvals, dry-run). Full plan: [ROADMAP](ROADMAP.md).
+Phases 00–09 (foundation, brand, approved prototype, native shell, System Engine, Projects Engine, Workspaces,
+Storage Intelligence, AI Center, Knowledge Engine, Automation Engine) are complete. Next: **Phase 10 — Timeline & Focus Intelligence** (real activity history, native Focus sessions, explainable statistics; opt-in only). Full plan: [ROADMAP](ROADMAP.md).
 
 ## Contributing
 

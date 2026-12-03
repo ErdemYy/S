@@ -404,8 +404,22 @@ pub fn workspaces_execute(
     if confirmation.choices.len() > MAX_APPS || confirmation.approved_ai.len() > MAX_APPS {
         return Err(SError::invalid("errors.input.out_of_range", "confirmation"));
     }
+    let auto = state.automation.clone();
+    let reported = Arc::new(std::sync::atomic::AtomicBool::new(false));
     let notify: s_workspaces::engine::Notify = Arc::new(move |s: &ActivationStatus| {
         let _ = app.emit(EV_PROGRESS, s.clone());
+        // Phase 09 trigger: the activation result, once
+        let ok = match s.state {
+            WsState::Active | WsState::PartiallyActive => true,
+            WsState::Failed | WsState::Cancelled => false,
+            _ => return,
+        };
+        if !reported.swap(true, std::sync::atomic::Ordering::SeqCst) {
+            auto.event(s_automation::model::Event::WorkspaceActivated {
+                workspace_id: s.workspace_id.clone(),
+                ok,
+            });
+        }
     });
     engine(&state).execute(confirmation, notify).map_err(map)
 }

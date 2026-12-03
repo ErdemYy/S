@@ -121,3 +121,14 @@
 .au-runcard summary { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; cursor: pointer; }
 .au-runcard summary b { font-weight: 600; }
 @media (max-width: 1360px) { .au__body { grid-template-columns: 220px minmax(0, 1fr) 280px; } }
+
+/* Phase 09 — live Automation Studio additions (tokens only) */
+.au-edge__lbl { font-size: 11px; fill: var(--s-text-secondary); paint-order: stroke; stroke: var(--s-bg-primary); stroke-width: 3px; pointer-events: none; }
+.au-edge[data-port="error"] .au-edge__line { stroke-dasharray: 5 4; }
+.au-connect2 { display: grid; gap: 6px; margin-top: 6px; }
+.au-pause { margin-top: 10px; font-size: 12px; }
+.au-approve { display: grid; gap: 4px; margin: 0 0 14px; padding: 10px 12px; border-radius: 12px; background: var(--s-bg-secondary); box-shadow: inset 0 0 0 1px var(--s-accent); font-size: 12px; }
+.au-approve .overline { display: flex; gap: 6px; align-items: center; }
+.au-approve .au-p__acts { margin-top: 6px; }
+.brandline[data-live] .proto-chip { display: none; }
+.proto-chip--live::before { background: var(--s-accent); border-radius: 50%; }

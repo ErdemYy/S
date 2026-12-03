@@ -14,6 +14,7 @@ import { onProjects, projectsState, stackOf, TECH_LABEL } from "../projects/live
 import { onStorage, storageState, lowDisk, bytes as stBytes, ago as stAgo } from "../storage/live";
 import { onAi, aiState, isOpen } from "../ai/live";
 import { onKnowledge, knowledgeState, fmtDate as knDate } from "../knowledge/live";
+import { onAuto, autoState } from "../automation/live";
 import { onWorkspaces, workspacesState, currentWs, favorites, activate as activateWs, running } from "../workspaces/live";
 
 const STATES: HomeState[] = ["neutral", "development", "gamedev", "study", "focus"];
@@ -120,6 +121,17 @@ function aiLine() {
 }
 
 /** Native: knowledge counts from S's own records (Phase 08). Never starts indexing. */
+/** Phase 09: real automation state (engine data only; nothing shown before it loads). */
+function auLine() {
+  const a = autoState(); const ov = a.overview; if (!a.loaded || !ov) return "";
+  const parts = [`<span>${esc(t("au.home.title"))}</span>`];
+  if (!ov.workflows) parts.push(`<span class="muted">${esc(t("au.home.none"))}</span>`);
+  else parts.push(`<span>${esc(t(ov.paused ? "au.home.paused" : "au.home.line", { n: ov.enabled, m: ov.workflows }))}</span>`);
+  if (ov.running.length) parts.push(`<span>${esc(t("au.home.running", { n: ov.running.length }))}</span>`);
+  if (ov.pending.length) parts.push(`<a class="linkbtn" href="#/automations/editor/${esc(ov.pending[0].workflowId)}">${esc(t("au.home.pending", { n: ov.pending.length }))}</a>`);
+  return `${parts.join("<span aria-hidden='true'>·</span>")}<a class="btn btn--sm btn--ghost" href="#/automations">${esc(t("nav.automations"))}</a>`;
+}
+
 function knLine() {
   const k = knowledgeState(); const ov = k.overview; if (!k.loaded || !ov) return "";
   const parts = [`<span>${esc(t("kl.home.title"))}</span>`];
@@ -168,7 +180,7 @@ export function mountHome(view: HTMLElement) {
       <div class="home__left">
         <p class="home__greet">${esc(t(`home.greet.${greetKey(d.getHours())}`))} · <span class="home__date">${esc(date)}</span></p>
         <p class="clock" id="clock" aria-label="${esc(d.toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" }))}">${clock()}</p>
-        <p class="home__ctx">${state !== "neutral" ? '<span class="live-dot" aria-hidden="true"></span>' : ""}${esc(t(`home.ctx.${state}`, { project: heroP?.name ?? "" }))}</p>${focusChip()}${isNative ? `<div class="hws" id="home-ws" aria-label="${esc(t("wh.title"))}">${wsLine()}</div><div class="hws" id="home-st" aria-label="${esc(t("sl.home.title"))}">${stLine()}</div><div class="hws" id="home-ai" aria-label="${esc(t("ail.home.title"))}">${aiLine()}</div><div class="hws" id="home-kn" aria-label="${esc(t("kl.home.title"))}">${knLine()}</div>` : ""}
+        <p class="home__ctx">${state !== "neutral" ? '<span class="live-dot" aria-hidden="true"></span>' : ""}${esc(t(`home.ctx.${state}`, { project: heroP?.name ?? "" }))}</p>${focusChip()}${isNative ? `<div class="hws" id="home-ws" aria-label="${esc(t("wh.title"))}">${wsLine()}</div><div class="hws" id="home-st" aria-label="${esc(t("sl.home.title"))}">${stLine()}</div><div class="hws" id="home-ai" aria-label="${esc(t("ail.home.title"))}">${aiLine()}</div><div class="hws" id="home-kn" aria-label="${esc(t("kl.home.title"))}">${knLine()}</div><div class="hws" id="home-au" aria-label="${esc(t("au.home.title"))}">${auLine()}</div>` : ""}
         <button type="button" class="home__quick" data-quick><svg class="i" aria-hidden="true"><use href="#i-search"/></svg><span>${esc(t("home.quick").replace(" Ctrl K", ""))}</span><kbd>Ctrl</kbd><kbd>K</kbd></button>
         <section class="today" aria-labelledby="today-h"><p class="overline" id="today-h">${esc(t("home.today"))}</p>
           <ol>${TODAY[state].map((x, i) => `<li><input type="checkbox" id="td-${i}"><label for="td-${i}">${esc(x[s.lang])}</label><span class="meta">${esc(x.meta)}</span></li>`).join("")}</ol></section>
@@ -183,6 +195,7 @@ export function mountHome(view: HTMLElement) {
   const offSt = isNative ? onStorage(() => { const h = $("#home-st", view); if (h) h.innerHTML = stLine(); }) : () => {};
   const offAi = isNative ? onAi(() => { const h = $("#home-ai", view); if (h) h.innerHTML = aiLine(); }) : () => {};
   const offKn = isNative ? onKnowledge(() => { const h = $("#home-kn", view); if (h) h.innerHTML = knLine(); }) : () => {};
+  const offAu = isNative ? onAuto(() => { const h = $("#home-au", view); if (h) h.innerHTML = auLine(); }) : () => {};
   // clock: update on minute boundaries only (no per-frame work)
   const schedule = () => { clockTimer = window.setTimeout(() => { const c = $("#clock", view); if (c) c.innerHTML = clock(); schedule(); }, 60000 - (Date.now() % 60000) + 20); };
   schedule();
@@ -223,5 +236,5 @@ export function mountHome(view: HTMLElement) {
     const ring = $(".focus__ring", view); if (ring) { ring.setAttribute("aria-valuenow", String(Math.round(f.progress * 100))); (ring.firstElementChild as HTMLElement).style.setProperty("--p", `${f.progress * 100}%`); }
     const tb = $('[data-f="toggle"]', view); if (tb) tb.textContent = t(f.running ? "home.focus.pause" : f.left < f.total ? "home.focus.resume" : "home.focus.start");
   });
-  return () => { clearTimeout(clockTimer); view.removeEventListener("click", onClick); view.removeEventListener("keydown", onKey); offStore(); offFocus(); offSys(); offProj(); offWs(); offSt(); offAi(); offKn(); delete root.dataset.home; };
+  return () => { clearTimeout(clockTimer); view.removeEventListener("click", onClick); view.removeEventListener("keydown", onKey); offStore(); offFocus(); offSys(); offProj(); offWs(); offSt(); offAi(); offKn(); offAu(); delete root.dataset.home; };
 }

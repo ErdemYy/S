@@ -193,3 +193,16 @@ Yöntem: release `S.exe`, `tests/qa-system.mjs` (gerçek donanım, Windows araç
 | KN-13 | Asistan (Phase 11) geri getirme kullanımı | Gizlilik | GELECEK | Bu fazda pasajlar yalnız yerelde gösterilir. Bir LLM'e gönderilecekse Phase 11 ayrıca açık onay istemelidir. |
 | KN-14 | Sürücü kökü (`C:\`) seçimi | İzin | DOĞRULANDI (birim) | Yasak kök; birim testi var. Native test seçici yalnız `%TEMP%\s-test-*` kabul ettiği için uçtan uca denenemez. |
 
+## Phase 09 — Automation Engine & Visual Workflow Studio
+
+| # | Madde | Kapsam | Durum | Not |
+|---|---|---|---|---|
+| AU-01 | Gerçek Claude Code/Codex hook olayıyla AI tetikleyicisi | Tetikleyici | MANUAL | Test modunda tüm AI olayları sentetiktir; motor birim testi sentetik olayların tetiklemediğini doğrular. Gerçek oturumla uçtan uca deneme kullanıcıda. |
+| AU-02 | Gerçek başlatma (Explorer, IDE, kayıtlı uygulama, belge, çalışma alanı uygulama) | Eylem | MANUAL | qa-automation test modunda süreç başlatmaz (kanıt `test`); onay akışı uçtan uca doğrulanır, gerçek başlatma Phase 04/05/08 başlatıcılarına dayanır. |
+| AU-03 | Zaman tetikleyicisi gerçek saatle (yaz saati geçişi, uyku/uyanma, kaçırılan saat) | Zamanlayıcı | DOĞRULANDI (birim) / MANUAL | Sivil tarih matematiği ve gecikme algılaması birim testli; gerçek uyku/uyanma döngüsü elle denenmeli. |
+| AU-04 | Sistem eşiği tetikleyicileri (CPU/bellek/disk/uyarı) gerçek yükle | Tetikleyici | MANUAL | Yalnız önbellek okunur; yapay yük üretmek test kuralı dışı. Birim testleri sahte sondajla. |
+| AU-05 | Proje açıldı / çalışma alanı etkinleşti tetikleyicileri uçtan uca | Tetikleyici | DOĞRULANDI (birim) / MANUAL | Kabuk olayları kodda bağlı; native QA proje açma (Explorer/IDE) başlatmadığı için tetiklemez. |
+| AU-06 | Assistant uyarlayıcısı | Entegrasyon | AÇIK | Assistant hâlâ prototip; otomasyon listesi/çalıştırma uyarlayıcısı Phase 10+. |
+| AU-07 | Timeline kalıcı geçmişi | Entegrasyon | KISMİ | Aktivite etkileri oturum olay yoluna düşer; kalıcı çalıştırma geçmişi Automations › Çalıştırmalar'da. Timeline'ın gerçek veriye geçişi ayrı fazda. |
+| AU-08 | Görsel QA (iki tema × iki dil, dar pencere) | Ön yüz | MANUAL | Studio onaylı düzeni ve CSS'i yeniden kullanır; yeni öğeler: onay kartı, kenar dal etiketi, duraklatma anahtarı. |
+

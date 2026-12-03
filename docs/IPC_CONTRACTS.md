@@ -220,3 +220,19 @@ Hiçbir komut dosya sistemi yolu almaz. Kimlikler: kök/tarama `u32 > 0`, düğ�
 - Olay: `knowledge://index-done` (`{sourceId, result}`; sonuç `ok\|cancelled\|limit\|unavailable`). İş sürerken ön yüz durumu 700 ms'de bir sorar; boşta sorgu yok.
 - Hiçbir komut yol veya ham FTS sözdizimi kabul etmez; bilinmeyen alanlar reddedilir (`deny_unknown_fields`).
 - Hata anahtarları: `errors.knowledge.*`, `errors.input.*`.
+
+## 16. Phase 09 — otomasyon komutları (gerçek durum, 2026-12-03)
+| Komut | Risk | Not |
+|---|---|---|
+| `automation_get_overview`, `automation_list`, `automation_get(id)`, `automation_get_catalog`, `automation_list_templates` | READ_ONLY | Yalnız S kayıtları; `id` = `wf` + 16 hex |
+| `automation_validate(graph, policy)`, `automation_dry_run(graph, policy)` | READ_ONLY | ≤ 48 düğüm / 96 kenar; bilinmeyen tür/alan reddedilir; kuru çalıştırma yalnız salt okunur sondaj (`Probe`), hiçbir şey açmaz |
+| `automation_list_runs(workflowId?, limit 1..200)`, `automation_get_run(id)`, `automation_list_revisions(id)` | READ_ONLY | |
+| `automation_save(draft)` | LOW_RISK | `baseVersion` ile iyimser kilit (`errors.automation.conflict`); geçersiz akış kapalı kaydedilir; bekleyen onaylar geçersizleşir |
+| `automation_set_enabled`, `automation_duplicate`, `automation_delete`, `automation_create_from_template(template, lang)`, `automation_set_paused`, `automation_clear_history(workflowId?)` | LOW_RISK | Geçersiz/hasarlı akış etkinleştirilemez; şablonlar kapalı ve hedefsiz oluşur; silme yalnız S kaydı |
+| `automation_run(id)`, `automation_cancel(runId)`, `automation_deny(token)` | LOW_RISK | Elle çalıştırma; `confirm` adımları yine ayrı onay bekler; iptal geri alma yapmaz |
+| `automation_focus_state(run idle\|running\|paused\|done)` | LOW_RISK | Kapalı enum; kabuk Started/Completed/Cancelled türetir |
+| `automation_approve(token)` | CONFIRMATION_REQUIRED | Jeton yalnız motorun ürettiği 32 hex; tek kullanımlık, çalıştırma + düğüm + sürüm + parametre bağlı, ≤ 5 dk; SQLite'a yazılmaz |
+
+- Olaylar: `automation://changed` (150 ms birleştirilmiş, yüksüz), `automation://effect` (`notify`, `activity`, `navigate` kapalı rota, `focusStart`, `focusStop`) — yalnız S içi.
+- Test modunda başlatma eylemleri süreç başlatmaz (kanıt `test`); AI olayları sentetiktir ve akış başlatmaz.
+- Hata anahtarları: `errors.automation.*`, `errors.input.*`.

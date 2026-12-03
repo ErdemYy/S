@@ -136,6 +136,20 @@ impl Inner {
     }
 }
 
+/// Snapshot of cached values for `Engine::cached_vitals`.
+#[derive(Debug, Clone, Default)]
+pub struct Vitals {
+    pub cpu: Option<s_core::Metric>,
+    pub mem_used_pct: Option<s_core::Metric>,
+    pub mem_available: Option<s_core::Metric>,
+    /// used % of each fixed volume
+    pub volumes: Vec<s_core::Metric>,
+    /// `(alert id, rule)`; None = health alerts are switched off
+    pub alerts: Option<Vec<(String, String)>>,
+    /// three largest application groups by private working set (only when processes are already cached)
+    pub top_memory: Option<Vec<(String, f64)>>,
+}
+
 pub struct Engine {
     inner: Arc<Inner>,
     threads: Mutex<Vec<JoinHandle<()>>>,
@@ -342,6 +356,51 @@ impl Engine {
                 .filter(|f| f.state == "running")
                 .map(|f| f.containers.clone()),
             at: now_ms(),
+        }
+    }
+
+    /// Phase 09 (automation facts): the **cached** core metrics with their sample times and the active health
+    /// alerts. Read-only — no collection is started, nothing is subscribed; values the sampler has not produced
+    /// (or produced long ago) are reported as such by the caller, never as 0.
+    pub fn cached_vitals(&self) -> Vitals {
+        let s = self.inner.lock();
+        let c = &s.cache;
+        Vitals {
+            cpu: c.cpu.as_ref().map(|f| f.total.clone()),
+            mem_used_pct: c.memory.as_ref().map(|f| f.used_pct.clone()),
+            mem_available: c.memory.as_ref().map(|f| f.available.clone()),
+            volumes: c
+                .disk
+                .as_ref()
+                .map(|f| {
+                    f.volumes
+                        .iter()
+                        .filter(|v| v.kind == "fixed")
+                        .map(|v| v.used_pct.clone())
+                        .collect()
+                })
+                .unwrap_or_default(),
+            alerts: s.prefs.alerts.then(|| {
+                s.health
+                    .alerts()
+                    .into_iter()
+                    .map(|a| (a.id, a.rule))
+                    .collect()
+            }),
+            top_memory: c
+                .processes
+                .as_ref()
+                .filter(|f| f.status == MetricStatus::Available)
+                .map(|f| {
+                    let mut v: Vec<(String, f64)> = f
+                        .procs
+                        .iter()
+                        .map(|p| (p.group.clone(), p.private_ws))
+                        .collect();
+                    v.sort_by(|a, b| b.1.total_cmp(&a.1));
+                    v.truncate(3);
+                    v
+                }),
         }
     }
 

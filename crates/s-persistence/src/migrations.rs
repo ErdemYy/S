@@ -283,9 +283,71 @@ const MIGRATIONS: &[(i64, &str)] = &[
      CREATE UNIQUE INDEX knowledge_links_unique
         ON knowledge_links(note_id, ifnull(target_note, 0), ifnull(target_source, 0), ifnull(target_path, ''));",
     ),
+    (
+        8,
+        // v8 (Phase 09): Automation — workflow definitions (typed JSON re-validated on every read), a bounded
+        // revision log, execution history (runs + per-node results, bounded) and trigger state. Approval tokens
+        // are never stored. History rows hold ids, states, error categories and i18n note keys only — no document
+        // content, prompts, credentials, paths or process details.
+        "CREATE TABLE automation_workflows (
+        id          TEXT    PRIMARY KEY CHECK (length(id) = 18 AND id LIKE 'wf%'),
+        name        TEXT    NOT NULL CHECK (length(name) BETWEEN 1 AND 60),
+        description TEXT    NOT NULL CHECK (length(description) <= 200),
+        enabled     INTEGER NOT NULL CHECK (enabled IN (0, 1)),
+        version     INTEGER NOT NULL CHECK (version >= 1),
+        schema      INTEGER NOT NULL,
+        template    TEXT    CHECK (template IS NULL OR length(template) <= 32),
+        definition  TEXT    NOT NULL CHECK (length(definition) <= 131072),
+        created_at  INTEGER NOT NULL,
+        updated_at  INTEGER NOT NULL
+     );
+     CREATE TABLE automation_revisions (
+        workflow_id TEXT    NOT NULL REFERENCES automation_workflows(id) ON DELETE CASCADE,
+        version     INTEGER NOT NULL,
+        definition  TEXT    NOT NULL CHECK (length(definition) <= 131072),
+        saved_at    INTEGER NOT NULL,
+        PRIMARY KEY (workflow_id, version)
+     ) WITHOUT ROWID;
+     CREATE TABLE automation_runs (
+        id               TEXT    PRIMARY KEY CHECK (length(id) = 19 AND id LIKE 'run%'),
+        workflow_id      TEXT    NOT NULL,
+        workflow_version INTEGER NOT NULL,
+        workflow_name    TEXT    NOT NULL CHECK (length(workflow_name) <= 60),
+        origin           TEXT    NOT NULL CHECK (origin IN ('manual', 'trigger')),
+        trigger_kind     TEXT    NOT NULL CHECK (length(trigger_kind) <= 32),
+        evidence         TEXT    NOT NULL CHECK (length(evidence) <= 16),
+        status           TEXT    NOT NULL CHECK (length(status) <= 24),
+        started_at       INTEGER NOT NULL,
+        ended_at         INTEGER,
+        error            TEXT    CHECK (error IS NULL OR length(error) <= 24)
+     );
+     CREATE INDEX automation_runs_wf ON automation_runs(workflow_id, started_at);
+     CREATE INDEX automation_runs_at ON automation_runs(started_at);
+     CREATE TABLE automation_steps (
+        run_id     TEXT    NOT NULL REFERENCES automation_runs(id) ON DELETE CASCADE,
+        seq        INTEGER NOT NULL,
+        node_id    TEXT    NOT NULL CHECK (length(node_id) <= 24),
+        spec       TEXT    NOT NULL CHECK (length(spec) <= 32),
+        started_at INTEGER NOT NULL,
+        ended_at   INTEGER,
+        result     TEXT    CHECK (result IS NULL OR length(result) <= 16),
+        error      TEXT    CHECK (error IS NULL OR length(error) <= 24),
+        approval   TEXT    NOT NULL CHECK (length(approval) <= 16),
+        evidence   TEXT    CHECK (evidence IS NULL OR length(evidence) <= 24),
+        note       TEXT    CHECK (note IS NULL OR length(note) <= 64),
+        PRIMARY KEY (run_id, seq)
+     ) WITHOUT ROWID;
+     CREATE TABLE automation_trigger_state (
+        workflow_id TEXT    PRIMARY KEY REFERENCES automation_workflows(id) ON DELETE CASCADE,
+        last_fired  INTEGER,
+        day         INTEGER NOT NULL DEFAULT 0,
+        fired_today INTEGER NOT NULL DEFAULT 0,
+        missed      INTEGER NOT NULL DEFAULT 0
+     );",
+    ),
 ];
 
-pub const LATEST_VERSION: i64 = 7;
+pub const LATEST_VERSION: i64 = 8;
 #[cfg(test)]
 pub(crate) const MIGRATIONS_FOR_TEST: &[(i64, &str)] = MIGRATIONS;
 

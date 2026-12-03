@@ -13,6 +13,7 @@ import { ProjectWorkspaces } from "./ProjectWorkspaces";
 import { ProjectStorage } from "./ProjectStorage";
 import { ProjectAi } from "./ProjectAi";
 import { ProjectKnowledge } from "./ProjectKnowledge";
+import { ProjectAutomations } from "./ProjectAutomations";
 import { Conf, Cover, fmtDate, since, Status, TechTags } from "./ui";
 
 const TABS = ["overview", "git", "runtime", "notes", "activity"] as const;
@@ -69,6 +70,7 @@ export function Mission({ route }: { route: Route }) {
     <ProjectStorage id={s.id} />
     <ProjectAi id={s.id} />
     <ProjectKnowledge id={s.id} />
+    <ProjectAutomations id={s.id} />
     <div className="m-body"><div>
       <div className="tabs" role="tablist" aria-label={s.name}>{TABS.map((x) => <button key={x} type="button" role="tab" id={`tab-${x}`} aria-controls="panel" aria-selected={x === tab} tabIndex={x === tab ? 0 : -1} onClick={() => go(x)}
         onKeyDown={(e) => { const i = TABS.indexOf(x); const n = e.key === "ArrowRight" ? (i + 1) % TABS.length : e.key === "ArrowLeft" ? (i - 1 + TABS.length) % TABS.length : -1; if (n >= 0) { e.preventDefault(); go(TABS[n]); requestAnimationFrame(() => document.getElementById(`tab-${TABS[n]}`)?.focus()); } }}>{t(`pd.tab.${x}`)}</button>)}</div>

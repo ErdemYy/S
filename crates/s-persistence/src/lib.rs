@@ -3,6 +3,7 @@
 //! database. Nothing here ever deletes or resets user data automatically: a database that cannot be opened or
 //! migrated is left untouched on disk and the caller runs without persistence (reported as Unavailable).
 pub mod ai;
+pub mod automation;
 mod error;
 pub mod knowledge;
 mod migrations;

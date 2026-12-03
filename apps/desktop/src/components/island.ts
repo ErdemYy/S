@@ -33,7 +33,7 @@ function syncBg() {
 function value(s: IslandScenario) {
   if (s === "focus") return focus.fmt();
   if (s === "background") return t("isl.background.v", { p: fmtNum(bg) });
-  if (s === "automation") { const r = live.run(); return r ? (r.status === "running" ? t("isl.automation.v", { s: r.step, n: r.total }) : t(`au.rs.${r.status}`)) : t("isl.automation.idle"); }
+  if (s === "automation") { const r = live.run(); return r ? (r.status === "running" ? (r.total ? t("isl.automation.v", { s: r.step, n: r.total }) : t("au.rs.running")) : r.status === "blocked" && !r.total ? t("au.cmd.waiting") : t(`au.rs.${r.status}`)) : t("isl.automation.idle"); }
   // native: the warning capsule reads the shared telemetry state (real alerts only; Phase 13 builds the real Island)
   if (s === "warning" && isNative) return islandWarning()?.v ?? t("sys.h.none");
   // native: the project the user last opened from S (shared project context); prototype keeps its demo text

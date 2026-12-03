@@ -28,6 +28,7 @@ import { mountAtlas } from "./screens/atlas";
 import { consistency, sumOk } from "./data/world";
 import { storage } from "./data/storageState";
 import { isNative } from "./platform/native";
+import { installAutomationBridge } from "./automation/live";
 import "./core/i18n-native";
 
 const root = document.documentElement;
@@ -77,7 +78,8 @@ const TITLES: Record<Route["name"], string> = { home: "nav.home", projects: "nav
 // Productivity screens are lazy chunks (loaded on first visit; prefetched when the pointer reaches the Dock item).
 type Mount = (v: HTMLElement, r: Route) => Handle;
 const LAZY: Record<ProdName, () => Promise<Mount>> = {
-  automations: () => import("./screens/automations").then((m) => m.mountAutomations),
+  // Phase 09: the desktop app runs the real Automation Studio; the browser prototype keeps the labelled simulation
+  automations: () => (isNative ? import("./screens/automations-live").then((m) => m.mountAutomationsLive) : import("./screens/automations").then((m) => m.mountAutomations)),
   timeline: () => import("./screens/timeline").then((m) => m.mountTimeline),
   focus: () => import("./screens/focus").then((m) => m.mountFocus),
   assistant: () => import("./screens/assistant").then((m) => m.mountAssistant),
@@ -110,7 +112,7 @@ function show(r: Route) {
   // project covers are dark artwork in both themes: keep the brand line legible above them
   const bl = document.getElementById("brandline")!; if (r.name === "project") bl.dataset.theme = "dark"; else delete bl.dataset.theme;
   // native System screen shows real data (its own "live" chip): the global demo chip would be misleading there
-  bl.toggleAttribute("data-live", isNative && r.name === "system");
+  bl.toggleAttribute("data-live", isNative && (r.name === "system" || r.name === "automations"));
   if (handle && mounted === r.name && handle.update) { handle.update(r); return; }
   handle?.destroy(); handle = null; mounted = r.name;
   view.innerHTML = "";
@@ -171,3 +173,5 @@ document.addEventListener("keydown", (e) => {
 router.start();
 // native window chrome, close/tray handling and runtime facts (desktop app only; lazy chunk)
 if (isNative) void import("./platform/shell").then((m) => m.installNativeShell((fn) => { nativeTitle = fn; setTitle(router.current()); }));
+// Phase 09: automation effects (S-internal only), Focus state reporting and the run/approval indicator
+if (isNative) void installAutomationBridge();

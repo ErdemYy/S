@@ -14,6 +14,7 @@ import { onWorkspaces, workspacesState, appKey } from "../workspaces/live";
 import { onStorage, storageState, bytes as stBytes } from "../storage/live";
 import { onAi, aiState, isOpen, providerName, shortId } from "../ai/live";
 import { onKnowledge, knowledgeState } from "../knowledge/live";
+import { onAuto, autoState } from "../automation/live";
 import { commands, type Topology, type WindowInfo } from "../ipc/bindings";
 
 export interface Rel { from: string; verb: string; to: string; href?: string; evidence: "observed" | "declared" }
@@ -114,13 +115,23 @@ function knowledgeRels(): Rel[] {
   });
 }
 
+/** Automation relations (Phase 09): a saved workflow → the registered project / workspace its nodes reference
+ *  (declared by the user's workflow definition). Nothing is inferred from runs or process names. */
+function automationRels(): Rel[] {
+  const ps = projectsState().projects; const ws = workspacesState().list;
+  return autoState().workflows.flatMap((w) => [
+    ...w.projects.flatMap((id) => { const p = ps.find((y) => y.id === id); return p ? [{ from: w.name, verb: "au.at.uses", to: p.name, href: `#/projects/${encodeURIComponent(p.id)}`, evidence: "declared" as const }] : []; }),
+    ...w.workspaces.flatMap((id) => { const x = ws.find((y) => y.id === id); return x ? [{ from: w.name, verb: "au.at.uses", to: x.name, href: `#/workspaces/${encodeURIComponent(x.id)}`, evidence: "declared" as const }] : []; }),
+  ]);
+}
+
 function html(): string {
   const r = relations(live(), lang() as Lang);
   const sec = (k: string, list: Rel[]) => `<section class="at-live__sec"><h3 class="h-sec">${esc(t(`at.live.g.${k}`))} <span class="muted">· ${list.length}</span></h3>${list.length
     ? `<ul class="at-live__list">${list.slice(0, 80).map((x) => `<li><span>${esc(x.from)}</span><span class="muted">${esc(t(x.verb, { n: x.to }))}</span>${x.verb === "at.live.procs" ? "" : x.href ? `<a href="${esc(x.href)}">${esc(x.to)}</a>` : `<span>${esc(x.to)}</span>`}<small class="at-live__ev">${esc(t(`at.ev.${x.evidence}`))}</small></li>`).join("")}</ul>`
     : `<p class="muted">${esc(t("at.live.none"))}</p>`}</section>`;
   return `<div class="at-live"><p class="at-live__note"><span class="proto-chip proto-chip--live">${esc(t("sys.live.chip"))}</span> ${esc(t("at.live.note"))}</p>
-    ${sec("projects", projectRels())}${sec("workspaces", workspaceRels())}${sec("storage", storageRels())}${sec("ai", aiRels())}${sec("knowledge", knowledgeRels())}${sec("hardware", r.hardware)}${sec("services", r.services)}${sec("ports", r.ports)}${sec("containers", r.containers)}${sec("apps", r.apps)}
+    ${sec("projects", projectRels())}${sec("workspaces", workspaceRels())}${sec("storage", storageRels())}${sec("ai", aiRels())}${sec("knowledge", knowledgeRels())}${sec("automations", automationRels())}${sec("hardware", r.hardware)}${sec("services", r.services)}${sec("ports", r.ports)}${sec("containers", r.containers)}${sec("apps", r.apps)}
     <p class="muted">${esc(t("at.live.projects"))}</p></div>`;
 }
 
@@ -135,9 +146,10 @@ export function mountAtlasLive(host: HTMLElement): () => void {
   const offSt = onStorage(() => { if (!pending) pending = window.setTimeout(paint, 250); });
   const offAi = onAi(() => { if (!pending) pending = window.setTimeout(paint, 250); });
   const offKn = onKnowledge(() => { if (!pending) pending = window.setTimeout(paint, 250); });
+  const offAu = onAuto(() => { if (!pending) pending = window.setTimeout(paint, 250); });
   let dead = false;
   void Promise.all([commands.workspacesListWindows().catch(() => [] as WindowInfo[]), commands.workspacesGetTopology().catch(() => null)])
     .then(([w, tp]) => { if (dead) return; wsWins = w; wsTopo = tp; if (!pending) pending = window.setTimeout(paint, 0); });
   const tick = () => void refreshRunning(); const first = window.setTimeout(tick, 2000); const iv = window.setInterval(tick, 15000);
-  return () => { dead = true; clearTimeout(pending); clearTimeout(first); clearInterval(iv); off(); offProj(); offWs(); offSt(); offAi(); offKn(); };
+  return () => { dead = true; clearTimeout(pending); clearTimeout(first); clearInterval(iv); off(); offProj(); offWs(); offSt(); offAi(); offKn(); offAu(); };
 }

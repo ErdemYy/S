@@ -237,6 +237,36 @@ export const commands = {
 	knowledgeRevealDocument: (id: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("knowledge_reveal_document", { id }, options),
 	/**  Grant content access from a confirmed preview (single-use token, 5 min). The location is validated again. */
 	knowledgeAddSource: (token: string, options?: InvokeOptions) => __TAURI_INVOKE<KnowledgeSource_Serialize>("knowledge_add_source", { token }, options),
+	automationGetOverview: (options?: InvokeOptions) => __TAURI_INVOKE<AutomationOverview_Serialize>("automation_get_overview", undefined, options),
+	automationList: (options?: InvokeOptions) => __TAURI_INVOKE<WorkflowSummary_Serialize[]>("automation_list", undefined, options),
+	automationGet: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<Workflow_Serialize>("automation_get", { id }, options),
+	automationGetCatalog: (options?: InvokeOptions) => __TAURI_INVOKE<SpecInfo[]>("automation_get_catalog", undefined, options),
+	automationListTemplates: (options?: InvokeOptions) => __TAURI_INVOKE<TemplateInfo[]>("automation_list_templates", undefined, options),
+	/**  Live validation for the editor (nothing is stored). */
+	automationValidate: (graph: Graph_Deserialize, policy: Policy, options?: InvokeOptions) => __TAURI_INVOKE<Issue_Serialize[]>("automation_validate", { graph, policy }, options),
+	/**  Simulation with current cached data. Never opens, moves, starts or changes anything. */
+	automationDryRun: (graph: Graph_Deserialize, policy: Policy, options?: InvokeOptions) => __TAURI_INVOKE<DryRunReport_Serialize>("automation_dry_run", { graph, policy }, options),
+	automationListRuns: (workflowId: string | null, limit: number, options?: InvokeOptions) => __TAURI_INVOKE<RunRecord_Serialize[]>("automation_list_runs", { workflowId, limit }, options),
+	automationGetRun: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<RunRecord_Serialize>("automation_get_run", { id }, options),
+	automationListRevisions: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<WorkflowRevision[]>("automation_list_revisions", { id }, options),
+	automationSave: (draft: WorkflowDraft_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<SaveResult_Serialize>("automation_save", { draft }, options),
+	automationSetEnabled: (id: string, enabled: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("automation_set_enabled", { id, enabled }, options),
+	automationDuplicate: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<Workflow_Serialize>("automation_duplicate", { id }, options),
+	/**  Deletes S's own workflow record with its revisions and history (confirmed in the UI first). */
+	automationDelete: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("automation_delete", { id }, options),
+	automationCreateFromTemplate: (template: string, lang: string, options?: InvokeOptions) => __TAURI_INVOKE<Workflow_Serialize>("automation_create_from_template", { template, lang }, options),
+	/**  Pause / resume all triggers (manual runs stay possible). */
+	automationSetPaused: (paused: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("automation_set_paused", { paused }, options),
+	automationClearHistory: (workflowId: string | null, options?: InvokeOptions) => __TAURI_INVOKE<number>("automation_clear_history", { workflowId }, options),
+	/**  Start a run (user action). Steps that change something outside S still wait for their own approval. */
+	automationRun: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("automation_run", { id }, options),
+	/**  Cancel a run. Nothing already opened is closed; nothing is rolled back. */
+	automationCancel: (runId: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("automation_cancel", { runId }, options),
+	automationDeny: (token: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("automation_deny", { token }, options),
+	/**  The Focus timer (UI) reports its state; the shell derives Started / Completed / Cancelled. */
+	automationFocusState: (run: FocusRun, options?: InvokeOptions) => __TAURI_INVOKE<void>("automation_focus_state", { run }, options),
+	/**  Approve exactly one pending step with the single-use token S issued for it. */
+	automationApprove: (token: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("automation_approve", { token }, options),
 };
 
 /* Types */
@@ -392,6 +422,14 @@ export type AiDept = "design" | "frontend" | "backend" | "game3d" | "qa" | "secu
 
 export type AiEvent = AiEvent_Serialize | AiEvent_Deserialize;
 
+export type AiEventKind = 
+/**  the provider reported that a turn finished */
+"completed" | 
+/**  the provider reported an error */
+"failed" | 
+/**  the tool waits for the user's approval */
+"waitingForApproval";
+
 export type AiEvent_Deserialize = {
 	id: number | null,
 	sessionId: string,
@@ -464,6 +502,8 @@ export type AiProcessUse_Serialize = {
 	memory: number | null,
 };
 
+export type AiProvider = "claude" | "codex";
+
 export type AiSession = AiSession_Serialize | AiSession_Deserialize;
 
 export type AiSessionState = "detected" | "ready" | "working" | "waitingForUser" | "testing" | "completed" | "failed" | "disconnected" | "stale" | "unknown";
@@ -509,6 +549,8 @@ export type AiSession_Serialize = {
 };
 
 export type Alert = Alert_Serialize | Alert_Deserialize;
+
+export type AlertRule = "any" | "sustainedCpu" | "memory" | "lowDisk" | "gpuTemp";
 
 export type Alert_Deserialize = {
 	/**  rule id + subject, stable while the condition lasts */
@@ -591,17 +633,50 @@ export type AppStatus = "available" | "notInstalled" |
 /**  a user-selected executable changed (or moved) since it was confirmed */
 "changed";
 
+export type ApprovalState = "none" | "required" | "approved" | "denied" | "expired";
+
 /**
  *  A recognised developer artifact folder. The table in `classify.rs` gives its category, base risk and rebuild
  *  cost; recognition always needs evidence beyond the folder name (a sibling manifest or a marker file inside).
  */
 export type ArtifactKind = "nodeModules" | "nextBuild" | "frameworkBuild" | "bundlerCache" | "nodeDist" | "pnpmStore" | "rustTarget" | "rustProfile" | "rustIncremental" | "pythonVenv" | "pythonBytecode" | "pythonToolCache" | "unityLibrary" | "unityShaderCache" | "unityTemp" | "unityLogs" | "unityObj" | "unityBuild" | "unrealIntermediate" | "unrealDdc" | "unrealBinaries" | "unrealSaved";
 
+export type AuNodeKind = "trigger" | "condition" | "action" | "delay" | "approval" | "success" | "failure" | "end";
+
+/**  Risk of one node, shown as text + glyph. `Confirm` = needs a single-use approval for every run. */
+export type AuRisk = "read" | "low" | "confirm";
+
+export type AuStepResult = "ok" | "true" | "false" | 
+/**  condition data unavailable/stale, branch stopped */
+"unknown" | "skipped" | "failed" | "denied" | "expired" | "cancelled";
+
 export type AuditEntry = {
 	at: number | null,
 	kind: string,
 	subject: string,
 	detail: string,
+};
+
+export type AutomationOverview = AutomationOverview_Serialize | AutomationOverview_Deserialize;
+
+export type AutomationOverview_Deserialize = {
+	workflows: number,
+	enabled: number,
+	running: RunBrief[],
+	pending: PendingApproval_Deserialize[],
+	last?: RunRecord_Deserialize | null,
+	paused: boolean,
+	scheduler: SchedulerStatus,
+};
+
+export type AutomationOverview_Serialize = {
+	workflows: number,
+	enabled: number,
+	running: RunBrief[],
+	pending: PendingApproval_Serialize[],
+	last: RunRecord_Serialize | null,
+	paused: boolean,
+	scheduler: SchedulerStatus,
 };
 
 export type Availability<T> = { state: "available"; value: T } | { state: "unknown"; reason: string } | { state: "unavailable"; reason: string } | { state: "permissionRequired"; permission: string };
@@ -784,6 +859,10 @@ export type CloseChoice = "tray" | "quit" |
 /**  the user cancelled the close dialog */
 "cancel";
 
+export type Cmp = { op: "eq"; value: Val } | { op: "ne"; value: Val } | { op: "gt"; value: number | null } | { op: "lt"; value: number | null } | { op: "between"; lo: number | null; hi: number | null } | 
+/**  text fields only, case-insensitive */
+{ op: "contains"; text: string } | { op: "isAvailable" } | { op: "isUnavailable" };
+
 export type Comparison = Comparison_Serialize | Comparison_Deserialize;
 
 export type Comparison_Deserialize = {
@@ -957,6 +1036,10 @@ export type DataState =
 "partial" | "cancelled" | 
 /**  older than a day, or the explorable tree is no longer in memory (summary only) */
 "stale" | "permissionDenied" | "unsupported" | "error";
+
+export type Days = "daily" | "weekdays" | "weekend" | 
+/**  a single date (`date` required) */
+"once";
 
 export type DiskFrame = DiskFrame_Serialize | DiskFrame_Deserialize;
 
@@ -1228,7 +1311,78 @@ export type DockerVolume = {
 	driver: string,
 };
 
+export type DryRunReport = DryRunReport_Serialize | DryRunReport_Deserialize;
+
+export type DryRunReport_Deserialize = {
+	valid: boolean,
+	issues: Issue_Deserialize[],
+	trigger?: string | null,
+	/**  does the trigger's own condition hold right now (threshold triggers), unknown otherwise */
+	triggerNow: Tri,
+	nextFire?: number | null,
+	steps: DryStep_Deserialize[],
+	maxRisk: AuRisk,
+	approvals: number,
+	/**  always true: a simulation is not a guarantee */
+	simulated: boolean,
+};
+
+export type DryRunReport_Serialize = {
+	valid: boolean,
+	issues: Issue_Serialize[],
+	trigger: string | null,
+	/**  does the trigger's own condition hold right now (threshold triggers), unknown otherwise */
+	triggerNow: Tri,
+	nextFire: number | null,
+	steps: DryStep_Serialize[],
+	maxRisk: AuRisk,
+	approvals: number,
+	/**  always true: a simulation is not a guarantee */
+	simulated: boolean,
+};
+
+export type DryStep = DryStep_Serialize | DryStep_Deserialize;
+
+export type DryStep_Deserialize = {
+	nodeId: string,
+	spec: string,
+	kind: AuNodeKind,
+	risk: AuRisk,
+	approval: boolean,
+	readiness: Readiness,
+	/**  i18n key explaining the readiness / decision */
+	note?: string | null,
+	target?: string | null,
+	/**  condition evaluated with current data */
+	decision?: Tri | null,
+	/**  would this node be reached with the current data (conditions decided now) */
+	reached: boolean,
+};
+
+export type DryStep_Serialize = {
+	nodeId: string,
+	spec: string,
+	kind: AuNodeKind,
+	risk: AuRisk,
+	approval: boolean,
+	readiness: Readiness,
+	/**  i18n key explaining the readiness / decision */
+	note: string | null,
+	target: string | null,
+	/**  condition evaluated with current data */
+	decision: Tri | null,
+	/**  would this node be reached with the current data (conditions decided now) */
+	reached: boolean,
+};
+
 export type Ecosystem = "node" | "rust" | "python" | "unity" | "unreal" | "git" | "none";
+
+export type Edge = {
+	id: string,
+	from: string,
+	to: string,
+	port: Port,
+};
 
 export type EngineStatus = {
 	enabled: boolean,
@@ -1254,11 +1408,36 @@ export type Evidence = {
 	file: string,
 };
 
+export type Expr = Expr_Serialize | Expr_Deserialize;
+
+export type Expr_Deserialize = { kind: "and"; items: Expr_Deserialize[] } | { kind: "or"; items: Expr_Deserialize[] } | { kind: "not"; item: Expr_Deserialize } | { kind: "test"; field: Field; cmp: Cmp; subject?: string | null };
+
+export type Expr_Serialize = { kind: "and"; items: Expr_Serialize[] } | { kind: "or"; items: Expr_Serialize[] } | { kind: "not"; item: Expr_Serialize } | { kind: "test"; field: Field; cmp: Cmp; subject: string | null };
+
 export type ExtStat = {
 	ext: string,
 	files: number,
 	logical: number | null,
 };
+
+/**  Typed fields a condition may read. Each has one value type (number / bool / text). */
+export type Field = "cpuPct" | "memoryUsedPct" | "memoryAvailableGb" | 
+/**  lowest free % of the fixed volumes */
+"diskFreePct" | 
+/**  local hour 0…23 */
+"hour" | 
+/**  local weekday 1 (Monday) … 7 (Sunday) */
+"weekday" | "aiWaitingSessions" | "aiWorkingSessions" | 
+/**  text: idle | running | paused | done | unknown */
+"focusState" | 
+/**  bool, `subject` = project id */
+"projectGitDirty" | 
+/**  text, `subject` = project id */
+"projectGitBranch" | 
+/**  bool, `subject` = project id: S verified a running process/port of the project */
+"projectRunning" | 
+/**  bool: a workspace activation is in progress */
+"workspaceActivating";
 
 export type FilePage = FilePage_Serialize | FilePage_Deserialize;
 
@@ -1336,11 +1515,17 @@ export type FileRow_Serialize = {
 
 export type FileSort = "size" | "name" | "modified";
 
+export type FocusEventKind = "started" | "completed" | "cancelled";
+
 export type FocusPref = {
 	/**  start a Focus session after a successful activation (only when the user chose it) */
 	start: boolean,
 	minutes: number,
 };
+
+export type FocusPreset = "25/5" | "50/10" | "free";
+
+export type FocusRun = "idle" | "running" | "paused" | "done";
 
 /**  One push to one subscriber: only the topics it asked for that changed since its last frame. */
 export type Frame = Frame_Serialize | Frame_Deserialize;
@@ -1537,6 +1722,8 @@ export type GpuLive_Serialize = {
 	clockMem: Metric_Serialize,
 };
 
+export type Graph = Graph_Serialize | Graph_Deserialize;
+
 export type GraphEdge = {
 	a: string,
 	b: string,
@@ -1579,6 +1766,16 @@ export type GraphRel =
 "links" | 
 /**  document / note → tag */
 "tagged";
+
+export type Graph_Deserialize = {
+	nodes: Node_Deserialize[],
+	edges: Edge[],
+};
+
+export type Graph_Serialize = {
+	nodes: Node_Serialize[],
+	edges: Edge[],
+};
 
 export type HealthFrame = HealthFrame_Serialize | HealthFrame_Deserialize;
 
@@ -1680,6 +1877,9 @@ export type HookResult_Serialize = {
 	backupFile: string | null,
 };
 
+/**  IDEs / tools S can open a registered project with (Phase 04 launcher; AI CLIs are never started by automations). */
+export type Ide = "vsCode" | "visualStudio" | "unity" | "jetBrains" | "terminal";
+
 export type IndexPhase = "idle" | "discovering" | "extracting";
 
 export type IndexStatus = IndexStatus_Serialize | IndexStatus_Deserialize;
@@ -1748,6 +1948,24 @@ export type Inventory_Serialize = {
 	memory: MemInventory_Serialize,
 	gpus: GpuInfo[],
 	disks: DiskInfo_Serialize[],
+};
+
+export type Issue = Issue_Serialize | Issue_Deserialize;
+
+export type Issue_Deserialize = {
+	/**  i18n key suffix (`au.issue.<code>`) */
+	code: string,
+	node?: string | null,
+	edge?: string | null,
+	severity: Severity,
+};
+
+export type Issue_Serialize = {
+	/**  i18n key suffix (`au.issue.<code>`) */
+	code: string,
+	node: string | null,
+	edge: string | null,
+	severity: Severity,
 };
 
 export type ItemStatus = 
@@ -2144,6 +2362,8 @@ export type NetworkFrame_Serialize = {
 	adapters: AdapterLive_Serialize[],
 };
 
+export type Node = Node_Serialize | Node_Deserialize;
+
 export type NodeKind = "dir" | "file" | 
 /**  remaining direct files of a folder that are not individually indexed */
 "otherFiles" | 
@@ -2151,6 +2371,22 @@ export type NodeKind = "dir" | "file" |
 "others" | 
 /**  volume space the scan did not see (system areas, other users, no access, metadata) */
 "unscanned";
+
+export type Node_Deserialize = {
+	/**  `[a-z0-9-]{1,24}`, unique in the workflow */
+	id: string,
+	x: number | null,
+	y: number | null,
+	spec: Spec_Deserialize,
+};
+
+export type Node_Serialize = {
+	/**  `[a-z0-9-]{1,24}`, unique in the workflow */
+	id: string,
+	x: number | null,
+	y: number | null,
+	spec: Spec_Serialize,
+};
 
 export type NoteDetail = NoteDetail_Serialize | NoteDetail_Deserialize;
 
@@ -2273,6 +2509,16 @@ export type OllamaModel_Serialize = {
 	vram: number | null,
 };
 
+export type OnUnknown = 
+/**  the branch stops quietly (recorded as skipped: data unavailable) */
+"skip" | 
+/**  the run fails (follows the condition's `error` port if present) */
+"fail";
+
+export type Origin = 
+/**  Run button / S Command / Home (user) */
+"manual" | "trigger";
+
 export type Overview = Overview_Serialize | Overview_Deserialize;
 
 export type Overview_Deserialize = {
@@ -2293,6 +2539,49 @@ export type Overview_Serialize = {
 	historyScans: number,
 	historySamples: number,
 	limits: StorageLimits,
+};
+
+/**  What the user is asked to approve: the exact resolved action of one node of one run of one workflow version. */
+export type PendingApproval = PendingApproval_Serialize | PendingApproval_Deserialize;
+
+/**  What the user is asked to approve: the exact resolved action of one node of one run of one workflow version. */
+export type PendingApproval_Deserialize = {
+	token: string,
+	runId: string,
+	workflowId: string,
+	workflowName: string,
+	workflowVersion: number,
+	nodeId: string,
+	spec: string,
+	risk: AuRisk,
+	/**  display name of the target (project / app / workspace / document), never a path */
+	target?: string | null,
+	/**  i18n key of the side effect */
+	effect: string,
+	/**  steps of a prepared workspace plan (Apply) */
+	planSteps?: number | null,
+	warnings: string[],
+	expiresAt: number | null,
+};
+
+/**  What the user is asked to approve: the exact resolved action of one node of one run of one workflow version. */
+export type PendingApproval_Serialize = {
+	token: string,
+	runId: string,
+	workflowId: string,
+	workflowName: string,
+	workflowVersion: number,
+	nodeId: string,
+	spec: string,
+	risk: AuRisk,
+	/**  display name of the target (project / app / workspace / document), never a path */
+	target: string | null,
+	/**  i18n key of the side effect */
+	effect: string,
+	/**  steps of a prepared workspace plan (Apply) */
+	planSteps: number | null,
+	warnings: string[],
+	expiresAt: number | null,
 };
 
 export type PersistenceInfo = {
@@ -2383,6 +2672,19 @@ export type PlannedSlot = {
 	target: Rect,
 	maximized: boolean,
 };
+
+export type Policy = {
+	/**  minimum time between two triggered runs (manual runs ignore it); 0…86400 */
+	cooldownS: number,
+	/**  whole-run limit including waits; 10…3600 */
+	timeoutS: number,
+};
+
+/**
+ *  Output port of the source node: `next` (trigger, delay, approval, successful action), `true`/`false`
+ *  (condition), `error` (failed action, denied approval).
+ */
+export type Port = "next" | "true" | "false" | "error";
 
 export type PortFrame = PortFrame_Serialize | PortFrame_Deserialize;
 
@@ -2795,6 +3097,14 @@ export type Rate =
 /**  background widgets (~10 s) */
 "slow";
 
+export type Readiness = "ready" | 
+/**  the referenced project / app / document / root does not exist (or is not installed) */
+"missing" | 
+/**  exists but S may not use it (permission revoked, wrong type) */
+"forbidden" | 
+/**  cannot be checked right now (e.g. S window closed, data unavailable) */
+"unknown";
+
 export type RebuildCost = 
 /**  recreated automatically, near-instant */
 "seconds" | 
@@ -2930,6 +3240,54 @@ export type RootKind =
 /**  projects are discovered below the folder */
 "parent";
 
+export type RunBrief = {
+	id: string,
+	status: RunStatus,
+	at: number | null,
+};
+
+export type RunRecord = RunRecord_Serialize | RunRecord_Deserialize;
+
+export type RunRecord_Deserialize = {
+	id: string,
+	workflowId: string,
+	workflowVersion: number,
+	workflowName: string,
+	origin: Origin,
+	/**  trigger type that started it (e.g. `manual`, `schedule`, `aiEvent`) */
+	trigger: string,
+	/**  `hook` | `test` | `ui` | `system` | `user` | `schedule` */
+	evidence: string,
+	status: RunStatus,
+	startedAt: number | null,
+	endedAt?: number | null,
+	error?: string | null,
+	steps: StepRecord_Deserialize[],
+	/**  pending approval of a waiting run (never persisted) */
+	approval?: PendingApproval_Deserialize | null,
+};
+
+export type RunRecord_Serialize = {
+	id: string,
+	workflowId: string,
+	workflowVersion: number,
+	workflowName: string,
+	origin: Origin,
+	/**  trigger type that started it (e.g. `manual`, `schedule`, `aiEvent`) */
+	trigger: string,
+	/**  `hook` | `test` | `ui` | `system` | `user` | `schedule` */
+	evidence: string,
+	status: RunStatus,
+	startedAt: number | null,
+	endedAt: number | null,
+	error: string | null,
+	steps: StepRecord_Serialize[],
+	/**  pending approval of a waiting run (never persisted) */
+	approval: PendingApproval_Serialize | null,
+};
+
+export type RunStatus = "queued" | "validating" | "running" | "waitingForCondition" | "waitingForApproval" | "waitingForDelay" | "completed" | "partiallyCompleted" | "failed" | "cancelled" | "interrupted";
+
 /**  Runtime state per project (gallery filter); one process walk for all projects. */
 export type RunningRow = {
 	id: string,
@@ -2992,6 +3350,20 @@ export type SError = {
 	messageKey: string,
 	details: { [key in string]: string },
 	retryable: boolean,
+};
+
+export type SaveResult = SaveResult_Serialize | SaveResult_Deserialize;
+
+export type SaveResult_Deserialize = {
+	workflow: Workflow_Deserialize,
+	/**  semantic issues; with any error the workflow is stored as a disabled draft */
+	issues: Issue_Deserialize[],
+};
+
+export type SaveResult_Serialize = {
+	workflow: Workflow_Serialize,
+	/**  semantic issues; with any error the workflow is stored as a disabled draft */
+	issues: Issue_Serialize[],
 };
 
 export type ScanBrief = ScanBrief_Serialize | ScanBrief_Deserialize;
@@ -3165,6 +3537,22 @@ export type ScanStatus_Serialize = {
 	found: number,
 };
 
+export type SchedulerStatus = {
+	/**  time triggers armed */
+	timers: number,
+	/**  system triggers watching cached telemetry */
+	watchers: number,
+	queued: number,
+	/**  events dropped by rate limits / duplicate suppression / recursion protection since start */
+	suppressed: number,
+	dropped: number,
+	/**  "low-frequency check" interval while system triggers are armed (ms), 0 = no periodic work */
+	tickMs: number,
+};
+
+/**  S screens an automation may open (closed set; never a free route or URL). */
+export type Screen = "home" | "projects" | "workspaces" | "system" | "storage" | "ai" | "knowledge" | "automations" | "timeline" | "focus";
+
 export type SearchHit = SearchHit_Serialize | SearchHit_Deserialize;
 
 export type SearchHit_Deserialize = {
@@ -3280,6 +3668,8 @@ export type SettingsSnapshot = {
 	/**  false when persistence is unavailable (changes live only until S exits) */
 	persisted: boolean,
 };
+
+export type Severity = "error" | "warning";
 
 export type Sizes = Sizes_Serialize | Sizes_Deserialize;
 
@@ -3444,6 +3834,65 @@ export type SourcePlan_Serialize = {
  */
 export type SourceScope = "file" | "folder" | "projectDocs" | "projectAll";
 
+/**
+ *  Every node type S knows. Unknown types, unknown fields or wrongly typed parameters fail deserialisation;
+ *  ranges and references are checked by `validate`.
+ */
+export type Spec = Spec_Serialize | Spec_Deserialize;
+
+export type SpecInfo = {
+	/**  the `type` tag of `Spec` */
+	id: string,
+	kind: AuNodeKind,
+	risk: AuRisk,
+	approval: boolean,
+	/**  may be retried after a failure (read-only, no side effects) */
+	idempotent: boolean,
+	timeoutMs: number,
+	/**  i18n key describing the side effect (or "none") */
+	effect: string,
+	/**  output ports this node offers */
+	ports: Port[],
+	/**  where the value comes from (trigger/condition) or what it uses (action) */
+	source: string,
+};
+
+/**
+ *  Every node type S knows. Unknown types, unknown fields or wrongly typed parameters fail deserialisation;
+ *  ranges and references are checked by `validate`.
+ */
+export type Spec_Deserialize = { type: "manual" } | { type: "schedule"; 
+/**  local time `HH:MM` */
+at: string; days: Days; 
+/**  `YYYY-MM-DD`, only with `days = once` */
+date?: string | null } | { type: "interval"; 
+/**  15…1440 */
+minutes: number; 
+/**  1…24 runs per local day */
+maxPerDay: number } | { type: "cpuHigh"; pct: number; minutes: number } | { type: "memoryHigh"; pct: number; minutes: number } | { type: "diskLow"; freePct: number } | { type: "systemAlert"; rule: AlertRule } | { type: "projectOpened"; projectId?: string | null } | { type: "workspaceActivated"; workspaceId?: string | null; outcome: WsOutcome } | { type: "aiEvent"; event: AiEventKind; provider?: AiProvider | null } | { type: "focusEvent"; event: FocusEventKind } | { type: "condition"; expr: Expr_Deserialize; 
+/**  0 = decide now; otherwise re-check every 5 s until true or this many seconds passed (≤ 600) */
+waitS: number; onUnknown: OnUnknown } | { type: "delay"; seconds: number } | { type: "approval" } | { type: "success" } | { type: "failure" } | { type: "end" } | { type: "notify"; text: string } | { type: "activityLog"; text: string } | { type: "openScreen"; screen: Screen } | { type: "openProject"; projectId: string } | { type: "openProjectFolder"; projectId: string } | { type: "openIde"; projectId: string; tool: Ide } | { type: "openApp"; 
+/**  registered application key: `k:<known app>` or `c` + 16 hex */
+appKey: string } | { type: "workspacePrepare"; workspaceId: string } | { type: "workspaceApply"; workspaceId: string } | { type: "focusStart"; preset: FocusPreset } | { type: "focusStop" } | { type: "openKnowledgeDoc"; docId: number } | { type: "storageScan"; rootId: number } | { type: "systemSummary" } | { type: "storageSummary" };
+
+/**
+ *  Every node type S knows. Unknown types, unknown fields or wrongly typed parameters fail deserialisation;
+ *  ranges and references are checked by `validate`.
+ */
+export type Spec_Serialize = { type: "manual" } | { type: "schedule"; 
+/**  local time `HH:MM` */
+at: string; days: Days; 
+/**  `YYYY-MM-DD`, only with `days = once` */
+date: string | null } | { type: "interval"; 
+/**  15…1440 */
+minutes: number; 
+/**  1…24 runs per local day */
+maxPerDay: number } | { type: "cpuHigh"; pct: number; minutes: number } | { type: "memoryHigh"; pct: number; minutes: number } | { type: "diskLow"; freePct: number } | { type: "systemAlert"; rule: AlertRule } | { type: "projectOpened"; projectId: string | null } | { type: "workspaceActivated"; workspaceId: string | null; outcome: WsOutcome } | { type: "aiEvent"; event: AiEventKind; provider: AiProvider | null } | { type: "focusEvent"; event: FocusEventKind } | { type: "condition"; expr: Expr_Serialize; 
+/**  0 = decide now; otherwise re-check every 5 s until true or this many seconds passed (≤ 600) */
+waitS: number; onUnknown: OnUnknown } | { type: "delay"; seconds: number } | { type: "approval" } | { type: "success" } | { type: "failure" } | { type: "end" } | { type: "notify"; text: string } | { type: "activityLog"; text: string } | { type: "openScreen"; screen: Screen } | { type: "openProject"; projectId: string } | { type: "openProjectFolder"; projectId: string } | { type: "openIde"; projectId: string; tool: Ide } | { type: "openApp"; 
+/**  registered application key: `k:<known app>` or `c` + 16 hex */
+appKey: string } | { type: "workspacePrepare"; workspaceId: string } | { type: "workspaceApply"; workspaceId: string } | { type: "focusStart"; preset: FocusPreset } | { type: "focusStop" } | { type: "openKnowledgeDoc"; docId: number } | { type: "storageScan"; rootId: number } | { type: "systemSummary" } | { type: "storageSummary" };
+
 export type StateEntry = {
 	key: string,
 	scope: StateScope,
@@ -3457,6 +3906,44 @@ export type StepAction =
 "reuse" | "launch" | 
 /**  several open windows: the user picks one (or none) */
 "choose" | "skip";
+
+export type StepRecord = StepRecord_Serialize | StepRecord_Deserialize;
+
+export type StepRecord_Deserialize = {
+	nodeId: string,
+	spec: string,
+	startedAt: number | null,
+	endedAt?: number | null,
+	result?: AuStepResult | null,
+	/**
+	 *  validation | unavailable | stale | timeout | denied | expired | notFound | forbidden | launchFailed |
+	 *  cancelled | busy | noWindow | changed | internal
+	 */
+	error?: string | null,
+	approval: ApprovalState,
+	/**  where the decision / effect came from (e.g. `system:cache`, `projects`, `user`, `hook`, `ui`) */
+	evidence?: string | null,
+	/**  i18n key of a short, non-sensitive note */
+	note?: string | null,
+};
+
+export type StepRecord_Serialize = {
+	nodeId: string,
+	spec: string,
+	startedAt: number | null,
+	endedAt: number | null,
+	result: AuStepResult | null,
+	/**
+	 *  validation | unavailable | stale | timeout | denied | expired | notFound | forbidden | launchFailed |
+	 *  cancelled | busy | noWindow | changed | internal
+	 */
+	error: string | null,
+	approval: ApprovalState,
+	/**  where the decision / effect came from (e.g. `system:cache`, `projects`, `user`, `hook`, `ui`) */
+	evidence: string | null,
+	/**  i18n key of a short, non-sensitive note */
+	note: string | null,
+};
 
 export type StepResult = StepResult_Serialize | StepResult_Deserialize;
 
@@ -3643,6 +4130,15 @@ export type TemplateApp = {
 	installed: boolean,
 };
 
+export type TemplateInfo = {
+	id: string,
+	trigger: string,
+	nodes: number,
+	maxRisk: AuRisk,
+	/**  what the user must choose before the workflow can be enabled (i18n keys), e.g. `au.need.project` */
+	needs: string[],
+};
+
 export type Template_Deserialize = {
 	room: Room,
 	apps: TemplateApp[],
@@ -3699,7 +4195,11 @@ export type TreeView_Serialize = {
 	volumeTotal: number | null,
 };
 
+export type Tri = "true" | "false" | "unknown";
+
 export type Unit = "percent" | "bytes" | "bytesPerSec" | "bitsPerSec" | "mhz" | "celsius" | "watts" | "milliseconds" | "seconds" | "count";
+
+export type Val = boolean | number | null | string;
 
 export type VolumeInfo = VolumeInfo_Serialize | VolumeInfo_Deserialize;
 
@@ -3800,6 +4300,119 @@ export type WindowState = {
 	focused: boolean,
 	scaleFactor: number | null,
 	restoredFromSaved: boolean,
+};
+
+export type Workflow = Workflow_Serialize | Workflow_Deserialize;
+
+/**  Create / edit input. `base_version` must equal the stored version (optimistic concurrency). */
+export type WorkflowDraft = WorkflowDraft_Serialize | WorkflowDraft_Deserialize;
+
+/**  Create / edit input. `base_version` must equal the stored version (optimistic concurrency). */
+export type WorkflowDraft_Deserialize = {
+	id?: string | null,
+	baseVersion?: number | null,
+	name: string,
+	description: string,
+	enabled: boolean,
+	graph: Graph_Deserialize,
+	policy: Policy,
+};
+
+/**  Create / edit input. `base_version` must equal the stored version (optimistic concurrency). */
+export type WorkflowDraft_Serialize = {
+	id: string | null,
+	baseVersion: number | null,
+	name: string,
+	description: string,
+	enabled: boolean,
+	graph: Graph_Serialize,
+	policy: Policy,
+};
+
+export type WorkflowRevision = {
+	version: number,
+	savedAt: number | null,
+	nodes: number,
+};
+
+export type WorkflowSummary = WorkflowSummary_Serialize | WorkflowSummary_Deserialize;
+
+export type WorkflowSummary_Deserialize = {
+	id: string,
+	name: string,
+	enabled: boolean,
+	version: number,
+	template?: string | null,
+	trigger?: string | null,
+	nodes: number,
+	maxRisk: AuRisk,
+	valid: boolean,
+	damaged: boolean,
+	updatedAt: number | null,
+	lastRun?: RunBrief | null,
+	/**  next local fire time of a schedule/interval trigger (only while enabled) */
+	nextFire?: number | null,
+	/**  registered projects referenced by the workflow (Project Details integration) */
+	projects: string[],
+	workspaces: string[],
+};
+
+export type WorkflowSummary_Serialize = {
+	id: string,
+	name: string,
+	enabled: boolean,
+	version: number,
+	template: string | null,
+	trigger: string | null,
+	nodes: number,
+	maxRisk: AuRisk,
+	valid: boolean,
+	damaged: boolean,
+	updatedAt: number | null,
+	lastRun: RunBrief | null,
+	/**  next local fire time of a schedule/interval trigger (only while enabled) */
+	nextFire: number | null,
+	/**  registered projects referenced by the workflow (Project Details integration) */
+	projects: string[],
+	workspaces: string[],
+};
+
+export type Workflow_Deserialize = {
+	id: string,
+	name: string,
+	description: string,
+	/**  triggers fire only while enabled; an invalid workflow is never enabled */
+	enabled: boolean,
+	/**  revision, +1 on every save */
+	version: number,
+	schema: number,
+	template?: string | null,
+	graph: Graph_Deserialize,
+	policy: Policy,
+	createdAt: number | null,
+	updatedAt: number | null,
+	lastRun?: RunBrief | null,
+	/**  the stored record failed re-validation (shown, cannot run) */
+	damaged: boolean,
+};
+
+export type Workflow_Serialize = {
+	id: string,
+	name: string,
+	description: string,
+	/**  triggers fire only while enabled; an invalid workflow is never enabled */
+	enabled: boolean,
+	/**  revision, +1 on every save */
+	version: number,
+	schema: number,
+	template: string | null,
+	graph: Graph_Serialize,
+	policy: Policy,
+	createdAt: number | null,
+	updatedAt: number | null,
+	lastRun: RunBrief | null,
+	/**  the stored record failed re-validation (shown, cannot run) */
+	damaged: boolean,
 };
 
 export type Workspace = Workspace_Serialize | Workspace_Deserialize;
@@ -3914,6 +4527,8 @@ export type WsApp_Serialize = {
 	launch: boolean,
 	slot: Slot | null,
 };
+
+export type WsOutcome = "any" | "succeeded" | "failed";
 
 /**  Outcome of the last activation S performed. */
 export type WsState = "idle" | "preparing" | "awaitingConfirmation" | "launching" | "arranging" | "active" | "partiallyActive" | "failed" | "cancelled" | "unknown";

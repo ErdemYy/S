@@ -1,6 +1,7 @@
 //! S desktop shell (ARCHITECTURE §4): window, tray, lifecycle and typed IPC. No business logic here —
 //! preference rules live in `s-core`, storage in `s-persistence`.
 mod ai_cmd;
+mod automation_cmd;
 mod commands;
 mod datadir;
 mod geometry;
@@ -154,6 +155,28 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
         knowledge_cmd::knowledge_open_document,
         knowledge_cmd::knowledge_reveal_document,
         knowledge_cmd::knowledge_add_source,
+        automation_cmd::automation_get_overview,
+        automation_cmd::automation_list,
+        automation_cmd::automation_get,
+        automation_cmd::automation_get_catalog,
+        automation_cmd::automation_list_templates,
+        automation_cmd::automation_validate,
+        automation_cmd::automation_dry_run,
+        automation_cmd::automation_list_runs,
+        automation_cmd::automation_get_run,
+        automation_cmd::automation_list_revisions,
+        automation_cmd::automation_save,
+        automation_cmd::automation_set_enabled,
+        automation_cmd::automation_duplicate,
+        automation_cmd::automation_delete,
+        automation_cmd::automation_create_from_template,
+        automation_cmd::automation_set_paused,
+        automation_cmd::automation_clear_history,
+        automation_cmd::automation_run,
+        automation_cmd::automation_cancel,
+        automation_cmd::automation_deny,
+        automation_cmd::automation_focus_state,
+        automation_cmd::automation_approve,
     ])
 }
 
@@ -236,6 +259,32 @@ fn setup(app: &mut tauri::App, started: Instant) -> Result<(), Box<dyn std::erro
     let helper = s_ai::pipe::sibling(s_ai::hooks::HELPER_EXE);
     let ai = Arc::new(s_ai::Engine::new(db.clone(), home, helper.clone()));
     ai.on_change(ai_cmd::notifier(app.handle().clone()));
+    // Phase 09: workflows load lazily; the coordinator starts after the state is managed (below)
+    let automation = s_automation::Engine::new(db.clone(), s_automation::sched::system_zone());
+    {
+        let auto = automation.clone();
+        let synthetic_mode = test_dir.is_some();
+        ai.on_signal(Box::new(move |sig| {
+            use s_ai::wire::EventKind as K;
+            let event = match sig.event {
+                K::Stop => s_automation::model::AiEventKind::Completed,
+                K::Failure => s_automation::model::AiEventKind::Failed,
+                K::Permission => s_automation::model::AiEventKind::WaitingForApproval,
+                _ => return,
+            };
+            let provider = match sig.provider {
+                s_ai::model::ProviderId::Codex => s_automation::model::AiProvider::Codex,
+                _ => s_automation::model::AiProvider::Claude,
+            };
+            auto.event(s_automation::model::Event::Ai {
+                event,
+                provider,
+                project_id: sig.project_id.clone(),
+                // QA runs and sessions the user marked "testing" never start workflows
+                synthetic: synthetic_mode || sig.testing,
+            });
+        }));
+    }
     start_bridge(ai.clone(), test_dir.is_some(), helper);
     // Phase 08: nothing is read here; the derived index file is attached on first use
     let knowledge = Arc::new(s_knowledge::Engine::new(db.clone(), &dir));
@@ -243,7 +292,12 @@ fn setup(app: &mut tauri::App, started: Instant) -> Result<(), Box<dyn std::erro
         // automated QA picks synthetic `s-test-*` folders directly in temp (which lies inside AppData)
         knowledge.allow_test_roots_in(Some(std::env::temp_dir()));
     }
+    let automation_host = Arc::new(automation_cmd::ShellHost::new(
+        app.handle().clone(),
+        test_dir.is_some(),
+    ));
     app.manage(AppState {
+        automation: automation.clone(),
         projects,
         workspaces,
         storage,
@@ -268,6 +322,8 @@ fn setup(app: &mut tauri::App, started: Instant) -> Result<(), Box<dyn std::erro
         webview_dir: test_dir.map(|d| d.join("EBWebView")),
         started,
     });
+    automation.set_host(automation_host);
+    automation.start();
     tray::build(app.handle())?;
     lifecycle::create_main(app.handle())?;
     Ok(())
@@ -331,6 +387,8 @@ pub fn run() {
         if let RunEvent::Exit = ev {
             // stop sampler threads and flush the open history buckets
             app.state::<AppState>().system.shutdown();
+            // open automation runs are recorded as interrupted (never resumed after a restart)
+            app.state::<AppState>().automation.shutdown();
         }
         // closing/destroying the last window keeps S in the tray; only an explicit quit (code set) exits
         if let RunEvent::ExitRequested {

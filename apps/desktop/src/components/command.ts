@@ -12,6 +12,7 @@ import { workspacesState, reload as reloadWorkspaces, activate as activateWs } f
 import { commands as ipc } from "../ipc/bindings";
 import "../core/i18n-knowledge-core";
 import { aiState, reload as reloadAi } from "../ai/live";
+import { autoState, reload as reloadAuto, runWorkflow } from "../automation/live";
 import { toast } from "./ui";
 import * as focus from "../core/focus";
 
@@ -44,7 +45,9 @@ function commands(): Cmd[] {
       : { id: "p.focus25", group: "cmd.group.prod", icon: "focus", label: t("cmd.p.focus25"), sub: t("cmd.p.sharedTimer"), keywords: "odak baslat pomodoro start", run: () => { focus.reset(); focus.start({ preset: "25/5" }); router.go("#/focus"); } },
     { id: "p.focus50", group: "cmd.group.prod", icon: "focus", label: t("cmd.p.focus50"), sub: t("cmd.p.sharedTimer"), keywords: "odak baslat start", run: () => { focus.reset(); focus.start({ preset: "50/10" }); router.go("#/focus"); } },
     ...(fs.status !== "idle" ? [{ id: "p.focusEnd", group: "cmd.group.prod", icon: "focus", label: t("cmd.p.focusEnd"), run: () => focus.end() } as Cmd] : []),
-    { id: "p.autoNew", group: "cmd.group.prod", icon: "automations", label: t("cmd.p.autoTpl"), sub: t("au.title"), keywords: "sablon template", run: () => router.go("#/automations/editor/dev-startup") },
+    { id: "p.autoNew", group: "cmd.group.prod", icon: "automations", label: t("cmd.p.autoTpl"), sub: t("au.title"), keywords: "sablon template", run: () => router.go(isNative ? "#/automations/editor" : "#/automations/editor/dev-startup") },
+    // Phase 09: run a saved, valid manually-triggered workflow (a user action; risky steps still ask for approval)
+    ...(isNative ? autoCmds() : []),
     { id: "p.autoRuns", group: "cmd.group.prod", icon: "automations", label: t("cmd.p.autoRuns"), run: () => router.go("#/automations/runs") },
     { id: "p.tlToday", group: "cmd.group.prod", icon: "timeline", label: t("cmd.p.tlToday"), run: () => router.go("#/timeline/day") },
     { id: "p.tlWeek", group: "cmd.group.prod", icon: "timeline", label: t("cmd.p.tlWeek"), keywords: "haftalik degerlendirme review", run: () => router.go("#/timeline/week") },
@@ -242,6 +245,7 @@ export function openCommand(from?: HTMLElement | null) {
   if (isNative && !projectsState().loaded) void reloadProjects().then(() => { if (scrim) render(); });
   if (isNative && !workspacesState().loaded) void reloadWorkspaces().then(() => { if (scrim) render(); });
   if (isNative && !aiState().loaded) void reloadAi().then(() => { if (scrim) render(); });
+  if (isNative && !autoState().loaded) void reloadAuto().then(() => { if (scrim) render(); });
   opener = from ?? (document.activeElement as HTMLElement); mode = "search"; riskFor = null;
   scrim = document.createElement("div"); scrim.className = "cmd-scrim";
   scrim.innerHTML = `<div class="cmd" role="dialog" aria-modal="true" aria-label="S Command">
@@ -352,4 +356,12 @@ function score(q: string, hay: string, label: string) {
   if (hay.includes(q)) return 60;
   let i = 0; for (const ch of hay) if (ch === q[i]) i++;
   return i === q.length ? 20 : 0; // subsequence fuzzy match
+}
+
+/** Live automations for S Command (native): pending approvals first, then manual runs of valid workflows. */
+function autoCmds(): Cmd[] {
+  const st = autoState(); const out: Cmd[] = [];
+  for (const p of st.overview?.pending ?? []) out.push({ id: `au.ap.${p.token.slice(0, 8)}`, group: "cmd.group.prod", icon: "permission", label: t("au.cmd.pending", { n: p.workflowName }), sub: t("au.title"), keywords: "onay approval otomasyon", run: () => router.go(`#/automations/editor/${p.workflowId}`) });
+  for (const w of st.workflows) if (w.trigger === "manual" && w.valid && !w.damaged) out.push({ id: `au.run.${w.id}`, group: "cmd.group.prod", icon: "play", label: t("au.cmd.run", { n: w.name }), sub: t("au.title"), keywords: "otomasyon calistir run automation workflow", run: () => void runWorkflow(w.id, w.name) });
+  return out;
 }

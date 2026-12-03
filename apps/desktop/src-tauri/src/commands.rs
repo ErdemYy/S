@@ -163,6 +163,31 @@ pub const COMMAND_RISK: &[(&str, Risk)] = &[
     ("knowledge_open_document", Risk::LowRisk),
     ("knowledge_reveal_document", Risk::LowRisk),
     ("knowledge_add_source", Risk::ConfirmationRequired),
+    // Phase 09 automation: reads / dry-run (no side effects)
+    ("automation_get_overview", Risk::ReadOnly),
+    ("automation_list", Risk::ReadOnly),
+    ("automation_get", Risk::ReadOnly),
+    ("automation_get_catalog", Risk::ReadOnly),
+    ("automation_list_templates", Risk::ReadOnly),
+    ("automation_validate", Risk::ReadOnly),
+    ("automation_dry_run", Risk::ReadOnly),
+    ("automation_list_runs", Risk::ReadOnly),
+    ("automation_get_run", Risk::ReadOnly),
+    ("automation_list_revisions", Risk::ReadOnly),
+    // S's own workflow records, S-internal effects, starting/cancelling runs (external steps wait for approval)
+    ("automation_save", Risk::LowRisk),
+    ("automation_set_enabled", Risk::LowRisk),
+    ("automation_duplicate", Risk::LowRisk),
+    ("automation_delete", Risk::LowRisk),
+    ("automation_create_from_template", Risk::LowRisk),
+    ("automation_set_paused", Risk::LowRisk),
+    ("automation_clear_history", Risk::LowRisk),
+    ("automation_run", Risk::LowRisk),
+    ("automation_cancel", Risk::LowRisk),
+    ("automation_deny", Risk::LowRisk),
+    ("automation_focus_state", Risk::LowRisk),
+    // executes the one pending step bound to an S-issued single-use approval
+    ("automation_approve", Risk::ConfirmationRequired),
 ];
 
 // ── types ──
@@ -617,6 +642,7 @@ mod tests {
             )),
             storage: std::sync::Arc::new(s_storage::engine::Engine::new(db.clone())),
             ai: std::sync::Arc::new(s_ai::Engine::new(db.clone(), std::env::temp_dir(), None)),
+            automation: s_automation::Engine::new(None, Box::new(s_automation::sched::Utc)),
             knowledge: std::sync::Arc::new(s_knowledge::Engine::new(
                 db.clone(),
                 &std::env::temp_dir(),

@@ -90,14 +90,15 @@ fn failed_migration_rolls_back_and_keeps_data() {
         (5, "SELECT 1"),
         (6, "SELECT 1"),
         (7, "SELECT 1"),
+        (8, "SELECT 1"),
         (
-            8,
+            9,
             "CREATE TABLE extra (a INTEGER); INSERT INTO no_such_table VALUES (1);",
         ),
     ];
     let err = run(&conn, &path, true, "0.3.0", &steps).unwrap_err();
     assert!(
-        matches!(err, PersistError::Migration { version: 8, .. }),
+        matches!(err, PersistError::Migration { version: 9, .. }),
         "{err:?}"
     );
     let v: i64 = conn

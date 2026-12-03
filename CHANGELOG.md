@@ -5,6 +5,22 @@ versions follow [Semantic Versioning](https://semver.org/) (pre-1.0: anything ma
 
 ## [Unreleased]
 
+## [0.6.0-alpha.1] — 2026-12-03
+
+**Automation Engine & Visual Workflow Studio** pre-release (Phase 09). Alpha — not for production use. Source only (no binaries).
+
+### Added
+- `s-automation` crate: closed set of 32 node types, validation, Kleene conditions, dry run, event-driven scheduler, single-use per-run approvals, cancellation, history and revisions (schema v8).
+- 22 `automation_*` IPC commands; live Automation Studio (canvas + keyboard list, undo/redo, zoom/pan, validation, dry run, run, approval, cancel, templates, history).
+- Integrations: Home, Project Details, S Command, Atlas, S Island indicator, Focus triggers, AI hook events (verified only).
+- SQLite schema v8 (`automation_*` tables).
+
+### Not included (by design)
+- No shell, path, URL, deletion, process termination, service, registry, git write, docker or AI prompt actions.
+
+### Fixed
+- Knowledge helper time limit now covers spawn; a result that arrives after the deadline counts as a timeout (flaky CI test).
+
 ## [0.5.0-alpha.1] — 2026-12-03
 
 **Knowledge Engine & Local Knowledge Graph** pre-release (Phase 08). Alpha — not for production use. Source only (no binaries).
@@ -201,6 +217,7 @@ First public pre-release: **Native Foundation & System Intelligence**. Alpha —
 - Screen-reader, real high-contrast theme, 125/150 % scaling and second-monitor checks are still manual/open
   (`docs/QA_OPEN_ITEMS.md`).
 
+[0.6.0-alpha.1]: https://github.com/ErdemYy/S/releases/tag/v0.6.0-alpha.1
 [0.5.0-alpha.1]: https://github.com/ErdemYy/S/releases/tag/v0.5.0-alpha.1
 [0.4.0-alpha.1]: https://github.com/ErdemYy/S/releases/tag/v0.4.0-alpha.1
 [0.3.0-alpha.1]: https://github.com/ErdemYy/S/releases/tag/v0.3.0-alpha.1

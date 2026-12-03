@@ -334,6 +334,12 @@ pub async fn projects_open(
             if res.is_ok() { "ok" } else { "refused" }
         ),
     );
+    if res.is_ok() {
+        // Phase 09 trigger: a project opened through S (user action)
+        state
+            .automation
+            .event(s_automation::model::Event::ProjectOpened { project_id: id });
+    }
     res
 }
 
