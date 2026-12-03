@@ -175,6 +175,68 @@ export const commands = {
 	aiDiscardPlan: (token: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("ai_discard_plan", { token }, options),
 	/**  Apply a previewed hook change: re-reads the file, refuses if it changed, backs it up, writes atomically. */
 	aiExecuteHooks: (token: string, options?: InvokeOptions) => __TAURI_INVOKE<HookResult_Serialize>("ai_execute_hooks", { token }, options),
+	/**
+	 *  Counts, sources, limits, job status, recent documents and favourite notes. Attaches the derived index file on
+	 *  first use (no scanning).
+	 */
+	knowledgeGetOverview: (options?: InvokeOptions) => __TAURI_INVOKE<KnowledgeOverview_Serialize>("knowledge_get_overview", undefined, options),
+	knowledgeGetStatus: (options?: InvokeOptions) => __TAURI_INVOKE<IndexStatus_Serialize>("knowledge_get_status", undefined, options),
+	knowledgeListSources: (options?: InvokeOptions) => __TAURI_INVOKE<KnowledgeSource_Serialize[]>("knowledge_list_sources", undefined, options),
+	/**  Local keyword search (SQLite FTS5, Turkish-aware folding). The text is never interpreted as query syntax. */
+	knowledgeSearch: (query: SearchQuery_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<SearchPage_Serialize>("knowledge_search", { query }, options),
+	knowledgeListDocuments: (query: DocQuery_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<DocPage_Serialize>("knowledge_list_documents", { query }, options),
+	/**  Metadata, a bounded text preview (plain text) and stated relationships of one document. */
+	knowledgeGetDocument: (id: number, options?: InvokeOptions) => __TAURI_INVOKE<DocDetail_Serialize>("knowledge_get_document", { id }, options),
+	knowledgeListNotes: (projectId: string | null, favorite: boolean | null, tag: string | null, options?: InvokeOptions) => __TAURI_INVOKE<NoteSummary_Serialize[]>("knowledge_list_notes", { projectId, favorite, tag }, options),
+	knowledgeGetNote: (id: number, options?: InvokeOptions) => __TAURI_INVOKE<NoteDetail_Serialize>("knowledge_get_note", { id }, options),
+	knowledgeListTags: (options?: InvokeOptions) => __TAURI_INVOKE<TagCount[]>("knowledge_list_tags", undefined, options),
+	/**  Bounded graph of stated relationships (membership, Markdown references, user links, wiki links, tags). */
+	knowledgeGetGraph: (projectId: string | null, maxNodes: number, options?: InvokeOptions) => __TAURI_INVOKE<KnowledgeGraph_Serialize>("knowledge_get_graph", { projectId, maxNodes }, options),
+	knowledgeGetProject: (projectId: string, options?: InvokeOptions) => __TAURI_INVOKE<ProjectKnowledge_Serialize>("knowledge_get_project", { projectId }, options),
+	/**  Retrieval adapter for the future assistant (Phase 11): bounded local passages, no model, nothing sent. */
+	knowledgeRetrieve: (question: string, projectId: string | null, k: number, options?: InvokeOptions) => __TAURI_INVOKE<RetrievedPassage_Serialize[]>("knowledge_retrieve", { question, projectId, k }, options),
+	/**
+	 *  Preview of content access for a registered project (README/docs by default; `all` = whole project folder,
+	 *  still without dependency/build/hidden folders and code files). Metadata only; returns a single-use token.
+	 */
+	knowledgePlanProject: (projectId: string, all: boolean, options?: InvokeOptions) => __TAURI_INVOKE<SourcePlan_Serialize>("knowledge_plan_project", { projectId, all }, options),
+	knowledgeDiscardPlan: (token: string, options?: InvokeOptions) => __TAURI_INVOKE<boolean>("knowledge_discard_plan", { token }, options),
+	knowledgeCancel: (options?: InvokeOptions) => __TAURI_INVOKE<boolean>("knowledge_cancel", undefined, options),
+	/**
+	 *  Native folder dialog → metadata-only preview + token. Nothing is granted until `knowledge_add_source`.
+	 *  `Ok(None)` = cancelled.
+	 */
+	knowledgePickFolder: (options?: InvokeOptions) => __TAURI_INVOKE<SourcePlan_Serialize | null>("knowledge_pick_folder", undefined, options),
+	/**  Native file dialog (documents only) → preview + token. `Ok(None)` = cancelled. */
+	knowledgePickFile: (options?: InvokeOptions) => __TAURI_INVOKE<SourcePlan_Serialize | null>("knowledge_pick_file", undefined, options),
+	/**  Start indexing one source (or all) in the background; `knowledge://index-done` when finished. */
+	knowledgeStartIndex: (sourceId: number | null, options?: InvokeOptions) => __TAURI_INVOKE<null>("knowledge_start_index", { sourceId }, options),
+	/**
+	 *  Revoke a source: indexing stops; its documents, extracted text and index entries are deleted from S.
+	 *  The files themselves are never touched.
+	 */
+	knowledgeRemoveSource: (id: number, options?: InvokeOptions) => __TAURI_INVOKE<number>("knowledge_remove_source", { id }, options),
+	/**  Delete every derived index row and compact the index file. Sources, notes, tags and links stay. */
+	knowledgeClearIndex: (options?: InvokeOptions) => __TAURI_INVOKE<number>("knowledge_clear_index", undefined, options),
+	knowledgeCreateNote: (input: NoteInput_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<NoteDetail_Serialize>("knowledge_create_note", { input }, options),
+	knowledgeUpdateNote: (id: number, input: NoteInput_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<NoteDetail_Serialize>("knowledge_update_note", { id, input }, options),
+	knowledgeSetFavorite: (id: number, favorite: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("knowledge_set_favorite", { id, favorite }, options),
+	/**  Delete S's own note record (its tags and links go with it). No file is touched. The UI asks first. */
+	knowledgeDeleteNote: (id: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("knowledge_delete_note", { id }, options),
+	/**  Tags on an indexed document — stored in S only, never written to the file. */
+	knowledgeSetDocTags: (id: number, tags: string[], options?: InvokeOptions) => __TAURI_INVOKE<string[]>("knowledge_set_doc_tags", { id, tags }, options),
+	knowledgeLink: (noteId: number, target: TargetKind, targetId: number, options?: InvokeOptions) => __TAURI_INVOKE<number>("knowledge_link", { noteId, target, targetId }, options),
+	knowledgeUnlink: (linkId: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("knowledge_unlink", { linkId }, options),
+	/**
+	 *  Open an indexed document with its default application. The path is rebuilt in Rust from the source and the
+	 *  document id, re-validated, and only plain document types are opened (never macro-enabled, legacy binary,
+	 *  script or executable files). Test mode validates without opening anything.
+	 */
+	knowledgeOpenDocument: (id: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("knowledge_open_document", { id }, options),
+	/**  Show an indexed document selected in File Explorer (same validation as open). */
+	knowledgeRevealDocument: (id: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("knowledge_reveal_document", { id }, options),
+	/**  Grant content access from a confirmed preview (single-use token, 5 min). The location is validated again. */
+	knowledgeAddSource: (token: string, options?: InvokeOptions) => __TAURI_INVOKE<KnowledgeSource_Serialize>("knowledge_add_source", { token }, options),
 };
 
 /* Types */
@@ -976,6 +1038,156 @@ export type Distro_Serialize = {
 	running: boolean | null,
 };
 
+export type DocCategory = "document" | "readme" | "adr" | "report" | "architecture";
+
+export type DocDetail = DocDetail_Serialize | DocDetail_Deserialize;
+
+export type DocDetail_Deserialize = {
+	doc: DocSummary_Deserialize,
+	meta: DocMeta_Deserialize,
+	sourceLabel: string,
+	/**  plain text preview (never HTML); the UI renders it as text */
+	preview?: string | null,
+	previewTruncated: boolean,
+	refs: DocRef[],
+	backrefs: DocRef[],
+	notes: NoteRef[],
+	/**  the document can be opened in its default app (supported type, still inside its granted scope) */
+	canOpen: boolean,
+};
+
+export type DocDetail_Serialize = {
+	doc: DocSummary_Serialize,
+	meta: DocMeta_Serialize,
+	sourceLabel: string,
+	/**  plain text preview (never HTML); the UI renders it as text */
+	preview: string | null,
+	previewTruncated: boolean,
+	refs: DocRef[],
+	backrefs: DocRef[],
+	notes: NoteRef[],
+	/**  the document can be opened in its default app (supported type, still inside its granted scope) */
+	canOpen: boolean,
+};
+
+export type DocKind = "markdown" | "text" | "pdf" | "docx" | "pptx" | "xlsx" | 
+/**  listed with metadata only (legacy Office, macro-enabled, OpenDocument, RTF …): content is never read */
+"other";
+
+export type DocMeta = DocMeta_Serialize | DocMeta_Deserialize;
+
+export type DocMeta_Deserialize = {
+	pages?: number | null,
+	slides?: number | null,
+	sheets?: number | null,
+	words?: number | null,
+};
+
+export type DocMeta_Serialize = {
+	pages: number | null,
+	slides: number | null,
+	sheets: number | null,
+	words: number | null,
+};
+
+export type DocPage = DocPage_Serialize | DocPage_Deserialize;
+
+export type DocPage_Deserialize = {
+	docs: DocSummary_Deserialize[],
+	total: number,
+};
+
+export type DocPage_Serialize = {
+	docs: DocSummary_Serialize[],
+	total: number,
+};
+
+export type DocQuery = DocQuery_Serialize | DocQuery_Deserialize;
+
+export type DocQuery_Deserialize = {
+	sourceId?: number | null,
+	projectId?: string | null,
+	kind?: DocKind | null,
+	state?: DocState | null,
+	tag?: string | null,
+	sort: DocSort,
+	offset: number,
+	limit: number,
+};
+
+export type DocQuery_Serialize = {
+	sourceId: number | null,
+	projectId: string | null,
+	kind: DocKind | null,
+	state: DocState | null,
+	tag: string | null,
+	sort: DocSort,
+	offset: number,
+	limit: number,
+};
+
+export type DocRef = {
+	id: number,
+	name: string,
+	kind: DocKind,
+	state: DocState,
+};
+
+export type DocSort = "recent" | "name" | "size";
+
+/**  Content extraction state of one document. Only `indexed` documents have stored text. */
+export type DocState = "pending" | "indexed" | 
+/**  readable, but no text (empty file) */
+"empty" | 
+/**  a PDF without a text layer (probably scanned; OCR is not part of S) */
+"noText" | "passwordProtected" | "corrupt" | "unsupported" | "tooLarge" | 
+/**  a cloud placeholder whose content is not on this computer: never downloaded by S */
+"cloudOnly" | 
+/**  looks like it holds secrets (by name or content): not indexed, nothing stored */
+"sensitive" | "timeout" | "failed" | "denied" | 
+/**  no longer found at its place; text and index entry removed */
+"missing";
+
+export type DocSummary = DocSummary_Serialize | DocSummary_Deserialize;
+
+export type DocSummary_Deserialize = {
+	id: number,
+	sourceId: number,
+	name: string,
+	/**  path inside the source (`docs/adr/0001-x.md`) */
+	relPath: string,
+	kind: DocKind,
+	category: DocCategory,
+	state: DocState,
+	size: number | null,
+	mtime: number | null,
+	indexedAt?: number | null,
+	projectId?: string | null,
+	title?: string | null,
+	textLen: number,
+	truncated: boolean,
+	tags: string[],
+};
+
+export type DocSummary_Serialize = {
+	id: number,
+	sourceId: number,
+	name: string,
+	/**  path inside the source (`docs/adr/0001-x.md`) */
+	relPath: string,
+	kind: DocKind,
+	category: DocCategory,
+	state: DocState,
+	size: number | null,
+	mtime: number | null,
+	indexedAt: number | null,
+	projectId: string | null,
+	title: string | null,
+	textLen: number,
+	truncated: boolean,
+	tags: string[],
+};
+
 export type DockerFrame = DockerFrame_Serialize | DockerFrame_Deserialize;
 
 export type DockerFrame_Deserialize = {
@@ -1325,6 +1537,49 @@ export type GpuLive_Serialize = {
 	clockMem: Metric_Serialize,
 };
 
+export type GraphEdge = {
+	a: string,
+	b: string,
+	rel: GraphRel,
+	origin: LinkOrigin,
+};
+
+export type GraphNode = GraphNode_Serialize | GraphNode_Deserialize;
+
+export type GraphNodeKind = "project" | "source" | "document" | "adr" | "note" | "tag";
+
+export type GraphNode_Deserialize = {
+	/**  `p:<project>` · `s:<id>` · `d:<id>` · `n:<id>` · `t:<tag>` */
+	id: string,
+	kind: GraphNodeKind,
+	label: string,
+	refId?: number | null,
+	projectId?: string | null,
+	degree: number,
+	state?: DocState | null,
+};
+
+export type GraphNode_Serialize = {
+	/**  `p:<project>` · `s:<id>` · `d:<id>` · `n:<id>` · `t:<tag>` */
+	id: string,
+	kind: GraphNodeKind,
+	label: string,
+	refId: number | null,
+	projectId: string | null,
+	degree: number,
+	state: DocState | null,
+};
+
+export type GraphRel = 
+/**  project → document / note, source → document */
+"contains" | 
+/**  document → document (verified Markdown link) */
+"references" | 
+/**  note → note / document (user link or `[[wiki link]]`) */
+"links" | 
+/**  document / note → tag */
+"tagged";
+
 export type HealthFrame = HealthFrame_Serialize | HealthFrame_Deserialize;
 
 export type HealthFrame_Deserialize = {
@@ -1385,6 +1640,8 @@ export type HistoryStats_Serialize = {
 	estMaxBytes: number | null,
 };
 
+export type HitKind = "document" | "note";
+
 export type HookAction = "install" | "remove";
 
 export type HookPlan = {
@@ -1421,6 +1678,38 @@ export type HookResult_Serialize = {
 	action: HookAction,
 	changed: number,
 	backupFile: string | null,
+};
+
+export type IndexPhase = "idle" | "discovering" | "extracting";
+
+export type IndexStatus = IndexStatus_Serialize | IndexStatus_Deserialize;
+
+export type IndexStatus_Deserialize = {
+	phase: IndexPhase,
+	sourceId?: number | null,
+	sourcesLeft: number,
+	discovered: number,
+	processed: number,
+	indexed: number,
+	unchanged: number,
+	skipped: number,
+	failed: number,
+	elapsedMs: number | null,
+	cancelling: boolean,
+};
+
+export type IndexStatus_Serialize = {
+	phase: IndexPhase,
+	sourceId: number | null,
+	sourcesLeft: number,
+	discovered: number,
+	processed: number,
+	indexed: number,
+	unchanged: number,
+	skipped: number,
+	failed: number,
+	elapsedMs: number | null,
+	cancelling: boolean,
 };
 
 export type Insight = Insight_Serialize | Insight_Deserialize;
@@ -1475,7 +1764,144 @@ export type ItemStatus =
 /**  already covered by a selected parent folder */
 "duplicate" | "gone" | "cancelled";
 
+export type KindCount = KindCount_Serialize | KindCount_Deserialize;
+
+export type KindCount_Deserialize = {
+	kind?: DocKind | null,
+	count: number,
+};
+
+export type KindCount_Serialize = {
+	kind: DocKind | null,
+	count: number,
+};
+
+export type KnowledgeGraph = KnowledgeGraph_Serialize | KnowledgeGraph_Deserialize;
+
+export type KnowledgeGraph_Deserialize = {
+	nodes: GraphNode_Deserialize[],
+	edges: GraphEdge[],
+	/**  nodes that existed before the limit was applied */
+	totalNodes: number,
+	truncated: boolean,
+};
+
+export type KnowledgeGraph_Serialize = {
+	nodes: GraphNode_Serialize[],
+	edges: GraphEdge[],
+	/**  nodes that existed before the limit was applied */
+	totalNodes: number,
+	truncated: boolean,
+};
+
+export type KnowledgeLimits = {
+	maxDocsPerSource: number,
+	maxFileMb: number,
+	maxTextChars: number,
+	maxIndexMb: number,
+	parseTimeoutS: number,
+	workers: number,
+};
+
+export type KnowledgeOverview = KnowledgeOverview_Serialize | KnowledgeOverview_Deserialize;
+
+export type KnowledgeOverview_Deserialize = {
+	available: boolean,
+	/**  i18n key when the index cannot be used */
+	reason?: string | null,
+	sources: KnowledgeSource_Deserialize[],
+	status: IndexStatus_Deserialize,
+	docs: number,
+	indexed: number,
+	failed: number,
+	notes: number,
+	tags: number,
+	indexBytes: number | null,
+	textBytes: number | null,
+	lastIndexed?: number | null,
+	limits: KnowledgeLimits,
+	recent: DocSummary_Deserialize[],
+	favoriteNotes: NoteSummary_Deserialize[],
+};
+
+export type KnowledgeOverview_Serialize = {
+	available: boolean,
+	/**  i18n key when the index cannot be used */
+	reason: string | null,
+	sources: KnowledgeSource_Serialize[],
+	status: IndexStatus_Serialize,
+	docs: number,
+	indexed: number,
+	failed: number,
+	notes: number,
+	tags: number,
+	indexBytes: number | null,
+	textBytes: number | null,
+	lastIndexed: number | null,
+	limits: KnowledgeLimits,
+	recent: DocSummary_Serialize[],
+	favoriteNotes: NoteSummary_Serialize[],
+};
+
+export type KnowledgeSource = KnowledgeSource_Serialize | KnowledgeSource_Deserialize;
+
+export type KnowledgeSource_Deserialize = {
+	id: number,
+	kind: SourceKind,
+	scope: SourceScope,
+	/**  folder/file name (display) */
+	label: string,
+	/**  redacted location (`%USERPROFILE%\…`) so the user sees exactly what was granted */
+	location: string,
+	projectId?: string | null,
+	projectName?: string | null,
+	addedAt: number | null,
+	lastIndexed?: number | null,
+	/**  `ok` · `cancelled` · `limit` · `failed` · `unavailable` */
+	lastResult?: string | null,
+	docs: number,
+	indexed: number,
+	failed: number,
+	textBytes: number | null,
+	fileBytes: number | null,
+	/**  the granted location still exists and is inside its scope */
+	available: boolean,
+};
+
+export type KnowledgeSource_Serialize = {
+	id: number,
+	kind: SourceKind,
+	scope: SourceScope,
+	/**  folder/file name (display) */
+	label: string,
+	/**  redacted location (`%USERPROFILE%\…`) so the user sees exactly what was granted */
+	location: string,
+	projectId: string | null,
+	projectName: string | null,
+	addedAt: number | null,
+	lastIndexed: number | null,
+	/**  `ok` · `cancelled` · `limit` · `failed` · `unavailable` */
+	lastResult: string | null,
+	docs: number,
+	indexed: number,
+	failed: number,
+	textBytes: number | null,
+	fileBytes: number | null,
+	/**  the granted location still exists and is inside its scope */
+	available: boolean,
+};
+
 export type KnownApp = "explorer" | "terminal" | "vsCode" | "visualStudio" | "jetBrains" | "claudeCli" | "codexCli" | "unityHub" | "blender" | "obsidian" | "figma" | "notepadPlusPlus" | "chrome" | "edge" | "firefox" | "steam" | "discord" | "spotify";
+
+export type LinkOrigin = 
+/**  created by the user */
+"user" | 
+/**  `[[Note title]]` in a note body */
+"wiki" | 
+/**  a verified relative Markdown link between two indexed documents */
+"markdown" | 
+/**  where a document or note belongs (source / project membership) */
+"structure";
 
 export type LoadStatus = 
 /**  nothing stored yet: defaults in use */
@@ -1725,6 +2151,95 @@ export type NodeKind = "dir" | "file" |
 "others" | 
 /**  volume space the scan did not see (system areas, other users, no access, metadata) */
 "unscanned";
+
+export type NoteDetail = NoteDetail_Serialize | NoteDetail_Deserialize;
+
+export type NoteDetail_Deserialize = {
+	note: NoteSummary_Deserialize,
+	body: string,
+	links: NoteLink_Deserialize[],
+	backlinks: NoteRef[],
+};
+
+export type NoteDetail_Serialize = {
+	note: NoteSummary_Serialize,
+	body: string,
+	links: NoteLink_Serialize[],
+	backlinks: NoteRef[],
+};
+
+export type NoteInput = NoteInput_Serialize | NoteInput_Deserialize;
+
+export type NoteInput_Deserialize = {
+	title: string,
+	body: string,
+	projectId?: string | null,
+	favorite: boolean,
+	tags: string[],
+};
+
+export type NoteInput_Serialize = {
+	title: string,
+	body: string,
+	projectId: string | null,
+	favorite: boolean,
+	tags: string[],
+};
+
+export type NoteLink = NoteLink_Serialize | NoteLink_Deserialize;
+
+export type NoteLink_Deserialize = {
+	/**  user link id (0 for wiki links) */
+	id: number,
+	kind: TargetKind,
+	targetId?: number | null,
+	title: string,
+	origin: LinkOrigin,
+	/**  the target no longer exists (document missing / not indexed, note deleted) */
+	broken: boolean,
+};
+
+export type NoteLink_Serialize = {
+	/**  user link id (0 for wiki links) */
+	id: number,
+	kind: TargetKind,
+	targetId: number | null,
+	title: string,
+	origin: LinkOrigin,
+	/**  the target no longer exists (document missing / not indexed, note deleted) */
+	broken: boolean,
+};
+
+export type NoteRef = {
+	id: number,
+	title: string,
+	/**  user link id (0 = derived from a `[[wiki link]]`) */
+	linkId: number,
+};
+
+export type NoteSummary = NoteSummary_Serialize | NoteSummary_Deserialize;
+
+export type NoteSummary_Deserialize = {
+	id: number,
+	title: string,
+	projectId?: string | null,
+	favorite: boolean,
+	createdAt: number | null,
+	updatedAt: number | null,
+	tags: string[],
+	excerpt: string,
+};
+
+export type NoteSummary_Serialize = {
+	id: number,
+	title: string,
+	projectId: string | null,
+	favorite: boolean,
+	createdAt: number | null,
+	updatedAt: number | null,
+	tags: string[],
+	excerpt: string,
+};
 
 export type OllamaInfo = OllamaInfo_Serialize | OllamaInfo_Deserialize;
 
@@ -2056,6 +2571,30 @@ export type ProjectDetail_Serialize = {
 	firstSeen: number | null,
 };
 
+export type ProjectKnowledge = ProjectKnowledge_Serialize | ProjectKnowledge_Deserialize;
+
+export type ProjectKnowledge_Deserialize = {
+	projectId: string,
+	sources: KnowledgeSource_Deserialize[],
+	docs: number,
+	indexed: number,
+	adrs: DocSummary_Deserialize[],
+	reports: DocSummary_Deserialize[],
+	recent: DocSummary_Deserialize[],
+	notes: NoteSummary_Deserialize[],
+};
+
+export type ProjectKnowledge_Serialize = {
+	projectId: string,
+	sources: KnowledgeSource_Serialize[],
+	docs: number,
+	indexed: number,
+	adrs: DocSummary_Serialize[],
+	reports: DocSummary_Serialize[],
+	recent: DocSummary_Serialize[],
+	notes: NoteSummary_Serialize[],
+};
+
 export type ProjectLink = ProjectLink_Serialize | ProjectLink_Deserialize;
 
 export type ProjectLink_Deserialize = {
@@ -2333,6 +2872,29 @@ export type RemoteInfo_Serialize = {
 	webUrl: string | null,
 };
 
+/**  Phase 11 retrieval adapter output: a bounded local passage. Nothing is sent anywhere by this engine. */
+export type RetrievedPassage = RetrievedPassage_Serialize | RetrievedPassage_Deserialize;
+
+/**  Phase 11 retrieval adapter output: a bounded local passage. Nothing is sent anywhere by this engine. */
+export type RetrievedPassage_Deserialize = {
+	kind: HitKind,
+	id: number,
+	title: string,
+	passage: string,
+	score: number | null,
+	projectId?: string | null,
+};
+
+/**  Phase 11 retrieval adapter output: a bounded local passage. Nothing is sent anywhere by this engine. */
+export type RetrievedPassage_Serialize = {
+	kind: HitKind,
+	id: number,
+	title: string,
+	passage: string,
+	score: number | null,
+	projectId: string | null,
+};
+
 export type Risk = "low" | "caution" | "high" | "protected" | "unknown";
 
 /**  The six approved rooms; a workspace belongs to one. */
@@ -2603,6 +3165,96 @@ export type ScanStatus_Serialize = {
 	found: number,
 };
 
+export type SearchHit = SearchHit_Serialize | SearchHit_Deserialize;
+
+export type SearchHit_Deserialize = {
+	kind: HitKind,
+	id: number,
+	title: string,
+	docKind?: DocKind | null,
+	category?: DocCategory | null,
+	projectId?: string | null,
+	mtime: number | null,
+	/**  relevance: higher is better (negated bm25) */
+	score: number | null,
+	titleSegs: Seg[],
+	snippet: Seg[],
+};
+
+export type SearchHit_Serialize = {
+	kind: HitKind,
+	id: number,
+	title: string,
+	docKind: DocKind | null,
+	category: DocCategory | null,
+	projectId: string | null,
+	mtime: number | null,
+	/**  relevance: higher is better (negated bm25) */
+	score: number | null,
+	titleSegs: Seg[],
+	snippet: Seg[],
+};
+
+export type SearchPage = SearchPage_Serialize | SearchPage_Deserialize;
+
+export type SearchPage_Deserialize = {
+	hits: SearchHit_Deserialize[],
+	total: number,
+	/**  more matches exist than were ranked (`total` is a lower bound) */
+	capped: boolean,
+	tookMs: number | null,
+	/**  folded words that were searched (for the "searched for" line) */
+	terms: string[],
+};
+
+export type SearchPage_Serialize = {
+	hits: SearchHit_Serialize[],
+	total: number,
+	/**  more matches exist than were ranked (`total` is a lower bound) */
+	capped: boolean,
+	tookMs: number | null,
+	/**  folded words that were searched (for the "searched for" line) */
+	terms: string[],
+};
+
+export type SearchQuery = SearchQuery_Serialize | SearchQuery_Deserialize;
+
+export type SearchQuery_Deserialize = {
+	text: string,
+	scope: SearchScope,
+	projectId?: string | null,
+	kind?: DocKind | null,
+	tag?: string | null,
+	sourceId?: number | null,
+	/**  modified/updated at or after (Unix ms) */
+	from?: number | null,
+	to?: number | null,
+	offset: number,
+	limit: number,
+};
+
+export type SearchQuery_Serialize = {
+	text: string,
+	scope: SearchScope,
+	projectId: string | null,
+	kind: DocKind | null,
+	tag: string | null,
+	sourceId: number | null,
+	/**  modified/updated at or after (Unix ms) */
+	from: number | null,
+	to: number | null,
+	offset: number,
+	limit: number,
+};
+
+export type SearchScope = "all" | "documents" | "notes";
+
+/**  A piece of a snippet; `hit` pieces are highlighted by the UI (rendered as text, never as HTML). */
+export type Seg = {
+	text: string,
+	hit: boolean,
+};
+
 export type ServiceFrame = ServiceFrame_Serialize | ServiceFrame_Deserialize;
 
 export type ServiceFrame_Deserialize = {
@@ -2724,6 +3376,73 @@ export type SourceInfo = {
 	/**  Windows mechanisms used (technical, shown verbatim) */
 	mechanisms: string[],
 };
+
+export type SourceKind = "file" | "folder" | "project";
+
+/**  Preview of a source before content access is granted (nothing has been read yet — metadata only). */
+export type SourcePlan = SourcePlan_Serialize | SourcePlan_Deserialize;
+
+/**  Preview of a source before content access is granted (nothing has been read yet — metadata only). */
+export type SourcePlan_Deserialize = {
+	token: string,
+	kind: SourceKind,
+	scope: SourceScope,
+	label: string,
+	location: string,
+	projectId?: string | null,
+	projectName?: string | null,
+	/**  a very broad folder (Documents, Desktop, Downloads, OneDrive …): shown with a warning */
+	broad: boolean,
+	already: boolean,
+	documents: number,
+	byKind: KindCount_Deserialize[],
+	/**  files listed with metadata only (unsupported types) */
+	metadataOnly: number,
+	excludedDirs: number,
+	sensitive: number,
+	cloudOnly: number,
+	linksSkipped: number,
+	tooLarge: number,
+	/**  the per-source document limit was reached while counting */
+	limited: boolean,
+	/**  folders a project scope includes (names only) */
+	included: string[],
+	expiresMs: number | null,
+};
+
+/**  Preview of a source before content access is granted (nothing has been read yet — metadata only). */
+export type SourcePlan_Serialize = {
+	token: string,
+	kind: SourceKind,
+	scope: SourceScope,
+	label: string,
+	location: string,
+	projectId: string | null,
+	projectName: string | null,
+	/**  a very broad folder (Documents, Desktop, Downloads, OneDrive …): shown with a warning */
+	broad: boolean,
+	already: boolean,
+	documents: number,
+	byKind: KindCount_Serialize[],
+	/**  files listed with metadata only (unsupported types) */
+	metadataOnly: number,
+	excludedDirs: number,
+	sensitive: number,
+	cloudOnly: number,
+	linksSkipped: number,
+	tooLarge: number,
+	/**  the per-source document limit was reached while counting */
+	limited: boolean,
+	/**  folders a project scope includes (names only) */
+	included: string[],
+	expiresMs: number | null,
+};
+
+/**
+ *  What a source grants. `projectDocs` = README/CHANGELOG/top-level Markdown + doc folders (`docs`, `adr`,
+ *  `reports` …); `projectAll` = every supported document in the project (never source code).
+ */
+export type SourceScope = "file" | "folder" | "projectDocs" | "projectAll";
 
 export type StateEntry = {
 	key: string,
@@ -2905,6 +3624,14 @@ export type SvcRow_Serialize = {
 	/**  windows (binary under the Windows directory) | application | unknown */
 	category: string,
 };
+
+export type TagCount = {
+	name: string,
+	notes: number,
+	docs: number,
+};
+
+export type TargetKind = "note" | "document";
 
 export type Tech = "node" | "react" | "nextJs" | "vue" | "python" | "fastApi" | "django" | "flask" | "rust" | "tauri" | "unity" | "unreal" | "dotNet" | "java" | "go" | "cpp" | "dockerCompose" | "flutter" | "git";
 

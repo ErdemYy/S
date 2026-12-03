@@ -12,6 +12,8 @@ import * as focus from "../core/focus";
 import { live } from "../core/live";
 import { isNative } from "../platform/native";
 import { onStorage } from "../storage/live";
+import { commands as knIpc, type RetrievedPassage_Serialize } from "../ipc/bindings";
+import "../core/i18n-knowledge-core";
 import { toast } from "../components/ui";
 import { pageHead, tl, confirmDialog } from "../components/intel";
 import { recognise, answer, SUGGESTED, TOOLS, type AssistantMessage, type AssistantActionPlan, type Block } from "../data/assistant";
@@ -47,9 +49,16 @@ export function mountAssistant(view: HTMLElement, route: Route) {
       ${messages.length ? `<button type="button" class="btn btn--ghost btn--sm" data-clear>${esc(t("as.clear"))}</button>` : ""}`;
   }
   const riskTag = (r: keyof typeof RISK_ICON) => `<span class="au-risk au-risk--${r}"><svg class="i" aria-hidden="true"><use href="#i-${RISK_ICON[r]}"/></svg>${esc(t(`au.risk.${r}`))}</span>`;
+  // Phase 08 retrieval adapter: local keyword passages per user message (native only). No model, nothing is sent;
+  // a future assistant (Phase 11) must still ask before any passage leaves the computer.
+  const kn = new Map<string, RetrievedPassage_Serialize[]>();
+  const knBlock = (id: string) => { const ps = kn.get(id); if (!ps?.length) return "";
+    return `<li class="as-msg as-msg--s as-kn" id="kn-${id}"><p class="as-who"><span class="as-mark" aria-hidden="true">S</span>${esc(t("kl.as.title"))}</p>
+      <ul class="as-links" role="list">${ps.map((x) => `<li><a class="as-link" href="#/knowledge/${x.kind === "note" ? "notes" : "documents"}/${x.id}"><b>${esc(x.title)}</b> <small class="muted">${esc(x.passage.slice(0, 160))}</small></a></li>`).join("")}</ul>
+      <p class="as-note">${esc(t("kl.as.note"))}</p></li>`; };
   function log() {
     if (!messages.length) return `<li class="as-empty"><h2>${esc(t("as.emptyTitle"))}</h2><p>${esc(t("as.emptyLede"))}</p>${suggestions()}</li>`;
-    return messages.map(msg).join("");
+    return messages.map((m) => msg(m) + (m.role === "user" ? knBlock(m.id) : "")).join("");
   }
   const suggestions = () => `<ul class="as-sugg" role="list">${SUGGESTED.map((s) => `<li><button type="button" class="as-q" data-q="${esc(tl(s.q))}">${esc(tl(s.q))}</button></li>`).join("")}</ul>`;
   function msg(m: AssistantMessage) {
@@ -78,7 +87,9 @@ export function mountAssistant(view: HTMLElement, route: Route) {
   // ── conversation ──
   function ask(text: string) {
     const q = text.trim().slice(0, 280); if (!q) return;
-    messages.push({ id: `m${++mseq}`, role: "user", at: Date.now(), text: q, context: ctxProject || undefined });
+    const uid = `m${++mseq}`;
+    messages.push({ id: uid, role: "user", at: Date.now(), text: q, context: ctxProject || undefined });
+    if (isNative) void knIpc.knowledgeRetrieve(q.slice(0, 200), ctxProject || null, 3).then((ps) => { if (ps.length) { kn.set(uid, ps); refresh(); } }, () => {});
     const r = recognise(q);
     if (!r) messages.push({ id: `m${++mseq}`, role: "s", at: Date.now(), intent: "unknown" });
     else messages.push({ id: `m${++mseq}`, role: "s", at: Date.now(), ...answer(r.intent, q, ctxProject || undefined, r.project) });

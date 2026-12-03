@@ -345,6 +345,55 @@ pub fn open_web(url: &str) -> Result<(), LaunchError> {
     Err(LaunchError::NotInstalled)
 }
 
+/// Document types S may hand to their default application (Phase 08, ADR-0018). Macro-enabled Office files, legacy
+/// binary formats, scripts, executables and shortcuts are never opened from S.
+pub const OPENABLE_DOCS: &[&str] = &["md", "markdown", "txt", "pdf", "docx", "pptx", "xlsx"];
+
+pub fn openable_document(p: &Path) -> bool {
+    p.extension()
+        .and_then(|e| e.to_str())
+        .is_some_and(|e| OPENABLE_DOCS.iter().any(|x| x.eq_ignore_ascii_case(e)))
+}
+
+/// Open a validated document with its default application (ShellExecute "open" on the file itself: no arguments,
+/// no command line). The path must be a `ScopedPath` the caller rebuilt and re-validated, a regular file of an
+/// allowlisted document type.
+pub fn open_document(p: &ScopedPath) -> Result<(), LaunchError> {
+    let path = p.as_path();
+    if !safe_arg_path(path) || !openable_document(path) || !path.is_file() {
+        return Err(LaunchError::BadInput);
+    }
+    #[cfg(windows)]
+    {
+        use windows::Win32::UI::Shell::ShellExecuteW;
+        use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
+        use windows::core::{PCWSTR, w};
+        let wide: Vec<u16> = path
+            .as_os_str()
+            .to_string_lossy()
+            .encode_utf16()
+            .chain(std::iter::once(0))
+            .collect();
+        let r = unsafe {
+            ShellExecuteW(
+                None,
+                w!("open"),
+                PCWSTR(wide.as_ptr()),
+                None,
+                None,
+                SW_SHOWNORMAL,
+            )
+        };
+        if r.0 as isize > 32 {
+            Ok(())
+        } else {
+            Err(LaunchError::Spawn)
+        }
+    }
+    #[cfg(not(windows))]
+    Err(LaunchError::NotInstalled)
+}
+
 pub fn valid_web_url(url: &str) -> bool {
     let Some(rest) = url.strip_prefix("https://") else {
         return false;
@@ -491,6 +540,22 @@ pub(crate) fn windows_dir() -> Option<PathBuf> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn only_plain_documents_are_openable() {
+        for ok in ["a.md", "b.PDF", "c.docx", "d.pptx", "e.xlsx", "f.txt"] {
+            assert!(super::openable_document(std::path::Path::new(ok)), "{ok}");
+        }
+        for bad in [
+            "a.docm", "b.xlsm", "c.doc", "d.exe", "e.lnk", "f.bat", "g.ps1", "h.html", "i.url",
+            "j", "k.md.exe",
+        ] {
+            assert!(
+                !super::openable_document(std::path::Path::new(bad)),
+                "{bad}"
+            );
+        }
+    }
+
     use super::*;
 
     fn project() -> (PathBuf, ScopedPath) {

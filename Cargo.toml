@@ -1,11 +1,11 @@
 [workspace]
 resolver = "3"
-members = ["apps/desktop/src-tauri", "crates/s-core", "crates/s-persistence", "crates/s-security", "crates/s-system", "crates/s-projects", "crates/s-window", "crates/s-workspaces", "crates/s-storage", "crates/s-ai"]
+members = ["apps/desktop/src-tauri", "crates/s-core", "crates/s-persistence", "crates/s-security", "crates/s-system", "crates/s-projects", "crates/s-window", "crates/s-workspaces", "crates/s-storage", "crates/s-ai", "crates/s-knowledge", "crates/s-knowledge-parse"]
 
 [workspace.package]
 # Single source of truth for the S version; apps/desktop/package.json must match
 # (tauri.conf.json reads package.json; checked by scripts/check-version.mjs in CI).
-version = "0.4.0-alpha.1"
+version = "0.5.0-alpha.1"
 edition = "2024"
 publish = false
 license = "Apache-2.0"
@@ -27,6 +27,7 @@ s-window = { path = "crates/s-window" }
 s-workspaces = { path = "crates/s-workspaces" }
 s-storage = { path = "crates/s-storage" }
 s-ai = { path = "crates/s-ai" }
+s-knowledge = { path = "crates/s-knowledge" }
 # Read-only registry access (Microsoft windows-rs family, MIT/Apache-2.0); already used by the shell.
 windows-registry = "0.6"
 # Microsoft windows-rs (MIT/Apache-2.0). Same version Tauri already pulls in; features are opted in per crate.
@@ -62,6 +63,8 @@ windows = { version = "0.62", features = [
     "Win32_Security_Cryptography",
     # Phase 07: user-only ACL for the AI event pipe (SDDL), token user SID
     "Win32_Security_Authorization",
+    # Phase 08: Job Object limits for the isolated document parser helper (memory cap, no child processes)
+    "Win32_System_JobObjects",
 ] }
 
 [profile.release]

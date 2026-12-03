@@ -227,9 +227,65 @@ const MIGRATIONS: &[(i64, &str)] = &[
         value TEXT NOT NULL CHECK (length(value) <= 64)
      ) WITHOUT ROWID;",
     ),
+    (
+        7,
+        // v7 (Phase 08): Knowledge records the user authors or grants — content-access sources, personal notes,
+        // tags and user-made links. No document text lives here: extracted text and the full-text index are
+        // derived data in the separate `knowledge-index.db` (attached as `kx`), so backups of this database never
+        // carry document content and revoking a source removes its content with the index rows.
+        "CREATE TABLE knowledge_sources (
+        id           INTEGER PRIMARY KEY AUTOINCREMENT,
+        kind         TEXT    NOT NULL CHECK (kind IN ('file', 'folder', 'project')),
+        path         TEXT    NOT NULL COLLATE NOCASE,
+        project_id   TEXT,
+        scope        TEXT    NOT NULL CHECK (scope IN ('file', 'folder', 'projectDocs', 'projectAll')),
+        added_at     INTEGER NOT NULL,
+        last_indexed INTEGER,
+        last_result  TEXT    CHECK (last_result IS NULL OR length(last_result) <= 24),
+        UNIQUE (path, scope)
+     );
+     CREATE TABLE knowledge_notes (
+        id         INTEGER PRIMARY KEY AUTOINCREMENT,
+        title      TEXT    NOT NULL CHECK (length(title) BETWEEN 1 AND 200),
+        body       TEXT    NOT NULL CHECK (length(body) <= 200000),
+        project_id TEXT,
+        favorite   INTEGER NOT NULL DEFAULT 0 CHECK (favorite IN (0, 1)),
+        created_at INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL
+     );
+     CREATE INDEX knowledge_notes_project ON knowledge_notes(project_id);
+     CREATE TABLE knowledge_tags (
+        id   INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT    NOT NULL UNIQUE COLLATE NOCASE CHECK (length(name) BETWEEN 1 AND 40)
+     );
+     CREATE TABLE knowledge_note_tags (
+        note_id INTEGER NOT NULL REFERENCES knowledge_notes(id) ON DELETE CASCADE,
+        tag_id  INTEGER NOT NULL REFERENCES knowledge_tags(id) ON DELETE CASCADE,
+        PRIMARY KEY (note_id, tag_id)
+     ) WITHOUT ROWID;
+     CREATE TABLE knowledge_doc_tags (
+        source_id INTEGER NOT NULL REFERENCES knowledge_sources(id) ON DELETE CASCADE,
+        rel_path  TEXT    NOT NULL COLLATE NOCASE,
+        tag_id    INTEGER NOT NULL REFERENCES knowledge_tags(id) ON DELETE CASCADE,
+        PRIMARY KEY (source_id, rel_path, tag_id)
+     ) WITHOUT ROWID;
+     CREATE TABLE knowledge_links (
+        id            INTEGER PRIMARY KEY AUTOINCREMENT,
+        note_id       INTEGER NOT NULL REFERENCES knowledge_notes(id) ON DELETE CASCADE,
+        target_note   INTEGER REFERENCES knowledge_notes(id) ON DELETE CASCADE,
+        target_source INTEGER REFERENCES knowledge_sources(id) ON DELETE CASCADE,
+        target_path   TEXT    COLLATE NOCASE,
+        created_at    INTEGER NOT NULL,
+        CHECK ((target_note IS NOT NULL AND target_source IS NULL AND target_path IS NULL)
+            OR (target_note IS NULL AND target_source IS NOT NULL AND target_path IS NOT NULL)),
+        CHECK (target_note IS NULL OR target_note <> note_id)
+     );
+     CREATE UNIQUE INDEX knowledge_links_unique
+        ON knowledge_links(note_id, ifnull(target_note, 0), ifnull(target_source, 0), ifnull(target_path, ''));",
+    ),
 ];
 
-pub const LATEST_VERSION: i64 = 6;
+pub const LATEST_VERSION: i64 = 7;
 #[cfg(test)]
 pub(crate) const MIGRATIONS_FOR_TEST: &[(i64, &str)] = MIGRATIONS;
 

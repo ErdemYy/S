@@ -3,6 +3,34 @@
 All notable changes to S are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 versions follow [Semantic Versioning](https://semver.org/) (pre-1.0: anything may change).
 
+## [Unreleased]
+
+## [0.5.0-alpha.1] — 2026-12-03
+
+**Knowledge Engine & Local Knowledge Graph** pre-release (Phase 08). Alpha — not for production use. Source only (no binaries).
+
+### Added
+- **Knowledge engine (`s-knowledge`):** documents become searchable only after you grant a folder, a file or a
+  registered project. Every grant starts with a metadata-only preview and a single-use confirmation; registering
+  a project grants nothing by itself (README + docs folders by default, or the whole folder without code and
+  dependencies). Drive roots, the profile root, Windows, program folders and AppData can never be a source.
+- Markdown and text are read directly. PDF, DOCX, PPTX and XLSX are parsed by an isolated helper
+  (`s-knowledge-parse.exe`) under a Windows Job Object (memory cap, no child processes, timeout, output cap).
+  Macros, external relationships, embedded objects and PDF JavaScript are never run or followed. Zip bombs,
+  corrupt and encrypted files are reported as such.
+- Secrets are excluded by file name **and** by content (private keys, token formats, credential assignments).
+  Reparse points, junctions and symlinks are not followed; cloud placeholders are never downloaded.
+- Local SQLite FTS5 search with Turkish-aware folding (`ı/İ/ş/ğ/ç/ö/ü`), incremental and cancellable indexing,
+  bounded text cache in a separate derived `knowledge-index.db`. Removing a source deletes its index content.
+- Personal notes (safe Markdown without HTML, tags, favourites, `[[wiki links]]`, links to documents), Project
+  Knowledge, and a knowledge graph of stated relationships only (≤ 600 nodes).
+- Live **Knowledge** screen (approved design) and integrations: Home, Project Details, S Command, Atlas, Settings
+  (permission centre) and a local retrieval adapter in Assistant (no model, nothing leaves the computer).
+- SQLite schema v7 (`knowledge_*` tables).
+
+### Not included (by design)
+- No external embeddings or LLM, no OCR, no cloud sync, no source-code indexing, no document editing or deletion.
+
 ## [0.4.0-alpha.1] — 2026-12-03
 
 **AI Center & Intelligence Office** pre-release (Phase 07). Alpha — not for production use. Source only (no binaries).
@@ -173,6 +201,7 @@ First public pre-release: **Native Foundation & System Intelligence**. Alpha —
 - Screen-reader, real high-contrast theme, 125/150 % scaling and second-monitor checks are still manual/open
   (`docs/QA_OPEN_ITEMS.md`).
 
+[0.5.0-alpha.1]: https://github.com/ErdemYy/S/releases/tag/v0.5.0-alpha.1
 [0.4.0-alpha.1]: https://github.com/ErdemYy/S/releases/tag/v0.4.0-alpha.1
 [0.3.0-alpha.1]: https://github.com/ErdemYy/S/releases/tag/v0.3.0-alpha.1
 [0.2.0-alpha.1]: https://github.com/ErdemYy/S/releases/tag/v0.2.0-alpha.1

@@ -5,6 +5,7 @@ mod commands;
 mod datadir;
 mod geometry;
 mod keys;
+mod knowledge_cmd;
 mod lifecycle;
 mod navguard;
 mod picker;
@@ -123,6 +124,36 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
         ai_cmd::ai_plan_hooks,
         ai_cmd::ai_discard_plan,
         ai_cmd::ai_execute_hooks,
+        knowledge_cmd::knowledge_get_overview,
+        knowledge_cmd::knowledge_get_status,
+        knowledge_cmd::knowledge_list_sources,
+        knowledge_cmd::knowledge_search,
+        knowledge_cmd::knowledge_list_documents,
+        knowledge_cmd::knowledge_get_document,
+        knowledge_cmd::knowledge_list_notes,
+        knowledge_cmd::knowledge_get_note,
+        knowledge_cmd::knowledge_list_tags,
+        knowledge_cmd::knowledge_get_graph,
+        knowledge_cmd::knowledge_get_project,
+        knowledge_cmd::knowledge_retrieve,
+        knowledge_cmd::knowledge_plan_project,
+        knowledge_cmd::knowledge_discard_plan,
+        knowledge_cmd::knowledge_cancel,
+        knowledge_cmd::knowledge_pick_folder,
+        knowledge_cmd::knowledge_pick_file,
+        knowledge_cmd::knowledge_start_index,
+        knowledge_cmd::knowledge_remove_source,
+        knowledge_cmd::knowledge_clear_index,
+        knowledge_cmd::knowledge_create_note,
+        knowledge_cmd::knowledge_update_note,
+        knowledge_cmd::knowledge_set_favorite,
+        knowledge_cmd::knowledge_delete_note,
+        knowledge_cmd::knowledge_set_doc_tags,
+        knowledge_cmd::knowledge_link,
+        knowledge_cmd::knowledge_unlink,
+        knowledge_cmd::knowledge_open_document,
+        knowledge_cmd::knowledge_reveal_document,
+        knowledge_cmd::knowledge_add_source,
     ])
 }
 
@@ -206,11 +237,18 @@ fn setup(app: &mut tauri::App, started: Instant) -> Result<(), Box<dyn std::erro
     let ai = Arc::new(s_ai::Engine::new(db.clone(), home, helper.clone()));
     ai.on_change(ai_cmd::notifier(app.handle().clone()));
     start_bridge(ai.clone(), test_dir.is_some(), helper);
+    // Phase 08: nothing is read here; the derived index file is attached on first use
+    let knowledge = Arc::new(s_knowledge::Engine::new(db.clone(), &dir));
+    if test_dir.is_some() {
+        // automated QA picks synthetic `s-test-*` folders directly in temp (which lies inside AppData)
+        knowledge.allow_test_roots_in(Some(std::env::temp_dir()));
+    }
     app.manage(AppState {
         projects,
         workspaces,
         storage,
         ai,
+        knowledge,
         system,
         audit,
         db,

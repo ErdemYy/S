@@ -90,6 +90,8 @@ const LIVE_PROJECT = () => import("./screens/projects-live/index").then((m) => m
 // Phase 05: real workspaces (native only); the browser prototype keeps the labelled demo rooms
 const LIVE_WORKSPACES = () => import("./screens/workspaces-live/index").then((m) => m.mountWorkspacesLive);
 const LIVE_STORAGE = () => import("./screens/storage-live/index").then((m) => m.mountStorageLive);
+// Phase 08: real knowledge (native only); the browser prototype keeps the labelled demo Knowledge Universe
+const LIVE_KNOWLEDGE = () => import("./screens/knowledge-live/index").then((m) => m.mountKnowledgeLive);
 const LIVE_AI = () => import("./screens/ai-live/index").then((m) => m.mountAiLive);
 let navToken = 0;
 function mountLazy(name: ProdName, r: Route, load: () => Promise<Mount> = LAZY[name as keyof typeof LAZY]): Handle {
@@ -120,7 +122,7 @@ function show(r: Route) {
   else if (r.name === "system") handle = isNative ? mountLazy("system" as ProdName, r, LIVE_SYSTEM) : mountSystem(view, r);
   else if (r.name === "storage") handle = isNative ? mountLazy("storage" as ProdName, r, LIVE_STORAGE) : mountStorage(view, r);
   else if (r.name === "ai") handle = isNative ? mountLazy("ai" as ProdName, r, LIVE_AI) : mountAI(view, r);
-  else if (r.name === "knowledge") handle = mountKnowledge(view, r);
+  else if (r.name === "knowledge") handle = isNative ? mountLazy("knowledge" as ProdName, r, LIVE_KNOWLEDGE) : mountKnowledge(view, r);
   else if (r.name === "atlas") handle = mountAtlas(view, r);
   else handle = mountLazy(r.name as ProdName, r);
   window.scrollTo({ top: 0 });

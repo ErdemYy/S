@@ -10,6 +10,7 @@ import { projects } from "../data/projects";
 import { projectsState, reload as reloadProjects, stackOf, TECH_LABEL } from "../projects/live";
 import { workspacesState, reload as reloadWorkspaces, activate as activateWs } from "../workspaces/live";
 import { commands as ipc } from "../ipc/bindings";
+import "../core/i18n-knowledge-core";
 import { aiState, reload as reloadAi } from "../ai/live";
 import { toast } from "./ui";
 import * as focus from "../core/focus";
@@ -73,6 +74,7 @@ function commands(): Cmd[] {
       { id: "i.stHistory", group: "cmd.group.intel", icon: "storage", label: t("sl.cmd.history"), keywords: "gecmis history disk usage kullanim", run: () => router.go("#/storage/history") },
     ] as Cmd[] : []),
     // Phase 07: live AI Center navigation only — S Command never sends prompts, tasks or approvals to an AI tool
+    ...(isNative ? knCmds() : []),
     ...(isNative ? aiCmds() : [
       { id: "i.office", group: "cmd.group.intel", icon: "ai", label: t("cmd.i.office"), sub: t("ai.demoScenario"), run: () => router.go("#/ai/office") },
       { id: "i.prompts", group: "cmd.group.intel", icon: "ai", label: t("ai.v.prompts"), run: () => router.go("#/ai/prompts") },
@@ -102,6 +104,27 @@ function commands(): Cmd[] {
   ];
   const wss: Cmd[] = isNative ? liveWorkspaceCmds() : [];
   return [...nav, ...prod, ...wss, ...rooms, ...projs, ...intel, ...files, ...actions];
+}
+
+/** Phase 08: knowledge navigation. Search results are added by render() from a local FTS query (debounced). */
+function knCmds(): Cmd[] {
+  return [
+    { id: "i.knNote", group: "cmd.group.intel", icon: "knowledge", label: t("kl.cmd.newNote"), keywords: "not note yeni new yaz write", run: () => router.go("#/knowledge/notes/new") },
+    { id: "i.knSources", group: "cmd.group.intel", icon: "knowledge", label: t("kl.cmd.sources"), keywords: "bilgi knowledge kaynak source izin permission belge document", run: () => router.go("#/knowledge/sources") },
+    { id: "i.knGraph", group: "cmd.group.intel", icon: "knowledge", label: t("kl.cmd.graph"), keywords: "bilgi knowledge grafik graph iliski relation", run: () => router.go("#/knowledge/graph") },
+  ];
+}
+// last knowledge search for the palette: query → hits (local only; nothing leaves the computer)
+let knQ = ""; let knHits: Cmd[] = []; let knTimer = 0;
+function knSearch(q: string) {
+  clearTimeout(knTimer);
+  knTimer = window.setTimeout(async () => {
+    try {
+      const r = await ipc.knowledgeSearch({ text: q, scope: "all", projectId: null, kind: null, tag: null, sourceId: null, from: null, to: null, offset: 0, limit: 5 });
+      knHits = r.hits.map((h) => ({ id: `kn.${h.kind}.${h.id}`, group: "cmd.group.knowledge", icon: h.kind === "note" ? "knowledge" : "file", label: h.title, sub: `${t(h.kind === "note" ? "kl.cmd.note" : "kl.cmd.doc")} · ${h.snippet.map((x) => x.text).join("").slice(0, 90)}`, run: () => router.go(h.kind === "note" ? `#/knowledge/notes/${h.id}` : `#/knowledge/documents/${h.id}`) }));
+    } catch { knHits = []; }
+    knQ = q; if (scrim) render();
+  }, 160);
 }
 
 /** Live workspace commands (Phase 05): activation always goes through the plan → confirmation dialog. */
@@ -300,6 +323,13 @@ function render() {
     } else {
       const nq = norm(q);
       items = all.map((c) => ({ c, score: score(nq, norm(`${c.label} ${c.sub ?? ""} ${c.keywords ?? ""}`), norm(c.label)) })).filter((x) => x.score > 0).sort((a, b) => b.score - a.score).map((x) => x.c);
+      // Phase 08: local knowledge hits (documents + notes) and a "search in Knowledge" entry
+      const kq = q.trim();
+      if (isNative && kq.length >= 2 && kq.length <= 200) {
+        if (knQ === kq) items = [...items, ...knHits];
+        else knSearch(kq);
+        items.push({ id: "kn.search", group: "cmd.group.knowledge", icon: "search", label: t("kl.cmd.search", { q: kq }), sub: t("kl.cmd.sub"), run: () => router.go(`#/knowledge/search/${encodeURIComponent(kq)}`) });
+      }
     }
   }
   visible = items;

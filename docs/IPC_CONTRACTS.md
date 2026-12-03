@@ -198,3 +198,25 @@ Hiçbir komut dosya sistemi yolu almaz. Kimlikler: kök/tarama `u32 > 0`, düğ�
 - `system_subscribe` istemcisi `ai` (AI Center açıkken süreç örneği).
 - Hiçbir komut yol, istem veya serbest metin almaz.
 - Hata anahtarları: `errors.ai.*`, `errors.input.*`.
+
+## 15. Phase 08 — bilgi komutları (gerçek durum, 2026-12-03)
+| Komut | Risk | Not |
+|---|---|---|
+| `knowledge_get_overview`, `knowledge_get_status`, `knowledge_list_sources`, `knowledge_list_tags` | READ_ONLY | Yalnız S kayıtları; başlangıçta indeksleme yok |
+| `knowledge_search(query)` | READ_ONLY | Metin ≤ 200, `scope all\|documents\|notes`, filtreler (proje, tür, etiket ≤ 40, kaynak, tarih), `limit 1..50`, `offset ≤ 500`; terimler tırnaklanır; kesit `Seg {text, hit}` |
+| `knowledge_list_documents(query)`, `knowledge_get_document(id)` | READ_ONLY | `limit 1..200`; önizleme ≤ 40 000 karakter, metin olarak |
+| `knowledge_list_notes(project?, favorite?, tag?)`, `knowledge_get_note(id)` | READ_ONLY | |
+| `knowledge_get_graph(project?, maxNodes 20..600)`, `knowledge_get_project(projectId)` | READ_ONLY | Grafik kesilirse `truncated` + `totalNodes` |
+| `knowledge_retrieve(question ≤ 200, project?, k 1..10)` | READ_ONLY | Assistant uyarlayıcısı: yerel pasajlar; LLM yok, dışarı gönderim yok |
+| `knowledge_plan_project(projectId, all)`, `knowledge_discard_plan(token)` | READ_ONLY | Yalnız meta veri önizlemesi + 5 dk tek kullanımlık jeton; hiçbir şey indekslenmez |
+| `knowledge_cancel` | READ_ONLY | |
+| `knowledge_pick_folder`, `knowledge_pick_file` | LOW_RISK | Native seçici → plan (yol ön yüzden gelmez) |
+| `knowledge_start_index(sourceId?)` | LOW_RISK | Tek iş; meşgulse `errors.knowledge.busy` |
+| `knowledge_remove_source(id)`, `knowledge_clear_index` | LOW_RISK | Yalnız S'nin indeksi/izni; dış dosyaya dokunmaz |
+| `knowledge_create_note`, `knowledge_update_note`, `knowledge_set_favorite`, `knowledge_delete_note`, `knowledge_set_doc_tags`, `knowledge_link`, `knowledge_unlink` | LOW_RISK | Başlık ≤ 200, gövde ≤ 200 000, ≤ 12 etiket, kontrol karakteri yok |
+| `knowledge_open_document(id)`, `knowledge_reveal_document(id)` | LOW_RISK | Yalnız Document ID; arka uç kökü/yolu yeniden doğrular, uzantı listesi; test modunda başlatma atlanır |
+| `knowledge_add_source(token)` | CONFIRMATION_REQUIRED | Jeton tek kullanımlık; kök yeniden doğrulanır; audit |
+
+- Olay: `knowledge://index-done` (`{sourceId, result}`; sonuç `ok\|cancelled\|limit\|unavailable`). İş sürerken ön yüz durumu 700 ms'de bir sorar; boşta sorgu yok.
+- Hiçbir komut yol veya ham FTS sözdizimi kabul etmez; bilinmeyen alanlar reddedilir (`deny_unknown_fields`).
+- Hata anahtarları: `errors.knowledge.*`, `errors.input.*`.

@@ -89,14 +89,15 @@ fn failed_migration_rolls_back_and_keeps_data() {
         (4, "SELECT 1"),
         (5, "SELECT 1"),
         (6, "SELECT 1"),
+        (7, "SELECT 1"),
         (
-            7,
+            8,
             "CREATE TABLE extra (a INTEGER); INSERT INTO no_such_table VALUES (1);",
         ),
     ];
     let err = run(&conn, &path, true, "0.3.0", &steps).unwrap_err();
     assert!(
-        matches!(err, PersistError::Migration { version: 7, .. }),
+        matches!(err, PersistError::Migration { version: 8, .. }),
         "{err:?}"
     );
     let v: i64 = conn
@@ -631,4 +632,206 @@ fn ai_sessions_events_retention_and_clear() {
         Some("14")
     );
     assert!(db.ai_setting_set("k", &"z".repeat(65)).is_err());
+}
+
+#[test]
+fn v6_database_upgrades_to_v7_keeps_ai_and_storage() {
+    let dir = tmp_dir("v6to7");
+    let path = dir.join("s.db");
+    {
+        let conn = Connection::open(&path).unwrap();
+        run(
+            &conn,
+            &path,
+            false,
+            "0.4.0-alpha.1",
+            &crate::migrations::MIGRATIONS_FOR_TEST[..6],
+        )
+        .unwrap();
+        conn.execute(
+            "INSERT INTO storage_roots (path, kind, added_at) VALUES ('C:/d', 'folder', 1)",
+            [],
+        )
+        .unwrap();
+        conn.execute(
+            "INSERT INTO ai_settings (key, value) VALUES ('retention', '14')",
+            [],
+        )
+        .unwrap();
+    }
+    let (db, rep) = Db::open(&path, "0.4.0-alpha.1").unwrap();
+    assert_eq!((rep.from_version, rep.to_version), (6, LATEST_VERSION));
+    assert!(path.with_extension("v6.bak").exists(), "backup before v7");
+    assert_eq!(db.storage_roots_list().unwrap().len(), 1);
+    assert!(db.k_sources().unwrap().is_empty() && db.k_note_count().unwrap() == 0);
+    drop(db);
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn knowledge_index_is_a_separate_derived_file() {
+    use crate::knowledge::*;
+    let dir = tmp_dir("kx");
+    let (db, _) = Db::open(&dir.join("s.db"), "t").unwrap();
+    let kx = dir.join("knowledge-index.db");
+    assert!(db.kx_attach(&kx).unwrap(), "fresh index");
+    assert!(!db.kx_attach(&kx).unwrap(), "attaching twice is a no-op");
+    let src = db.k_source_add("folder", r"C:\k", None, "folder").unwrap();
+    assert_eq!(
+        db.k_source_add("folder", r"c:\K", None, "folder").unwrap(),
+        src
+    );
+    assert!(
+        db.k_source_add("disk", r"C:\", None, "folder").is_err(),
+        "kind CHECK"
+    );
+    let meta = KDocMeta {
+        source_id: src,
+        rel_path: "a/b.md",
+        name: "b.md",
+        ext: "md",
+        kind: "markdown",
+        category: "document",
+        size: 10,
+        mtime: 5,
+    };
+    let (id, changed) = db.kx_doc_upsert(&meta).unwrap();
+    assert!(changed);
+    assert_eq!(
+        db.kx_doc_upsert(&meta).unwrap(),
+        (id, false),
+        "same size/mtime → unchanged"
+    );
+    db.kx_doc_set_content(
+        id,
+        &KDocContent {
+            state: "indexed",
+            hash: Some("h"),
+            text: Some("Işık ölçümü GİZLİ-İÇERİK"),
+            fold: Some(("b.md", "isik olcumu gizli-icerik")),
+            truncated: false,
+            title: None,
+            meta: None,
+        },
+    )
+    .unwrap();
+    let f = KFilter::default();
+    assert_eq!(db.kx_search_docs("\"isik\"", &f, 10).unwrap().len(), 1);
+    assert_eq!(
+        db.kx_search_docs("\"olcumu\" AND \"gizli\"", &f, 10)
+            .unwrap()
+            .len(),
+        1
+    );
+    assert!(db.kx_search_docs("\"yok\"", &f, 10).unwrap().is_empty());
+    // the main database never holds document text; its backups therefore never do either
+    let main_has_text: i64 = db
+        .c()
+        .query_row(
+            "SELECT count(*) FROM main.sqlite_master WHERE sql LIKE '%doc_text%'",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert_eq!(main_has_text, 0);
+    // tags keyed by path survive re-index; filters apply
+    db.k_doc_set_tags(src, "a/b.md", &["mimari".into()])
+        .unwrap();
+    let tagged = KFilter {
+        tag: Some("MIMARI"),
+        ..Default::default()
+    };
+    assert_eq!(
+        db.kx_search_docs("\"isik\"", &tagged, 10).unwrap().len(),
+        1,
+        "tag names are case-insensitive"
+    );
+    // missing: text and index entry removed
+    assert_eq!(db.kx_mark_missing(src, now_ms() + 1).unwrap(), 1);
+    assert!(db.kx_doc_text(id).unwrap().is_none());
+    assert!(db.kx_search_docs("\"isik\"", &f, 10).unwrap().is_empty());
+    // notes are user data in main; their search rows are derived
+    let n = db
+        .k_note_create("Toplantı", "Karar: **Rust**", None, true)
+        .unwrap();
+    db.kx_note_index(n, "toplanti", "karar rust").unwrap();
+    assert_eq!(db.kx_search_notes("\"rust\"", &f, 10).unwrap().len(), 1);
+    db.k_note_set_tags(n, &["karar".into(), "toplantı".into()])
+        .unwrap();
+    assert_eq!(db.k_note_tags(n).unwrap().len(), 2);
+    let l = db.k_link_add(n, None, Some((src, "a/b.md"))).unwrap();
+    assert_eq!(
+        db.k_link_add(n, None, Some((src, "a/b.md"))).unwrap(),
+        l,
+        "no duplicate links"
+    );
+    assert!(
+        db.k_link_add(n, Some(n), None).is_err(),
+        "a note cannot link itself"
+    );
+    // revoking the source removes its documents, doc tags and links; the note stays
+    db.kx_doc_set_content(
+        id,
+        &KDocContent {
+            state: "indexed",
+            hash: None,
+            text: Some("x"),
+            fold: Some(("b", "x")),
+            truncated: false,
+            title: None,
+            meta: None,
+        },
+    )
+    .unwrap();
+    assert_eq!(db.k_source_remove(src).unwrap(), 1);
+    assert!(db.kx_doc(id).unwrap().is_none() && db.kx_doc_text(id).unwrap().is_none());
+    assert!(db.k_links().unwrap().is_empty());
+    assert_eq!(
+        db.k_tags()
+            .unwrap()
+            .iter()
+            .filter(|t| t.0 == "mimari")
+            .count(),
+        1,
+        "unused tags are pruned on the next tag write"
+    );
+    assert!(db.k_note(n).unwrap().is_some());
+    // clearing the index keeps notes and sources
+    assert_eq!(db.kx_clear().unwrap(), 0);
+    assert!(
+        db.kx_search_notes("\"rust\"", &f, 10).unwrap().is_empty(),
+        "note rows are rebuilt by the engine"
+    );
+    assert!(db.k_note_delete(n).unwrap() && db.k_note(n).unwrap().is_none());
+    drop(db);
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn newer_knowledge_index_is_left_untouched() {
+    let dir = tmp_dir("kxnew");
+    let kx = dir.join("knowledge-index.db");
+    {
+        let c = Connection::open(&kx).unwrap();
+        c.pragma_update(None, "user_version", 99).unwrap();
+        c.execute("CREATE TABLE keep (x)", []).unwrap();
+    }
+    let (db, _) = Db::open(&dir.join("s.db"), "t").unwrap();
+    assert!(matches!(
+        db.kx_attach(&kx),
+        Err(PersistError::NewerSchema { .. })
+    ));
+    assert!(!db.kx_attached());
+    drop(db);
+    let c = Connection::open(&kx).unwrap();
+    let n: i64 = c
+        .query_row(
+            "SELECT count(*) FROM sqlite_master WHERE name = 'keep'",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert_eq!(n, 1);
+    drop(c);
+    let _ = fs::remove_dir_all(&dir);
 }

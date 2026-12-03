@@ -87,7 +87,11 @@ try {
   group = "dom-values";
   // Phase 06: native #/storage is the live File Universe (no demo-state selector); hostile file names on it are covered by qa-storage.mjs
   // Phase 07: native #/ai is the live AI Center (no demo-state selector); hostile provider strings on it are covered by qa-ai.mjs
-  for (const h of ["#/knowledge", "#/timeline"]) {
+  // Phase 08: native #/knowledge is the live screen — it has no demo load-state switch to forge (its hostile-content
+  // rendering is covered by qa-knowledge.mjs); the demo switch is still checked where it exists.
+  await go(page, "#/knowledge"); await until(page, "!!document.querySelector('.know.kl')", 6000);
+  check("#/knowledge (live): no demo load-state switch to forge", await page.eval(`!!document.querySelector(".know.kl") && !document.querySelector("[data-demo-state]")`));
+  for (const h of ["#/timeline"]) {
     await go(page, h); await until(page, "!!document.querySelector('[data-demo-state]')", 6000);
     const r = await page.eval(`(() => { const s = document.querySelector('[data-demo-state]'); if (!s) return "no-select";
       const o = document.createElement("option"); o.value = '" id="${MARK}h'; o.textContent = "x"; s.append(o); s.value = o.value;

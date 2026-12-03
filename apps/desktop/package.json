@@ -1,7 +1,7 @@
 {
   "name": "s-desktop",
   "private": true,
-  "version": "0.4.0-alpha.1",
+  "version": "0.5.0-alpha.1",
   "license": "Apache-2.0",
   "description": "S — Personal Command Center (native Windows app, Tauri 2). Frontend promoted from design/experience (ADR-0012).",
   "type": "module",

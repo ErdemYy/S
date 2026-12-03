@@ -1,0 +1,25 @@
+[package]
+name = "s-knowledge-parse"
+description = "S Knowledge document parser (Phase 08): text extraction from PDF and Office Open XML documents, run only inside the isolated s-knowledge-parse helper process (stdin bytes in, plain text out, memory/time limited by S). No file system, network or process access."
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[[bin]]
+name = "s-knowledge-parse"
+path = "src/main.rs"
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+# already in the tree (via plist / png, MIT / MIT OR Apache-2.0): streaming XML without DTD processing; deflate
+quick-xml = "0.42"
+flate2 = "1.1"
+# PDF text extraction (MIT; maintained). Runs only in the isolated helper process — see ADR-0018.
+pdf-extract = "0.12"
+
+[dev-dependencies]
+flate2 = "1.1"

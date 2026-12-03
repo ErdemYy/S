@@ -19,6 +19,7 @@ import "../styles/system-live.css";
 import * as tel from "../system/telemetry";
 import { bytes as fmtBytes } from "../system/format";
 import "../core/i18n-storage";
+import "../core/i18n-knowledge-core";
 import { commands } from "../ipc/bindings";
 
 const SECTIONS = ["general", "appearance", "dock", "island", "keyboard", "performance", "system", "privacy", "providers", "about"] as const;
@@ -129,6 +130,7 @@ export function mountSettings(view: HTMLElement, route: Route) {
             row(t("set.sys.th.cpu"), "", th("sysCpu", t("set.sys.th.cpu"), y.alerts.cpuPct), applied()) + row(t("set.sys.th.ram"), "", th("sysRam", t("set.sys.th.ram"), y.alerts.ramPct), applied()) +
             row(t("set.sys.th.disk"), "", th("sysDisk", t("set.sys.th.disk"), y.alerts.diskPct), applied())) +
           group(t("sl.set.title"), `<p class="se-note">${esc(t("sl.set.d"))}</p><div id="sys-storage" aria-busy="true"></div><div class="se-acts"><a class="btn btn--sm" href="#/storage">${esc(t("nav.storage"))}</a><button type="button" class="btn btn--sm btn--danger" data-stclear>${esc(t("sl.set.clear"))}</button></div>`) +
+          group(t("kl.set.title"), `<p class="se-note">${esc(t("kl.set.sub"))}</p><div id="sys-knowledge" aria-busy="true"></div><div class="se-acts"><a class="btn btn--sm" href="#/knowledge/sources">${esc(t("nav.knowledge"))}</a></div>`) +
           group(t("perm.title"), `<p class="se-note">${esc(t("perm.d"))}</p><div id="sys-perm" aria-busy="true"></div>`) +
           group(t("perm.audit"), `<p class="se-note">${esc(t("perm.audit.d"))}</p><div id="sys-audit" aria-busy="true"></div>`);
       }
@@ -191,6 +193,13 @@ export function mountSettings(view: HTMLElement, route: Route) {
         <p class="se-note" role="status">${esc(t("sl.set.stats", { scans: o.historyScans, samples: o.historySamples, per: o.limits.scansPerRoot, days: o.limits.volumeHistoryDays }))}</p>
         <p class="se-note"><b>${esc(t("sl.clean.mode"))}</b> ${esc(t(o.cleanup.reason))}</p>`;
     } catch { const el = $("#sys-storage", view); if (el) { el.removeAttribute("aria-busy"); el.textContent = t("errors.storage.noDatabase"); } }
+    // Phase 08 knowledge: granted content sources (managed — and revoked — on the Knowledge screen) and index size
+    try {
+      const k = await commands.knowledgeGetOverview(); if (my !== fillToken) return;
+      const el = $("#sys-knowledge", view); if (!el) return; el.removeAttribute("aria-busy");
+      el.innerHTML = `<ul class="se-roots" role="list">${k.sources.length ? k.sources.map((x) => `<li><code>${esc(x.location)}</code><span>${esc(x.label)} · ${esc(String(x.indexed))}/${esc(String(x.docs))}</span></li>`).join("") : `<li><span>${esc(t("kl.set.none"))}</span></li>`}</ul>
+        <p class="se-note" role="status">${esc(t("kl.set.index", { size: `${((k.indexBytes ?? 0) / 1048576).toLocaleString(l === "tr" ? "tr-TR" : "en-GB", { maximumFractionDigits: 1 })} MB` }))}</p>`;
+    } catch (e) { const el = $("#sys-knowledge", view); if (el) { el.removeAttribute("aria-busy"); el.textContent = t((e as { messageKey?: string })?.messageKey?.startsWith("errors.knowledge.") ? (e as { messageKey: string }).messageKey : "errors.knowledge.db"); } }
   }
   const applySeg = (id: string, v: string) => {
     const p = P(), s = S(); const d = s.dock;

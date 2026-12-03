@@ -1,0 +1,20 @@
+[package]
+name = "s-knowledge"
+description = "S Knowledge engine (MODULE_CATALOG layer 4): user-granted content sources, bounded document discovery and text extraction (complex formats in an isolated helper process), a local SQLite FTS5 keyword index, notes, tags, links, project knowledge and a bounded knowledge graph. Never sends content anywhere."
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+specta.workspace = true
+s-core.workspace = true
+s-persistence.workspace = true
+s-security.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows.workspace = true

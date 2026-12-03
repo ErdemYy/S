@@ -40,6 +40,8 @@ pub struct AppState {
     pub storage: Arc<s_storage::engine::Engine>,
     /// Phase 07 AI engine (provider detection, consented hooks, accept-only event bridge, session metadata)
     pub ai: Arc<s_ai::Engine>,
+    /// Phase 08 knowledge engine (granted content sources, local FTS index, notes, links, bounded graph)
+    pub knowledge: Arc<s_knowledge::Engine>,
     pub audit: s_security::audit::Audit,
     pub db_info: DbInfo,
     pub prefs: Mutex<Value>,

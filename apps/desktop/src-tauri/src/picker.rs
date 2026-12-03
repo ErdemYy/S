@@ -9,6 +9,14 @@ pub const TEST_ENV: &str = "S_TEST_PICK_FOLDER";
 /// files may be given separated by `;` — each call returns the next one (cycling).
 pub const TEST_FILE_ENV: &str = "S_TEST_PICK_FILE";
 static TEST_FILE_CALLS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+/// Test mode only: answers the document dialog with a file inside a `s-test-*` folder directly in temp.
+pub const TEST_DOC_ENV: &str = "S_TEST_PICK_DOC";
+
+#[derive(Clone, Copy)]
+enum Filter {
+    Exe,
+    Document,
+}
 
 /// Native "open file" dialog limited to executables (Phase 05: user-selected workspace apps). Shortcuts are not
 /// followed (the chosen file itself is returned and vetted by `s-security::apps`). `Ok(None)` = cancelled.
@@ -29,14 +37,35 @@ pub fn pick_exe(owner: Option<isize>, title: &str) -> Result<Option<PathBuf>, ()
     let title: Vec<u16> = title.encode_utf16().chain(std::iter::once(0)).collect();
     std::thread::Builder::new()
         .name("s-file-picker".into())
-        .spawn(move || file_dialog(owner, &title))
+        .spawn(move || file_dialog(owner, &title, Filter::Exe))
+        .map_err(|_| ())?
+        .join()
+        .map_err(|_| ())?
+}
+
+/// Native "open file" dialog for one document (Phase 08 knowledge source). The returned file is vetted by the
+/// knowledge engine (supported type, not a sensitive name, not in a forbidden location). `Ok(None)` = cancelled.
+pub fn pick_document(owner: Option<isize>, title: &str) -> Result<Option<PathBuf>, ()> {
+    if crate::datadir::test_data_dir().is_some() {
+        return Ok(std::env::var_os(TEST_DOC_ENV)
+            .map(PathBuf::from)
+            .filter(|p| {
+                p.parent()
+                    .and_then(|d| crate::datadir::validate(d, &std::env::temp_dir()))
+                    .is_some()
+            }));
+    }
+    let title: Vec<u16> = title.encode_utf16().chain(std::iter::once(0)).collect();
+    std::thread::Builder::new()
+        .name("s-doc-picker".into())
+        .spawn(move || file_dialog(owner, &title, Filter::Document))
         .map_err(|_| ())?
         .join()
         .map_err(|_| ())?
 }
 
 #[cfg(windows)]
-fn file_dialog(owner: Option<isize>, title: &[u16]) -> Result<Option<PathBuf>, ()> {
+fn file_dialog(owner: Option<isize>, title: &[u16], filter: Filter) -> Result<Option<PathBuf>, ()> {
     use windows::Win32::Foundation::HWND;
     use windows::Win32::System::Com::{
         CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE, CoCreateInstance,
@@ -61,11 +90,17 @@ fn file_dialog(owner: Option<isize>, title: &[u16]) -> Result<Option<PathBuf>, (
                     | FOS_NODEREFERENCELINKS,
             )
             .map_err(|_| ())?;
-            let filter = [COMDLG_FILTERSPEC {
-                pszName: w!("Programs (*.exe)"),
-                pszSpec: w!("*.exe"),
-            }];
-            d.SetFileTypes(&filter).map_err(|_| ())?;
+            let spec = match filter {
+                Filter::Exe => COMDLG_FILTERSPEC {
+                    pszName: w!("Programs (*.exe)"),
+                    pszSpec: w!("*.exe"),
+                },
+                Filter::Document => COMDLG_FILTERSPEC {
+                    pszName: w!("Documents (md, txt, pdf, docx, pptx, xlsx)"),
+                    pszSpec: w!("*.md;*.markdown;*.txt;*.pdf;*.docx;*.pptx;*.xlsx"),
+                },
+            };
+            d.SetFileTypes(&[spec]).map_err(|_| ())?;
             let _ = d.SetTitle(PCWSTR(title.as_ptr()));
             let hwnd = owner.map(|h| HWND(h as *mut _));
             if d.Show(hwnd).is_err() {
@@ -85,7 +120,11 @@ fn file_dialog(owner: Option<isize>, title: &[u16]) -> Result<Option<PathBuf>, (
 }
 
 #[cfg(not(windows))]
-fn file_dialog(_owner: Option<isize>, _title: &[u16]) -> Result<Option<PathBuf>, ()> {
+fn file_dialog(
+    _owner: Option<isize>,
+    _title: &[u16],
+    _filter: Filter,
+) -> Result<Option<PathBuf>, ()> {
     Err(())
 }
 

@@ -173,3 +173,23 @@ Yöntem: release `S.exe`, `tests/qa-system.mjs` (gerçek donanım, Windows araç
 | AI-10 | Graphify `s-ai` `engine.rs ↔ lib.rs` döngü kayıtları (7) | Graphify | BİLİNEN (yanlış pozitif) | `crate::…` yolları `lib.rs` üzerinden çözülüyor (`mod` + `pub use`); crate içi modül referansı, gerçek bağımlılık döngüsü değil. STO-09 ile aynı tür. Ön yüzdeki `AiCenter ↔ Views` döngüsü gerçekti ve `shared.tsx` ile kaldırıldı. |
 | AI-11 | AI Center bellek kullanımı | Performans | OPTİMİZASYON ADAYI | Ofis boşta özel çalışma kümesi 234 MB (süreç ağacı, WebView2 dahil). Bütçe aşımı olarak değil, aday olarak kayıtlı; ana katkı WebView2 + three.js sahnesi. Phase 08'de büyük kapsam ayrılmadı. |
 | AI-12 | Kanal kimliği: aynı kullanıcı kötü amaçlı kodu | Köprü | BİLİNÇLİ SINIR | PID yeniden kullanımı kapatıldı (oluşturma zamanı + canlılık, tek tutamaç). Aynı kullanıcıda çalışan kod yardımcıyı sahte stdin ile çalıştırarak sahte durum olayı üretebilir; eylem başlatamaz. İmzalı installer + yönetici korumalı klasör gelene dek açık (SECURITY_MODEL §19). |
+
+## Phase 08 — Knowledge Engine & Local Knowledge Graph
+
+| # | Madde | Kapsam | Durum | Not |
+|---|---|---|---|---|
+| KN-01 | Gerçek Word/PowerPoint/Excel ve çeşitli PDF üreticileriyle oluşturulmuş belgeler | Ayrıştırıcı | MANUAL | Otomatik testler yalnız sentetik OOXML/PDF kullanır (kullanıcının belgeleri okunmaz). Gerçek dosyalarla metin kalitesi elle kontrol edilmeli. |
+| KN-02 | Taranmış (görüntü) PDF | OCR | BİLİNÇLİ SINIR | OCR kapsam dışı; durum `noText` olarak dürüstçe gösterilir. |
+| KN-03 | `.doc/.xls/.ppt` (eski ikili Office), RTF, ODT, HTML, EPUB | Biçimler | BİLİNÇLİ SINIR | Desteklenmiyor; eski ikili Office `unsupported`. Diğerleri keşifte belge sayılmaz. |
+| KN-04 | Büyük gerçek kökler (≥ 20 000 belge, çok sayıda PDF/Office) | Performans | NOT_MEASURED | Ölçüm sentetik 2000 Markdown + 14 karışık dosya ile yapıldı. Yardımcı süreç tepe belleği ayrıca ölçülmedi (Job Object sınırı 512 MB). |
+| KN-05 | Gerçek OneDrive "Files On-Demand" yer tutucuları | Bulut | MANUAL | Öznitelik kontrolü (`RECALL_ON_*`, `OFFLINE`) kodda var; test ortamında gerçek yer tutucu oluşturulamadı. Junction/symlink testleri gerçek. |
+| KN-06 | Fiziksel güvenli silme | Silme | BİLİNÇLİ SINIR | `secure_delete` + checkpoint; qa-knowledge kaldırılan metnin DB/WAL'de kalmadığını doğruladı. SSD, dosya sistemi kopyaları ve `s.vN.bak` yedekleri için garanti yok (SECURITY_MODEL §20). |
+| KN-07 | İmzasız derlemede yardımcının aynı kullanıcı tarafından değiştirilmesi | Ayrıştırıcı | BİLİNÇLİ SINIR | AI-12 ile aynı sınır. Yardımcı yalnız metin döndürebilir, eylem başlatamaz; Job Object sınırları geçerli. İmzalı installer + korumalı klasörle kapanır. |
+| KN-08 | Açık tema + EN dil görsel kontrolü; dar pencere | Knowledge ekranı | MANUAL | Otomatik ekran görüntüleri koyu tema, TR, 1440×900. |
+| KN-09 | Graphify `s-knowledge` `engine.rs ↔ lib.rs` döngü kayıtları (7) | Graphify | BİLİNEN (yanlış pozitif) | `crate::…` yolları `lib.rs` üzerinden çözülüyor; AI-10/STO-09 ile aynı tür. Crate veya ön yüz döngüsü yok. |
+| KN-10 | İndeksleme verimi | Performans | OPTİMİZASYON ADAYI | 2000 küçük Markdown: 3,7–7,4 sn (272–535 belge/sn, 4 koşu); süreç ağacı CPU'su yalnız %2 civarı (16 mantıksal işlemci), yani işlemci değil G/Ç/bekleme sınırlı. Olası nedenler: belge başına işlem (transaction), doğrulanmış açma çağrıları, virüs tarayıcısı. Bütçe aşımı değil. |
+| KN-11 | İndeks dosyası şifrelenmez | Depolama | BİLİNÇLİ SINIR | `knowledge-index.db` kullanıcı hesabıyla korunan veri klasöründe; belge metni içerir. Notlar ana DB'de. |
+| KN-12 | `app_get_capabilities` bilgi sağlayıcısı hâlâ "fixture" | Yetenekler | BİLİNEN | STO-07 ile aynı tutarsızlık (project/workspace/storage/ai da öyle); ayrı düzeltme önerilir. |
+| KN-13 | Asistan (Phase 11) geri getirme kullanımı | Gizlilik | GELECEK | Bu fazda pasajlar yalnız yerelde gösterilir. Bir LLM'e gönderilecekse Phase 11 ayrıca açık onay istemelidir. |
+| KN-14 | Sürücü kökü (`C:\`) seçimi | İzin | DOĞRULANDI (birim) | Yasak kök; birim testi var. Native test seçici yalnız `%TEMP%\s-test-*` kabul ettiği için uçtan uca denenemez. |
+
