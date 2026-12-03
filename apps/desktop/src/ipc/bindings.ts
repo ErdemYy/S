@@ -149,6 +149,32 @@ export const commands = {
 	 *  is moved, renamed or deleted. The token is consumed by the first call.
 	 */
 	storageExecuteCleanup: (token: string, options?: InvokeOptions) => __TAURI_INVOKE<CleanupResult_Serialize>("storage_execute_cleanup", { token }, options),
+	/**
+	 *  Providers, observed sessions, bridge and privacy status. Process figures appear only while the System
+	 *  Engine samples processes (the AI Center subscribes while visible); otherwise they are unknown, never 0.
+	 */
+	aiGetOverview: (options?: InvokeOptions) => __TAURI_INVOKE<AiOverview_Serialize>("ai_get_overview", undefined, options),
+	/**  Re-check installations, hook files and (if connected) Ollama's fixed loopback endpoints. */
+	aiRefresh: (options?: InvokeOptions) => __TAURI_INVOKE<AiOverview_Serialize>("ai_refresh", undefined, options),
+	/**  Activity stream, newest first (metadata only). `before` pages by event id; `session` filters. */
+	aiListEvents: (before: number | null, limit: number, session: string | null, options?: InvokeOptions) => __TAURI_INVOKE<AiEvent_Serialize[]>("ai_list_events", { before, limit, session }, options),
+	/**  Pause / resume accepting a provider's events (hooks stay as they are). */
+	aiSetObserve: (provider: ProviderId, observe: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("ai_set_observe", { provider, observe }, options),
+	/**  Connect / disconnect a local-API provider (Ollama only; loopback, fixed endpoints). */
+	aiSetConnect: (provider: ProviderId, connect: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("ai_set_connect", { provider, connect }, options),
+	/**  The user's department for a session (`None` = Unassigned). S never assigns one by itself. */
+	aiSetDepartment: (session: string, dept: AiDept | null, options?: InvokeOptions) => __TAURI_INVOKE<null>("ai_set_department", { session, dept }, options),
+	/**  The user's explicit "testing" mark for an open session. */
+	aiSetTesting: (session: string, testing: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("ai_set_testing", { session, testing }, options),
+	/**  History retention in days (1..=90); older records are removed immediately. */
+	aiSetRetention: (days: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("ai_set_retention", { days }, options),
+	/**  Delete S's AI history (sessions + events) for one provider or all. Preferences and hooks are unchanged. */
+	aiClearHistory: (provider: ProviderId | null, options?: InvokeOptions) => __TAURI_INVOKE<AiClearResult>("ai_clear_history", { provider }, options),
+	/**  Preview a hook change (file, events, the user's hooks that stay, the exact command) and issue a token. */
+	aiPlanHooks: (provider: ProviderId, action: HookAction, options?: InvokeOptions) => __TAURI_INVOKE<HookPlan>("ai_plan_hooks", { provider, action }, options),
+	aiDiscardPlan: (token: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("ai_discard_plan", { token }, options),
+	/**  Apply a previewed hook change: re-reads the file, refuses if it changed, backs it up, writes atomically. */
+	aiExecuteHooks: (token: string, options?: InvokeOptions) => __TAURI_INVOKE<HookResult_Serialize>("ai_execute_hooks", { token }, options),
 };
 
 /* Types */
@@ -256,6 +282,168 @@ export type AdapterLive_Serialize = {
 	tx: Metric_Serialize,
 	rxTotal: Metric_Serialize,
 	txTotal: Metric_Serialize,
+};
+
+export type AiBridgeState = "listening" | "unavailable";
+
+export type AiBridgeStatus = AiBridgeStatus_Serialize | AiBridgeStatus_Deserialize;
+
+export type AiBridgeStatus_Deserialize = {
+	state: AiBridgeState,
+	reason?: string | null,
+	accepted: number | null,
+	rejected: number | null,
+	dropped: number | null,
+	lastEvent?: number | null,
+};
+
+export type AiBridgeStatus_Serialize = {
+	state: AiBridgeState,
+	reason: string | null,
+	accepted: number | null,
+	rejected: number | null,
+	dropped: number | null,
+	lastEvent: number | null,
+};
+
+export type AiCapability = "detect" | "launch" | "sessionEvents" | "toolEvents" | "approvalEvents" | "processDetect" | "localModels";
+
+export type AiClearResult = {
+	sessions: number,
+};
+
+export type AiConnection = 
+/**  an official integration is set up and S accepts its events / reaches its local API */
+"connected" | 
+/**  the user has not connected it (or paused it) */
+"notConnected" | 
+/**  installed; an official integration exists but needs the user's setup (e.g. hooks) */
+"setupRequired" | 
+/**  only a running process is seen — this is not evidence of AI activity */
+"processDetected" | 
+/**  S has no official integration for it in this version */
+"unsupported" | 
+/**  not installed, or the integration cannot work right now (reason given) */
+"unavailable";
+
+export type AiDept = "design" | "frontend" | "backend" | "game3d" | "qa" | "security" | "research" | "devops";
+
+export type AiEvent = AiEvent_Serialize | AiEvent_Deserialize;
+
+export type AiEvent_Deserialize = {
+	id: number | null,
+	sessionId: string,
+	at: number | null,
+	kind: string,
+	detail?: string | null,
+};
+
+export type AiEvent_Serialize = {
+	id: number | null,
+	sessionId: string,
+	at: number | null,
+	kind: string,
+	detail: string | null,
+};
+
+export type AiEvidence = 
+/**  events from the provider's official hooks, delivered by S's verified helper */
+"hook";
+
+export type AiHookState = "installed" | "partial" | "notInstalled" | 
+/**  the configuration file could not be read as JSON (S never overwrites it) */
+"unreadable" | "notApplicable";
+
+export type AiInstallState = "installed" | "notInstalled";
+
+export type AiIntegration = "hooks" | "localApi" | "processOnly" | "none";
+
+export type AiOverview = AiOverview_Serialize | AiOverview_Deserialize;
+
+export type AiOverview_Deserialize = {
+	providers: ProviderInfo_Deserialize[],
+	sessions: AiSession_Deserialize[],
+	bridge: AiBridgeStatus_Deserialize,
+	privacy: AiPrivacy,
+	at: number | null,
+};
+
+export type AiOverview_Serialize = {
+	providers: ProviderInfo_Serialize[],
+	sessions: AiSession_Serialize[],
+	bridge: AiBridgeStatus_Serialize,
+	privacy: AiPrivacy,
+	at: number | null,
+};
+
+export type AiPrivacy = {
+	retentionDays: number,
+	sessions: number,
+	events: number,
+};
+
+export type AiProcessUse = AiProcessUse_Serialize | AiProcessUse_Deserialize;
+
+export type AiProcessUse_Deserialize = {
+	/**  distinct processes (each PID counted once) */
+	count: number,
+	/**  summed CPU share; `None` while the sampler warms up */
+	cpu?: number | null,
+	/**  summed private working set, bytes */
+	memory: number | null,
+};
+
+export type AiProcessUse_Serialize = {
+	/**  distinct processes (each PID counted once) */
+	count: number,
+	/**  summed CPU share; `None` while the sampler warms up */
+	cpu: number | null,
+	/**  summed private working set, bytes */
+	memory: number | null,
+};
+
+export type AiSession = AiSession_Serialize | AiSession_Deserialize;
+
+export type AiSessionState = "detected" | "ready" | "working" | "waitingForUser" | "testing" | "completed" | "failed" | "disconnected" | "stale" | "unknown";
+
+export type AiSession_Deserialize = {
+	/**  S's local id — not the provider's session id */
+	id: string,
+	provider: ProviderId,
+	/**  the provider's own session id (opaque), as given by its hook input */
+	providerSession?: string | null,
+	projectId?: string | null,
+	dept?: AiDept | null,
+	state: AiSessionState,
+	userTesting: boolean,
+	evidence: AiEvidence,
+	/**  when S first saw the session — not when it started */
+	firstSeen: number | null,
+	/**  only when the provider reported the start */
+	startedAt?: number | null,
+	lastEvent: number | null,
+	endedAt?: number | null,
+	events: number,
+};
+
+export type AiSession_Serialize = {
+	/**  S's local id — not the provider's session id */
+	id: string,
+	provider: ProviderId,
+	/**  the provider's own session id (opaque), as given by its hook input */
+	providerSession: string | null,
+	projectId: string | null,
+	dept: AiDept | null,
+	state: AiSessionState,
+	userTesting: boolean,
+	evidence: AiEvidence,
+	/**  when S first saw the session — not when it started */
+	firstSeen: number | null,
+	/**  only when the provider reported the start */
+	startedAt: number | null,
+	lastEvent: number | null,
+	endedAt: number | null,
+	events: number,
 };
 
 export type Alert = Alert_Serialize | Alert_Deserialize;
@@ -524,7 +712,9 @@ export type ClearScope = "user" | "demo" | "all";
 /**  Which surface subscribes (for diagnostics and per-client limits; validated by serde). */
 export type Client = "system" | "home" | "command" | "atlas" | "island" | "settings" | 
 /**  Phase 04: Projects / Project Details runtime correlation (processes, ports, Docker) */
-"projects";
+"projects" | 
+/**  Phase 07: AI Center process attribution (processes only, while the AI Center is visible) */
+"ai";
 
 export type CloseChoice = "tray" | "quit" | 
 /**  the frontend received the close request and is asking the user (keeps Rust from deciding on its own) */
@@ -1195,6 +1385,44 @@ export type HistoryStats_Serialize = {
 	estMaxBytes: number | null,
 };
 
+export type HookAction = "install" | "remove";
+
+export type HookPlan = {
+	token: string,
+	provider: ProviderId,
+	action: HookAction,
+	/**  display path relative to the user's home, e.g. `~/.claude/settings.json` */
+	file: string,
+	fileExists: boolean,
+	/**  hook events S adds (install) or removes its own entries from (remove) */
+	events: string[],
+	/**  the user's own hook handlers in the file — kept unchanged */
+	userHooks: number,
+	/**  S's own handlers currently in the file */
+	sHooks: number,
+	/**  the exact command S writes (helper path + provider name; no secrets) */
+	command: string,
+	backup: boolean,
+	/**  Codex runs new hooks only after the user reviews and trusts them in Codex (`/hooks`) */
+	needsProviderTrust: boolean,
+};
+
+export type HookResult = HookResult_Serialize | HookResult_Deserialize;
+
+export type HookResult_Deserialize = {
+	provider: ProviderId,
+	action: HookAction,
+	changed: number,
+	backupFile?: string | null,
+};
+
+export type HookResult_Serialize = {
+	provider: ProviderId,
+	action: HookAction,
+	changed: number,
+	backupFile: string | null,
+};
+
 export type Insight = Insight_Serialize | Insight_Deserialize;
 
 export type Insight_Deserialize = {
@@ -1497,6 +1725,38 @@ export type NodeKind = "dir" | "file" |
 "others" | 
 /**  volume space the scan did not see (system areas, other users, no access, metadata) */
 "unscanned";
+
+export type OllamaInfo = OllamaInfo_Serialize | OllamaInfo_Deserialize;
+
+export type OllamaInfo_Deserialize = {
+	version?: string | null,
+	installed: OllamaModel_Deserialize[],
+	loaded: OllamaModel_Deserialize[],
+	at: number | null,
+};
+
+export type OllamaInfo_Serialize = {
+	version: string | null,
+	installed: OllamaModel_Serialize[],
+	loaded: OllamaModel_Serialize[],
+	at: number | null,
+};
+
+export type OllamaModel = OllamaModel_Serialize | OllamaModel_Deserialize;
+
+export type OllamaModel_Deserialize = {
+	name: string,
+	/**  bytes on disk (from `/api/tags`) or in memory (from `/api/ps`) */
+	size: number | null,
+	vram?: number | null,
+};
+
+export type OllamaModel_Serialize = {
+	name: string,
+	/**  bytes on disk (from `/api/tags`) or in memory (from `/api/ps`) */
+	size: number | null,
+	vram: number | null,
+};
 
 export type Overview = Overview_Serialize | Overview_Deserialize;
 
@@ -1914,6 +2174,54 @@ export type ProjectSummary_Serialize = {
 	/**  last interaction S itself performed or observed (opened from S, tool launched) — not general activity */
 	lastInteraction: number | null,
 	lastScan: number | null,
+};
+
+export type ProviderId = "claude" | "codex" | "antigravity" | "gemini" | "ollama";
+
+export type ProviderInfo = ProviderInfo_Serialize | ProviderInfo_Deserialize;
+
+export type ProviderInfo_Deserialize = {
+	id: ProviderId,
+	name: string,
+	/**  read only from an official source (e.g. Ollama `/api/version`); S never runs a tool to ask */
+	version?: string | null,
+	install: AiInstallState,
+	/**  `native` · `npm` · `cli` · `storeApp` · `app` */
+	installKind?: string | null,
+	connection: AiConnection,
+	integration: AiIntegration,
+	capabilities: AiCapability[],
+	/**  i18n key explaining the connection state */
+	reason?: string | null,
+	/**  when S last checked the installation (unix ms) */
+	verifiedAt: number | null,
+	observe: boolean,
+	connect: boolean,
+	hooks: AiHookState,
+	processes?: AiProcessUse_Deserialize | null,
+	ollama?: OllamaInfo_Deserialize | null,
+};
+
+export type ProviderInfo_Serialize = {
+	id: ProviderId,
+	name: string,
+	/**  read only from an official source (e.g. Ollama `/api/version`); S never runs a tool to ask */
+	version: string | null,
+	install: AiInstallState,
+	/**  `native` · `npm` · `cli` · `storeApp` · `app` */
+	installKind: string | null,
+	connection: AiConnection,
+	integration: AiIntegration,
+	capabilities: AiCapability[],
+	/**  i18n key explaining the connection state */
+	reason: string | null,
+	/**  when S last checked the installation (unix ms) */
+	verifiedAt: number | null,
+	observe: boolean,
+	connect: boolean,
+	hooks: AiHookState,
+	processes: AiProcessUse_Serialize | null,
+	ollama: OllamaInfo_Serialize | null,
 };
 
 export type ProviderMode = 

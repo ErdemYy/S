@@ -183,9 +183,53 @@ const MIGRATIONS: &[(i64, &str)] = &[
         PRIMARY KEY (volume, at)
      ) WITHOUT ROWID;",
     ),
+    (
+        6,
+        // v6 (Phase 07): AI Center. Provider preferences (observe / connect), observed session metadata, a bounded
+        // event history and privacy settings. Only metadata is stored: provider id, the provider's own opaque
+        // session id, state, timestamps, a matched S project id, a department and a short event kind/detail
+        // (event name, tool name, notification type). Never prompts, responses, tool input/output, file contents,
+        // paths, transcripts or credentials.
+        "CREATE TABLE ai_provider_prefs (
+        provider   TEXT    PRIMARY KEY,
+        observe    INTEGER NOT NULL DEFAULT 0 CHECK (observe IN (0, 1)),
+        connect    INTEGER NOT NULL DEFAULT 0 CHECK (connect IN (0, 1)),
+        updated_at INTEGER NOT NULL
+     );
+     CREATE TABLE ai_sessions (
+        id               TEXT    PRIMARY KEY,
+        provider         TEXT    NOT NULL,
+        provider_session TEXT,
+        project_id       TEXT,
+        dept             TEXT,
+        state            TEXT    NOT NULL,
+        user_state       TEXT,
+        evidence         TEXT    NOT NULL,
+        first_seen       INTEGER NOT NULL,
+        started_at       INTEGER,
+        last_event       INTEGER NOT NULL,
+        ended_at         INTEGER,
+        events           INTEGER NOT NULL DEFAULT 0,
+        UNIQUE (provider, provider_session)
+     );
+     CREATE INDEX ai_sessions_last ON ai_sessions(last_event);
+     CREATE TABLE ai_events (
+        id         INTEGER PRIMARY KEY AUTOINCREMENT,
+        session_id TEXT    NOT NULL REFERENCES ai_sessions(id) ON DELETE CASCADE,
+        at         INTEGER NOT NULL,
+        kind       TEXT    NOT NULL CHECK (length(kind) <= 40),
+        detail     TEXT    CHECK (detail IS NULL OR length(detail) <= 64)
+     );
+     CREATE INDEX ai_events_at ON ai_events(at);
+     CREATE INDEX ai_events_session ON ai_events(session_id, at);
+     CREATE TABLE ai_settings (
+        key   TEXT PRIMARY KEY,
+        value TEXT NOT NULL CHECK (length(value) <= 64)
+     ) WITHOUT ROWID;",
+    ),
 ];
 
-pub const LATEST_VERSION: i64 = 5;
+pub const LATEST_VERSION: i64 = 6;
 #[cfg(test)]
 pub(crate) const MIGRATIONS_FOR_TEST: &[(i64, &str)] = MIGRATIONS;
 

@@ -1,0 +1,27 @@
+[package]
+name = "s-ai"
+description = "S AI Integration engine (MODULE_CATALOG layer 4): provider detection and capabilities, user-consented hook setup, a local accept-only event bridge, observed session metadata, departments and privacy settings. Never runs prompts, never reads transcripts or credentials."
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[[bin]]
+name = "s-ai-hook"
+path = "src/bin/s-ai-hook.rs"
+
+[dependencies]
+serde.workspace = true
+# preserve_order: editing a user's settings file must keep their key order (indexmap is already in the tree)
+serde_json = { workspace = true, features = ["preserve_order"] }
+specta.workspace = true
+s-core.workspace = true
+s-persistence.workspace = true
+s-security.workspace = true
+# already in the tree through Tauri (MIT); named pipe server, timeouts
+tokio = { version = "1", default-features = false, features = ["net", "rt", "time", "io-util", "sync", "macros"] }
+
+[target.'cfg(windows)'.dependencies]
+windows.workspace = true

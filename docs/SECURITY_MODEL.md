@@ -160,3 +160,33 @@ Her engine işlemi derleme zamanında bir risk seviyesiyle etiketlenir (`#[s_com
 - **Explorer'da göster:** `s-security::launch::reveal` — `explorer.exe` (System32'den), tek argüman, `safe_arg_path` denetimi, yol taramadan yeniden kurulur ve kök içinde doğrulanır; test modunda Explorer açılmaz.
 - **Kalıcılık:** migration 5 (`storage_roots`, `storage_scans`, `storage_volume_history`); v4→v5 testi verileri korur. Yalnız özet (toplamlar, en büyük klasör adları); dosya başına indeks yok; sınırlı saklama, temizlenebilir. Audit kayıtları yol içermez (yalnız sayı/kimlik).
 - **Ön yüz:** canlı Depolama React (otomatik kaçış); Home/Command/Atlas/Ayarlar'da değerler `esc()`. Düşmanca dosya adları (`'`, `{{…}}`, kodlanmış etiketler) qa-storage'da harita/halka/ağaç/listede metin kalır. CSP ve capability izin türleri değişmedi (yalnız 21 komut izni); geniş fs/shell/http/sql izni yok.
+
+## 19. Phase 07 uygulaması (2026-12-02)
+- **Kapsam** (`s-ai`, ADR-0017): Claude Code ve Codex için yalnız resmî hook'lar. Antigravity yalnız süreç tespiti, Gemini desteklenmiyor, Ollama yalnız `127.0.0.1:11434` GET (kullanıcı bağlarsa). Tersine mühendislik, tarayıcı otomasyonu, özel endpoint, oturum/transcript/geçmiş dosyası okuma, `--dangerously-skip-permissions` yok. Model indirme, inference ve ücretli API çağrısı yok.
+- **Hook dosyaları:** yalnız `~/.claude/settings.json` ve `~/.codex/hooks.json`.
+  - Akış: plan (önizleme) → 120 sn tek kullanımlık jeton → yürütme.
+  - Dosya önizlemeden sonra değiştiyse reddedilir.
+  - Yazma öncesi yedek alınır; yazma geçici dosya + yeniden adlandırma ile; BOM yok.
+  - Geçersiz JSON'a dokunulmaz.
+  - Yalnız S işleyicisi (`s-ai-hook.exe` içeren komut) eklenir veya kaldırılır; kullanıcının hook'ları ve diğer anahtarlar korunur.
+  - Komut yolu `[A-Za-z0-9_.:/-]` ile sınırlıdır; aksi durumda kurulum reddedilir (komut enjeksiyonu yok).
+- **Yerel kanal:**
+  - Named pipe; ağ soketi yok.
+  - `first_pipe_instance`, `reject_remote_clients`, DACL `D:P(A;;GA;;;<kullanıcı SID>)`.
+  - Paylaşılan sır yoktur. Sunucu, istemci süreç görüntüsünün S'nin yanındaki `s-ai-hook.exe` olduğunu doğrular; yardımcı da sunucunun kendi yanındaki `S.exe` olduğunu doğrular. Depo, argüman veya logda güvenlik materyali yoktur.
+  - **Kimlik doğrulama incelemesi (Phase 07 kapanışı):** Eş süreç, bağlantı anındaki PID'den tek bir süreç tutamacıyla doğrulanır: süreç hâlâ çalışıyor olmalı ve oluşturma zamanı bağlantı anından sonra olmamalı (çıkmış bir istemcinin PID'ini yeniden alan süreç reddedilir); görüntü yolu aynı tutamaçtan okunur. PID 0/4 ve S'nin kendisi reddedilir; `\\?\` öneki normalize edilir; her hata kapalı sonuçlanır. İki yönde de aynı kontrol (sunucu ↔ yardımcı).
+  - **Artık riskler (bilinçli):** Kimlik doğrulama bir *kullanıcı sınırı* değil, *yanlış süreç* sınırıdır. Aynı kullanıcı adına çalışan kötü amaçlı kod `s-ai-hook.exe`'yi sahte stdin ile çalıştırabilir, kullanıcı-yazılabilir bir derleme klasöründeki yardımcıyı değiştirebilir veya sürece kod enjekte edebilir; bunlar sahte **durum** olayları üretebilir. Çerçeveler hiçbir eylem başlatamaz, yalnız onaylı sağlayıcıdan meta veri kabul edilir ve hız sınırı geçerlidir; bu nedenle etki sahte ofis durumuyla sınırlıdır. Saat geri alınırsa doğrulama kapalı başarısız olur (olay düşer). Yönetici yazma korumalı kurulum klasörü (imzalı installer) bu riski azaltır; imzalama gelene dek açık.
+  - Çerçeve sınırları: ≤ 2048 bayt, `deny_unknown_fields`, zaman penceresi, kimlik tekrarı reddi, hız sınırı, 8 eşzamanlı bağlantı, 2 sn okuma süresi.
+  - Köprü yalnız olay kabul eder; yanıt yalnız 1 baytlık ack'tir.
+- **Toplanan veri:**
+  - Yalnız şunlar toplanır:
+    - olay türü
+    - sağlayıcı oturum kimliği (`[A-Za-z0-9_.:-]{1,128}`)
+    - araç adı (aksi durumda "other")
+    - proje kimliği (`cwd` eşleşmesi; `cwd` saklanmaz)
+  - İstem, yanıt, araç girdisi/çıktısı, mesaj ve transcript yolu yardımcıda atılır.
+  - Kullanıcı o sağlayıcıda gözlemi açmadıysa olaylar reddedilir.
+  - Saklama 14 gün varsayılandır (≤ 90); en çok 500 oturum ve 5000 olay tutulur; kullanıcı temizleyebilir.
+  - Audit yalnız tür ve sayı tutar.
+- **Bilinen sınır:** görüntü yolu doğrulaması, S'nin klasörüne yazabilen yerel kodu durdurmaz. Böyle bir saldırgan kullanıcının dosyalarını zaten değiştirebilir; tehdit modeli dışıdır.
+- **Ön yüz:** sağlayıcıdan gelen dizgeler (oturum kimliği, araç adı) React metni olarak, vanilla yüzeylerde `esc()` ile basılır. qa-ai düşmanca araç adı ve oturum kimliği dener.

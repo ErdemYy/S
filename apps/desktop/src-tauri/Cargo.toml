@@ -39,6 +39,9 @@ s-projects.workspace = true
 s-window.workspace = true
 s-workspaces.workspace = true
 s-storage.workspace = true
+s-ai.workspace = true
+# already in the tree through Tauri (MIT): the 250 ms coalescing delay for `ai://changed`
+tokio = { version = "1", default-features = false, features = ["time"] }
 
 [target.'cfg(windows)'.dependencies]
 # Read-only: HKCU ...\Themes\Personalize\SystemUsesLightTheme → pick the white or black official tray icon.

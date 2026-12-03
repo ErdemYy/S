@@ -74,6 +74,8 @@ pub enum Client {
     Settings,
     /// Phase 04: Projects / Project Details runtime correlation (processes, ports, Docker)
     Projects,
+    /// Phase 07: AI Center process attribution (processes only, while the AI Center is visible)
+    Ai,
 }
 
 /// Read-only copy of the sampler's latest process / port / Docker caches for project runtime correlation

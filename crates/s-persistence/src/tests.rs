@@ -88,14 +88,15 @@ fn failed_migration_rolls_back_and_keeps_data() {
         (3, "SELECT 1"),
         (4, "SELECT 1"),
         (5, "SELECT 1"),
+        (6, "SELECT 1"),
         (
-            6,
+            7,
             "CREATE TABLE extra (a INTEGER); INSERT INTO no_such_table VALUES (1);",
         ),
     ];
     let err = run(&conn, &path, true, "0.3.0", &steps).unwrap_err();
     assert!(
-        matches!(err, PersistError::Migration { version: 6, .. }),
+        matches!(err, PersistError::Migration { version: 7, .. }),
         "{err:?}"
     );
     let v: i64 = conn
@@ -297,7 +298,7 @@ fn v3_database_upgrades_to_v5_keeps_projects_roots_and_prefs() {
         .unwrap();
     }
     let (db, rep) = Db::open(&path, "0.2.0-alpha.1").unwrap();
-    assert_eq!((rep.from_version, rep.to_version), (3, 5));
+    assert_eq!((rep.from_version, rep.to_version), (3, LATEST_VERSION));
     assert!(
         path.with_extension("v3.bak").exists(),
         "backup before the v4 upgrade"
@@ -427,7 +428,7 @@ fn v4_database_upgrades_to_v5_keeps_projects_and_workspaces() {
         .unwrap();
     }
     let (db, rep) = Db::open(&path, "0.2.0-alpha.1").unwrap();
-    assert_eq!((rep.from_version, rep.to_version), (4, 5));
+    assert_eq!((rep.from_version, rep.to_version), (4, LATEST_VERSION));
     assert!(
         path.with_extension("v4.bak").exists(),
         "backup before the v5 upgrade"
@@ -518,4 +519,116 @@ fn storage_roots_scans_retention_and_history() {
         1,
         "roots stay after a history clear"
     );
+}
+
+#[test]
+fn v5_database_upgrades_to_v6_keeps_storage_and_prefs() {
+    let dir = tmp_dir("v5to6");
+    let path = dir.join("s.db");
+    {
+        let conn = Connection::open(&path).unwrap();
+        run(
+            &conn,
+            &path,
+            false,
+            "0.3.0-alpha.1",
+            &crate::migrations::MIGRATIONS_FOR_TEST[..5],
+        )
+        .unwrap();
+        conn.execute("INSERT INTO preferences (id, schema_version, document, updated_at) VALUES (1, 2, '{\"c\":3}', 0)", []).unwrap();
+        conn.execute(
+            "INSERT INTO storage_roots (path, kind, added_at) VALUES ('C:/d', 'folder', 1)",
+            [],
+        )
+        .unwrap();
+    }
+    let (db, rep) = Db::open(&path, "0.3.0-alpha.1").unwrap();
+    assert_eq!((rep.from_version, rep.to_version), (5, LATEST_VERSION));
+    assert!(
+        path.with_extension("v5.bak").exists(),
+        "backup before the v6 upgrade"
+    );
+    assert_eq!(db.storage_roots_list().unwrap().len(), 1);
+    assert!(db.prefs_get().unwrap().is_some());
+    assert!(
+        db.ai_sessions(10).unwrap().is_empty() && db.ai_prefs().unwrap().is_empty(),
+        "v6 tables empty"
+    );
+    drop(db);
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn ai_sessions_events_retention_and_clear() {
+    use crate::ai::AiSessionRow;
+    let db = Db::open_in_memory("t").unwrap();
+    db.ai_pref_set("claude", true, false).unwrap();
+    db.ai_pref_set("claude", false, false).unwrap();
+    assert_eq!(db.ai_prefs().unwrap().len(), 1);
+    assert!(!db.ai_prefs().unwrap()[0].observe);
+    let now = now_ms();
+    let mk = |id: &str, p: &str, ps: &str| AiSessionRow {
+        id: id.into(),
+        provider: p.into(),
+        provider_session: Some(ps.into()),
+        project_id: None,
+        dept: None,
+        state: "working".into(),
+        user_state: None,
+        evidence: "hook".into(),
+        first_seen: now,
+        started_at: None,
+        last_event: now,
+        ended_at: None,
+        events: 1,
+    };
+    db.ai_session_put(&mk("ais-1", "claude", "abc")).unwrap();
+    db.ai_session_put(&mk("ais-2", "codex", "abc")).unwrap();
+    assert!(
+        db.ai_session_put(&mk("ais-3", "claude", "abc")).is_err(),
+        "one record per provider session"
+    );
+    let mut s = mk("ais-1", "claude", "abc");
+    s.dept = Some("qa".into());
+    db.ai_session_put(&s).unwrap();
+    assert_eq!(
+        db.ai_session_get("ais-1").unwrap().unwrap().dept.as_deref(),
+        Some("qa")
+    );
+    for i in 0..60 {
+        db.ai_event_add("ais-1", now + i, "tool", Some("Bash"))
+            .unwrap();
+    }
+    assert!(
+        db.ai_event_add("ais-1", now, &"x".repeat(41), None)
+            .is_err(),
+        "kind length bounded"
+    );
+    assert!(
+        db.ai_event_add("ais-1", now, "tool", Some(&"y".repeat(65)))
+            .is_err(),
+        "detail length bounded"
+    );
+    assert!(
+        db.ai_event_add("nope", now, "tool", None).is_err(),
+        "events belong to a session"
+    );
+    let page = db.ai_events(None, 25, None).unwrap();
+    assert_eq!(page.len(), 25);
+    let next = db
+        .ai_events(Some(page.last().unwrap().id), 200, Some("ais-1"))
+        .unwrap();
+    assert_eq!(next.len(), 35);
+    assert_eq!(db.ai_clear(Some("claude")).unwrap(), 1);
+    assert!(
+        db.ai_events(None, 200, None).unwrap().is_empty(),
+        "events cascade with their session"
+    );
+    assert_eq!(db.ai_sessions(10).unwrap().len(), 1);
+    db.ai_setting_set("retention_days", "14").unwrap();
+    assert_eq!(
+        db.ai_setting_get("retention_days").unwrap().as_deref(),
+        Some("14")
+    );
+    assert!(db.ai_setting_set("k", &"z".repeat(65)).is_err());
 }

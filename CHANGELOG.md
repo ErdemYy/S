@@ -3,6 +3,45 @@
 All notable changes to S are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 versions follow [Semantic Versioning](https://semver.org/) (pre-1.0: anything may change).
 
+## [0.4.0-alpha.1] — 2026-12-03
+
+**AI Center & Intelligence Office** pre-release (Phase 07). Alpha — not for production use. Source only (no binaries).
+
+### Added
+- **AI engine (`s-ai`):** detects installed AI tools and shows what each one can honestly report. Claude Code and
+  Codex are observed through their **official hooks**, which S adds only after you preview the exact change and
+  confirm it (single-use token; your existing hooks and settings are preserved, a backup is written, no BOM).
+- `s-ai-hook.exe` helper: reads the hook input, keeps **metadata only** (event type, session id, tool name, working
+  folder) and hands it to S over a user-only local named pipe. It never prints, never blocks the AI tool and always
+  exits 0.
+- Live **AI Center** (React, approved design): 3D/2D office with departments, sessions, paged activity, providers,
+  privacy and permission centre (pause observation, retention 14 days by default, clear). Integrations: Home,
+  S Command, Atlas (hook-matched session → project), Project Details, Timeline, in-window Island capsule.
+- SQLite schema v6 (`ai_provider_prefs`, `ai_sessions`, `ai_events`, `ai_settings`) with bounded retention.
+
+### Provider limitations (honest status)
+- **Claude Code:** works end to end in local QA with the real helper and real pipe (synthetic hook input); a real
+  Claude session has not been verified by automated tests (AI-01, manual).
+- **Codex:** the same bridge is prepared, but it is **not verified**: Codex hooks require `/hooks` trust and the
+  desktop (Store) app was not confirmed to run them (AI-02).
+- **Antigravity:** process presence only (CPU/memory) — not evidence of AI activity. **Gemini CLI:** not supported.
+- **Ollama:** read-only `127.0.0.1:11434` probe only after you press *Connect*; not verified against a real server
+  (AI-05). No model downloads, no inference.
+- **No usage or quota data** for any provider; S never estimates it (AI-07).
+
+### Security
+- No prompts, responses, tool inputs, messages or transcripts are read, sent or stored; no paid API calls; no
+  reverse engineering, browser automation or private endpoints; no network listener.
+- The pipe is user-only (SID DACL, remote clients rejected, first instance only) with no shared secret: both ends
+  verify each other's executable image. The peer check is pinned to one process handle and rejects reused PIDs
+  (process must be alive and created before the connection). Same-user malicious code can still forge *status*
+  events (it cannot start any action); see SECURITY_MODEL §19 (AI-12). ADR-0017 accepted.
+
+### Known limitations
+- AI Center idle private working set ≈ 234 MB (process tree incl. WebView2) — optimisation candidate (AI-11).
+- Light theme / English visual check of the AI Center is manual (AI-08). The native S Island is Phase 13.
+- Knowledge, Automations and other screens remain prototypes with labelled demo data.
+
 ## [0.3.0-alpha.1] — 2026-12-02
 
 **Storage Intelligence** pre-release (Phase 06). Alpha — not for production use. Source only (no binaries).
@@ -134,6 +173,7 @@ First public pre-release: **Native Foundation & System Intelligence**. Alpha —
 - Screen-reader, real high-contrast theme, 125/150 % scaling and second-monitor checks are still manual/open
   (`docs/QA_OPEN_ITEMS.md`).
 
+[0.4.0-alpha.1]: https://github.com/ErdemYy/S/releases/tag/v0.4.0-alpha.1
 [0.3.0-alpha.1]: https://github.com/ErdemYy/S/releases/tag/v0.3.0-alpha.1
 [0.2.0-alpha.1]: https://github.com/ErdemYy/S/releases/tag/v0.2.0-alpha.1
 [0.1.0-alpha.2]: https://github.com/ErdemYy/S/releases/tag/v0.1.0-alpha.2

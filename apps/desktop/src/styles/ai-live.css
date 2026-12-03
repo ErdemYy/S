@@ -1,0 +1,37 @@
+/* Phase 07 — live AI Center additions. The approved office layout stays in intel.css (.aic, .office, .floor-dir,
+   .ai-panel, .provs, .office2d, .tstate); only the bridge chip, connection chips, activity stream, provider details,
+   privacy helpers and the 3D host are new. Tokens only; Signal Orange is not used here (state dots keep theirs). */
+.ail-stage { position: absolute; inset: 0; }
+.ail-bridge { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--s-text-secondary); padding: 4px 10px; border-radius: 999px; box-shadow: inset 0 0 0 1px var(--s-border-subtle); }
+.ail-bridge i { width: 8px; height: 8px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--s-text-muted); }
+.ail-bridge.is-on i { box-shadow: none; background: var(--s-success); }
+.ail-bridge:focus-visible { outline: 2px solid var(--s-focus-ring); outline-offset: 2px; }
+.ail-onboard { display: grid; gap: 10px; justify-items: start; max-width: 640px; padding: 28px; }
+.ail-onboard h2 { margin: 0; font-family: var(--s-font-display); font-size: 20px; }
+.ail-h { margin: 4px 0; font-family: var(--s-font-display); font-size: 18px; }
+.ail-field { display: grid; gap: 4px; margin: 10px 0 6px; }
+.ail-check { display: block; margin: 6px 0 10px; font-size: 13px; }
+.ail-small { font-size: 11px; }
+.ail-conn { font-size: 12px; padding: 2px 8px; border-radius: 999px; color: var(--s-text-secondary); box-shadow: inset 0 0 0 1px var(--s-border-subtle); white-space: nowrap; }
+.ail-conn--connected { color: var(--s-text-primary); box-shadow: inset 0 0 0 1px var(--s-success); }
+.ail-conn--setupRequired { box-shadow: inset 0 0 0 1px var(--s-warning); }
+.ail-conn--unavailable, .ail-conn--unsupported { color: var(--s-text-muted); }
+.ail-provs { grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); }
+.ail-provs .prov { display: grid; gap: 8px; align-content: start; }
+.ail-dl { margin: 0; }
+.ail-caps { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.ail-caps li { font-size: 12px; padding: 2px 8px; border-radius: 8px; background: var(--s-surface-raised); color: var(--s-text-secondary); }
+.ail-models ul { margin: 0 0 6px; padding: 0; list-style: none; display: grid; gap: 2px; }
+.ail-models li { display: flex; justify-content: space-between; gap: 12px; font-size: 13px; }
+.ail-launch { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding-top: 8px; border-top: 1px solid var(--s-border-subtle); }
+.ail-launch .overline { flex-basis: 100%; margin: 0; }
+.ail-cmd { font-size: 12px; word-break: break-all; }
+.ail-stream { list-style: none; margin: 12px 0; padding: 0; display: grid; gap: 2px; }
+.ail-stream li { display: grid; grid-template-columns: 170px minmax(0, 1fr) auto auto; gap: 12px; align-items: center; padding: 7px 10px; border-radius: 8px; font-size: 13px; }
+.ail-stream li:nth-child(odd) { background: var(--s-surface-raised); }
+.ail-stream time { color: var(--s-text-muted); font-variant-numeric: tabular-nums; }
+.ail-stream a { font-size: 11px; color: var(--s-text-secondary); }
+.ail-defaults { margin: 6px 0 16px; padding-left: 18px; color: var(--s-text-secondary); font-size: 13px; }
+.ail-retention { display: flex; flex-wrap: wrap; gap: 14px; align-items: end; margin-top: 16px; }
+.ail-acts { display: flex; flex-wrap: wrap; gap: 6px; }
+@media (max-width: 760px) { .ail-stream li { grid-template-columns: 1fr; gap: 2px; } }

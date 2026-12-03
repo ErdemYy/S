@@ -1,5 +1,6 @@
 //! S desktop shell (ARCHITECTURE §4): window, tray, lifecycle and typed IPC. No business logic here —
 //! preference rules live in `s-core`, storage in `s-persistence`.
+mod ai_cmd;
 mod commands;
 mod datadir;
 mod geometry;
@@ -110,6 +111,18 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
         storage_cmd::storage_clear_history,
         storage_cmd::storage_reveal,
         storage_cmd::storage_execute_cleanup,
+        ai_cmd::ai_get_overview,
+        ai_cmd::ai_refresh,
+        ai_cmd::ai_list_events,
+        ai_cmd::ai_set_observe,
+        ai_cmd::ai_set_connect,
+        ai_cmd::ai_set_department,
+        ai_cmd::ai_set_testing,
+        ai_cmd::ai_set_retention,
+        ai_cmd::ai_clear_history,
+        ai_cmd::ai_plan_hooks,
+        ai_cmd::ai_discard_plan,
+        ai_cmd::ai_execute_hooks,
     ])
 }
 
@@ -182,10 +195,22 @@ fn setup(app: &mut tauri::App, started: Instant) -> Result<(), Box<dyn std::erro
         audit.clone(),
     ));
     let storage = Arc::new(s_storage::engine::Engine::new(db.clone()));
+    // Phase 07: hook files live in the user's profile; tests use a synthetic profile inside the test data dir
+    let home = match &test_dir {
+        Some(d) => d.join("home"),
+        None => std::env::var_os("USERPROFILE")
+            .map(std::path::PathBuf::from)
+            .unwrap_or_default(),
+    };
+    let helper = s_ai::pipe::sibling(s_ai::hooks::HELPER_EXE);
+    let ai = Arc::new(s_ai::Engine::new(db.clone(), home, helper.clone()));
+    ai.on_change(ai_cmd::notifier(app.handle().clone()));
+    start_bridge(ai.clone(), test_dir.is_some(), helper);
     app.manage(AppState {
         projects,
         workspaces,
         storage,
+        ai,
         system,
         audit,
         db,
@@ -208,6 +233,44 @@ fn setup(app: &mut tauri::App, started: Instant) -> Result<(), Box<dyn std::erro
     tray::build(app.handle())?;
     lifecycle::create_main(app.handle())?;
     Ok(())
+}
+
+/// Start the accept-only AI event bridge (user-only named pipe; see `s_ai::pipe`). Without the helper next to S
+/// or the user's SID the bridge stays off and the AI Center says why.
+fn start_bridge(ai: Arc<s_ai::Engine>, test: bool, helper: Option<std::path::PathBuf>) {
+    #[cfg(windows)]
+    {
+        let Some(sid) = s_ai::pipe::win::user_sid() else {
+            ai.set_bridge(
+                s_ai::model::AiBridgeState::Unavailable,
+                Some("ai.reason.bridgeAcl"),
+            );
+            return;
+        };
+        let Some(helper) = helper else {
+            ai.set_bridge(
+                s_ai::model::AiBridgeState::Unavailable,
+                Some("ai.reason.bridgeFailed"),
+            );
+            return;
+        };
+        // the helper derives the same name from its own environment (test runs pass S_TEST_DATA_DIR to both)
+        let test_key = if test {
+            std::env::var(datadir::ENV).ok()
+        } else {
+            None
+        };
+        let name = s_ai::pipe::pipe_name(&sid, test_key.as_deref());
+        tauri::async_runtime::spawn(s_ai::bridge::serve(ai, name, sid, helper));
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = (test, helper);
+        ai.set_bridge(
+            s_ai::model::AiBridgeState::Unavailable,
+            Some("ai.reason.bridgeFailed"),
+        );
+    }
 }
 
 pub fn run() {

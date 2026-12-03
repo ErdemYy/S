@@ -184,3 +184,17 @@ Kimlikler: çalışma alanı `w`+16 hex, özel uygulama `c`+16 hex, pencere `h`+
 | `storage_execute_cleanup(token)` | CONFIRMATION_REQUIRED | jeton tek kullanım; öğeler yeniden doğrulanır; **dry-run** (`moved = 0`) |
 
 Hiçbir komut dosya sistemi yolu almaz. Kimlikler: kök/tarama `u32 > 0`, düğüm indeksi, jeton 32 hex. Hata anahtarları `errors.storage.*`, `errors.input.*`.
+
+## 14. Phase 07 — AI komutları (gerçek durum, 2026-12-02)
+| Komut | Risk | Not |
+|---|---|---|
+| `ai_get_overview`, `ai_refresh` | READ_ONLY | Sağlayıcılar: kurulum, entegrasyon, yetenekler, bağlantı + neden anahtarı, hook durumu, süreç atfı, Ollama listeleri (yalnız bağlıysa). Ayrıca oturumlar, köprü durumu ve gizlilik sayıları. `refresh` dosya denetimlerini yeniler. |
+| `ai_list_events(before?, limit 1..200, session?)` | READ_ONLY | Sayfalı; `before` tam sayı ms; `session` `ais-` + 16 hex |
+| `ai_plan_hooks(provider claude\|codex, action install\|remove)`, `ai_discard_plan(token)` | READ_ONLY | Önizleme: dosya, olaylar, kullanıcı/S hook sayısı, komut, yedek, sağlayıcı güveni. 120 sn tek kullanımlık jeton; hiçbir şey yazılmaz. |
+| `ai_set_observe(provider, bool)`, `ai_set_connect(ollama, bool)`, `ai_set_department(session, dept?)`, `ai_set_testing(session, bool)`, `ai_set_retention(1..90)`, `ai_clear_history(provider?)` | LOW_RISK | Yalnız S kayıtları; `connect` yalnız Ollama |
+| `ai_execute_hooks(token)` | CONFIRMATION_REQUIRED | Jeton tek kullanımlık; dosya özeti planla aynı olmalı; yedek + atomik yazma; audit |
+
+- Olay: `ai://changed` (yük yok; ≤ 4/sn birleştirilir).
+- `system_subscribe` istemcisi `ai` (AI Center açıkken süreç örneği).
+- Hiçbir komut yol, istem veya serbest metin almaz.
+- Hata anahtarları: `errors.ai.*`, `errors.input.*`.

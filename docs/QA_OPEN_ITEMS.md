@@ -156,3 +156,20 @@ Yöntem: release `S.exe`, `tests/qa-system.mjs` (gerçek donanım, Windows araç
 | STO-07 | `app_get_capabilities` sağlayıcı modları | project/workspace/storage hâlâ "fixture" | BİLİNEN | Phase 04/05'ten süren tutarsızlık; ayrı düzeltme önerilir. |
 | STO-08 | Tarama sırasında tepe RAM | Büyük kök | NOT_MEASURED | Sentetik taramalar örnekleme aralığından kısa; gerçek büyük kökte ölçülmeli. |
 | STO-09 | Graphify `fsx.rs → fsx.rs` döngü kaydı | Graphify | BİLİNEN (yanlış pozitif) | Aynı dosyadaki `mod win { use super::*; }`; gerçek modül döngüsü değil. Kayıt gerekçesiyle korunur. |
+
+## Phase 07 — AI Center & Intelligence Office
+
+| # | Madde | Kapsam | Durum | Not |
+|---|---|---|---|---|
+| AI-01 | Gerçek Claude Code oturumunda hook'lar | Kurulum → gerçek olaylar → ofis durumu | MANUAL | QA gerçek yardımcı + gerçek köprü + sentetik stdin kullanır; kullanım limiti tüketmemek için gerçek Claude çalıştırılmadı. |
+| AI-02 | Codex hook'ları (Store uygulaması, `/hooks` güveni) | Codex | MANUAL / DOĞRULANMADI | Bu makinede yalnız Codex masaüstü (Store) uygulaması var, CLI yok. Uygulamanın `~/.codex/hooks.json` dosyasını çalıştırıp çalıştırmadığı doğrulanmadı. |
+| AI-03 | Antigravity süreç tespiti | Süreç atfı | MANUAL | Yalnız çalışırken görünür; olay entegrasyonu yok. |
+| AI-04 | Aynı anda birden çok gerçek oturum ve departman yerleşimi | Ofis | MANUAL | QA sentetik çoklu oturum kullanır. |
+| AI-05 | Ollama gerçek sunucu | Loopback okuma | NOT_RUN | Bu makinede kurulu değil; birim testleri sentetik dinleyici kullanır. |
+| AI-06 | Gemini CLI | Entegrasyon | BİLİNÇLİ SINIR | Kurulu değil, doğrulanamadı; sonraki faz. |
+| AI-07 | Kullanım/kota verisi | Sağlayıcılar | BİLİNÇLİ SINIR | Resmî yerel veri yok; tahmin gösterilmez. |
+| AI-08 | Açık tema + EN dil görsel kontrolü | AI Center | MANUAL | Otomatik ekran görüntüleri koyu tema, TR. |
+| AI-09 | S Island | Gerçek ada | BİLİNÇLİ SINIR | Uygulama içi prototip kapsülü gerçek oturum durumu okur; native ada Phase 13. |
+| AI-10 | Graphify `s-ai` `engine.rs ↔ lib.rs` döngü kayıtları (7) | Graphify | BİLİNEN (yanlış pozitif) | `crate::…` yolları `lib.rs` üzerinden çözülüyor (`mod` + `pub use`); crate içi modül referansı, gerçek bağımlılık döngüsü değil. STO-09 ile aynı tür. Ön yüzdeki `AiCenter ↔ Views` döngüsü gerçekti ve `shared.tsx` ile kaldırıldı. |
+| AI-11 | AI Center bellek kullanımı | Performans | OPTİMİZASYON ADAYI | Ofis boşta özel çalışma kümesi 234 MB (süreç ağacı, WebView2 dahil). Bütçe aşımı olarak değil, aday olarak kayıtlı; ana katkı WebView2 + three.js sahnesi. Phase 08'de büyük kapsam ayrılmadı. |
+| AI-12 | Kanal kimliği: aynı kullanıcı kötü amaçlı kodu | Köprü | BİLİNÇLİ SINIR | PID yeniden kullanımı kapatıldı (oluşturma zamanı + canlılık, tek tutamaç). Aynı kullanıcıda çalışan kod yardımcıyı sahte stdin ile çalıştırarak sahte durum olayı üretebilir; eylem başlatamaz. İmzalı installer + yönetici korumalı klasör gelene dek açık (SECURITY_MODEL §19). |

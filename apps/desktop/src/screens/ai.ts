@@ -95,10 +95,10 @@ export function mountAI(view: HTMLElement, route: Route) {
   }
   async function load3d(st: HTMLElement) {
     const my = ++token;
-    const [{ createRuntime, webglAvailable }, { buildOffice }] = await Promise.all([import("../three/runtime"), import("../three/office")]);
+    const [{ createRuntime, webglAvailable }, { buildDemoOffice }] = await Promise.all([import("../three/runtime"), import("../three/office")]);
     if (my !== token || v !== "office" || mode !== "3d" || load !== "available") return;
     if (!webglAvailable()) { webgl = false; mode = "2d"; renderMain(); return; }
-    try { office = buildOffice(Object.fromEntries(DEPTS.map((d) => [d, t(`ai.d.${d}`)])) as Record<Dept, string>); rt = createRuntime(st, office.def, { reduced, label: t("ai.sceneLabel"), name: "office" }); }
+    try { office = buildDemoOffice(Object.fromEntries(DEPTS.map((d) => [d, t(`ai.d.${d}`)])) as Record<Dept, string>); rt = createRuntime(st, office.def, { reduced, label: t("ai.sceneLabel"), name: "office" }); }
     catch { webgl = false; mode = "2d"; renderMain(); return; }
     $(".ws-loading", st)?.remove();
     office.setFilter((s) => !s.session || match(s.session)); rt.setLabels(labels); rt.setAnimating(anim);

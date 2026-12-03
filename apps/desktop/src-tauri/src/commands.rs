@@ -119,6 +119,19 @@ pub const COMMAND_RISK: &[(&str, Risk)] = &[
     ("storage_clear_history", Risk::LowRisk),
     ("storage_reveal", Risk::LowRisk),
     ("storage_execute_cleanup", Risk::ConfirmationRequired),
+    // Phase 07 AI: reads; S-record edits; Ollama loopback connect; hook file edits only behind a token
+    ("ai_get_overview", Risk::ReadOnly),
+    ("ai_refresh", Risk::ReadOnly),
+    ("ai_list_events", Risk::ReadOnly),
+    ("ai_set_observe", Risk::LowRisk),
+    ("ai_set_connect", Risk::LowRisk),
+    ("ai_set_department", Risk::LowRisk),
+    ("ai_set_testing", Risk::LowRisk),
+    ("ai_set_retention", Risk::LowRisk),
+    ("ai_clear_history", Risk::LowRisk),
+    ("ai_plan_hooks", Risk::ReadOnly),
+    ("ai_discard_plan", Risk::ReadOnly),
+    ("ai_execute_hooks", Risk::ConfirmationRequired),
 ];
 
 // ── types ──
@@ -572,6 +585,7 @@ mod tests {
                 audit.clone(),
             )),
             storage: std::sync::Arc::new(s_storage::engine::Engine::new(db.clone())),
+            ai: std::sync::Arc::new(s_ai::Engine::new(db.clone(), std::env::temp_dir(), None)),
             projects,
             system: s_system::sampler::Engine::start(sp, db.clone(), audit.clone()),
             audit,

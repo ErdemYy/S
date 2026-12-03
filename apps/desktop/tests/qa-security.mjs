@@ -86,7 +86,8 @@ try {
   // ═════ 2. DOM state values read back from <select> are allow-listed ═════
   group = "dom-values";
   // Phase 06: native #/storage is the live File Universe (no demo-state selector); hostile file names on it are covered by qa-storage.mjs
-  for (const h of ["#/ai", "#/knowledge", "#/timeline"]) {
+  // Phase 07: native #/ai is the live AI Center (no demo-state selector); hostile provider strings on it are covered by qa-ai.mjs
+  for (const h of ["#/knowledge", "#/timeline"]) {
     await go(page, h); await until(page, "!!document.querySelector('[data-demo-state]')", 6000);
     const r = await page.eval(`(() => { const s = document.querySelector('[data-demo-state]'); if (!s) return "no-select";
       const o = document.createElement("option"); o.value = '" id="${MARK}h'; o.textContent = "x"; s.append(o); s.value = o.value;

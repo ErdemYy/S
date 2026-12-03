@@ -6,7 +6,8 @@ S is alpha software. Only the latest pre-release receives security fixes.
 
 | Version | Supported |
 |---|---|
-| `0.3.0-alpha.x` (latest) | ✅ |
+| `0.4.0-alpha.x` (latest) | ✅ |
+| `0.3.0-alpha.x` | ❌ |
 | `0.2.0-alpha.x` | ❌ |
 | `0.1.0-alpha.x` | ❌ |
 | older | ❌ |

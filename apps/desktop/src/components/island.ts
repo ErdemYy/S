@@ -10,6 +10,7 @@ import { router } from "../core/router";
 import { logoSvg, toast } from "./ui";
 import { onProjects } from "../projects/live";
 import { islandProjectContext } from "../projects/adapters";
+import { onAi, aiState, isOpen, providerName } from "../ai/live";
 import { onWorkspaces, workspacesState, running as wsRunning, cancelRun } from "../workspaces/live";
 
 /** Native: the workspace activation S runs (or ran last in this session) — real progress, no demo text. */
@@ -41,8 +42,16 @@ function value(s: IslandScenario) {
     if (r) return wsRunning(r) ? t("isl.ws.running", { name: r.workspaceName, done: r.steps.filter((x) => FINAL.has(x.status)).length, n: r.steps.length }) : t("isl.ws.done", { name: r.workspaceName, state: t(`wl.st.${r.state}`) });
     const c = islandProjectContext(); if (c) return c.name;
   }
+  // native: observed AI sessions only (hook events); subscribes the first time this capsule is shown
+  if (s === "ai" && isNative) {
+    if (!offAi) offAi = onAi(() => { if (eff() === "ai") render(); });
+    const ss = (aiState().overview?.sessions ?? []).filter(isOpen).sort((a, b) => (b.lastEvent ?? 0) - (a.lastEvent ?? 0));
+    const w = ss.find((x) => x.state === "waitingForUser") ?? ss.find((x) => x.state === "working") ?? ss[0];
+    return w ? t(`ail.isl.${w.state === "waitingForUser" ? "waiting" : "state"}`, { p: providerName(w.provider), s: t(`ail.st.${w.state}`) }) : t("ail.home.none");
+  }
   return t(`isl.${s}.v`);
 }
+let offAi: (() => void) | null = null;
 
 function render() {
   const s = eff();

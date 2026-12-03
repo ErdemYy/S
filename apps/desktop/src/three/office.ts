@@ -1,6 +1,8 @@
 // AI Center — Intelligence Office: one coherent office floor (1 unit = 1 m) with eight departments
 // around a glass meeting room. Shared kit (desk, monitor, chair parts), minimal mannequins whose pose
-// follows the DEMO task state; only Working (typing) and Reviewing (head sweep) animate, fps-capped.
+// follows the station state. Data-driven (Phase 07): the floor is built once from a spec (departments,
+// a fixed station pool, lobby seats in the meeting room) and `setState` updates a station in place — no
+// objects are created or destroyed per event. Only Working (typing) and the demo's Reviewing animate.
 import { THREE, M, KIT, mat, rbox, cyl, monitor, tablet, swatches, books, bookStackFlat, notebook, laptop, plant, mergeStatic, type ScreenKind } from "./kit";
 import type { SceneDef, SceneObject } from "./runtime";
 import { DEPTS, sessions, type Dept, type TaskState, type Session } from "../data/world";
@@ -10,16 +12,21 @@ const skin = () => mat("of-skin", () => new THREE.MeshStandardMaterial({ color: 
 const suit = () => mat("of-suit", () => new THREE.MeshStandardMaterial({ color: 0x3a3a40, roughness: 0.8 }));
 const ghost = () => mat("of-ghost", () => new THREE.MeshStandardMaterial({ color: 0xa1a1aa, roughness: 0.6, transparent: true, opacity: 0.28, depthWrite: false }));
 const deskTop = () => mat("of-desk", () => new THREE.MeshStandardMaterial({ color: 0xbfb6aa, roughness: 0.55 })); // light oak: reads well from above
-const zoneMat = (d: Dept) => mat(`of-zone-${d}`, () => new THREE.MeshStandardMaterial({ color: 0x2c2c30, roughness: 0.95 }));
-const STATE_COLOR: Record<TaskState, number> = { working: 0xff6a3d, reviewing: 0x8fb3ff, waiting: 0xf2b640, blocked: 0xff5a72, completed: 0x3dd68c, idle: 0x6e6e77, unknown: 0x6e6e77, unavailable: 0x36363b };
+const zoneMat = (d: string) => mat(`of-zone-${d}`, () => new THREE.MeshStandardMaterial({ color: 0x2c2c30, roughness: 0.95 }));
+/** Visual station state: the demo's task states plus the live "testing" mark. */
+export type OState = TaskState | "testing";
+const STATE_COLOR: Record<OState, number> = { working: 0xff6a3d, reviewing: 0x8fb3ff, waiting: 0xf2b640, blocked: 0xff5a72, completed: 0x3dd68c, idle: 0x6e6e77, unknown: 0x6e6e77, unavailable: 0x36363b, testing: 0x8fb3ff };
 
 // zone layout: back row and front row of four; meeting room in the middle
 const ZW = 2.9, ZD = 2.35;
-const ZONES: Record<Dept, { x: number; z: number }> = {
-  design: { x: -4.5, z: -2.6 }, frontend: { x: -1.5, z: -2.6 }, backend: { x: 1.5, z: -2.6 }, infra: { x: 4.5, z: -2.6 },
-  qa: { x: -4.5, z: 2.0 }, research: { x: -1.5, z: 2.0 }, docs: { x: 1.5, z: 2.0 }, planning: { x: 4.5, z: 2.0 },
-};
-const SCREEN: Record<Dept, [ScreenKind, ScreenKind?]> = { design: ["design"], frontend: ["browser", "code"], backend: ["code", "terminal"], infra: ["terminal", "terminal"], qa: ["terminal", "docs"], research: ["docs"], docs: ["docs"], planning: ["nodes"] };
+// eight slots, filled in department order
+const SLOTS: { x: number; z: number }[] = [
+  { x: -4.5, z: -2.6 }, { x: -1.5, z: -2.6 }, { x: 1.5, z: -2.6 }, { x: 4.5, z: -2.6 },
+  { x: -4.5, z: 2.0 }, { x: -1.5, z: 2.0 }, { x: 1.5, z: 2.0 }, { x: 4.5, z: 2.0 },
+];
+/** Furnishing kind of a department zone (screens + desk kit). */
+export type ZoneKind = "design" | "frontend" | "backend" | "infra" | "qa" | "research" | "docs" | "planning" | "game";
+const SCREEN: Record<ZoneKind, [ScreenKind, ScreenKind?]> = { design: ["design"], frontend: ["browser", "code"], backend: ["code", "terminal"], infra: ["terminal", "terminal"], qa: ["terminal", "docs"], research: ["docs"], docs: ["docs"], planning: ["nodes"], game: ["design", "code"] };
 
 function signTexture(text: string) {
   const c = document.createElement("canvas"); c.width = 512; c.height = 128; const g = c.getContext("2d")!;
@@ -39,10 +46,10 @@ function mannequin(): Mannequin {
   const parts = [torso, head, legs, armL.children[0] as THREE.Mesh, armR.children[0] as THREE.Mesh];
   return { root, head, armL, armR, torso, parts };
 }
-function pose(m: Mannequin, s: TaskState) {
+function pose(m: Mannequin, s: OState) {
   m.torso.rotation.x = s === "idle" || s === "completed" ? -0.18 : s === "blocked" ? 0.12 : 0;
   m.head.rotation.set(s === "blocked" ? 0.45 : 0, 0, 0); m.head.position.z = s === "blocked" ? 0.04 : 0;
-  const forward = s === "working" || s === "reviewing" || s === "waiting";
+  const forward = s === "working" || s === "reviewing" || s === "waiting" || s === "testing";
   m.armL.rotation.set(forward ? -1.15 : -0.15, 0, 0.08); m.armR.rotation.set(forward ? -1.15 : -0.15, 0, -0.08);
   const mt = s === "unknown" || s === "unavailable" ? ghost() : null;
   m.parts.forEach((p, i) => (p.material = mt ?? (i === 1 ? skin() : suit())));
@@ -73,10 +80,30 @@ function deviceStand() {
   return g;
 }
 
-export interface StationRef { id: string; dept: Dept; session?: Session; man: Mannequin; light: THREE.Mesh; group: THREE.Group }
-export interface OfficeBuild { def: SceneDef; stations: StationRef[]; setFilter(match: (s: StationRef) => boolean): void }
+export interface StationRef { id: string; dept: string; session?: Session; state: OState | null; man: Mannequin; light: THREE.Mesh; group: THREE.Group }
+export interface OfficeBuild {
+  def: SceneDef; stations: StationRef[];
+  setFilter(match: (s: StationRef) => boolean): void;
+  /** Update one station in place (`null` = empty seat). Returns true if anything changed. */
+  setState(id: string, state: OState | null): boolean;
+}
+export interface OfficeSpec {
+  depts: { id: string; kind: ZoneKind; label: string }[];
+  /** desk stations: two per department, ids `<dept>-1`, `<dept>-2` */
+  stations: { id: string; dept: string; state: OState | null; session?: Session }[];
+  /** seats in the meeting room for sessions without a department (ids `lobby-1`…); max 6 */
+  lobby?: { id: string; state: OState | null }[];
+}
 
-export function buildOffice(deptLabels: Record<Dept, string>): OfficeBuild {
+/** The approved demo floor (browser prototype): world.ts departments and demo sessions. */
+export function buildDemoOffice(deptLabels: Record<Dept, string>): OfficeBuild {
+  return buildOffice({
+    depts: DEPTS.map((d) => ({ id: d, kind: d as ZoneKind, label: deptLabels[d] })),
+    stations: DEPTS.flatMap((d) => [1, 2].map((i) => { const id = `${d}-${i}`; const ses = sessions.find((s) => s.station === id); return { id, dept: d, state: ses ? ses.state : null, session: ses }; })),
+  });
+}
+
+export function buildOffice(spec: OfficeSpec): OfficeBuild {
   const prevSeg = KIT.seg; KIT.seg = 1; // office floor: low-detail rounded boxes (reads the same at this distance)
   const root = new THREE.Group(); const objects: SceneObject[] = []; const stations: StationRef[] = [];
   // floor plinth + two walls (same diorama language as Workspaces)
@@ -90,7 +117,8 @@ export function buildOffice(deptLabels: Record<Dept, string>): OfficeBuild {
   const meet = new THREE.Group(); meet.position.set(0, 0, -0.3);
   const table = cyl(0.75, 0.75, 0.04, deskTop(), 40); table.position.y = 0.73; meet.add(table);
   const ped = cyl(0.08, 0.2, 0.7, M.titanium(), 16); ped.position.y = 0.36; meet.add(ped);
-  for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2; const c = officeChair(); c.position.set(Math.cos(a) * 1.05, 0, Math.sin(a) * 1.05); c.rotation.y = -a - Math.PI / 2; meet.add(c); }
+  const seats: { x: number; z: number; ry: number }[] = [];
+  for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2; const c = officeChair(); c.position.set(Math.cos(a) * 1.05, 0, Math.sin(a) * 1.05); c.rotation.y = -a - Math.PI / 2; meet.add(c); seats.push({ x: Math.cos(a) * 1.05, z: Math.sin(a) * 1.05 - 0.3, ry: -a - Math.PI / 2 }); }
   const scr = monitor("meet-screen", "logo", 1.1, 0.62, 0.9); scr.position.set(0, 0, -1.2); meet.add(scr);
   [[-1.45, 0, 2.9, true], [1.45, 0, 2.9, true], [0, -1.45, 2.9, false]].forEach(([x, z, len, side]) => {
     const p = new THREE.Mesh(new THREE.BoxGeometry(side ? 0.02 : (len as number), 1.4, side ? (len as number) : 0.02), glass()); p.position.set(x as number, 0.7, z as number); meet.add(p);
@@ -98,9 +126,11 @@ export function buildOffice(deptLabels: Record<Dept, string>): OfficeBuild {
   });
   mergeStatic(meet); root.add(meet); meet.userData.id = "meeting"; objects.push({ id: "meeting", node: meet });
 
+  const lightFor = (state: OState | null) => { const l = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.012, 20), new THREE.MeshBasicMaterial({ color: STATE_COLOR[state ?? "idle"], toneMapped: false })); l.visible = !!state; return l; };
+
   // departments
-  for (const d of DEPTS) {
-    const z0 = ZONES[d]; const back = z0.z < 0;
+  spec.depts.slice(0, SLOTS.length).forEach((dep, slot) => {
+    const d = dep.id; const kind = dep.kind; const z0 = SLOTS[slot]; const back = z0.z < 0;
     const zone = new THREE.Group(); zone.position.set(z0.x, 0, z0.z); zone.userData.id = `dept:${d}`;
     const plate = rbox(ZW - 0.08, 0.012, ZD - 0.08, 0.02, zoneMat(d), 1); plate.position.y = 0.006; zone.add(plate);
     // glass partitions: side walls of each zone + corridor-facing low wall
@@ -109,50 +139,61 @@ export function buildOffice(deptLabels: Record<Dept, string>): OfficeBuild {
     const front = new THREE.Mesh(new THREE.BoxGeometry(ZW - 1.1, 0.95, 0.02), glass()); front.position.set(-0.5, 0.48, face); zone.add(front);
     const mull = rbox(0.03, 1.25, 0.03, 0.01, M.titanium(), 1); mull.position.set(ZW / 2, 0.63, face); zone.add(mull);
     // department sign (canvas texture, the label also exists as text in the DOM list)
-    const sign = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.225), new THREE.MeshBasicMaterial({ map: signTexture(deptLabels[d]), toneMapped: false }));
+    const sign = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.225), new THREE.MeshBasicMaterial({ map: signTexture(dep.label), toneMapped: false }));
     sign.position.set(-ZW / 2 + 0.6, 1.05, face + (back ? 0.012 : -0.012)); if (!back) sign.rotation.y = Math.PI; zone.add(sign);
-    mergeStatic(zone); root.add(zone); objects.push({ id: `dept:${d}`, node: zone, label: deptLabels[d] });
+    mergeStatic(zone); root.add(zone); objects.push({ id: `dept:${d}`, node: zone, label: dep.label });
 
     // two stations per department, facing the wall side
     for (let i = 0; i < 2; i++) {
-      const sid = `${d}-${i + 1}`; const ses = sessions.find((s) => s.station === sid);
+      const sid = `${d}-${i + 1}`; const def = spec.stations.find((s) => s.id === sid);
       const st = new THREE.Group(); st.userData.id = `st:${sid}`;
       const lx = z0.x - 0.62 + i * 1.3, lz = z0.z + (back ? -0.4 : 0.4);
       st.position.set(lx, 0.012, lz); if (!back) st.rotation.y = Math.PI;
       const desk = deskUnit(); desk.position.z = -0.2; st.add(desk);
-      const kinds = SCREEN[d];
+      const kinds = SCREEN[kind];
       if (kinds[1]) { const m1 = monitor(`${sid}-a`, kinds[0], 0.5, 0.29, 0.12, `of-${kinds[0]}`); m1.position.set(-0.27, 0.75, -0.42); m1.rotation.y = 0.18; st.add(m1); const m2 = monitor(`${sid}-b`, kinds[1], 0.5, 0.29, 0.12, `of-${kinds[1]}`); m2.position.set(0.27, 0.75, -0.42); m2.rotation.y = -0.18; st.add(m2); }
-      else { const big = d === "design"; const m1 = monitor(`${sid}-a`, kinds[0], big ? 0.72 : 0.56, big ? 0.41 : 0.32, 0.12, `of-${kinds[0]}`); m1.position.set(0, 0.75, -0.42); st.add(m1); }
+      else { const big = kind === "design"; const m1 = monitor(`${sid}-a`, kinds[0], big ? 0.72 : 0.56, big ? 0.41 : 0.32, 0.12, `of-${kinds[0]}`); m1.position.set(0, 0.75, -0.42); st.add(m1); }
       const kb = rbox(0.36, 0.018, 0.12, 0.006, M.matteBlack()); kb.position.set(0, 0.76, -0.15); st.add(kb); // flat keyboard: no per-key geometry at office scale
       // department-specific kit (distinct stations for Design, Backend and QA at minimum)
-      if (d === "design") { const tb = tablet(true); tb.position.set(0.45, 0.75, -0.12); tb.rotation.y = -0.3; st.add(tb); const sw = swatches(); sw.position.set(-0.55, 0.75, -0.2); st.add(sw); }
-      if (d === "backend" || d === "infra") { const r = rack(); r.position.set(i === 0 ? -0.95 : 0.95, 0, -0.25); st.add(r); }
-      if (d === "qa") { const ds = deviceStand(); ds.position.set(0.5, 0.75, -0.3); st.add(ds); }
-      if (d === "research") { const b = books(5, -1); b.position.set(-0.62, 0.75, -0.42); st.add(b); const bs = bookStackFlat(2); bs.position.set(0.5, 0.75, -0.2); st.add(bs); }
-      if (d === "docs") { const nb = notebook(); nb.position.set(0.45, 0.75, -0.15); nb.rotation.y = 0.3; st.add(nb); }
-      if (d === "frontend") { const lt = laptop(); lt.position.set(0.5, 0.75, -0.25); lt.rotation.y = -0.4; lt.scale.setScalar(0.8); st.add(lt); }
-      if (d === "planning" && i === 0) { const wb = rbox(1.2, 0.8, 0.03, 0.01, M.paper()); wb.position.set(0.65, 1.3, -0.62); st.add(wb); }
+      if (kind === "design" || kind === "game") { const tb = tablet(true); tb.position.set(0.45, 0.75, -0.12); tb.rotation.y = -0.3; st.add(tb); }
+      if (kind === "design") { const sw = swatches(); sw.position.set(-0.55, 0.75, -0.2); st.add(sw); }
+      if (kind === "backend" || kind === "infra") { const r = rack(); r.position.set(i === 0 ? -0.95 : 0.95, 0, -0.25); st.add(r); }
+      if (kind === "qa") { const ds = deviceStand(); ds.position.set(0.5, 0.75, -0.3); st.add(ds); }
+      if (kind === "research") { const b = books(5, -1); b.position.set(-0.62, 0.75, -0.42); st.add(b); const bs = bookStackFlat(2); bs.position.set(0.5, 0.75, -0.2); st.add(bs); }
+      if (kind === "docs") { const nb = notebook(); nb.position.set(0.45, 0.75, -0.15); nb.rotation.y = 0.3; st.add(nb); }
+      if (kind === "frontend") { const lt = laptop(); lt.position.set(0.5, 0.75, -0.25); lt.rotation.y = -0.4; lt.scale.setScalar(0.8); st.add(lt); }
+      if (kind === "planning" && i === 0) { const wb = rbox(1.2, 0.8, 0.03, 0.01, M.paper()); wb.position.set(0.65, 1.3, -0.62); st.add(wb); }
       const ch = officeChair(); ch.position.set(0, 0, 0.32); ch.rotation.y = Math.PI; st.add(ch);
       const man = mannequin(); man.root.position.set(0, 0, 0.28); man.root.rotation.y = Math.PI; st.add(man.root);
-      const state: TaskState = ses?.state ?? "idle";
-      if (!ses) man.root.visible = false; else pose(man, state);
-      const light = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.012, 20), new THREE.MeshBasicMaterial({ color: STATE_COLOR[state], toneMapped: false })); light.position.set(-0.6, 0.755, -0.05); light.visible = !!ses; st.add(light);
+      const state = def?.state ?? null;
+      if (!state) man.root.visible = false; else pose(man, state);
+      const light = lightFor(state); light.position.set(-0.6, 0.755, -0.05); st.add(light);
       mergeStatic(st, [man.root, light]); // ~40 meshes → one per material
       root.add(st); objects.push({ id: `st:${sid}`, node: st });
-      stations.push({ id: sid, dept: d, session: ses, man, light, group: st });
+      stations.push({ id: sid, dept: d, session: def?.session, state, man, light, group: st });
     }
-  }
+  });
+  // lobby: sessions without a department sit at the meeting table (seats only; the chairs are part of the room)
+  (spec.lobby ?? []).slice(0, seats.length).forEach((lb, i) => {
+    const seat = seats[i]; const st = new THREE.Group(); st.userData.id = `st:${lb.id}`;
+    st.position.set(seat.x, 0, seat.z); st.rotation.y = seat.ry + Math.PI;
+    const man = mannequin(); man.root.position.set(0, 0, -0.04); st.add(man.root);
+    if (!lb.state) man.root.visible = false; else pose(man, lb.state);
+    const light = lightFor(lb.state); light.position.set(0, 0.755, -0.5); st.add(light);
+    root.add(st); objects.push({ id: `st:${lb.id}`, node: st });
+    stations.push({ id: lb.id, dept: "lobby", state: lb.state, man, light, group: st });
+  });
   // plants as quiet anchors
   [[-5.8, -3.9, 1.6], [5.9, -3.9, 1.4], [5.9, 3.9, 1.5]].forEach(([x, z, s]) => { const p = plant(s); p.position.set(x, 0, z); root.add(p); });
 
   KIT.seg = prevSeg;
-  // ── low-cost state animation (12 fps cap in runtime; only working + reviewing move) ──
-  const animated = () => stations.filter((s) => s.man.root.visible && s.group.visible && (s.session?.state === "working" || s.session?.state === "reviewing") && !s.man.parts[0].userData.dim);
+  // ── low-cost state animation (12 fps cap in runtime; only working + the demo's reviewing move) ──
+  const animated = () => stations.filter((s) => s.man.root.visible && s.group.visible && (s.state === "working" || s.state === "reviewing") && !s.man.parts[0].userData.dim);
   const tick = (t: number) => {
     const list = animated(); if (!list.length) return false;
     for (const s of list) {
       const ph = t * 6 + s.id.length;
-      if (s.session!.state === "working") { s.man.armL.rotation.x = -1.15 + Math.sin(ph) * 0.07; s.man.armR.rotation.x = -1.15 + Math.sin(ph + 1.7) * 0.07; s.man.head.rotation.x = Math.sin(t * 1.3) * 0.04; }
+      if (s.state === "working") { s.man.armL.rotation.x = -1.15 + Math.sin(ph) * 0.07; s.man.armR.rotation.x = -1.15 + Math.sin(ph + 1.7) * 0.07; s.man.head.rotation.x = Math.sin(t * 1.3) * 0.04; }
       else s.man.head.rotation.y = Math.sin(t * 0.8 + s.id.length) * 0.35;
     }
     return true;
@@ -160,11 +201,17 @@ export function buildOffice(deptLabels: Record<Dept, string>): OfficeBuild {
   const setFilter = (match: (s: StationRef) => boolean) => {
     for (const s of stations) {
       const okm = match(s); s.man.parts[0].userData.dim = !okm;
-      if (s.session) { if (!okm) s.man.parts.forEach((p) => (p.material = ghost())); else pose(s.man, s.session.state); s.light.visible = okm; }
+      if (s.state) { if (!okm) s.man.parts.forEach((p) => (p.material = ghost())); else pose(s.man, s.state); s.light.visible = okm; }
     }
   };
+  const setState = (id: string, state: OState | null) => {
+    const s = stations.find((x) => x.id === id); if (!s || s.state === state) return false;
+    s.state = state; s.man.root.visible = !!state; s.light.visible = !!state;
+    if (state) { s.man.head.rotation.set(0, 0, 0); pose(s.man, state); (s.light.material as THREE.MeshBasicMaterial).color.setHex(STATE_COLOR[state]); }
+    return true;
+  };
   return {
-    stations, setFilter,
+    stations, setFilter, setState,
     def: {
       group: root, objects, tick, tickFps: 12,
       camera: { pos: [6.6, 8.2, 9.4], target: [0.6, 0.1, 0.2], fov: 34 },

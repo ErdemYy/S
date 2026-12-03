@@ -10,6 +10,7 @@ import { projects } from "../data/projects";
 import { projectsState, reload as reloadProjects, stackOf, TECH_LABEL } from "../projects/live";
 import { workspacesState, reload as reloadWorkspaces, activate as activateWs } from "../workspaces/live";
 import { commands as ipc } from "../ipc/bindings";
+import { aiState, reload as reloadAi } from "../ai/live";
 import { toast } from "./ui";
 import * as focus from "../core/focus";
 
@@ -71,8 +72,11 @@ function commands(): Cmd[] {
       { id: "i.stProjects", group: "cmd.group.intel", icon: "storage", label: t("sl.cmd.projects"), keywords: "proje boyut project size node_modules target library", run: () => router.go("#/storage/projects") },
       { id: "i.stHistory", group: "cmd.group.intel", icon: "storage", label: t("sl.cmd.history"), keywords: "gecmis history disk usage kullanim", run: () => router.go("#/storage/history") },
     ] as Cmd[] : []),
-    { id: "i.office", group: "cmd.group.intel", icon: "ai", label: t("cmd.i.office"), sub: t("ai.demoScenario"), run: () => router.go("#/ai/office") },
-    { id: "i.prompts", group: "cmd.group.intel", icon: "ai", label: t("ai.v.prompts"), run: () => router.go("#/ai/prompts") },
+    // Phase 07: live AI Center navigation only — S Command never sends prompts, tasks or approvals to an AI tool
+    ...(isNative ? aiCmds() : [
+      { id: "i.office", group: "cmd.group.intel", icon: "ai", label: t("cmd.i.office"), sub: t("ai.demoScenario"), run: () => router.go("#/ai/office") },
+      { id: "i.prompts", group: "cmd.group.intel", icon: "ai", label: t("ai.v.prompts"), run: () => router.go("#/ai/prompts") },
+    ] as Cmd[]),
     { id: "i.atlasDocker", group: "cmd.group.intel", icon: "atlas", label: t("cmd.i.atlasPg"), run: () => router.go("#/atlas/map/c:agnobet-postgres") },
   ];
   const rooms: Cmd[] = ROOMS.map(([id, hs]) => ({
@@ -101,6 +105,21 @@ function commands(): Cmd[] {
 }
 
 /** Live workspace commands (Phase 05): activation always goes through the plan → confirmation dialog. */
+/** Phase 07: AI Center navigation; the "waiting" entry appears only when real hook events say so. */
+function aiCmds(): Cmd[] {
+  const go = (v: string) => () => router.go(`#/ai/${v}`);
+  const waiting = (aiState().overview?.sessions ?? []).filter((s) => s.state === "waitingForUser").length;
+  const out: Cmd[] = [
+    { id: "i.office", group: "cmd.group.intel", icon: "ai", label: t("ail.cmd.office"), sub: t("ail.cmd.sub"), keywords: "ai ofis office claude codex oturum", run: go("office") },
+    { id: "i.aiSessions", group: "cmd.group.intel", icon: "ai", label: t("ail.cmd.sessions"), keywords: "ai session oturum", run: go("sessions") },
+    { id: "i.aiActivity", group: "cmd.group.intel", icon: "ai", label: t("ail.cmd.activity"), keywords: "ai etkinlik activity olay event", run: go("activity") },
+    { id: "i.aiProviders", group: "cmd.group.intel", icon: "ai", label: t("ail.cmd.providers"), keywords: "ai hook saglayici provider ollama claude codex", run: go("providers") },
+    { id: "i.aiPrivacy", group: "cmd.group.intel", icon: "ai", label: t("ail.cmd.privacy"), keywords: "ai gizlilik privacy izin permission", run: go("privacy") },
+  ];
+  if (waiting) out.unshift({ id: "i.aiWaiting", group: "cmd.group.intel", icon: "ai", label: t("ail.cmd.waiting", { n: waiting }), run: go("sessions") });
+  return out;
+}
+
 function liveWorkspaceCmds(): Cmd[] {
   const list = workspacesState().list.filter((w) => !w.archived && w.spec);
   const out: Cmd[] = [];
@@ -199,6 +218,7 @@ export function openCommand(from?: HTMLElement | null) {
   // native: read S's project records once (no scan); the list re-renders when they arrive
   if (isNative && !projectsState().loaded) void reloadProjects().then(() => { if (scrim) render(); });
   if (isNative && !workspacesState().loaded) void reloadWorkspaces().then(() => { if (scrim) render(); });
+  if (isNative && !aiState().loaded) void reloadAi().then(() => { if (scrim) render(); });
   opener = from ?? (document.activeElement as HTMLElement); mode = "search"; riskFor = null;
   scrim = document.createElement("div"); scrim.className = "cmd-scrim";
   scrim.innerHTML = `<div class="cmd" role="dialog" aria-modal="true" aria-label="S Command">

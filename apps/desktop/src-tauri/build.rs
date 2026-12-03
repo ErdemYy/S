@@ -88,6 +88,18 @@ fn main() {
         "storage_clear_history",
         "storage_reveal",
         "storage_execute_cleanup",
+        "ai_get_overview",
+        "ai_refresh",
+        "ai_list_events",
+        "ai_set_observe",
+        "ai_set_connect",
+        "ai_set_department",
+        "ai_set_testing",
+        "ai_set_retention",
+        "ai_clear_history",
+        "ai_plan_hooks",
+        "ai_discard_plan",
+        "ai_execute_hooks",
     ];
     tauri_build::try_build(
         tauri_build::Attributes::new()
