@@ -81,6 +81,11 @@ jobs:
       - name: cargo clippy
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
 
+      # s-knowledge tests run PDF/Office parsing through the real isolated helper; it must exist next to the
+      # test binaries (cargo test does not build other packages' binaries)
+      - name: Build document parser helper
+        run: cargo build -p s-knowledge-parse --locked
+
       - name: cargo test
         run: cargo test --workspace --locked
 
