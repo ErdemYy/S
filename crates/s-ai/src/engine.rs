@@ -1044,7 +1044,10 @@ mod tests {
     #[test]
     fn hook_plan_execute_preserves_user_hooks() {
         let (mut e, _db, home) = engine();
-        let helper_dir = home.join("bin");
+        // the hook command refuses `~` and spaces; CI temp paths can be 8.3 short names (`RUNNER~1`), so the fake
+        // helper lives under the long (canonical) form of the temp folder, like a real S install path
+        std::fs::create_dir_all(&home).unwrap();
+        let helper_dir = s_security::scope::canonical(&home).unwrap().join("bin");
         std::fs::create_dir_all(&helper_dir).unwrap();
         let helper = helper_dir.join("s-ai-hook.exe");
         std::fs::write(&helper, b"").unwrap();
