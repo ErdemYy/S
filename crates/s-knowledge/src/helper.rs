@@ -92,6 +92,8 @@ impl Helper {
             const CREATE_NO_WINDOW: u32 = 0x0800_0000;
             cmd.creation_flags(CREATE_NO_WINDOW);
         }
+        // the deadline covers the whole run (spawn included)
+        let start = Instant::now();
         let mut child = cmd.spawn().map_err(|_| HelperError::Spawn)?;
         // confine before it receives any input (it only reads stdin until then)
         let _job = match job::confine(&child, self.memory) {
@@ -114,7 +116,6 @@ impl Helper {
             let _ = (&mut stdout).take(MAX_OUTPUT + 1).read_to_end(&mut v);
             v
         });
-        let start = Instant::now();
         let status = loop {
             match child.try_wait() {
                 Ok(Some(s)) => break Some(s),
@@ -124,6 +125,8 @@ impl Helper {
                 _ => break None,
             }
         };
+        // a result that only arrived after the deadline is discarded, not trusted
+        let status = status.filter(|_| start.elapsed() <= self.timeout);
         let Some(status) = status else {
             let _ = child.kill();
             let _ = child.wait();
