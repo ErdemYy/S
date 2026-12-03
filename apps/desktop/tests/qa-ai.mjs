@@ -21,10 +21,13 @@ const PORT = 9247;
 const R = []; let group = "";
 const check = (name, ok, info = "") => { R.push({ group, name, ok: !!ok, info: String(info) }); console.log(`${ok ? "PASS" : "FAIL"}  [${group}] ${name}${info ? ` — ${info}` : ""}`); };
 const note = (name, info) => { R.push({ group, name, ok: null, info: String(info) }); console.log(`INFO  [${group}] ${name} — ${info}`); };
-const invoke = (p, cmd, args = {}) => p.eval(`window.__TAURI_INTERNALS__.invoke(${JSON.stringify(cmd)}, ${JSON.stringify(args)})`, true);
-const invokeErr = (p, cmd, args = {}) => p.eval(`window.__TAURI_INTERNALS__.invoke(${JSON.stringify(cmd)}, ${JSON.stringify(args)}).then(() => "ACCEPTED", (e) => "REJECTED:" + (typeof e === "string" ? e.slice(0, 60) : (e?.messageKey ?? e?.code ?? "?")))`, true);
+// a value as a JavaScript literal for code evaluated in our own test page: JSON plus escaping of characters that could
+// end a script context or a line (CodeQL js/bad-code-sanitization)
+const lit = (v) => JSON.stringify(v).replace(/[<>\/\u2028\u2029]/g, (c) => "\\u" + c.charCodeAt(0).toString(16).padStart(4, "0"));
+const invoke = (p, cmd, args = {}) => p.eval(`window.__TAURI_INTERNALS__.invoke(${lit(cmd)}, ${lit(args)})`, true);
+const invokeErr = (p, cmd, args = {}) => p.eval(`window.__TAURI_INTERNALS__.invoke(${lit(cmd)}, ${lit(args)}).then(() => "ACCEPTED", (e) => "REJECTED:" + (typeof e === "string" ? e.slice(0, 60) : (e?.messageKey ?? e?.code ?? "?")))`, true);
 const until = async (p, expr, ms = 12000) => { const t = Date.now(); while (Date.now() - t < ms) { try { if (await p.eval(expr, true)) return true; } catch { /* busy */ } await sleep(100); } return false; };
-const go = (p, h) => p.eval(`location.hash = ${JSON.stringify(h)}`);
+const go = (p, h) => p.eval(`location.hash = ${lit(h)}`);
 const MARK = "pwnai";
 const SECRETS = ["SECRET-PROMPT-7f3a", "SECRET-CMD-91bc", "SECRET-NOTE-55de", "s-test-cwdmark", "transcript-secret-path"];
 
@@ -139,7 +142,7 @@ try {
   // ═════ real helper → real bridge → session state ═════
   group = "events";
   const SID = "qa-sess-1";
-  const waitState = (st) => until(page, `window.__TAURI_INTERNALS__.invoke("ai_get_overview").then((o) => o.sessions.some((s) => s.providerSession === ${JSON.stringify(SID)} && s.state === ${JSON.stringify(st)}))`, 5000);
+  const waitState = (st) => until(page, `window.__TAURI_INTERNALS__.invoke("ai_get_overview").then((o) => o.sessions.some((s) => s.providerSession === ${lit(SID)} && s.state === ${lit(st)}))`, 5000);
   const lat = [];
   const step = async (payload, st) => { const t0 = performance.now(); const h = hook("claude", payload); const ok = await waitState(st); lat.push(performance.now() - t0); return h.status === 0 && h.out === "" && ok; };
   check("SessionStart → ready", await step(ev("SessionStart", SID, { source: "startup", model: "x" }), "ready"));
@@ -250,7 +253,7 @@ try {
   await go(page, "#/home"); check("Home shows the AI line", await until(page, "/AI/.test(document.querySelector('#home-ai')?.textContent ?? '')", 5000));
   await go(page, "#/timeline"); check("Timeline has the separate AI block", await until(page, "document.querySelectorAll('#tl-ai li').length >= 3", 5000));
   await go(page, `#/projects/${encodeURIComponent(proj.id)}`); check("Project Details lists the project's AI sessions", await until(page, "/Claude/.test(document.querySelector('#pai-h')?.parentElement?.textContent ?? '')", 6000));
-  await go(page, "#/atlas/live"); check("Atlas: AI → project relation (verified only)", await until(page, `[...document.querySelectorAll('.at-live__sec')].some((s) => /AI/.test(s.querySelector('h3')?.textContent ?? '') && s.textContent.includes(${JSON.stringify(proj.name)}))`, 8000));
+  await go(page, "#/atlas/live"); check("Atlas: AI → project relation (verified only)", await until(page, `[...document.querySelectorAll('.at-live__sec')].some((s) => /AI/.test(s.querySelector('h3')?.textContent ?? '') && s.textContent.includes(${lit(proj.name)}))`, 8000));
 
   // ═════ idle cost on the office ═════
   group = "performance";
