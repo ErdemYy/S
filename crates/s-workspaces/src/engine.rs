@@ -1177,29 +1177,32 @@ impl Engine {
                 Err(e) => self.set_step(&notify, i, StepStatus::Failed, Some(win_reason(e)), None),
             }
         }
-        // result
+        // result: the final record is written first, then published together with the end of the run (same lock),
+        // so an observer that sees `finished_at` also sees the history row and an engine that is free again
         let cancelled = self.cancelled();
-        self.update(&notify, |st| {
-            for x in st.steps.iter_mut() {
-                if matches!(
-                    x.status,
-                    StepStatus::Pending
-                        | StepStatus::Launching
-                        | StepStatus::Waiting
-                        | StepStatus::Placing
-                ) {
-                    x.status = StepStatus::Cancelled;
-                    x.reason = Some("ws.r.cancelled".into());
-                }
+        let Some(mut st) = self.status() else {
+            self.running.store(false, Ordering::SeqCst);
+            return;
+        };
+        for x in st.steps.iter_mut() {
+            if matches!(
+                x.status,
+                StepStatus::Pending
+                    | StepStatus::Launching
+                    | StepStatus::Waiting
+                    | StepStatus::Placing
+            ) {
+                x.status = StepStatus::Cancelled;
+                x.reason = Some("ws.r.cancelled".into());
             }
-            st.state = if cancelled {
-                WsState::Cancelled
-            } else {
-                outcome(&st.steps)
-            };
-            st.finished_at = Some(s_persistence::now_ms() as f64);
-        });
-        if let (Some(st), Some(db)) = (self.status(), self.db.as_deref()) {
+        }
+        st.state = if cancelled {
+            WsState::Cancelled
+        } else {
+            outcome(&st.steps)
+        };
+        st.finished_at = Some(s_persistence::now_ms() as f64);
+        if let Some(db) = self.db.as_deref() {
             let _ = db.activation_insert(&ActivationRow {
                 id: 0,
                 workspace_id: st.workspace_id.clone(),
@@ -1219,6 +1222,10 @@ impl Engine {
                 let _ = db.meta_set(META_CURRENT, &st.workspace_id);
             }
         }
+        self.update(&notify, |cur| {
+            *cur = st;
+            self.running.store(false, Ordering::SeqCst);
+        });
     }
 
     /// Wait for the launched app's window: polls with backoff (150 ms → 600 ms) instead of one fixed sleep; ends on

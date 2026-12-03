@@ -20,6 +20,7 @@ versions follow [Semantic Versioning](https://semver.org/) (pre-1.0: anything ma
 
 ### Fixed
 - Knowledge helper time limit now covers spawn; a result that arrives after the deadline counts as a timeout (flaky CI test).
+- Workspace activation: the end of a run is published only after its history row is written and the engine is free again (a new activation right after a finished one could briefly be refused as busy; flaky CI test).
 
 ## [0.5.0-alpha.1] — 2026-12-03
 
