@@ -235,7 +235,7 @@ mod tests {
         ] {
             assert!(
                 !wire.contains(secret),
-                "{secret} must not reach the bridge: {wire}"
+                "a forbidden field must not reach the bridge (frame not printed)"
             );
         }
         // prompt and stop events never carry content either

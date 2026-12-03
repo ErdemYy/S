@@ -1037,7 +1037,7 @@ mod tests {
             db.ai_events(None, 10, None).unwrap()
         );
         for s in ["PROMPT_SECRET", "secret-project", "someone", "t.jsonl"] {
-            assert!(!dump.contains(s), "{s} stored: {dump}");
+            assert!(!dump.contains(s), "{s} was stored (rows not printed)");
         }
     }
 
