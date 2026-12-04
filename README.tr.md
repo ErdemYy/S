@@ -31,7 +31,7 @@
 <p align="center"><img src="docs/assets/screenshots/system-hardware.webp" alt="Çalıştığı bilgisayarın canlı CPU verisini gösteren S Donanım Laboratuvarı" width="900"></p>
 
 > [!WARNING]
-> **S alpha aşamasındadır (`v0.4.0-alpha.1`).** Native kabuk, System Engine, Projeler, Çalışma alanları, Depolama ve AI Center gerçektir; diğer ekranların çoğu
+> **S alpha aşamasındadır (`v0.7.0-alpha.1`).** Native kabuk, System Engine, Projeler, Çalışma alanları, Depolama, AI Center, Knowledge, Otomasyon motoru ve Timeline & Focus gerçektir; diğer ekranların çoğu
 > **açıkça "Demo verisi" etiketli etkileşimli prototiplerdir**. Uyumsuz değişiklikler olacaktır. Üretim kullanımına hazır değildir.
 
 ## S nedir?
@@ -71,9 +71,9 @@ gelmez**. Motoru olmayan ekranlarda "Demo verisi" etiketi görünür.
 |---|---|
 | Depolama analizi ve temizlik | **Gerçek** — izinli kökler, yalnız meta veri taraması, geliştirici artefaktları; temizlik doğrulanmış önizlemedir (hiçbir şey silinmez) |
 | AI araç oturumları ve entegrasyonları | **Gerçek, sınırlı** — Claude Code resmî hook'larla (isteğe bağlı, önizlemeli); Codex hook'ları hazır ama **doğrulanmadı**; Antigravity yalnız süreç; Gemini CLI desteklenmiyor; Ollama yalnız siz yerel sunucuya bağlanırsanız. Yalnız meta veri — istem, transcript veya kullanım kotası yok |
-| Bilgi indeksleme | Prototip · planlandı (Phase 08) |
-| Otomasyon motoru | Prototip editör · planlandı (Phase 09) |
-| Etkinlik zaman çizelgesi | Prototip · isteğe bağlı takip planlandı (Phase 10) |
+| Bilgi indeksleme | **Gerçek** — yalnız izin verdiğiniz klasör, dosya veya projeler (meta veri önizlemesi + onay); Türkçe katlamalı yerel FTS5 arama, notlar, belirtilmiş bağlantı grafiği; PDF/Office yalıtılmış yardımcıda ayrıştırılır. OCR yok, embedding yok, hiçbir şey bilgisayardan çıkmaz |
+| Otomasyon motoru | **Gerçek** — kapalı tipli tetikleyici, koşul ve eylem seti (shell, yol, URL veya silme yok), kuru çalıştırma, bir şey açan her çalıştırma için tek kullanımlık onay, iptal, çalıştırma geçmişi |
+| Timeline ve Focus | **Gerçek** — native Focus oturumları (monoton süre; uyku ve saat değişiklikleri sayılmaz), S'nin kendi kayıtlarından gün/hafta/ay zaman çizelgesi, puansız açıklanabilir özetler; "gözlenmedi" asla sıfır gösterilmez. İsteğe bağlı ön plan uygulama gözlemcisi varsayılan kapalı (önizlemeli onay; yalnız uygulama adı — başlık, tuş, ekran, URL veya içerik asla) |
 | LLM tabanlı S Assistant | Kural tabanlı prototip · planlandı (Phase 11) |
 | Bağımsız native S Island | Pencere içi prototip · planlandı (Phase 13) |
 
@@ -159,8 +159,8 @@ Sıcak açılışta ilk ekran ≈ 0,85 sn. Yöntem ve bütçeler: [PERFORMANCE_B
 
 ## Yol haritası
 
-Phase 00–07 (temel, marka, onaylı prototip, native kabuk, System Engine, Projects Engine, Çalışma alanları, Storage
-Intelligence, AI Center) tamamlandı. Sıradaki: **Phase 08 — Knowledge Engine** (izinli yerel belge indeksi, tam metin arama, notlar, bilgi grafiği). Tam plan: [ROADMAP](ROADMAP.md) · ayrıntılı faz planı: [docs/ROADMAP.md](docs/ROADMAP.md).
+Phase 00–10 (temel, marka, onaylı prototip, native kabuk, System Engine, Projects Engine, Çalışma alanları, Storage
+Intelligence, AI Center, Knowledge Engine, Automation Engine, Timeline & Focus) tamamlandı. Sıradaki: **Phase 11 — S Assistant & Personal Intelligence** (S modülleri üzerinde yerel niyet motoru, isteğe bağlı AI sağlayıcıları, onaylı tipli araçlar). Tam plan: [ROADMAP](ROADMAP.md) · ayrıntılı faz planı: [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Katkı
 

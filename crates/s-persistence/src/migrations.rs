@@ -345,9 +345,94 @@ const MIGRATIONS: &[(i64, &str)] = &[
         missed      INTEGER NOT NULL DEFAULT 0
      );",
     ),
+    (
+        9,
+        // v9 (Phase 10): Timeline & Focus. Activity events S itself observed (only events without a history table of
+        // their own: project opened, knowledge indexed, system warning) with a unique idempotency key; native Focus
+        // sessions with their work / break / pause / gap intervals (UTC ms); daily goals and small day plans; S's
+        // own run time (coverage: "not observed" is never shown as zero); optional foreground-app intervals (off by
+        // default; application id only — never window titles, documents, URLs, input or screen content); settings.
+        "CREATE TABLE activity_events (
+        id           TEXT    PRIMARY KEY CHECK (length(id) = 18 AND id LIKE 'ev%'),
+        kind         TEXT    NOT NULL CHECK (length(kind) BETWEEN 1 AND 32),
+        source       TEXT    NOT NULL CHECK (length(source) BETWEEN 1 AND 16),
+        at           INTEGER NOT NULL,
+        duration_ms  INTEGER CHECK (duration_ms IS NULL OR duration_ms >= 0),
+        project_id   TEXT    CHECK (project_id IS NULL OR length(project_id) <= 24),
+        workspace_id TEXT    CHECK (workspace_id IS NULL OR length(workspace_id) <= 24),
+        session_id   TEXT    CHECK (session_id IS NULL OR length(session_id) <= 40),
+        evidence     TEXT    NOT NULL CHECK (length(evidence) <= 16),
+        confidence   TEXT    NOT NULL CHECK (confidence IN ('verified', 'observed', 'reported')),
+        subject      TEXT    NOT NULL CHECK (length(subject) <= 160),
+        dedup        TEXT    NOT NULL UNIQUE CHECK (length(dedup) BETWEEN 1 AND 96)
+     );
+     CREATE INDEX activity_events_at ON activity_events(at);
+     CREATE TABLE focus_sessions (
+        id               TEXT    PRIMARY KEY CHECK (length(id) = 18 AND id LIKE 'fs%'),
+        mode             TEXT    NOT NULL CHECK (mode IN ('pomodoro', 'deep', 'extended', 'custom', 'open')),
+        project_id       TEXT    CHECK (project_id IS NULL OR length(project_id) <= 24),
+        workspace_id     TEXT    CHECK (workspace_id IS NULL OR length(workspace_id) <= 24),
+        plan_id          TEXT    CHECK (plan_id IS NULL OR length(plan_id) = 18),
+        planned_ms       INTEGER CHECK (planned_ms IS NULL OR planned_ms > 0),
+        break_planned_ms INTEGER CHECK (break_planned_ms IS NULL OR break_planned_ms >= 0),
+        started_at       INTEGER NOT NULL,
+        ended_at         INTEGER,
+        active_ms        INTEGER NOT NULL DEFAULT 0 CHECK (active_ms >= 0),
+        break_ms         INTEGER NOT NULL DEFAULT 0 CHECK (break_ms >= 0),
+        state            TEXT    NOT NULL CHECK (state IN ('running', 'paused', 'break', 'completed', 'cancelled', 'interrupted')),
+        note             TEXT    NOT NULL DEFAULT '' CHECK (length(note) <= 500),
+        last_seen        INTEGER NOT NULL
+     );
+     CREATE INDEX focus_sessions_start ON focus_sessions(started_at);
+     CREATE TABLE focus_intervals (
+        session_id TEXT    NOT NULL REFERENCES focus_sessions(id) ON DELETE CASCADE,
+        seq        INTEGER NOT NULL,
+        kind       TEXT    NOT NULL CHECK (kind IN ('work', 'break', 'pause', 'gap')),
+        start_at   INTEGER NOT NULL,
+        end_at     INTEGER CHECK (end_at IS NULL OR end_at >= start_at),
+        reason     TEXT    CHECK (reason IS NULL OR length(reason) <= 16),
+        PRIMARY KEY (session_id, seq)
+     ) WITHOUT ROWID;
+     CREATE TABLE focus_goals (
+        day     TEXT    PRIMARY KEY CHECK (length(day) = 10),
+        minutes INTEGER NOT NULL CHECK (minutes BETWEEN 0 AND 960)
+     );
+     CREATE TABLE focus_plans (
+        id           TEXT    PRIMARY KEY CHECK (length(id) = 18 AND id LIKE 'pl%'),
+        day          TEXT    NOT NULL CHECK (length(day) = 10),
+        title        TEXT    NOT NULL CHECK (length(title) <= 80),
+        start_at     INTEGER,
+        planned_min  INTEGER NOT NULL CHECK (planned_min BETWEEN 5 AND 480),
+        mode         TEXT    NOT NULL CHECK (mode IN ('pomodoro', 'deep', 'extended', 'custom', 'open')),
+        project_id   TEXT    CHECK (project_id IS NULL OR length(project_id) <= 24),
+        workspace_id TEXT    CHECK (workspace_id IS NULL OR length(workspace_id) <= 24),
+        state        TEXT    NOT NULL CHECK (state IN ('planned', 'done', 'cancelled')),
+        session_id   TEXT    CHECK (session_id IS NULL OR length(session_id) = 18),
+        created_at   INTEGER NOT NULL
+     );
+     CREATE INDEX focus_plans_day ON focus_plans(day);
+     CREATE TABLE activity_uptime (
+        id         INTEGER PRIMARY KEY AUTOINCREMENT,
+        start_at   INTEGER NOT NULL,
+        last_seen  INTEGER NOT NULL CHECK (last_seen >= start_at),
+        end_reason TEXT    CHECK (end_reason IS NULL OR end_reason IN ('exit', 'gap'))
+     );
+     CREATE INDEX activity_uptime_start ON activity_uptime(start_at);
+     CREATE TABLE app_intervals (
+        id       INTEGER PRIMARY KEY AUTOINCREMENT,
+        app      TEXT    NOT NULL CHECK (length(app) BETWEEN 1 AND 24),
+        start_at INTEGER NOT NULL,
+        end_at   INTEGER NOT NULL CHECK (end_at >= start_at)
+     );
+     CREATE INDEX app_intervals_start ON app_intervals(start_at);
+     CREATE TABLE activity_settings (
+        key   TEXT PRIMARY KEY CHECK (key IN ('app_tracking', 'retention_days', 'daily_goal_min')),
+        value TEXT NOT NULL CHECK (length(value) <= 16)
+     );",
+    ),
 ];
 
-pub const LATEST_VERSION: i64 = 8;
+pub const LATEST_VERSION: i64 = 9;
 #[cfg(test)]
 pub(crate) const MIGRATIONS_FOR_TEST: &[(i64, &str)] = MIGRATIONS;
 

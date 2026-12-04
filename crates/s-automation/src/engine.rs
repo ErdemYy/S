@@ -2007,11 +2007,17 @@ fn perform(
                 route: format!("#/projects/{project_id}"),
             })
         }
-        Spec::FocusStart { preset } => ui(UiEffect::FocusStart {
-            preset: *preset,
-            goal: workflow.into(),
-        }),
-        Spec::FocusStop => ui(UiEffect::FocusStop),
+        Spec::FocusStart { preset } => match h.focus_start(*preset, workflow) {
+            Some(r) => r.map(|ev| (ev, None)),
+            None => ui(UiEffect::FocusStart {
+                preset: *preset,
+                goal: workflow.into(),
+            }),
+        },
+        Spec::FocusStop => match h.focus_stop() {
+            Some(r) => r.map(|ev| (ev, None)),
+            None => ui(UiEffect::FocusStop),
+        },
         Spec::WorkspacePrepare { workspace_id } => {
             // a preview only: the plan is dropped again (Apply prepares and shows its own)
             let p = h.workspace_plan(workspace_id)?;

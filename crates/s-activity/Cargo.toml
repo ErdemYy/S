@@ -1,0 +1,24 @@
+[package]
+name = "s-activity"
+description = "S Activity engine (MODULE_CATALOG layer 5): validated, idempotent activity ingestion (bounded queue), a native Focus session state machine with an injectable wall + monotonic clock, interval-union time arithmetic, the Timeline (reusing other engines' own history instead of copying it), explainable day/week/month summaries, day plans, S's own run-time coverage and an opt-in foreground-application observer (application id only)."
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+specta.workspace = true
+s-core.workspace = true
+s-persistence.workspace = true
+s-security.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows.workspace = true
+
+[dev-dependencies]
+# tests only: write fixture rows into other engines' history tables (same version as s-persistence; no new crate)
+rusqlite = { version = "0.43", features = ["bundled"] }

@@ -263,13 +263,53 @@ export const commands = {
 	/**  Cancel a run. Nothing already opened is closed; nothing is rolled back. */
 	automationCancel: (runId: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("automation_cancel", { runId }, options),
 	automationDeny: (token: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("automation_deny", { token }, options),
-	/**  The Focus timer (UI) reports its state; the shell derives Started / Completed / Cancelled. */
-	automationFocusState: (run: FocusRun, options?: InvokeOptions) => __TAURI_INVOKE<void>("automation_focus_state", { run }, options),
 	/**  Approve exactly one pending step with the single-use token S issued for it. */
 	automationApprove: (token: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("automation_approve", { token }, options),
+	focusGetStatus: (options?: InvokeOptions) => __TAURI_INVOKE<FocusStatus_Serialize>("focus_get_status", undefined, options),
+	focusListSessions: (query: SessionQuery_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<FocusSession_Serialize[]>("focus_list_sessions", { query }, options),
+	focusGetSession: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<FocusSession_Serialize>("focus_get_session", { id }, options),
+	focusListPlans: (day: string, options?: InvokeOptions) => __TAURI_INVOKE<Plan_Serialize[]>("focus_list_plans", { day }, options),
+	activityGetTimeline: (query: TimelineQuery_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<TimelineResult_Serialize>("activity_get_timeline", { query }, options),
+	activityGetSummary: (query: SummaryQuery_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<BucketSummary_Serialize[]>("activity_get_summary", { query }, options),
+	activityGetSettings: (options?: InvokeOptions) => __TAURI_INVOKE<Settings_Serialize>("activity_get_settings", undefined, options),
+	/**  Preview of the optional app observer (what is and is never recorded) + a single-use consent token. */
+	activityPlanAppTracking: (options?: InvokeOptions) => __TAURI_INVOKE<TrackingPlan>("activity_plan_app_tracking", undefined, options),
+	/**  Preview of a history clear (exact row counts) + a single-use token. */
+	activityPlanClear: (input: ClearInput_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<ClearPlan_Serialize>("activity_plan_clear", { input }, options),
+	focusStartSession: (input: StartInput_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<FocusStatus_Serialize>("focus_start_session", { input }, options),
+	focusPauseSession: (options?: InvokeOptions) => __TAURI_INVOKE<FocusStatus_Serialize>("focus_pause_session", undefined, options),
+	focusResumeSession: (options?: InvokeOptions) => __TAURI_INVOKE<FocusStatus_Serialize>("focus_resume_session", undefined, options),
+	/**  End the work block early (`cancelled`; observed time is kept). */
+	focusCancelSession: (options?: InvokeOptions) => __TAURI_INVOKE<FocusStatus_Serialize>("focus_cancel_session", undefined, options),
+	focusCompleteSession: (options?: InvokeOptions) => __TAURI_INVOKE<FocusStatus_Serialize>("focus_complete_session", undefined, options),
+	focusExtendSession: (minutes: number, options?: InvokeOptions) => __TAURI_INVOKE<FocusStatus_Serialize>("focus_extend_session", { minutes }, options),
+	focusStartBreak: (options?: InvokeOptions) => __TAURI_INVOKE<FocusStatus_Serialize>("focus_start_break", undefined, options),
+	focusSkipBreak: (options?: InvokeOptions) => __TAURI_INVOKE<FocusStatus_Serialize>("focus_skip_break", undefined, options),
+	focusSetNote: (sessionId: string, note: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("focus_set_note", { sessionId, note }, options),
+	/**  Daily Focus goal for one local day (None = back to the default goal). */
+	focusSetGoal: (day: string, minutes: number | null, options?: InvokeOptions) => __TAURI_INVOKE<null>("focus_set_goal", { day, minutes }, options),
+	focusSavePlan: (input: PlanInput_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<Plan_Serialize>("focus_save_plan", { input }, options),
+	focusSetPlanState: (id: string, planState: PlanState, options?: InvokeOptions) => __TAURI_INVOKE<Plan_Serialize>("focus_set_plan_state", { id, planState }, options),
+	/**  Removes one of S's own plan records (nothing outside S). */
+	focusDeletePlan: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("focus_delete_plan", { id }, options),
+	/**  Retention days, default daily goal, or turning the app observer OFF (turning it on needs consent). */
+	activitySetSettings: (patch: SettingsPatch_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<Settings_Serialize>("activity_set_settings", { patch }, options),
+	activityExecuteAppTracking: (token: string, options?: InvokeOptions) => __TAURI_INVOKE<Settings_Serialize>("activity_execute_app_tracking", { token }, options),
+	activityExecuteClear: (token: string, options?: InvokeOptions) => __TAURI_INVOKE<Counts>("activity_execute_clear", { token }, options),
 };
 
 /* Types */
+export type ActClearScope = "all" | "events" | "focus" | "apps" | "uptime";
+
+/**
+ *  How strong the evidence is: `verified` = S performed or authenticated it itself; `observed` = S measured it
+ *  (sampler, foreground observer); `reported` = a third party told S (AI hooks).
+ */
+export type ActConfidence = "verified" | "observed" | "reported";
+
+/**  Which engine observed an event. */
+export type ActSource = "projects" | "workspaces" | "ai" | "knowledge" | "storage" | "automation" | "focus" | "system" | "apps";
+
 export type ActivationPlan = ActivationPlan_Serialize | ActivationPlan_Deserialize;
 
 export type ActivationPlan_Deserialize = {
@@ -681,6 +721,92 @@ export type AutomationOverview_Serialize = {
 
 export type Availability<T> = { state: "available"; value: T } | { state: "unknown"; reason: string } | { state: "unavailable"; reason: string } | { state: "permissionRequired"; permission: string };
 
+export type Bucket = Bucket_Serialize | Bucket_Deserialize;
+
+export type BucketSummary = BucketSummary_Serialize | BucketSummary_Deserialize;
+
+export type BucketSummary_Deserialize = {
+	from: number | null,
+	to: number | null,
+	day?: string | null,
+	coverage: Coverage,
+	/**  S running time (union) — context only, never presented as work time */
+	observedMs: number | null,
+	/**  human Focus work time: union of observed work intervals */
+	focusMs: number | null,
+	breakMs: number | null,
+	sessionsCompleted: number,
+	sessionsCancelled: number,
+	sessionsInterrupted: number,
+	/**  AI sessions (reported by hooks): their own union, never added to human time */
+	aiMs: number | null,
+	aiSessions: number,
+	automationRuns: number,
+	automationMs: number | null,
+	workspaceActivations: number,
+	projectOpens: number,
+	/**  distinct projects with any observed interaction in the bucket */
+	projects: string[],
+	/**  Focus work time per project (union per project) */
+	focusByProject: Share[],
+	/**  Focus minutes per hour slot from `from` (heatmap) */
+	focusByHour: number[],
+	/**  None = the optional app observer had no data for this bucket */
+	appMs?: number | null,
+	topApps: Share[],
+	goalMin?: number | null,
+	plansTotal: number,
+	plansDone: number,
+};
+
+export type BucketSummary_Serialize = {
+	from: number | null,
+	to: number | null,
+	day: string | null,
+	coverage: Coverage,
+	/**  S running time (union) — context only, never presented as work time */
+	observedMs: number | null,
+	/**  human Focus work time: union of observed work intervals */
+	focusMs: number | null,
+	breakMs: number | null,
+	sessionsCompleted: number,
+	sessionsCancelled: number,
+	sessionsInterrupted: number,
+	/**  AI sessions (reported by hooks): their own union, never added to human time */
+	aiMs: number | null,
+	aiSessions: number,
+	automationRuns: number,
+	automationMs: number | null,
+	workspaceActivations: number,
+	projectOpens: number,
+	/**  distinct projects with any observed interaction in the bucket */
+	projects: string[],
+	/**  Focus work time per project (union per project) */
+	focusByProject: Share[],
+	/**  Focus minutes per hour slot from `from` (heatmap) */
+	focusByHour: number[],
+	/**  None = the optional app observer had no data for this bucket */
+	appMs: number | null,
+	topApps: Share[],
+	goalMin: number | null,
+	plansTotal: number,
+	plansDone: number,
+};
+
+export type Bucket_Deserialize = {
+	from: number | null,
+	to: number | null,
+	/**  local day key (YYYY-MM-DD) when the bucket is one calendar day: enables goal and plan figures */
+	day?: string | null,
+};
+
+export type Bucket_Serialize = {
+	from: number | null,
+	to: number | null,
+	/**  local day key (YYYY-MM-DD) when the bucket is one calendar day: enables goal and plan figures */
+	day: string | null,
+};
+
 export type Candidate = Candidate_Serialize | Candidate_Deserialize;
 
 export type Candidate_Deserialize = {
@@ -844,6 +970,38 @@ export type CleanupResult_Serialize = {
 	cancelled: boolean,
 };
 
+export type ClearInput = ClearInput_Serialize | ClearInput_Deserialize;
+
+export type ClearInput_Deserialize = {
+	scope: ActClearScope,
+	from?: number | null,
+	to?: number | null,
+};
+
+export type ClearInput_Serialize = {
+	scope: ActClearScope,
+	from: number | null,
+	to: number | null,
+};
+
+export type ClearPlan = ClearPlan_Serialize | ClearPlan_Deserialize;
+
+export type ClearPlan_Deserialize = {
+	token: string,
+	scope: ActClearScope,
+	from?: number | null,
+	to?: number | null,
+	counts: Counts,
+};
+
+export type ClearPlan_Serialize = {
+	token: string,
+	scope: ActClearScope,
+	from: number | null,
+	to: number | null,
+	counts: Counts,
+};
+
 export type ClearScope = "user" | "demo" | "all";
 
 /**  Which surface subscribes (for diagnostics and per-client limits; validated by serde). */
@@ -958,6 +1116,17 @@ export type Container_Serialize = {
 	composeProject: string | null,
 	composeDir: string | null,
 };
+
+export type Counts = {
+	events: number,
+	focusSessions: number,
+	appIntervals: number,
+	uptime: number,
+	plans: number,
+};
+
+/**  Whether S could observe anything in a bucket. `NotObserved` is not "zero activity". */
+export type Coverage = "observed" | "notObserved" | "future";
 
 export type CpuFrame = CpuFrame_Serialize | CpuFrame_Deserialize;
 
@@ -1517,6 +1686,24 @@ export type FileSort = "size" | "name" | "modified";
 
 export type FocusEventKind = "started" | "completed" | "cancelled";
 
+export type FocusInterval = FocusInterval_Serialize | FocusInterval_Deserialize;
+
+export type FocusInterval_Deserialize = {
+	/**  work | break | pause | gap */
+	kind: string,
+	start: number | null,
+	end?: number | null,
+	reason?: string | null,
+};
+
+export type FocusInterval_Serialize = {
+	/**  work | break | pause | gap */
+	kind: string,
+	start: number | null,
+	end: number | null,
+	reason: string | null,
+};
+
 export type FocusPref = {
 	/**  start a Focus session after a successful activation (only when the user chose it) */
 	start: boolean,
@@ -1525,7 +1712,95 @@ export type FocusPref = {
 
 export type FocusPreset = "25/5" | "50/10" | "free";
 
-export type FocusRun = "idle" | "running" | "paused" | "done";
+export type FocusSession = FocusSession_Serialize | FocusSession_Deserialize;
+
+export type FocusSession_Deserialize = {
+	id: string,
+	mode: Mode,
+	projectId?: string | null,
+	workspaceId?: string | null,
+	planId?: string | null,
+	plannedMs?: number | null,
+	breakPlannedMs?: number | null,
+	startedAt: number | null,
+	endedAt?: number | null,
+	activeMs: number | null,
+	breakMs: number | null,
+	/**  running | paused | completed | cancelled | interrupted */
+	state: string,
+	note: string,
+	intervals: FocusInterval_Deserialize[],
+};
+
+export type FocusSession_Serialize = {
+	id: string,
+	mode: Mode,
+	projectId: string | null,
+	workspaceId: string | null,
+	planId: string | null,
+	plannedMs: number | null,
+	breakPlannedMs: number | null,
+	startedAt: number | null,
+	endedAt: number | null,
+	activeMs: number | null,
+	breakMs: number | null,
+	/**  running | paused | completed | cancelled | interrupted */
+	state: string,
+	note: string,
+	intervals: FocusInterval_Serialize[],
+};
+
+export type FocusState = "idle" | "running" | "paused" | "break" | "completed" | "cancelled" | "interrupted";
+
+export type FocusStatus = FocusStatus_Serialize | FocusStatus_Deserialize;
+
+export type FocusStatus_Deserialize = {
+	state: FocusState,
+	sessionId?: string | null,
+	mode?: Mode | null,
+	projectId?: string | null,
+	workspaceId?: string | null,
+	planId?: string | null,
+	/**  None = open-ended */
+	plannedMs?: number | null,
+	breakPlannedMs?: number | null,
+	/**  observed work time so far (monotonic) */
+	activeMs: number | null,
+	breakMs: number | null,
+	startedAt?: number | null,
+	/**  true while time is being counted (work or break) */
+	ticking: boolean,
+	pauses: number,
+	/**  `user` | `suspend` while paused */
+	pauseReason?: string | null,
+	note: string,
+	/**  the engine's wall clock when this status was taken */
+	at: number | null,
+};
+
+export type FocusStatus_Serialize = {
+	state: FocusState,
+	sessionId: string | null,
+	mode: Mode | null,
+	projectId: string | null,
+	workspaceId: string | null,
+	planId: string | null,
+	/**  None = open-ended */
+	plannedMs: number | null,
+	breakPlannedMs: number | null,
+	/**  observed work time so far (monotonic) */
+	activeMs: number | null,
+	breakMs: number | null,
+	startedAt: number | null,
+	/**  true while time is being counted (work or break) */
+	ticking: boolean,
+	pauses: number,
+	/**  `user` | `suspend` while paused */
+	pauseReason: string | null,
+	note: string,
+	/**  the engine's wall clock when this status was taken */
+	at: number | null,
+};
 
 /**  One push to one subscriber: only the topics it asked for that changed since its last frame. */
 export type Frame = Frame_Serialize | Frame_Deserialize;
@@ -1875,6 +2150,14 @@ export type HookResult_Serialize = {
 	action: HookAction,
 	changed: number,
 	backupFile: string | null,
+};
+
+export type HubStats = {
+	accepted: number,
+	duplicates: number,
+	rejected: number,
+	dropped: number,
+	queued: number,
 };
 
 /**  IDEs / tools S can open a registered project with (Phase 04 launcher; AI CLIs are never started by automations). */
@@ -2293,6 +2576,8 @@ export type Metric_Serialize = {
 	reason: string | null,
 };
 
+export type Mode = "pomodoro" | "deep" | "extended" | "custom" | "open";
+
 export type Monitor = {
 	/**  stable-per-session device key (e.g. `\\.\DISPLAY1`); used to recognise a saved monitor */
 	key: string,
@@ -2594,6 +2879,36 @@ export type PersistenceInfo = {
 	backupTaken: boolean,
 };
 
+export type Plan = Plan_Serialize | Plan_Deserialize;
+
+export type PlanInput = PlanInput_Serialize | PlanInput_Deserialize;
+
+export type PlanInput_Deserialize = {
+	/**  None = new */
+	id?: string | null,
+	day: string,
+	title: string,
+	/**  UTC ms; must fall on `day` ± 1 day (local day boundaries are the UI's) */
+	startAt?: number | null,
+	plannedMin: number,
+	mode: Mode,
+	projectId?: string | null,
+	workspaceId?: string | null,
+};
+
+export type PlanInput_Serialize = {
+	/**  None = new */
+	id: string | null,
+	day: string,
+	title: string,
+	/**  UTC ms; must fall on `day` ± 1 day (local day boundaries are the UI's) */
+	startAt: number | null,
+	plannedMin: number,
+	mode: Mode,
+	projectId: string | null,
+	workspaceId: string | null,
+};
+
 export type PlanItem = PlanItem_Serialize | PlanItem_Deserialize;
 
 export type PlanItem_Deserialize = {
@@ -2634,6 +2949,8 @@ export type PlanItem_Serialize = {
 
 export type PlanKind = "activate" | "restore";
 
+export type PlanState = "planned" | "done" | "cancelled";
+
 export type PlanStep = PlanStep_Serialize | PlanStep_Deserialize;
 
 export type PlanStep_Deserialize = {
@@ -2664,6 +2981,32 @@ export type PlanStep_Serialize = {
 	note: string | null,
 	/**  AI CLI: runs only if the user ticks it in this confirmation */
 	ai: boolean,
+};
+
+export type Plan_Deserialize = {
+	id: string,
+	day: string,
+	title: string,
+	startAt?: number | null,
+	plannedMin: number,
+	mode: Mode,
+	projectId?: string | null,
+	workspaceId?: string | null,
+	state: PlanState,
+	sessionId?: string | null,
+};
+
+export type Plan_Serialize = {
+	id: string,
+	day: string,
+	title: string,
+	startAt: number | null,
+	plannedMin: number,
+	mode: Mode,
+	projectId: string | null,
+	workspaceId: string | null,
+	state: PlanState,
+	sessionId: string | null,
 };
 
 export type PlannedSlot = {
@@ -3659,6 +4002,40 @@ export type ServiceFrame_Serialize = {
 	services: SvcRow_Serialize[],
 };
 
+export type SessionQuery = SessionQuery_Serialize | SessionQuery_Deserialize;
+
+export type SessionQuery_Deserialize = {
+	from: number | null,
+	to: number | null,
+	projectId?: string | null,
+	limit: number,
+};
+
+export type SessionQuery_Serialize = {
+	from: number | null,
+	to: number | null,
+	projectId: string | null,
+	limit: number,
+};
+
+export type Settings = Settings_Serialize | Settings_Deserialize;
+
+export type SettingsPatch = SettingsPatch_Serialize | SettingsPatch_Deserialize;
+
+export type SettingsPatch_Deserialize = {
+	retentionDays?: number | null,
+	dailyGoalMin?: number | null,
+	/**  only `false` is accepted here; turning the observer on needs `activity_plan_app_tracking` + execute */
+	appTracking?: boolean | null,
+};
+
+export type SettingsPatch_Serialize = {
+	retentionDays: number | null,
+	dailyGoalMin: number | null,
+	/**  only `false` is accepted here; turning the observer on needs `activity_plan_app_tracking` + execute */
+	appTracking: boolean | null,
+};
+
 export type SettingsSnapshot = {
 	/**  validated preference document (the frontend's `State`); `unknown` in TS — the UI re-validates it */
 	document: unknown,
@@ -3669,7 +4046,36 @@ export type SettingsSnapshot = {
 	persisted: boolean,
 };
 
+export type Settings_Deserialize = {
+	/**  opt-in foreground-application observer (off by default) */
+	appTracking: boolean,
+	/**  `running` | `off` | `unsupported` */
+	appObserver: string,
+	retentionDays: number,
+	dailyGoalMin: number,
+	counts: Counts,
+	oldest?: number | null,
+	hub: HubStats,
+};
+
+export type Settings_Serialize = {
+	/**  opt-in foreground-application observer (off by default) */
+	appTracking: boolean,
+	/**  `running` | `off` | `unsupported` */
+	appObserver: string,
+	retentionDays: number,
+	dailyGoalMin: number,
+	counts: Counts,
+	oldest: number | null,
+	hub: HubStats,
+};
+
 export type Severity = "error" | "warning";
+
+export type Share = {
+	id: string,
+	ms: number | null,
+};
 
 export type Sizes = Sizes_Serialize | Sizes_Deserialize;
 
@@ -3834,6 +4240,11 @@ export type SourcePlan_Serialize = {
  */
 export type SourceScope = "file" | "folder" | "projectDocs" | "projectAll";
 
+export type Span = {
+	start: number | null,
+	end: number | null,
+};
+
 /**
  *  Every node type S knows. Unknown types, unknown fields or wrongly typed parameters fail deserialisation;
  *  ranges and references are checked by `validate`.
@@ -3892,6 +4303,32 @@ maxPerDay: number } | { type: "cpuHigh"; pct: number; minutes: number } | { type
 waitS: number; onUnknown: OnUnknown } | { type: "delay"; seconds: number } | { type: "approval" } | { type: "success" } | { type: "failure" } | { type: "end" } | { type: "notify"; text: string } | { type: "activityLog"; text: string } | { type: "openScreen"; screen: Screen } | { type: "openProject"; projectId: string } | { type: "openProjectFolder"; projectId: string } | { type: "openIde"; projectId: string; tool: Ide } | { type: "openApp"; 
 /**  registered application key: `k:<known app>` or `c` + 16 hex */
 appKey: string } | { type: "workspacePrepare"; workspaceId: string } | { type: "workspaceApply"; workspaceId: string } | { type: "focusStart"; preset: FocusPreset } | { type: "focusStop" } | { type: "openKnowledgeDoc"; docId: number } | { type: "storageScan"; rootId: number } | { type: "systemSummary" } | { type: "storageSummary" };
+
+export type StartInput = StartInput_Serialize | StartInput_Deserialize;
+
+export type StartInput_Deserialize = {
+	mode: Mode,
+	/**  overrides the mode's work minutes (5–240); ignored for `open` */
+	workMin?: number | null,
+	/**  overrides the mode's break minutes (0–60) */
+	breakMin?: number | null,
+	projectId?: string | null,
+	workspaceId?: string | null,
+	planId?: string | null,
+	note?: string | null,
+};
+
+export type StartInput_Serialize = {
+	mode: Mode,
+	/**  overrides the mode's work minutes (5–240); ignored for `open` */
+	workMin: number | null,
+	/**  overrides the mode's break minutes (0–60) */
+	breakMin: number | null,
+	projectId: string | null,
+	workspaceId: string | null,
+	planId: string | null,
+	note: string | null,
+};
 
 export type StateEntry = {
 	key: string,
@@ -4082,6 +4519,18 @@ export type StorageScanStatus_Serialize = {
 	elapsedMs: number,
 };
 
+export type SummaryQuery = SummaryQuery_Serialize | SummaryQuery_Deserialize;
+
+export type SummaryQuery_Deserialize = {
+	buckets: Bucket_Deserialize[],
+	projectId?: string | null,
+};
+
+export type SummaryQuery_Serialize = {
+	buckets: Bucket_Serialize[],
+	projectId: string | null,
+};
+
 export type SvcRow = SvcRow_Serialize | SvcRow_Deserialize;
 
 export type SvcRow_Deserialize = {
@@ -4151,6 +4600,105 @@ export type Template_Serialize = {
 	preset: Preset | null,
 };
 
+export type TimelineEvent = TimelineEvent_Serialize | TimelineEvent_Deserialize;
+
+export type TimelineEvent_Deserialize = {
+	/**  stable across queries: `<lane prefix>:<source id>` */
+	id: string,
+	kind: TlKind,
+	/**  closed i18n sub-key (`projectOpened`, `focusSession`, `aiSession` …) */
+	event: string,
+	source: ActSource,
+	start: number | null,
+	/**  None = an instant */
+	end?: number | null,
+	/**  measured duration where it is known (Focus: observed work time; may be less than end − start) */
+	durationMs?: number | null,
+	projectId?: string | null,
+	workspaceId?: string | null,
+	sessionId?: string | null,
+	evidence: string,
+	confidence: ActConfidence,
+	subject: string,
+	state?: string | null,
+	/**  an S route (closed set) for "open" */
+	route?: string | null,
+};
+
+export type TimelineEvent_Serialize = {
+	/**  stable across queries: `<lane prefix>:<source id>` */
+	id: string,
+	kind: TlKind,
+	/**  closed i18n sub-key (`projectOpened`, `focusSession`, `aiSession` …) */
+	event: string,
+	source: ActSource,
+	start: number | null,
+	/**  None = an instant */
+	end: number | null,
+	/**  measured duration where it is known (Focus: observed work time; may be less than end − start) */
+	durationMs: number | null,
+	projectId: string | null,
+	workspaceId: string | null,
+	sessionId: string | null,
+	evidence: string,
+	confidence: ActConfidence,
+	subject: string,
+	state: string | null,
+	/**  an S route (closed set) for "open" */
+	route: string | null,
+};
+
+export type TimelineQuery = TimelineQuery_Serialize | TimelineQuery_Deserialize;
+
+export type TimelineQuery_Deserialize = {
+	/**  UTC ms, inclusive */
+	from: number | null,
+	/**  UTC ms, exclusive */
+	to: number | null,
+	/**  empty = all lanes */
+	kinds: TlKind[],
+	projectId?: string | null,
+	workspaceId?: string | null,
+	/**  case- and Turkish-diacritic-insensitive match on the subject */
+	text?: string | null,
+	limit: number,
+};
+
+export type TimelineQuery_Serialize = {
+	/**  UTC ms, inclusive */
+	from: number | null,
+	/**  UTC ms, exclusive */
+	to: number | null,
+	/**  empty = all lanes */
+	kinds: TlKind[],
+	projectId: string | null,
+	workspaceId: string | null,
+	/**  case- and Turkish-diacritic-insensitive match on the subject */
+	text: string | null,
+	limit: number,
+};
+
+export type TimelineResult = TimelineResult_Serialize | TimelineResult_Deserialize;
+
+export type TimelineResult_Deserialize = {
+	events: TimelineEvent_Deserialize[],
+	truncated: boolean,
+	/**  when S was running (union, clipped to the range): outside these spans nothing could be observed */
+	coverage: Span[],
+	appTracking: boolean,
+};
+
+export type TimelineResult_Serialize = {
+	events: TimelineEvent_Serialize[],
+	truncated: boolean,
+	/**  when S was running (union, clipped to the range): outside these spans nothing could be observed */
+	coverage: Span[],
+	appTracking: boolean,
+};
+
+/**  Timeline lanes. Each lane is measured on its own; lanes are never added together. */
+export type TlKind = "project" | "workspace" | "focus" | "break" | "ai" | "automation" | "storage" | "knowledge" | "system" | "app";
+
 export type ToolId = "folder" | "terminal" | "vsCode" | "visualStudio" | "unity" | "jetBrains" | "claudeCli" | "codexCli";
 
 export type ToolInfo = ToolInfo_Serialize | ToolInfo_Deserialize;
@@ -4175,6 +4723,15 @@ export type Topology = {
 	monitors: Monitor[],
 	/**  physical px of the virtual desktop bounding box (for the schematic) */
 	desktop: Rect,
+};
+
+export type TrackingPlan = {
+	token: string,
+	/**  what is recorded (closed list of i18n keys) */
+	collects: string[],
+	/**  what is never recorded */
+	never: string[],
+	supported: boolean,
 };
 
 export type TreeView = TreeView_Serialize | TreeView_Deserialize;

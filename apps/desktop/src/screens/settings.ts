@@ -137,7 +137,7 @@ export function mountSettings(view: HTMLElement, route: Route) {
       case "privacy": {
         const pr = p.privacy; const keys = storedKeys();
         return h + group(t("se.g.files"), `<ul class="se-roots" role="list"><li><code>C:/Proje</code><span>${esc(t("se.root.rw"))}</span></li><li><code>%USERPROFILE%/Downloads</code><span>${esc(t("se.root.ro"))}</span></li></ul>`, t("se.filesNote")) +
-          group(t("se.g.activity"), row(t("se.activity"), t("se.activity.d"), seg("activity", t("se.activity"), [["off", t("se.off")], ["projects", t("se.act.projects")], ["apps", t("se.act.apps")]], pr.activity), future("10")) +
+          group(t("se.g.activity"), (isNative ? `<div id="act-priv" aria-busy="true"></div>` : row(t("se.activity"), t("se.activity.d"), seg("activity", t("se.activity"), [["off", t("se.off")], ["projects", t("se.act.projects")], ["apps", t("se.act.apps")]], pr.activity), future("10"))) +
             row(t("se.aiShare"), t("se.aiShare.d"), seg("aiShare", t("se.aiShare"), [["never", t("se.never")], ["ask", t("se.ask")]], pr.aiShare), future("09")) +
             row(t("se.telemetry"), t("se.telemetry.d"), sw("privacy.telemetry", pr.telemetry, t("se.telemetry")), future("—"))) +
           group(t("se.g.safety"), row(t("se.confirmRisky"), t("se.confirmRisky.d"), sw("confirmRisky", true, t("se.confirmRisky"), true), `<span class="se-fixed">${esc(t("se.locked"))}</span>`) +
@@ -175,6 +175,7 @@ export function mountSettings(view: HTMLElement, route: Route) {
   // Settings › System: data from the native engine (sources, audit, history size). Rendered after the static rows.
   let fillToken = 0;
   async function fillSystem() {
+    if (sec === "privacy" && isNative) { const el = $("#act-priv", view); if (el) void import("./settings-activity").then((m) => m.fillActivity(el)); return; }
     if (sec !== "system" || !isNative) return;
     const my = ++fillToken; const l = lang();
     try {

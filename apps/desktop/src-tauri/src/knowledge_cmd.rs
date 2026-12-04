@@ -152,6 +152,27 @@ fn notify(app: &AppHandle) -> s_knowledge::engine::Done {
                 result: result.to_string(),
             },
         );
+        // Phase 10: a finished indexing run is an activity S observed (result word only, no document data)
+        if let Some(st) = app.try_state::<AppState>() {
+            let at = s_persistence::now_ms();
+            let _ = st.activity.ingest(s_activity::model::Ingest {
+                kind: s_activity::model::IngestKind::KnowledgeIndexed,
+                at,
+                duration_ms: None,
+                project_id: None,
+                workspace_id: None,
+                session_id: None,
+                subject: result
+                    .chars()
+                    .filter(|c| c.is_ascii_alphanumeric())
+                    .take(24)
+                    .collect(),
+                dedup: format!(
+                    "kx:{}:{at}",
+                    source_id.map_or("all".into(), |s| s.to_string())
+                ),
+            });
+        }
     })
 }
 

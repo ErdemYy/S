@@ -212,3 +212,10 @@ Her engine işlemi derleme zamanında bir risk seviyesiyle etiketlenir (`#[s_com
 - **Tetikleyiciler:** yalnız S çalışırken; Windows servisi/Görev Zamanlayıcı yok. Sistem verisi yalnız Phase 03 önbelleğinden; veri yok/eski → `unknown` (asla 0). Debounce, bekleme süresi, oran sınırı, olay tekrar bastırma, etki alanı özyineleme koruması, genel duraklatma. AI tetikleyicisi yalnız resmî hook köprüsünün kabul ettiği gerçek olaylar; test modu ve "testing" oturumları sentetiktir, akış başlatmaz; AI tetikleyicili akış onaylı/dış etkili adım içeremez.
 - **Ön yüz:** akış adı/metinleri metin olarak basılır (`esc`), rota etkisi kapalı kümeyle eşleşmeden uygulanmaz; ön yüz jeton üretemez, yalnız motorun verdiği jetonu geri gönderir. Test modunda başlatma eylemleri süreç başlatmaz.
 - **Audit:** onay, ret, başlatma eylemleri yalnız kimlik/tür ile (jeton ve yol yok).
+
+## 22. Phase 10 uygulaması (2026-12-04)
+- **Toplanmayanlar (asla):** tuş vuruşu, fare geçmişi, ekran görüntüsü veya kaydı, pencere başlığı, belge içeriği, dosya adı, tarayıcı adresi, pano, AI konuşma içeriği. `app_intervals` tablosunda yalnız kapalı uygulama kimliği ve iki zaman damgası tutulur (QA sütun adlarını denetler).
+- **Uygulama gözlemi** (ADR-0020) varsayılan kapalıdır. Açmak için önizleme ve tek kullanımlık jeton gerekir; `activity_set_settings({appTracking:true})` reddedilir. Kapatma tek adımdır ve gözlemci iş parçacığını hemen durdurur. Gözlem yalnız S çalışırken yapılır; S kapalıyken veri üretilmez. Test modunda kaynak sentetiktir.
+- **Konu metinleri** (proje adı, plan başlığı, not) kontrol karakteri içermez ve uzunluğu sınırlıdır. Ön yüz bunları metin olarak basar: React metni veya `esc`.
+- **Temizleme** iki adımlıdır: önizlemede tam sayılar gösterilir, jeton tek kullanımlıktır. Yalnız S'nin kendi etkinlik tablolarını siler; diğer engine'lerin geçmişine dokunmaz. Süren oturum ve geçerli çalışma aralığı korunur.
+- **CSP, capability ve izin** genişletilmedi; yeni dış bağlantı ve telemetri yok. Audit kaydına yalnız kimlik ve sonuç yazılır; not ve konu metni yazılmaz.

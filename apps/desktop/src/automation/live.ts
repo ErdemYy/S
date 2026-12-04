@@ -4,9 +4,9 @@
 //   reload; there is no polling loop.
 // - `automation://effect` carries S-internal effects of a run (notification, activity, navigation, Focus). Nothing
 //   on the operating system is done here; routes are checked against S's own screens before navigating.
-// - The Focus timer lives in the UI; its state is reported as a closed enum so the shell can derive Focus triggers.
+// - Focus steps and Focus triggers are handled natively (Phase 10: the Focus engine lives in S); no UI effect.
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
-import { commands, type AutomationOverview_Serialize, type WorkflowSummary_Serialize, type FocusRun, type FocusPreset } from "../ipc/bindings";
+import { commands, type AutomationOverview_Serialize, type WorkflowSummary_Serialize } from "../ipc/bindings";
 import { isNative } from "../platform/native";
 import { live } from "../core/live";
 import { router } from "../core/router";
@@ -19,9 +19,7 @@ import { t } from "../core/i18n";
 export type UiEffect =
   | { kind: "notify"; runId: string; workflow: string; text: string; context: string | null }
   | { kind: "activity"; runId: string; workflow: string; text: string }
-  | { kind: "navigate"; route: string }
-  | { kind: "focusStart"; preset: FocusPreset; goal: string }
-  | { kind: "focusStop" };
+  | { kind: "navigate"; route: string };
 
 export interface LiveAuto { loaded: boolean; error: string | null; overview: AutomationOverview_Serialize | null; workflows: WorkflowSummary_Serialize[] }
 const st: LiveAuto = { loaded: false, error: null, overview: null, workflows: [] };
@@ -66,14 +64,7 @@ function applyEffect(e: UiEffect) {
     case "notify": if (nf.automations && !quiet) toast(`S · ${e.workflow}: ${e.text}${e.context ? ` · ${e.context}` : ""}`); break;
     case "activity": live.log({ kind: "automation", start: Date.now(), end: Date.now(), title: { tr: `Otomasyon: ${e.workflow}`, en: `Automation: ${e.workflow}` }, detail: { tr: e.text, en: e.text }, ref: "#/automations/runs" }); break;
     case "navigate": if (ROUTE.test(e.route)) router.go(e.route); break;
-    case "focusStart": { const s = focus.focusState().status; if (s !== "running" && s !== "paused") { if (s !== "idle") focus.reset(); focus.start({ preset: e.preset, goal: e.goal }); } break; } // never interrupts a running block
-    case "focusStop": if (focus.focusState().status === "running" || focus.focusState().status === "paused") focus.end(); break;
   }
-}
-
-function focusRun(): FocusRun {
-  const s = focus.focusState().status;
-  return s === "running" ? "running" : s === "paused" ? "paused" : s === "idle" ? "idle" : "done";
 }
 
 /** Manual run from S Command / Home / Project Details: a user action; risky steps still wait for their own approval. */
@@ -88,8 +79,5 @@ export async function installAutomationBridge() {
   if (!isNative || installed) return; installed = true;
   offs.push(await listen("automation://changed", () => { void reload(); }));
   offs.push(await listen<UiEffect>("automation://effect", (ev) => applyEffect(ev.payload)));
-  let last: FocusRun | null = null;
-  const report = () => { const r = focusRun(); if (r !== last) { last = r; void commands.automationFocusState(r).catch(() => {}); } };
-  focus.onFocus(report); report();
   void reload();
 }

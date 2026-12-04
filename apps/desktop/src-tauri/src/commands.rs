@@ -185,9 +185,35 @@ pub const COMMAND_RISK: &[(&str, Risk)] = &[
     ("automation_run", Risk::LowRisk),
     ("automation_cancel", Risk::LowRisk),
     ("automation_deny", Risk::LowRisk),
-    ("automation_focus_state", Risk::LowRisk),
     // executes the one pending step bound to an S-issued single-use approval
     ("automation_approve", Risk::ConfirmationRequired),
+    // Phase 10 Timeline & Focus (IPC_CONTRACTS §17)
+    ("focus_get_status", Risk::ReadOnly),
+    ("focus_list_sessions", Risk::ReadOnly),
+    ("focus_get_session", Risk::ReadOnly),
+    ("focus_list_plans", Risk::ReadOnly),
+    ("activity_get_timeline", Risk::ReadOnly),
+    ("activity_get_summary", Risk::ReadOnly),
+    ("activity_get_settings", Risk::ReadOnly),
+    ("activity_plan_app_tracking", Risk::ReadOnly),
+    ("activity_plan_clear", Risk::ReadOnly),
+    // S's own Focus / plan / settings state only
+    ("focus_start_session", Risk::LowRisk),
+    ("focus_pause_session", Risk::LowRisk),
+    ("focus_resume_session", Risk::LowRisk),
+    ("focus_cancel_session", Risk::LowRisk),
+    ("focus_complete_session", Risk::LowRisk),
+    ("focus_extend_session", Risk::LowRisk),
+    ("focus_start_break", Risk::LowRisk),
+    ("focus_skip_break", Risk::LowRisk),
+    ("focus_set_note", Risk::LowRisk),
+    ("focus_set_goal", Risk::LowRisk),
+    ("focus_save_plan", Risk::LowRisk),
+    ("focus_set_plan_state", Risk::LowRisk),
+    ("focus_delete_plan", Risk::LowRisk),
+    ("activity_set_settings", Risk::LowRisk),
+    ("activity_execute_app_tracking", Risk::ConfirmationRequired),
+    ("activity_execute_clear", Risk::ConfirmationRequired),
 ];
 
 // ── types ──
@@ -643,6 +669,11 @@ mod tests {
             storage: std::sync::Arc::new(s_storage::engine::Engine::new(db.clone())),
             ai: std::sync::Arc::new(s_ai::Engine::new(db.clone(), std::env::temp_dir(), None)),
             automation: s_automation::Engine::new(None, Box::new(s_automation::sched::Utc)),
+            activity: s_activity::Activity::new(
+                db.clone(),
+                std::sync::Arc::new(s_activity::clock::SystemClock::new()),
+                Box::new(|| None),
+            ),
             knowledge: std::sync::Arc::new(s_knowledge::Engine::new(
                 db.clone(),
                 &std::env::temp_dir(),

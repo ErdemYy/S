@@ -12,6 +12,7 @@ import { errKey, kindOf, removeProject, setOpened, TECH_LABEL, update } from "..
 import { ProjectWorkspaces } from "./ProjectWorkspaces";
 import { ProjectStorage } from "./ProjectStorage";
 import { ProjectAi } from "./ProjectAi";
+import { ProjectFocus } from "./ProjectFocus";
 import { ProjectKnowledge } from "./ProjectKnowledge";
 import { ProjectAutomations } from "./ProjectAutomations";
 import { Conf, Cover, fmtDate, since, Status, TechTags } from "./ui";
@@ -69,6 +70,7 @@ export function Mission({ route }: { route: Route }) {
     <ProjectWorkspaces id={s.id} game={kindOf(s.techs) === "game"} />
     <ProjectStorage id={s.id} />
     <ProjectAi id={s.id} />
+    <ProjectFocus id={s.id} />
     <ProjectKnowledge id={s.id} />
     <ProjectAutomations id={s.id} />
     <div className="m-body"><div>

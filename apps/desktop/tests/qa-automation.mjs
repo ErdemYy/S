@@ -179,21 +179,23 @@ try {
   group = "triggers";
   const wF = await save(page, { ...draft("qa focus", [N("t", { type: "focusEvent", event: "started" }), A], [E("t", "a")]), enabled: true });
   const before = (await invoke(page, "automation_list_runs", { workflowId: wF.id, limit: 50 })).length;
-  await invoke(page, "automation_focus_state", { run: "idle" }); await invoke(page, "automation_focus_state", { run: "running" });
+  // Phase 10: Focus triggers come from the native Focus engine (no UI-reported state any more)
+  await invoke(page, "focus_start_session", { input: { mode: "pomodoro" } });
   const fired = await until(page, `window.__TAURI_INTERNALS__.invoke("automation_list_runs", { workflowId: ${lit(wF.id)}, limit: 50 }).then((l) => l.length > ${before} && l[0].origin === "trigger")`, 8000);
   check("Focus started → enabled workflow fires once (origin trigger)", fired);
-  await invoke(page, "automation_focus_state", { run: "idle" }); await invoke(page, "automation_focus_state", { run: "running" }); await sleep(2500);
+  await invoke(page, "focus_cancel_session"); await invoke(page, "focus_start_session", { input: { mode: "pomodoro" } }); await sleep(2500);
   const afterCool = (await invoke(page, "automation_list_runs", { workflowId: wF.id, limit: 50 })).length;
   check("cooldown suppresses an immediate repeat", afterCool === before + 1, `${afterCool - before} runs`);
   await invoke(page, "automation_set_paused", { paused: true });
   const wF2 = await save(page, { ...draft("qa focus paused", [N("t", { type: "focusEvent", event: "cancelled" }), A], [E("t", "a")]), enabled: true });
-  await invoke(page, "automation_focus_state", { run: "idle" }); await sleep(2500);
+  await invoke(page, "focus_cancel_session"); await sleep(2500);
   check("paused: triggers do not fire", (await invoke(page, "automation_list_runs", { workflowId: wF2.id, limit: 10 })).length === 0);
   check("paused: manual runs still possible", TERMINAL.includes((await waitRun(page, await invoke(page, "automation_run", { id: w1.id }), (r) => TERMINAL.includes(r.status))).status));
   await invoke(page, "automation_set_paused", { paused: false });
   const ovT = await invoke(page, "automation_get_overview");
   note("scheduler status", JSON.stringify(ovT.scheduler));
-  check("invalid focus state rejected", (await invokeErr(page, "automation_focus_state", { run: "explode" })).startsWith("REJECTED"));
+  check("removed UI focus-state command is gone", (await invokeErr(page, "automation_focus_state", { run: "running" })).startsWith("REJECTED"));
+  check("invalid Focus mode rejected", (await invokeErr(page, "focus_start_session", { input: { mode: "explode" } })).startsWith("REJECTED"));
   const wAi = await save(page, { ...draft("qa ai", [N("t", { type: "aiEvent", event: "completed", provider: null }), A], [E("t", "a")]), enabled: true });
   note("AI trigger", "test mode marks every hook event synthetic; the engine test suite proves synthetic events never fire (s-automation tests)");
   check("AI-triggered workflow saved enabled (read-only actions only)", wAi.enabled === true);

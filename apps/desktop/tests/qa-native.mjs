@@ -64,10 +64,10 @@ try {
   group = "start";
   let { pid, page } = await start("fresh profile");
   const caps = await invoke(page, "app_get_capabilities");
-  check("fresh database created (migrations v1–v8)", caps.persistence.state === "available" && caps.persistence.value.createdThisLaunch && caps.persistence.value.schemaVersion === 8);
+  check("fresh database created (migrations v1–v9)", caps.persistence.state === "available" && caps.persistence.value.createdThisLaunch && caps.persistence.value.schemaVersion === 9);
   check("preferences + system are native; 7 providers labelled demo (Phase 03)", caps.providers[0].mode === "native" && caps.providers[1].id === "system" && caps.providers[1].mode === "native" && caps.providers.slice(2).every((x) => x.mode === "fixture"));
   const tables = dbSnapshot((d) => d.prepare("SELECT name FROM sqlite_master WHERE type='table' ORDER BY name").all().map((r) => r.name));
-  check("schema has only Phase 02–09 tables", JSON.stringify(tables) === JSON.stringify(["ai_events", "ai_provider_prefs", "ai_sessions", "ai_settings", "app_meta", "audit_log", "automation_revisions", "automation_runs", "automation_steps", "automation_trigger_state", "automation_workflows", "custom_apps", "knowledge_doc_tags", "knowledge_links", "knowledge_note_tags", "knowledge_notes", "knowledge_sources", "knowledge_tags", "local_state", "metric_history", "preferences", "project_roots", "projects", "schema_migrations", "sqlite_sequence", "storage_roots", "storage_scans", "storage_volume_history", "window_state", "workspace_activations", "workspace_snapshots", "workspaces"]), tables.join(","));
+  check("schema has only Phase 02–10 tables", JSON.stringify(tables) === JSON.stringify(["activity_events", "activity_settings", "activity_uptime", "ai_events", "ai_provider_prefs", "ai_sessions", "ai_settings", "app_intervals", "app_meta", "audit_log", "automation_revisions", "automation_runs", "automation_steps", "automation_trigger_state", "automation_workflows", "custom_apps", "focus_goals", "focus_intervals", "focus_plans", "focus_sessions", "knowledge_doc_tags", "knowledge_links", "knowledge_note_tags", "knowledge_notes", "knowledge_sources", "knowledge_tags", "local_state", "metric_history", "preferences", "project_roots", "projects", "schema_migrations", "sqlite_sequence", "storage_roots", "storage_scans", "storage_volume_history", "window_state", "workspace_activations", "workspace_snapshots", "workspaces"]), tables.join(","));
 
   group = "screens";
   const SCREENS = [["#/home", "S · Ana alan"], ["#/projects", "Projeler"], ["#/workspaces", "Çalışma alanları"], ["#/system", "Sistem"], ["#/storage", "Depolama"], ["#/ai", "AI"], ["#/knowledge", "Bilgi"], ["#/atlas", "Atlas"], ["#/automations", "Otomasyon"], ["#/timeline", "Zaman"], ["#/focus", "Odak"], ["#/assistant", "Asistan"], ["#/settings", "Ayarlar"]];
@@ -228,7 +228,7 @@ try {
   // focus run survives screen changes, minimise and the tray (WebView destroyed)
   group = "focus";
   await page.eval("location.hash = '#/focus'"); await until(page, "!!document.querySelector('.fo-ctl')");
-  await page.eval("window.__sqa.focus.reset(); window.__sqa.focus.start({ preset: '25/5' })");
+  await page.eval("(window.__sqa.focus.reset(), window.__sqa.focus.start({ preset: '25/5' }), window.__sqa.focus.settled())", true); // Phase 10: native engine; actions are queued
   const tStart = Date.now();
   await page.eval("location.hash = '#/home'"); await sleep(1500);
   const homeShows = await page.eval("document.body.innerText.includes(window.__sqa.focus.fmt())");
@@ -238,7 +238,7 @@ try {
   let el = await page.eval("window.__sqa.focus.focusState().elapsed");
   let wall = (Date.now() - tStart) / 1000;
   check("Focus elapsed exact after 6 s minimised", Math.abs(el - wall) <= 1.5, `elapsed ${el}s, wall ${wall.toFixed(1)}s`);
-  await page.eval("window.__sqa.focus.pause()"); const pausedAt = await page.eval("window.__sqa.focus.focusState().elapsed"); await page.eval("window.__sqa.focus.start()");
+  await page.eval("(window.__sqa.focus.pause(), window.__sqa.focus.settled())", true); const pausedAt = await page.eval("window.__sqa.focus.focusState().elapsed"); await page.eval("(window.__sqa.focus.start(), window.__sqa.focus.settled())", true);
   const pidsBefore = tree(pid).map((x) => x.pid);
   await page.eval(`window.__TAURI_INTERNALS__.invoke("app_close_main", { action: "tray", remember: false })`, true).catch(() => {});
   page.close();
@@ -256,8 +256,10 @@ try {
   wall = (Date.now() - tStart) / 1000;
   check("reopen from tray recreates the window", true, `${reopenMs} ms (process launch + show_main + WebView start)`);
   check("Focus kept running while the window was gone (timestamps)", el.running && Math.abs(el.elapsed - wall) <= 2.5 && el.elapsed > pausedAt, `elapsed ${el.elapsed}s, wall ${wall.toFixed(1)}s`);
-  const fr = dbSnapshot((d) => d.prepare("SELECT scope FROM local_state WHERE key = 's-focus-run-v1'").get());
-  check("Focus run stored as user state (not demo)", fr?.scope === "user");
+  // Phase 10: the Focus run lives in S's native Focus engine (focus_sessions), not in UI local state
+  const fr = dbSnapshot((d) => d.prepare("SELECT state FROM focus_sessions WHERE state = 'running'").all());
+  const ls = dbSnapshot((d) => d.prepare("SELECT COUNT(*) n FROM local_state WHERE key = 's-focus-run-v1'").get());
+  check("Focus run stored natively (focus_sessions), not as UI state", fr.length === 1 && ls.n === 0, `${fr.length} running · ${ls.n} UI rows`);
   await page.eval("window.__sqa.focus.reset()"); await sleep(300);
 
   // ═════ 6. 3D rendering in hidden / minimised window ═════

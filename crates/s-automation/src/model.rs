@@ -970,7 +970,7 @@ impl Event {
             Event::ProjectOpened { .. } => "projects",
             Event::WorkspaceActivated { .. } => "workspaces",
             Event::Ai { .. } => "hook",
-            Event::Focus { .. } => "ui",
+            Event::Focus { .. } => "focus",
         }
     }
     /// duplicate-suppression key

@@ -170,7 +170,7 @@ try {
   check("IPC results contain no prompt, tool input, message, cwd or transcript path", SECRETS.every((x) => !all.includes(x)));
   check("database files contain no prompt, tool input, message or transcript path", SECRETS.filter((x) => x !== "s-test-cwdmark").every((x) => !dbText().includes(x)));
   check("AI tables contain no cwd (only the project id)", !aiTables().includes("cwdmark") && aiTables().includes(proj.id));
-  check("schema v8 (Phase 09) + AI tables", dbRows("PRAGMA user_version")[0].user_version === 8 && dbRows("SELECT name FROM sqlite_master WHERE name LIKE 'ai_%' AND type='table'").length === 4);
+  check("schema v9 (Phase 10) + AI tables", dbRows("PRAGMA user_version")[0].user_version === 9 && dbRows("SELECT name FROM sqlite_master WHERE name LIKE 'ai_%' AND type='table'").length === 4);
 
   // ═════ rejection: untrusted senders and malformed input ═════
   group = "rejection";

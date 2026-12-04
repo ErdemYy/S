@@ -44,6 +44,8 @@ pub struct AppState {
     pub knowledge: Arc<s_knowledge::Engine>,
     /// Phase 09 automation engine (workflows, triggers, approvals, runs, history)
     pub automation: Arc<s_automation::Engine>,
+    /// Phase 10 activity engine (native Focus, Timeline, summaries, day plans, coverage, opt-in app observer)
+    pub activity: Arc<s_activity::Activity>,
     pub audit: s_security::audit::Audit,
     pub db_info: DbInfo,
     pub prefs: Mutex<Value>,

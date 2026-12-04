@@ -5,7 +5,7 @@
 //! The split is deliberate: **dry-run only ever receives a `&dyn Probe`** (read-only by type), so a simulation
 //! cannot reach a side-effecting method.
 use crate::cond::{FactKey, Facts};
-use crate::model::{Readiness, Spec, UiEffect};
+use crate::model::{FocusPreset, Readiness, Spec, UiEffect};
 
 /// Read-only access (facts, readiness, display names).
 pub trait Probe: Send + Sync {
@@ -77,4 +77,17 @@ pub trait Host: Probe {
     fn ui(&self, effect: UiEffect);
     /// Runs / approvals / overview changed (coalesced by the shell).
     fn changed(&self);
+    /// Phase 10 native Focus engine: start a session unless one is running or paused (never interrupts one).
+    /// `None` = this host has no native engine and the UI timer handles the action.
+    fn focus_start(
+        &self,
+        _preset: FocusPreset,
+        _goal: &str,
+    ) -> Option<Result<&'static str, ActError>> {
+        None
+    }
+    /// Stop a running or paused Focus session (`None` as above).
+    fn focus_stop(&self) -> Option<Result<&'static str, ActError>> {
+        None
+    }
 }

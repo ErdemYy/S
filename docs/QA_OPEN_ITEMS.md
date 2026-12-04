@@ -206,3 +206,16 @@ Yöntem: release `S.exe`, `tests/qa-system.mjs` (gerçek donanım, Windows araç
 | AU-07 | Timeline kalıcı geçmişi | Entegrasyon | KISMİ | Aktivite etkileri oturum olay yoluna düşer; kalıcı çalıştırma geçmişi Automations › Çalıştırmalar'da. Timeline'ın gerçek veriye geçişi ayrı fazda. |
 | AU-08 | Görsel QA (iki tema × iki dil, dar pencere) | Ön yüz | MANUAL | Studio onaylı düzeni ve CSS'i yeniden kullanır; yeni öğeler: onay kartı, kenar dal etiketi, duraklatma anahtarı. |
 
+
+## Phase 10 — Timeline & Focus Intelligence
+
+| # | Madde | Kapsam | Durum | Not |
+|---|---|---|---|---|
+| TF-01 | Gerçek uyku/uyanma ve kapak kapatma ile Focus | Focus motoru | DOĞRULANDI (birim, `TestClock`) / MANUAL | 30 sn'den büyük boşluk `gap` olarak yazılır, çalışma `suspend` nedeniyle duraklar. Gerçek askıya alma döngüsü elle denenmedi. |
+| TF-02 | Gerçek DST geçiş günü (23/25 saat) ve gerçek saat değişikliği | Takvim / süre | DOĞRULANDI (birim) / MANUAL | Kovalar yerel takvimden gelir, süreler monoton saatten ölçülür. Gerçek geçiş günü elle görülmedi. |
+| TF-03 | İsteğe bağlı uygulama gözlemi gerçek masaüstünde (`Desktop` kaynağı) | Gizlilik | MANUAL | QA test modunda sentetik kaynak kullanır. Onay ve geri alma uçtan uca doğrulandı; geri almadan sonra satır yazılmadığı ölçüldü. Kaydedicinin geçiş/boşta/kilit mantığı birim testli. Pozitif kayıt doğrulandı (Phase 10 kapanışı): açıkken gerçek gözlemci iş parçacığı sentetik kaynakla aralık yazar ve özet uygulama süresine yansır (`app_observer_records_when_enabled_and_stops_on_revoke` + qa-timeline-focus); geri alma, iş parçacığı son aralığı kapatana kadar bekler. Gerçek ön plan örneklemesi (`Desktop`) kullanıcının bilgisayarında elle denenmeli. |
+| TF-04 | Çok günlük / aylarca gerçek kullanım (budama, 20k satır sınırları) | Saklama | NOT_RUN | Budama ve sınırlar birim testli; uzun süreli gerçek veri yok. |
+| TF-05 | Focus ekranı tasarım değişiklikleri (90/15, Tamamla, +dk, Focus Studio bölümü, proje/çalışma alanı seçimi) | Görsel QA | MANUAL | Onaylı Focus ekranına eklemeler yapıldı; kullanıcı görsel onayı bekleniyor. |
+| TF-06 | Live Timeline görsel QA (iki tema × iki dil) | Görsel QA | MANUAL | Yalnız koyu tema + Türkçe ekran görüntüsü alındı (`tests/out/phase10`). |
+| TF-07 | Island / Home / Command'ın native Focus ile birlikte davranışı | Entegrasyon | KISMİ | Aynı `core/focus.ts` API'si kullanılıyor; qa-native tepsi/yeniden açma senaryosu geçti. Island, Phase 13'e kadar prototip pencere içinde. |
+| TF-08 | Asistan adaptörü | Entegrasyon | KISMİ | Native uygulamada Asistan yalnız bugünkü Focus özetini okur, Focus başlatmaz. Gerçek asistan sonraki fazlarda. |

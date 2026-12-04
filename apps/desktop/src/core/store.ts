@@ -27,7 +27,7 @@ export interface Prefs {
   keys: { command: "Ctrl+K" | "Ctrl+Space" | "Alt+Space"; go: Record<string, string> };
   perf: { profile: "standard" | "low" | "high" | "custom"; quality: "low" | "medium" | "high"; renderScale: 1 | 1.25 | 1.5 | 1.75 | 2; effects: boolean; background: "pause" | "reduce" };
   privacy: { activity: "off" | "projects" | "apps"; aiShare: "never" | "ask"; telemetry: boolean; logs: boolean };
-  focus: { preset: "25/5" | "50/10" | "free" | "custom"; customMin: number; breakMin: number; ambient: "silent" | "space" | "rain" | "workspace"; hideDock: boolean; goal: string };
+  focus: { preset: "25/5" | "50/10" | "90/15" | "free" | "custom"; customMin: number; breakMin: number; ambient: "silent" | "space" | "rain" | "workspace"; hideDock: boolean; goal: string };
   /** Phase 02 (native): what the window close button does. "ask" until the user chooses. */
   app: { closeAction: "ask" | "tray" | "quit" };
   /** Phase 03 (native): system telemetry. Mirrors s-core::prefs (Rust re-validates). */
@@ -115,7 +115,7 @@ export function validatePrefs(raw: U): Prefs {
     perf: { profile: one(p.profile, ["standard", "low", "high", "custom"] as const, D.perf.profile), quality: one(p.quality, ["low", "medium", "high"] as const, D.perf.quality),
       renderScale: one(p.renderScale, [1, 1.25, 1.5, 1.75, 2] as const, D.perf.renderScale), effects: bool(p.effects, D.perf.effects), background: one(p.background, ["pause", "reduce"] as const, D.perf.background) },
     privacy: { activity: one(pr.activity, ["off", "projects", "apps"] as const, D.privacy.activity), aiShare: one(pr.aiShare, ["never", "ask"] as const, D.privacy.aiShare), telemetry: bool(pr.telemetry, D.privacy.telemetry), logs: bool(pr.logs, D.privacy.logs) },
-    focus: { preset: one(f.preset, ["25/5", "50/10", "free", "custom"] as const, D.focus.preset), customMin: int(f.customMin, 5, 180, D.focus.customMin), breakMin: int(f.breakMin, 1, 60, D.focus.breakMin),
+    focus: { preset: one(f.preset, ["25/5", "50/10", "90/15", "free", "custom"] as const, D.focus.preset), customMin: int(f.customMin, 5, 180, D.focus.customMin), breakMin: int(f.breakMin, 1, 60, D.focus.breakMin),
       ambient: one(f.ambient, ["silent", "space", "rain", "workspace"] as const, D.focus.ambient), hideDock: bool(f.hideDock, D.focus.hideDock), goal: typeof f.goal === "string" ? f.goal.slice(0, 120) : D.focus.goal },
     app: { closeAction: one(a.closeAction, ["ask", "tray", "quit"] as const, D.app.closeAction) },
     system: { enabled: bool(sy.enabled, D.system.enabled), profile: one(sy.profile, ["balanced", "economy", "detailed"] as const, D.system.profile),

@@ -13,6 +13,7 @@ const PORT = 9244;
 const R = []; let group = "";
 const check = (name, ok, info = "") => { R.push({ group, name, ok: !!ok, info: String(info) }); console.log(`${ok ? "PASS" : "FAIL"}  [${group}] ${name}${info ? ` — ${info}` : ""}`); };
 const invoke = (p, cmd, args = {}) => p.eval(`window.__TAURI_INTERNALS__.invoke(${JSON.stringify(cmd)}, ${JSON.stringify(args)})`, true);
+const lit = (v) => JSON.stringify(v);
 const until = async (p, expr, ms = 10000) => { const t = Date.now(); while (Date.now() - t < ms) { try { if (await p.eval(expr)) return true; } catch { /* busy */ } await sleep(100); } return false; };
 const go = (p, h) => p.eval(`location.hash = ${JSON.stringify(h)}`);
 
@@ -35,49 +36,47 @@ async function quit() {
 
 // every element id/attribute a successful injection would create
 const MARK = "pwn03s";
-const node = (id, spec = "t.manual", x = 40, y = 40) => ({ id, spec, x, y, params: {} });
-const HOSTILE_NAME = `<img src=x id=${MARK}a onerror="window.${MARK}=1"> Şirket İşleri ğüşöçı İĞÜŞÖÇ`;
-const DEFS = [
-  { id: `"><img src=x id=${MARK}b onerror="window.${MARK}=1">`, name: "drop me (id)", desc: "", nodes: [node("n1")], edges: [], enabled: true, updated: 1 },
-  { id: "drop-node", name: "drop me (node)", desc: "", nodes: [node(`n1"><svg id=${MARK}c onload="window.${MARK}=1">`)], edges: [], enabled: true, updated: 1 },
-  {
-    id: "qa-hostile", name: HOSTILE_NAME, desc: `"><b id=${MARK}d>bold</b>`, template: `dev-startup" id="${MARK}e`,
-    nodes: [{ id: "n1", spec: "t.manual", x: 40, y: 40, params: {} }, { id: "n2", spec: "a.notify", x: 320, y: 40, params: { text: `<i id=${MARK}f>hi</i>` } }],
-    edges: [{ id: "e1", from: "n1", to: "n2" }, { id: `e"><i id=${MARK}g>`, from: "n1", to: "n2" }], enabled: true, updated: Date.now(),
-  },
-];
 const noInjected = (p) => p.eval(`!document.querySelector('[id^="${MARK}"]') && window.${MARK} === undefined`);
 
 freshTestData();
 try {
   // ═════ 1. stored hostile data → text, never markup ═════
   group = "stored-data";
+  // Phase 09+: the native Automation Studio is the live engine (the prototype's s-automations-v1 store is not shown in
+  // the desktop app). Hostile strings go through the engine's own validated IPC; ids are engine-generated.
   let { page } = await start();
-  const set = await invoke(page, "state_set", { key: "s-automations-v1", value: JSON.stringify(DEFS) }).then(() => "OK", (e) => String(e?.code ?? e));
-  check("synthetic hostile automations written to the isolated test DB via state_set", set === "OK", set);
-  await quit();
-  ({ page } = await start());
+  const POL = { cooldownS: 60, timeoutS: 900 };
+  const draft = (name, nodes, edges, description = "qa") => ({ id: null, baseVersion: null, name, description, enabled: false, graph: { nodes, edges }, policy: POL });
+  const rej = (d) => page.eval(`window.__TAURI_INTERNALS__.invoke("automation_save", { draft: ${lit(d)} }).then(() => "ACCEPTED", () => "REJECTED")`, true);
+  const T = { id: "n1", x: 40, y: 40, spec: { type: "manual" } }, A = { id: "n2", x: 320, y: 40, spec: { type: "notify", text: `<i id=${MARK}f>hi</i>` } };
+  // the engine caps names at 60 characters; the markup still has to come back as visible text
+  const LIVE_NAME = `<img src=x id=${MARK}a onerror=1> Şirket İşleri ğüşöçı İĞÜŞÖÇ`;
+  const hostileDraft = draft(LIVE_NAME, [T, A], [{ id: "e1", from: "n1", to: "n2", port: "next" }], `"><b id=${MARK}d>bold</b>`);
+  const saved = await page.eval(`window.__TAURI_INTERNALS__.invoke("automation_save", ${lit({ draft: hostileDraft })}).catch((e) => ({ error: e.messageKey || String(e), detail: e.detail || e.field || null }))`, true);
+  if (saved.error) throw new Error(`automation_save refused: ${saved.error} ${saved.detail ?? ""}`);
+  const wid = saved.workflow.id;
+  check("synthetic hostile workflow saved through the engine's validated IPC (isolated test DB)", /^wf[0-9a-f]{16}$/.test(wid), wid);
+  check("unsafe node id rejected by the engine", (await rej(draft("x", [{ ...T, id: `n1"><svg id=${MARK}c>` }, A], [{ id: "e1", from: `n1"><svg id=${MARK}c>`, to: "n2", port: "next" }]))) === "REJECTED");
+  check("unsafe edge id rejected by the engine", (await rej(draft("x", [T, A], [{ id: `e"><i id=${MARK}g>`, from: "n1", to: "n2", port: "next" }]))) === "REJECTED");
   // record every IPC command issued while hostile data is rendered
   await page.eval(`(() => { const i = window.__TAURI_INTERNALS__; const orig = i.invoke.bind(i); window.__cmds = []; i.invoke = (c, a, o) => { window.__cmds.push(c); return orig(c, a, o); }; })()`);
   for (const view of ["editor", "list", "runs"]) {
-    await go(page, `#/automations/${view}/qa-hostile`);
+    await go(page, `#/automations/${view}/${wid}`);
     await until(page, "!!document.querySelector('.au')");
     await sleep(500);
     check(`automations/${view}: no injected element or handler`, await noInjected(page));
   }
-  await go(page, "#/automations/editor/qa-hostile"); await until(page, "!!document.querySelector('.au-flow')"); await sleep(300);
-  const flows = await page.eval(`[...document.querySelectorAll('.au-flow')].map((b) => b.dataset.flow)`);
-  check("definitions with unsafe ids are dropped on load", !flows.some((f) => f.includes("<") || f.includes('"') || f === "drop-node") && flows.includes("qa-hostile"), flows.join(", "));
-  const shown = await page.eval(`document.querySelector('.au-flow[data-flow="qa-hostile"] b')?.textContent ?? ""`);
+  await go(page, `#/automations/editor/${wid}`); await until(page, `!!document.querySelector('.au-flow[data-flow="${wid}"]')`); await sleep(300);
+  const shown = await page.eval(`document.querySelector('.au-flow[data-flow="${wid}"] b')?.textContent ?? ""`);
   check("hostile name shown literally as text (markup characters visible)", shown.includes(`<img src=x id=${MARK}a`), shown.slice(0, 80));
   check("Turkish characters intact", shown.includes("Şirket İşleri ğüşöçı İĞÜŞÖÇ"));
-  check("unsafe edge dropped, safe edge kept", await page.eval(`document.querySelectorAll('[data-edge]').length === 1 && !!document.querySelector('[data-edge="e1"]')`));
+  check("edge rendered with the engine's id only", await page.eval(`document.querySelectorAll('[data-edge]').length === 1 && !!document.querySelector('[data-edge="e1"]')`));
   // select the node whose parameter holds markup, open its panel
   await page.eval(`document.querySelector('.au-node[data-node="n2"]')?.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true }))`);
   await page.eval(`document.querySelector('[data-pick="n2"]')?.click()`); await sleep(300);
   check("node parameter with markup stays text in the panel", await noInjected(page));
-  await page.eval(`document.querySelector('[data-act="dry"], [data-act="run"]')?.click()`); await sleep(1500);
-  check("dry/simulated run over hostile data injects nothing", await noInjected(page));
+  await page.eval(`document.querySelector('[data-act="dry"]')?.click()`); await sleep(1500);
+  check("dry run over hostile data injects nothing", await noInjected(page));
   const cmds = await page.eval("window.__cmds");
   const DANGEROUS = ["app_quit", "app_close_main", "state_clear", "settings_reset", "settings_set", "system_clear_history"];
   check("hostile data triggered no destructive/privileged native command", !cmds.some((c) => DANGEROUS.includes(c)), [...new Set(cmds)].join(", ") || "none");
@@ -91,13 +90,14 @@ try {
   // rendering is covered by qa-knowledge.mjs); the demo switch is still checked where it exists.
   await go(page, "#/knowledge"); await until(page, "!!document.querySelector('.know.kl')", 6000);
   check("#/knowledge (live): no demo load-state switch to forge", await page.eval(`!!document.querySelector(".know.kl") && !document.querySelector("[data-demo-state]")`));
-  for (const h of ["#/timeline"]) {
-    await go(page, h); await until(page, "!!document.querySelector('[data-demo-state]')", 6000);
-    const r = await page.eval(`(() => { const s = document.querySelector('[data-demo-state]'); if (!s) return "no-select";
-      const o = document.createElement("option"); o.value = '" id="${MARK}h'; o.textContent = "x"; s.append(o); s.value = o.value;
-      s.dispatchEvent(new Event("change", { bubbles: true })); return document.querySelector('[id^="${MARK}"]') ? "INJECTED" : "ok"; })()`);
-    check(`${h}: forged load-state value is not reflected into markup`, r === "ok", r);
-  }
+  // Phase 10: native #/timeline is the live Timeline (no demo load-state switch); hostile subjects on it are rendered
+  // as React text — a hostile Focus plan title is checked here end to end through the engine's IPC.
+  await go(page, "#/timeline/day"); await until(page, "!!document.querySelector('.tl[data-live]')", 8000);
+  check("#/timeline (live): no demo load-state switch to forge", await page.eval(`!!document.querySelector(".tl[data-live]") && !document.querySelector("[data-demo-state]")`));
+  const dk = (() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; })();
+  await invoke(page, "focus_save_plan", { input: { day: dk, title: `<img src=x id=${MARK}h onerror="window.${MARK}=1"> Ş`, plannedMin: 25, mode: "pomodoro" } });
+  await go(page, "#/focus"); await until(page, "!!document.querySelector('#fo-studio .fs-list .fs-t')", 8000);
+  check("#/focus (live): hostile plan title shown literally, nothing injected", (await page.eval(`document.querySelector('#fo-studio .fs-t')?.textContent ?? ""`)).includes(`<img src=x id=${MARK}h`) && (await noInjected(page)));
 
   // ═════ 2b. URL parameters (same-origin reload with a query) are allow-listed ═════
   group = "url-params";

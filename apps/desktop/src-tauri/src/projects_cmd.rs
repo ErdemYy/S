@@ -336,6 +336,24 @@ pub async fn projects_open(
     );
     if res.is_ok() {
         // Phase 09 trigger: a project opened through S (user action)
+        // Phase 10: opening ≠ working on it — recorded as an instant "opened" event only
+        let at = s_persistence::now_ms();
+        let name = state
+            .projects
+            .get(&id)
+            .ok()
+            .map(|d| d.summary.name)
+            .unwrap_or_default();
+        let _ = state.activity.ingest(s_activity::model::Ingest {
+            kind: s_activity::model::IngestKind::ProjectOpened,
+            at,
+            duration_ms: None,
+            project_id: Some(id.clone()),
+            workspace_id: None,
+            session_id: None,
+            subject: s_activity::model::subject_lossy(&name),
+            dedup: format!("po:{id}:{at}"),
+        });
         state
             .automation
             .event(s_automation::model::Event::ProjectOpened { project_id: id });

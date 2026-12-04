@@ -1,5 +1,6 @@
 //! S desktop shell (ARCHITECTURE §4): window, tray, lifecycle and typed IPC. No business logic here —
 //! preference rules live in `s-core`, storage in `s-persistence`.
+mod activity_cmd;
 mod ai_cmd;
 mod automation_cmd;
 mod commands;
@@ -175,8 +176,32 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
         automation_cmd::automation_run,
         automation_cmd::automation_cancel,
         automation_cmd::automation_deny,
-        automation_cmd::automation_focus_state,
         automation_cmd::automation_approve,
+        activity_cmd::focus_get_status,
+        activity_cmd::focus_list_sessions,
+        activity_cmd::focus_get_session,
+        activity_cmd::focus_list_plans,
+        activity_cmd::activity_get_timeline,
+        activity_cmd::activity_get_summary,
+        activity_cmd::activity_get_settings,
+        activity_cmd::activity_plan_app_tracking,
+        activity_cmd::activity_plan_clear,
+        activity_cmd::focus_start_session,
+        activity_cmd::focus_pause_session,
+        activity_cmd::focus_resume_session,
+        activity_cmd::focus_cancel_session,
+        activity_cmd::focus_complete_session,
+        activity_cmd::focus_extend_session,
+        activity_cmd::focus_start_break,
+        activity_cmd::focus_skip_break,
+        activity_cmd::focus_set_note,
+        activity_cmd::focus_set_goal,
+        activity_cmd::focus_save_plan,
+        activity_cmd::focus_set_plan_state,
+        activity_cmd::focus_delete_plan,
+        activity_cmd::activity_set_settings,
+        activity_cmd::activity_execute_app_tracking,
+        activity_cmd::activity_execute_clear,
     ])
 }
 
@@ -292,12 +317,20 @@ fn setup(app: &mut tauri::App, started: Instant) -> Result<(), Box<dyn std::erro
         // automated QA picks synthetic `s-test-*` folders directly in temp (which lies inside AppData)
         knowledge.allow_test_roots_in(Some(std::env::temp_dir()));
     }
+    // Phase 10: the native Focus engine closes a session a crash left open (as interrupted); nothing is scanned
+    let test_mode = test_dir.is_some();
+    let activity = s_activity::Activity::new(
+        db.clone(),
+        Arc::new(s_activity::clock::SystemClock::new()),
+        Box::new(move || app_source(test_mode)),
+    );
     let automation_host = Arc::new(automation_cmd::ShellHost::new(
         app.handle().clone(),
         test_dir.is_some(),
     ));
     app.manage(AppState {
         automation: automation.clone(),
+        activity: activity.clone(),
         projects,
         workspaces,
         storage,
@@ -324,6 +357,23 @@ fn setup(app: &mut tauri::App, started: Instant) -> Result<(), Box<dyn std::erro
     });
     automation.set_host(automation_host);
     automation.start();
+    {
+        // native Focus signals → automation trigger events (start / complete / cancel only) + UI refresh
+        let auto = automation.clone();
+        let h = app.handle().clone();
+        activity.on_focus(Box::new(move |sig| {
+            if let Some(event) = automation_cmd::focus_event(sig.kind) {
+                auto.event(s_automation::model::Event::Focus { event });
+            }
+            activity_cmd::notify_focus(&h);
+        }));
+        let h = app.handle().clone();
+        activity.set_alert_source(Box::new(move || {
+            h.try_state::<AppState>()
+                .and_then(|st| st.system.cached_vitals().alerts)
+        }));
+    }
+    activity.start();
     tray::build(app.handle())?;
     lifecycle::create_main(app.handle())?;
     Ok(())
@@ -331,6 +381,21 @@ fn setup(app: &mut tauri::App, started: Instant) -> Result<(), Box<dyn std::erro
 
 /// Start the accept-only AI event bridge (user-only named pipe; see `s_ai::pipe`). Without the helper next to S
 /// or the user's SID the bridge stays off and the AI Center says why.
+/// Phase 10 opt-in app observer source: synthetic in tests (the real desktop is never sampled by QA).
+fn app_source(test: bool) -> Option<Box<dyn s_activity::apps::SampleSource>> {
+    if test {
+        return Some(Box::new(s_activity::apps::Synthetic));
+    }
+    #[cfg(windows)]
+    {
+        Some(Box::new(s_activity::apps::Desktop))
+    }
+    #[cfg(not(windows))]
+    {
+        None
+    }
+}
+
 fn start_bridge(ai: Arc<s_ai::Engine>, test: bool, helper: Option<std::path::PathBuf>) {
     #[cfg(windows)]
     {
@@ -389,6 +454,8 @@ pub fn run() {
             app.state::<AppState>().system.shutdown();
             // open automation runs are recorded as interrupted (never resumed after a restart)
             app.state::<AppState>().automation.shutdown();
+            // an open Focus work block ends as interrupted; S's coverage row is closed
+            app.state::<AppState>().activity.shutdown();
         }
         // closing/destroying the last window keeps S in the tray; only an explicit quit (code set) exits
         if let RunEvent::ExitRequested {

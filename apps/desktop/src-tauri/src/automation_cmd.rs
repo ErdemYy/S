@@ -15,10 +15,8 @@ use s_automation::engine::{EngineError, TokenError, now_ms};
 use s_automation::host::{ActError, Host, PreparedPlan, Probe};
 use s_automation::model::*;
 use s_core::{ErrorCode, SError};
-use serde::{Deserialize, Serialize};
-use specta::Type;
+use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex};
 use tauri::{AppHandle, Emitter, Manager, State};
 
 pub const EV_CHANGED: &str = "automation://changed";
@@ -92,36 +90,29 @@ pub fn check_graph(g: &Graph) -> Result<(), SError> {
     Ok(())
 }
 
-// ── Focus state (the timer lives in the UI; the shell derives events from closed-enum transitions) ──
+// ── Focus (Phase 10: the native engine in `s-activity` is the only timer; its signals become trigger events) ──
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type)]
-#[serde(rename_all = "camelCase")]
-pub enum FocusRun {
-    Idle,
-    Running,
-    Paused,
-    Done,
-}
-impl FocusRun {
-    fn as_str(self) -> &'static str {
-        match self {
-            FocusRun::Idle => "idle",
-            FocusRun::Running => "running",
-            FocusRun::Paused => "paused",
-            FocusRun::Done => "done",
-        }
+/// Which automation Focus event a native Focus signal means (None = no trigger event).
+pub fn focus_event(sig: s_activity::focus::Signal) -> Option<FocusEventKind> {
+    use s_activity::focus::Signal as S;
+    match sig {
+        S::Started => Some(FocusEventKind::Started),
+        S::Completed => Some(FocusEventKind::Completed),
+        S::Cancelled => Some(FocusEventKind::Cancelled),
+        // closing S / a crash never fires workflows; pauses, breaks and edits are not trigger events
+        _ => None,
     }
 }
-static FOCUS: Mutex<Option<(FocusRun, f64)>> = Mutex::new(None);
 
-/// Which Focus event a state change means (None = no event).
-pub fn focus_transition(prev: Option<FocusRun>, next: FocusRun) -> Option<FocusEventKind> {
-    use FocusRun::*;
-    match (prev.unwrap_or(Idle), next) {
-        (Idle | Done, Running) => Some(FocusEventKind::Started),
-        (Running | Paused, Done) => Some(FocusEventKind::Completed),
-        (Running | Paused, Idle) => Some(FocusEventKind::Cancelled),
-        _ => None,
+/// The automation vocabulary of the Focus state (condition field `focusState`).
+fn focus_word(s: s_activity::model::FocusState) -> &'static str {
+    use s_activity::model::FocusState as F;
+    match s {
+        F::Running => "running",
+        F::Paused => "paused",
+        F::Break => "break",
+        F::Completed => "done",
+        F::Idle | F::Cancelled | F::Interrupted => "idle",
     }
 }
 
@@ -271,10 +262,10 @@ impl Probe for ShellHost {
                     }
                     None => Fact::none(FactState::Unavailable, "ai:hook"),
                 },
-                Field::FocusState => match *crate::state::lock(&FOCUS) {
-                    Some((f, _)) => Fact::ok(FactVal::Text(f.as_str().into()), "focus:ui"),
-                    None => Fact::none(FactState::Unavailable, "focus:ui"),
-                },
+                Field::FocusState => Fact::ok(
+                    FactVal::Text(focus_word(st.activity.focus.status().state).into()),
+                    "focus:engine",
+                ),
                 Field::ProjectGitDirty | Field::ProjectGitBranch => {
                     let g =
                         k.1.as_deref()
@@ -420,8 +411,6 @@ impl Probe for ShellHost {
             },
             Spec::Notify { .. }
             | Spec::OpenScreen { .. }
-            | Spec::FocusStart { .. }
-            | Spec::FocusStop
             | Spec::SystemSummary
             | Spec::StorageSummary => ui(),
             _ => (Readiness::Ready, None, None),
@@ -672,6 +661,56 @@ impl Host for ShellHost {
             let _ = app.emit(EV_CHANGED, ());
         });
     }
+
+    /// Native Focus (Phase 10): never interrupts a running or paused session.
+    fn focus_start(
+        &self,
+        preset: FocusPreset,
+        goal: &str,
+    ) -> Option<Result<&'static str, ActError>> {
+        let st = self.app.try_state::<AppState>()?;
+        use s_activity::model::{FocusState as F, Mode, StartInput};
+        if matches!(st.activity.focus.status().state, F::Running | F::Paused) {
+            return Some(Ok("focus"));
+        }
+        let mode = match preset {
+            FocusPreset::P25 => Mode::Pomodoro,
+            FocusPreset::P50 => Mode::Deep,
+            FocusPreset::Free => Mode::Open,
+        };
+        let input = StartInput {
+            mode,
+            work_min: None,
+            break_min: None,
+            project_id: None,
+            workspace_id: None,
+            plan_id: None,
+            note: Some(goal.chars().filter(|c| !c.is_control()).take(120).collect()),
+        };
+        Some(match st.activity.start_focus(&input) {
+            Ok(_) => {
+                crate::activity_cmd::notify_focus(&self.app);
+                Ok("focus")
+            }
+            Err(s_activity::ActError::Busy) => Ok("focus"),
+            Err(_) => Err(ActError::Unavailable),
+        })
+    }
+
+    fn focus_stop(&self) -> Option<Result<&'static str, ActError>> {
+        let st = self.app.try_state::<AppState>()?;
+        use s_activity::model::FocusState as F;
+        if !matches!(st.activity.focus.status().state, F::Running | F::Paused) {
+            return Some(Ok("focus"));
+        }
+        Some(match st.activity.focus.stop() {
+            Ok(_) => {
+                crate::activity_cmd::notify_focus(&self.app);
+                Ok("focus")
+            }
+            Err(_) => Err(ActError::Unavailable),
+        })
+    }
 }
 
 // ── READ_ONLY ──
@@ -919,21 +958,6 @@ pub fn automation_deny(state: State<'_, AppState>, token: String) -> Result<(), 
     r
 }
 
-/// The Focus timer (UI) reports its state; the shell derives Started / Completed / Cancelled.
-#[tauri::command]
-#[specta::specta]
-pub fn automation_focus_state(state: State<'_, AppState>, run: FocusRun) {
-    let prev = {
-        let mut g = crate::state::lock(&FOCUS);
-        let prev = g.map(|x| x.0);
-        *g = Some((run, now_ms()));
-        prev
-    };
-    if let Some(ev) = focus_transition(prev, run) {
-        engine(&state).event(Event::Focus { event: ev });
-    }
-}
-
 // ── CONFIRMATION_REQUIRED ──
 
 /// Approve exactly one pending step with the single-use token S issued for it.
@@ -994,23 +1018,21 @@ mod tests {
     }
 
     #[test]
-    fn focus_events_come_from_transitions_only() {
-        use FocusRun::*;
-        assert_eq!(
-            focus_transition(None, Running),
-            Some(FocusEventKind::Started)
-        );
-        assert_eq!(focus_transition(Some(Running), Running), None);
-        assert_eq!(focus_transition(Some(Running), Paused), None);
-        assert_eq!(
-            focus_transition(Some(Paused), Done),
-            Some(FocusEventKind::Completed)
-        );
-        assert_eq!(
-            focus_transition(Some(Running), Idle),
-            Some(FocusEventKind::Cancelled)
-        );
-        assert_eq!(focus_transition(Some(Idle), Done), None);
+    fn only_start_complete_cancel_are_trigger_events() {
+        use s_activity::focus::Signal as S;
+        assert_eq!(focus_event(S::Started), Some(FocusEventKind::Started));
+        assert_eq!(focus_event(S::Completed), Some(FocusEventKind::Completed));
+        assert_eq!(focus_event(S::Cancelled), Some(FocusEventKind::Cancelled));
+        for s in [
+            S::Interrupted,
+            S::Paused,
+            S::Resumed,
+            S::BreakStarted,
+            S::BreakEnded,
+            S::Changed,
+        ] {
+            assert_eq!(focus_event(s), None, "{s:?}");
+        }
     }
 
     #[test]

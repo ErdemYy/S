@@ -80,7 +80,8 @@ type Mount = (v: HTMLElement, r: Route) => Handle;
 const LAZY: Record<ProdName, () => Promise<Mount>> = {
   // Phase 09: the desktop app runs the real Automation Studio; the browser prototype keeps the labelled simulation
   automations: () => (isNative ? import("./screens/automations-live").then((m) => m.mountAutomationsLive) : import("./screens/automations").then((m) => m.mountAutomations)),
-  timeline: () => import("./screens/timeline").then((m) => m.mountTimeline),
+  // Phase 10: the desktop app shows S's own recorded history; the browser prototype keeps the labelled demo history
+  timeline: () => (isNative ? import("./screens/timeline-live/index").then((m) => m.mountTimelineLive) : import("./screens/timeline").then((m) => m.mountTimeline)),
   focus: () => import("./screens/focus").then((m) => m.mountFocus),
   assistant: () => import("./screens/assistant").then((m) => m.mountAssistant),
   settings: () => import("./screens/settings").then((m) => m.mountSettings),
@@ -173,5 +174,5 @@ document.addEventListener("keydown", (e) => {
 router.start();
 // native window chrome, close/tray handling and runtime facts (desktop app only; lazy chunk)
 if (isNative) void import("./platform/shell").then((m) => m.installNativeShell((fn) => { nativeTitle = fn; setTitle(router.current()); }));
-// Phase 09: automation effects (S-internal only), Focus state reporting and the run/approval indicator
+// Phase 09: automation effects (S-internal only) and the run/approval indicator
 if (isNative) void installAutomationBridge();

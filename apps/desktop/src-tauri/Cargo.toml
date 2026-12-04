@@ -42,6 +42,7 @@ s-storage.workspace = true
 s-ai.workspace = true
 s-knowledge.workspace = true
 s-automation.workspace = true
+s-activity.workspace = true
 # already in the tree through Tauri (MIT): the 250 ms coalescing delay for `ai://changed`
 tokio = { version = "1", default-features = false, features = ["time"] }
 

@@ -15,6 +15,8 @@ import { onStorage, storageState, bytes as stBytes } from "../storage/live";
 import { onAi, aiState, isOpen, providerName, shortId } from "../ai/live";
 import { onKnowledge, knowledgeState } from "../knowledge/live";
 import { onAuto, autoState } from "../automation/live";
+import * as focus from "../core/focus";
+import "../core/i18n-fs";
 import { commands, type Topology, type WindowInfo } from "../ipc/bindings";
 
 export interface Rel { from: string; verb: string; to: string; href?: string; evidence: "observed" | "declared" }
@@ -125,13 +127,21 @@ function automationRels(): Rel[] {
   ]);
 }
 
+/** Focus relations (Phase 10): today's Focus sessions → the registered project they were started for (declared by
+ *  the user at start) with the observed work time. Nothing is inferred from apps or windows. */
+function focusRels(): Rel[] {
+  const ps = projectsState().projects; const by = new Map<string, number>();
+  for (const x of focus.sessions()) if (x.project) by.set(x.project, (by.get(x.project) ?? 0) + x.activeSec);
+  return [...by].flatMap(([id, sec]) => { const p = ps.find((y) => y.id === id); return p ? [{ from: `${t("tl.k.focus")} · ${Math.round(sec / 60)} ${t("fo.min")}`, verb: "ail.at.project", to: p.name, href: `#/projects/${encodeURIComponent(p.id)}`, evidence: "declared" as const }] : []; });
+}
+
 function html(): string {
   const r = relations(live(), lang() as Lang);
   const sec = (k: string, list: Rel[]) => `<section class="at-live__sec"><h3 class="h-sec">${esc(t(`at.live.g.${k}`))} <span class="muted">· ${list.length}</span></h3>${list.length
     ? `<ul class="at-live__list">${list.slice(0, 80).map((x) => `<li><span>${esc(x.from)}</span><span class="muted">${esc(t(x.verb, { n: x.to }))}</span>${x.verb === "at.live.procs" ? "" : x.href ? `<a href="${esc(x.href)}">${esc(x.to)}</a>` : `<span>${esc(x.to)}</span>`}<small class="at-live__ev">${esc(t(`at.ev.${x.evidence}`))}</small></li>`).join("")}</ul>`
     : `<p class="muted">${esc(t("at.live.none"))}</p>`}</section>`;
   return `<div class="at-live"><p class="at-live__note"><span class="proto-chip proto-chip--live">${esc(t("sys.live.chip"))}</span> ${esc(t("at.live.note"))}</p>
-    ${sec("projects", projectRels())}${sec("workspaces", workspaceRels())}${sec("storage", storageRels())}${sec("ai", aiRels())}${sec("knowledge", knowledgeRels())}${sec("automations", automationRels())}${sec("hardware", r.hardware)}${sec("services", r.services)}${sec("ports", r.ports)}${sec("containers", r.containers)}${sec("apps", r.apps)}
+    ${sec("projects", projectRels())}${sec("workspaces", workspaceRels())}${sec("storage", storageRels())}${sec("ai", aiRels())}${sec("knowledge", knowledgeRels())}${sec("automations", automationRels())}${sec("focus", focusRels())}${sec("hardware", r.hardware)}${sec("services", r.services)}${sec("ports", r.ports)}${sec("containers", r.containers)}${sec("apps", r.apps)}
     <p class="muted">${esc(t("at.live.projects"))}</p></div>`;
 }
 
@@ -147,9 +157,10 @@ export function mountAtlasLive(host: HTMLElement): () => void {
   const offAi = onAi(() => { if (!pending) pending = window.setTimeout(paint, 250); });
   const offKn = onKnowledge(() => { if (!pending) pending = window.setTimeout(paint, 250); });
   const offAu = onAuto(() => { if (!pending) pending = window.setTimeout(paint, 250); });
+  let fk = ""; const offFo = focus.onFocus(() => { const k = `${focus.focusState().status}|${focus.sessions().length}`; if (k !== fk) { fk = k; if (!pending) pending = window.setTimeout(paint, 250); } });
   let dead = false;
   void Promise.all([commands.workspacesListWindows().catch(() => [] as WindowInfo[]), commands.workspacesGetTopology().catch(() => null)])
     .then(([w, tp]) => { if (dead) return; wsWins = w; wsTopo = tp; if (!pending) pending = window.setTimeout(paint, 0); });
   const tick = () => void refreshRunning(); const first = window.setTimeout(tick, 2000); const iv = window.setInterval(tick, 15000);
-  return () => { dead = true; clearTimeout(pending); clearTimeout(first); clearInterval(iv); off(); offProj(); offWs(); offSt(); offAi(); offKn(); offAu(); };
+  return () => { dead = true; clearTimeout(pending); clearTimeout(first); clearInterval(iv); off(); offProj(); offWs(); offSt(); offAi(); offKn(); offAu(); offFo(); };
 }

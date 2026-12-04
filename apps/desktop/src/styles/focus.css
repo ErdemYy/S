@@ -41,3 +41,20 @@
 @keyframes fo-rain { to { transform: translate(-60px, 340px); } }
 :root[data-motion="reduced"] .fo-atm i { animation: none; }
 @media (prefers-reduced-motion: reduce) { :root:not([data-motion="full"]) .fo-atm i { animation: none; } }
+/* ── Focus Studio (Phase 10, native): goal, plan, sessions — quiet, below the timer ── */
+:root[data-zen="true"] .fo-studio { visibility: hidden; }
+.fo-studio { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px 22px; width: min(880px, 100%); margin: 14px auto 0; padding: 16px 18px; border-radius: 18px; background: var(--s-surface-translucent); box-shadow: inset 0 0 0 1px var(--s-border-subtle); }
+.fs-col { display: grid; align-content: start; gap: 8px; min-width: 0; }
+.fs-h { margin: 0; font-size: var(--s-type-label-size); font-weight: 600; color: var(--s-text-secondary); letter-spacing: .02em; }
+.fs-goal { margin: 0; font-size: 15px; color: var(--s-text-secondary); }
+.fs-goal b { font: 400 28px/1 var(--s-font-display); color: var(--s-text-primary); }
+.fs-meter { height: 4px; border-radius: 2px; background: var(--s-border-subtle); overflow: hidden; }
+.fs-meter i { display: block; height: 100%; background: var(--s-text-primary); }
+.fs-note { margin: 0; font-size: var(--s-type-caption-size); }
+.fs-list { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; font-size: 13px; }
+.fs-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 6px 0; border-bottom: 1px solid var(--s-border-subtle); }
+.fs-list li[data-state="done"] .fs-t, .fs-list li[data-state="cancelled"] .fs-t { color: var(--s-text-muted); text-decoration: line-through; }
+.fs-t { flex: 1 1 120px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fs-acts { display: inline-flex; gap: 4px; margin-left: auto; }
+.fs-add { display: flex; gap: 6px; }
+.fs-add input { flex: 1; min-width: 0; }

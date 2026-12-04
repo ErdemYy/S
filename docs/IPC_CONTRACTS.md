@@ -230,9 +230,24 @@ Hiçbir komut dosya sistemi yolu almaz. Kimlikler: kök/tarama `u32 > 0`, düğ�
 | `automation_save(draft)` | LOW_RISK | `baseVersion` ile iyimser kilit (`errors.automation.conflict`); geçersiz akış kapalı kaydedilir; bekleyen onaylar geçersizleşir |
 | `automation_set_enabled`, `automation_duplicate`, `automation_delete`, `automation_create_from_template(template, lang)`, `automation_set_paused`, `automation_clear_history(workflowId?)` | LOW_RISK | Geçersiz/hasarlı akış etkinleştirilemez; şablonlar kapalı ve hedefsiz oluşur; silme yalnız S kaydı |
 | `automation_run(id)`, `automation_cancel(runId)`, `automation_deny(token)` | LOW_RISK | Elle çalıştırma; `confirm` adımları yine ayrı onay bekler; iptal geri alma yapmaz |
-| `automation_focus_state(run idle\|running\|paused\|done)` | LOW_RISK | Kapalı enum; kabuk Started/Completed/Cancelled türetir |
+| ~~`automation_focus_state`~~ | — | **Phase 10'da kaldırıldı**: Focus tetikleyicileri native Focus motorunun sinyallerinden gelir (§17) |
 | `automation_approve(token)` | CONFIRMATION_REQUIRED | Jeton yalnız motorun ürettiği 32 hex; tek kullanımlık, çalıştırma + düğüm + sürüm + parametre bağlı, ≤ 5 dk; SQLite'a yazılmaz |
 
-- Olaylar: `automation://changed` (150 ms birleştirilmiş, yüksüz), `automation://effect` (`notify`, `activity`, `navigate` kapalı rota, `focusStart`, `focusStop`) — yalnız S içi.
+- Olaylar: `automation://changed` (150 ms birleştirilmiş, yüksüz), `automation://effect` (`notify`, `activity`, `navigate` kapalı rota) — yalnız S içi. Phase 10: Focus başlat/durdur adımları kabukta native uygulanır (UI etkisi yok).
 - Test modunda başlatma eylemleri süreç başlatmaz (kanıt `test`); AI olayları sentetiktir ve akış başlatmaz.
 - Hata anahtarları: `errors.automation.*`, `errors.input.*`.
+
+## 17. Phase 10 — Timeline & Focus komutları (gerçek durum, 2026-12-04)
+| Komut | Risk | Not |
+|---|---|---|
+| `focus_get_status`, `focus_list_sessions(query)`, `focus_get_session(id)`, `focus_list_plans(day)` | READ_ONLY | `id` = `fs` + 16 hex; `day` = `YYYY-MM-DD` (2020–2100, takvim doğrulamalı); `limit` sınırlı |
+| `activity_get_timeline(query)` | READ_ONLY | Aralık ≤ 62 gün, `limit` 1..5000, arama ≤ 80 karakter ve kontrol karakteri içermez; NaN/aralık dışı damga reddedilir. Sonuç `coverage` (S'nin çalıştığı aralıklar) ve `truncated` içerir |
+| `activity_get_summary(query)` | READ_ONLY | ≤ 62 artan sıralı kova, kova ≤ 32 gün, toplam ≤ 120 gün; her kova `coverage: observed\|notObserved\|future` |
+| `activity_get_settings`, `activity_plan_app_tracking`, `activity_plan_clear(input)` | READ_ONLY | Plan yanıtı tek kullanımlık jeton içerir (32 hex, süreli); önizleme tam satır sayılarını gösterir |
+| `focus_start_session(input)`, `focus_pause_session`, `focus_resume_session`, `focus_cancel_session`, `focus_complete_session`, `focus_extend_session(minutes 1..120)`, `focus_start_break`, `focus_skip_break` | LOW_RISK | Yalnız S'nin kendi durumu. Mod `pomodoro\|deep\|extended\|custom\|open`; çalışma 5–240 dk, mola 0–60 dk; geçersiz geçiş `errors.focus.state`, süren blok `errors.focus.busy` |
+| `focus_set_note(sessionId, note ≤ 500)`, `focus_set_goal(day, minutes 0..960 \| null)`, `focus_save_plan(input)`, `focus_set_plan_state`, `focus_delete_plan` | LOW_RISK | Not/başlık kontrol karakteri içermez; gün başına ≤ 24 plan |
+| `activity_set_settings(patch)` | LOW_RISK | Saklama 7–365 gün, varsayılan hedef 0–960 dk; `appTracking: true` **reddedilir** (yalnız onayla açılır), `false` tek adımda kapatır |
+| `activity_execute_app_tracking(token)`, `activity_execute_clear(token)` | CONFIRMATION_REQUIRED | Yalnız S'nin verdiği tek kullanımlık jeton; audit kaydında yalnız sonuç |
+
+- Olaylar: `focus://changed`, `activity://changed` — yüksüz. Ön yüz durumu yeniden sorar.
+- Hata anahtarları: `errors.activity.*`, `errors.focus.*`.

@@ -5,6 +5,22 @@ versions follow [Semantic Versioning](https://semver.org/) (pre-1.0: anything ma
 
 ## [Unreleased]
 
+## [0.7.0-alpha.1] — 2026-12-04
+
+**Timeline & Focus Intelligence** pre-release (Phase 10). Alpha — not for production use. Source only (no binaries).
+
+### Added
+- `s-activity` engine (ADR-0020), schema v9.
+- Native Focus engine: Pomodoro 25/5, Deep 50/10, Extended 90/15, Custom, Open; pause, resume, complete, extend, break and skip. Durations are monotonic; sleep and clock changes are not counted; a crash or exit marks the block interrupted.
+- Live Timeline (React): day, week and month views from S's own records, with filters, search, detail and coverage. "Not observed" is never shown as zero.
+- Explainable summaries with no score: interval unions; human Focus, AI and automation are reported separately.
+- Daily goals and day plans (Focus Studio). Focus summaries in Project Details and in the Atlas live layer.
+- Settings › Privacy: optional app observer (off by default; preview + one-time consent), retention, and two-step history clear.
+
+### Changed
+- Automation Focus triggers and steps use the native Focus engine; `automation_focus_state` was removed.
+- Revoking the app observer now waits for the sampling thread to close its last interval, so nothing is written after the revocation returns.
+
 ## [0.6.0-alpha.1] — 2026-12-03
 
 **Automation Engine & Visual Workflow Studio** pre-release (Phase 09). Alpha — not for production use. Source only (no binaries).
@@ -218,6 +234,7 @@ First public pre-release: **Native Foundation & System Intelligence**. Alpha —
 - Screen-reader, real high-contrast theme, 125/150 % scaling and second-monitor checks are still manual/open
   (`docs/QA_OPEN_ITEMS.md`).
 
+[0.7.0-alpha.1]: https://github.com/ErdemYy/S/releases/tag/v0.7.0-alpha.1
 [0.6.0-alpha.1]: https://github.com/ErdemYy/S/releases/tag/v0.6.0-alpha.1
 [0.5.0-alpha.1]: https://github.com/ErdemYy/S/releases/tag/v0.5.0-alpha.1
 [0.4.0-alpha.1]: https://github.com/ErdemYy/S/releases/tag/v0.4.0-alpha.1

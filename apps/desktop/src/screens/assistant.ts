@@ -8,6 +8,7 @@ import { t, lang } from "../core/i18n";
 import { esc, $ } from "../core/dom";
 import { router, type Route } from "../core/router";
 import { reduced } from "../core/motion";
+import "../core/i18n-fs";
 import * as focus from "../core/focus";
 import { live } from "../core/live";
 import { isNative } from "../platform/native";
@@ -43,7 +44,7 @@ export function mountAssistant(view: HTMLElement, route: Route) {
   function rail() {
     return `<p class="overline">${esc(t("as.context"))}</p>
       <label class="field as-ctx"><svg class="i" aria-hidden="true"><use href="#i-repo"/></svg><span class="sr-only">${esc(t("as.ctxProject"))}</span><select id="as-ctx" aria-label="${esc(t("as.ctxProject"))}"><option value="">${esc(t("as.ctxNone"))}</option>${projects.map((p) => `<option value="${p.id}" ${p.id === ctxProject ? "selected" : ""}>${esc(p.name)}</option>`).join("")}</select></label>
-      <dl class="as-dl"><dt>${esc(t("as.ctxWorkspace"))}</dt><dd>${esc(t(`home.state.${store.get().homeState}`))}</dd><dt>${esc(t("as.ctxFocus"))}</dt><dd>${esc(t(`fo.st.${focus.focusState().status}`, { phase: t(`fo.ph.${focus.focusState().phase}`) }))}</dd><dt>${esc(t("as.ctxData"))}</dt><dd>${esc(t("as.ctxDataV"))}</dd></dl>
+      <dl class="as-dl"><dt>${esc(t("as.ctxWorkspace"))}</dt><dd>${esc(t(`home.state.${store.get().homeState}`))}</dd><dt>${esc(t("as.ctxFocus"))}</dt><dd>${esc(t(`fo.st.${focus.focusState().status}`, { phase: t(`fo.ph.${focus.focusState().phase}`) }))}</dd>${isNative ? `<dt>${esc(t("as.ctxToday"))}</dt><dd>${esc(t("as.ctxTodayV", { n: focus.sessions().length, m: Math.round(focus.sessions().reduce((x, y) => x + y.activeSec, 0) / 60) }))}</dd>` : ""}<dt>${esc(t("as.ctxData"))}</dt><dd>${esc(t("as.ctxDataV"))}</dd></dl>
       <h3 class="h-sec">${esc(t("as.tools"))}</h3><ul class="as-tools" role="list">${Object.entries(TOOLS).map(([id, x]) => `<li><code>${esc(id)}</code>${riskTag(x.risk)}</li>`).join("")}</ul>
       <p class="as-note">${esc(t("as.noShell"))}</p>
       ${messages.length ? `<button type="button" class="btn btn--ghost btn--sm" data-clear>${esc(t("as.clear"))}</button>` : ""}`;
@@ -120,7 +121,8 @@ export function mountAssistant(view: HTMLElement, route: Route) {
     clearTimeout(timer); timer = 0; running = null; p.status = "done";
     const res: L[] = [];
     if (p.effect?.homeState) { store.set({ homeState: p.effect.homeState }); res.push({ tr: `Demo çalışma alanı → ${t(`home.state.${p.effect.homeState}`)}`, en: `Demo workspace → ${p.effect.homeState}` }); }
-    if (p.effect?.focusPreset) { if (focus.focusState().status !== "idle") focus.reset(); focus.start({ preset: p.effect.focusPreset, project: p.project, goal: p.project ? byId(p.project)?.name ?? "" : "" }); res.push({ tr: `Focus ${p.effect.focusPreset} başladı (ortak zamanlayıcı)`, en: `Focus ${p.effect.focusPreset} started (shared timer)` }); }
+    if (p.effect?.focusPreset && isNative) res.push({ tr: "Asistan Focus verisini yalnız okur; bloğu Focus ekranından başlat.", en: "The Assistant only reads Focus data; start the block on the Focus screen." });
+    else if (p.effect?.focusPreset) { if (focus.focusState().status !== "idle") focus.reset(); focus.start({ preset: p.effect.focusPreset, project: p.project, goal: p.project ? byId(p.project)?.name ?? "" : "" }); res.push({ tr: `Focus ${p.effect.focusPreset} başladı (ortak zamanlayıcı)`, en: `Focus ${p.effect.focusPreset} started (shared timer)` }); }
     if (p.effect?.doc) res.push({ tr: "Taslak hazır — dosya yazılmadı (prototip). Kopyalayıp kullanabilirsin.", en: "Draft ready — no file was written (prototype). Copy it to use it." });
     if (p.intent === "unusedServices") res.push({ tr: "Durdurma simüle edildi; demo servis listesi değiştirilmedi (System ekranıyla tutarlılık için).", en: "Stopping was simulated; the demo service list was not changed (to stay consistent with System)." });
     p.steps.filter((s) => TOOLS[s.tool].risk !== "read" && s.tool !== "focus.start" && s.tool !== "workspace.activate").forEach((s) => res.push({ tr: `${s.label.tr} — simüle edildi`, en: `${s.label.en} — simulated` }));
