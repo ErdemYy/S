@@ -5,6 +5,32 @@ versions follow [Semantic Versioning](https://semver.org/) (pre-1.0: anything ma
 
 ## [Unreleased]
 
+## [0.8.0-alpha.1] — 2026-12-04
+
+**Personal Intelligence & Assistant** pre-release (Phase 11). Alpha — not for production use. Source only (no binaries).
+
+### Added
+- `s-assistant` engine (ADR-0021), schema v10. Includes:
+  - **Local Intelligence:** deterministic TR/EN intents answered from S's real data, with no model.
+  - **Providers:** optional Ollama (loopback) and OpenAI / Anthropic / Gemini / OpenAI-compatible (WinHTTP, SSRF-checked endpoint).
+  - **Tools:** 27 typed tools with schemas and risk labels.
+  - **Approval cards:** single-use, plan-bound, re-validated against live state.
+  - **Turns:** streaming with stop and retry.
+  - **History controls:** conversation history with "don't save", retention and two-step clear.
+- API keys are stored only in Windows Credential Manager. Every external send shows a preview first: what will be sent, what is withheld, and that it may cost money.
+- Live Assistant screen (React) on the approved layout:
+  - conversation list, context selection, sources and tool activity;
+  - provider and privacy panels;
+  - safe Markdown: no HTML, code is never run.
+- "Ask the Assistant" from Project Details and Knowledge documents. Pending approval count on the in-app Island.
+
+### Security
+- An external-send consent is bound to the sharing policy and endpoint shown in its preview: if either changes before confirmation, the consent is void. During a turn, the consented policy is narrowed by the live setting, so turning sharing off takes effect immediately for later tool results.
+
+### Known limitations
+- Real OpenAI / Anthropic / Gemini accounts and a real Ollama model have not been verified end to end. Verification used synthetic servers and streams. OpenAI-compatible tool calls are unverified.
+
+
 ## [0.7.0-alpha.1] — 2026-12-04
 
 **Timeline & Focus Intelligence** pre-release (Phase 10). Alpha — not for production use. Source only (no binaries).

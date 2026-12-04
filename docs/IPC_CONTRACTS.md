@@ -251,3 +251,20 @@ Hiçbir komut dosya sistemi yolu almaz. Kimlikler: kök/tarama `u32 > 0`, düğ�
 
 - Olaylar: `focus://changed`, `activity://changed` — yüksüz. Ön yüz durumu yeniden sorar.
 - Hata anahtarları: `errors.activity.*`, `errors.focus.*`.
+
+## 18. Phase 11 — S Assistant komutları (gerçek durum, 2026-12-04)
+| Komut | Risk | Not |
+|---|---|---|
+| `assistant_get_settings`, `assistant_list_tools`, `assistant_list_conversations`, `assistant_get_conversation(id)`, `assistant_get_status` | READ_ONLY | `id` = `cv` + 16 hex. Ayarlar yalnız `keyStored` döndürür, anahtarı asla döndürmez. Araç listesi şema, risk ve izin bilgisini içerir |
+| `assistant_set_settings(patch)` | LOW_RISK | `deny_unknown_fields`. Sınırlar: saklama 1–365 gün, zaman aşımı 10–300 sn, bağlam 2 000–48 000 karakter, yanıt 256–8 192 token. Model adı karakter kümesiyle sınırlıdır. Uç nokta: yalnız `https`, genel IP, kullanıcı bilgisi/sorgu yok |
+| `assistant_set_key(provider, key)`, `assistant_delete_key(provider)` | LOW_RISK | Anahtar 8–512 yazdırılabilir ASCII, boşluk içermez. Yalnız Windows Credential Manager'a yazılır. Yanıt ayarlardır; anahtar dönmez. Audit kaydında yalnız sağlayıcı ve sonuç bulunur |
+| `assistant_check_provider(provider)` | LOW_RISK | Yalnız model listesi alır (sohbet isteği yok). Ollama yalnız 127.0.0.1 |
+| `assistant_send(input)` | LOW_RISK | Metin ≤ 4 000 karakter, kontrol karakteri yok. Belge ≤ 5. Yerel sağlayıcı / yerel modelde tur başlar (`started`). Dış sağlayıcıda `needsConsent` döner: önizleme + tek kullanımlık jeton; hiçbir şey gönderilmez |
+| `assistant_stop(conversationId)`, `assistant_retry(conversationId, lang)`, `assistant_reject(token)`, `assistant_delete_conversation(id)`, `assistant_plan_clear` | LOW_RISK | Retry yalnız model isteğini yeniler; eylem yeniden çalışmaz, dış sağlayıcıda onay yeniden istenir. `plan_clear` önizleme sayıları + jeton döndürür |
+| `assistant_confirm_send(token)` | CONFIRMATION_REQUIRED | Sağlayıcı ve modele bağlı, tek kullanımlık, 5 dk. Sağlayıcı/model değiştiyse `asl.err.changed` |
+| `assistant_approve(token)` | CONFIRMATION_REQUIRED | Kart jetonu tek kullanımlık, 10 dk; plan, parametre ve konuşmaya bağlı. Plan canlı durumla yeniden çözülür; farklıysa reddedilir. Yürütme sahip engine'in yolundan geçer |
+| `assistant_execute_clear(token)` | CONFIRMATION_REQUIRED | Tüm Asistan geçmişini siler |
+
+- Olay: `assistant://event` — `turn{conversationId, turnId, state, error}`, `delta{…, text}`, `message{conversationId, message}`, `changed`. Anahtar, jeton (kart görünümü dışında) veya ham sağlayıcı hatası taşımaz.
+- Hata anahtarları: `asl.err.*` (ör. `asl.err.approval`, `asl.err.changed`, `asl.err.privateEndpoint`, `asl.err.notCallable`).
+- TS tip adları `Asst*` ön ekiyle üretilir (s-ai `ProviderId` ile ad çakışmasını önler; JSON biçimi değişmez).

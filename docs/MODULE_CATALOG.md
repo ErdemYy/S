@@ -24,8 +24,9 @@ Kural: **Bir yüzey hiçbir zaman başka bir yüzeyin iç durumunu okumaz; ortak
 | **Knowledge** (`s-knowledge`, + `s-knowledge-parse`) | Phase 08 (ADR-0018): içerik izni (seçici veya kayıtlı proje → yalnız meta veri önizlemesi → jeton), izinli keşif (reparse/bulut izlenmez, ad + içerik tabanlı sır dışlama), kullanıcı tetiklemeli iptal edilebilir artımlı indeksleme (2 işçi, sınırlar), metin çıkarma (MD/TXT doğrudan; PDF/DOCX/PPTX/XLSX Job Object içindeki `s-knowledge-parse.exe` ile), ayrı türetilmiş `knowledge-index.db` (FTS5, Türkçe katlama), notlar/etiketler/bağlantılar/favoriler, proje bilgisi, ≤ 600 düğümlü grafik (yalnız belirtilmiş ilişkiler), Assistant için yerel geri getirme. | Harici sağlayıcıya içerik göndermez; embedding/LLM yok; kaynak kodunu indekslemez; belge düzenlemez/silmez; OCR yok; bulut dosyası indirmez; başlangıçta taramaz. | core, persistence, security | 08 |
 | **Automation** (`s-automation`) | Phase 09 (ADR-0019): kapalı 32 düğüm türü (tetikleyici, koşul, bekleme, onay, bitiş, 15 eylem), doğrulama, Kleene koşulları, kuru çalıştırma (yalnız `Probe`), olay güdümlü tek koordinatör (zaman, sistem önbelleği, proje, çalışma alanı, doğrulanmış AI, Focus), debounce/bekleme/oran/özyineleme koruması, çalıştırma başına bellekte tek kullanımlık onay, iptal, geçmiş + revizyonlar (şema v8). | Shell/betik, yol/URL/HTTP, silme, süreç sonlandırma, servis, kayıt defteri, git yazma, docker, AI istemi — **asla**; yan etkili adım yeniden denenmez, çökme sonrası yeniden çalıştırılmaz. | core, persistence, security; eylemler/veriler kabuğun uyguladığı `Host`/`Probe` trait'leri üzerinden | 09 |
 | **Activity** (`s-activity`) | Phase 10 (ADR-0020): native Focus motoru (monoton süre, uyku/saat değişimi, çökme kurtarma), merkezî alım (doğrulama, idempotent, sınırlı kuyruk), Timeline (diğer engine'lerin geçmişini yerinde okur), açıklanabilir özetler (aralık birleşimi, gözlenmedi ≠ 0), günlük hedef/plan, onaylı isteğe bağlı uygulama gözlemi, saklama + iki adımlı temizleme (şema v9). | Tuş kaydı / ekran görüntüsü — **asla**. | core, security, persistence, window | 10 |
+| **Assistant** (`s-assistant`) | Phase 11 (ADR-0021): konuşma yöneticisi, TR/EN deterministik Yerel Zekâ, sağlayıcı kaydı (Ollama loopback; OpenAI/Anthropic/Gemini/OpenAI uyumlu WinHTTP), bağlam oluşturucu (bütçe, dış paylaşım politikası), Knowledge geri getirme, 27 tipli araç, onay kartları (tek kullanımlık, plana bağlı, canlı yeniden doğrulama), akış/iptal, konuşma kalıcılığı (şema v10), gizlilik denetimleri, Credential Manager. | Dosya sistemi/shell/SQL/serbest HTTP — **asla**; modelin URL'sini getirmez; model indirmez; ajan başlatmaz; eylemi onaysız yapmaz; yan etkiyi yeniden denemez. | core, persistence, security; S verisi kabuğun uyguladığı `AssistantHost` trait'i üzerinden | 11 |
 
-Assistant ayrı bir engine değildir: `s-ai` (LLM istemcisi) + engine'lerin yayınladığı **tool registry** + `s-security` onay akışının birleşimidir (Phase 11).
+Assistant Phase 11'de kendi crate'idir (`s-assistant`, ADR-0021). Eski not ("s-ai + tool registry") geçersizdir. `s-ai` yerel AI araçlarını gözlemlemeye devam eder; model istemcisi `s-assistant`'tadır.
 
 ### Bağımlılık katmanları
 
@@ -35,11 +36,11 @@ Katman 1  s-persistence
 Katman 2  s-security
 Katman 3  s-system · s-process · s-window
 Katman 4  s-projects · s-storage · s-knowledge · s-ai · s-activity
-Katman 5  s-workspaces · s-automation
+Katman 5  s-workspaces · s-automation · s-assistant
 Katman 6  apps/desktop/src-tauri  (IPC kabuğu: komut kaydı, state, pencereler)
 ```
 
-Bir crate yalnızca **daha alt** katmana bağımlı olabilir. `s-automation`, katman 4 engine'lerine doğrudan değil, kendi tanımladığı `Host` (eylem) ve `Probe` (salt okuma) trait'leri üzerinden erişir; bunları IPC kabuğu gerçek engine'lerle uygular (bağımlılık tersine çevirme, Phase 09).
+Bir crate yalnızca **daha alt** katmana bağımlı olabilir. `s-automation`, katman 4 engine'lerine doğrudan değil, kendi tanımladığı `Host` (eylem) ve `Probe` (salt okuma) trait'leri üzerinden erişir; bunları IPC kabuğu gerçek engine'lerle uygular (bağımlılık tersine çevirme, Phase 09). `s-assistant` aynı yöntemle `AssistantHost` trait'ini kullanır (Phase 11).
 
 ## 2. Ürün yüzeyleri (frontend)
 
@@ -54,7 +55,7 @@ Bir crate yalnızca **daha alt** katmana bağımlı olabilir. `s-automation`, ka
 | Knowledge | knowledge | İlişkisel evren — native: canlı ekran (`screens/knowledge-live`, Phase 08); tarayıcı prototipi demo evreni korur |
 | Automations | automation | Profesyonel workflow editörü |
 | Timeline & Focus | activity | Zaman şeridi |
-| S Assistant | ai + tool registry | Diyalog + plan kartları |
+| S Assistant | s-assistant (+ AssistantHost) | Konuşma, akış, onay kartları, kaynaklar, sağlayıcı/gizlilik ayarları |
 | S Command | tüm arama sağlayıcıları | Floating palette |
 | S Island | activity, system (uyarı), automation, ai | Kompakt kontrol |
 | System Atlas | projects, process, system, storage | Harita |

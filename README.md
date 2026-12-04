@@ -31,7 +31,7 @@
 <p align="center"><img src="docs/assets/screenshots/system-hardware.webp" alt="S Hardware Laboratory showing live CPU data of the computer it runs on" width="900"></p>
 
 > [!WARNING]
-> **S is alpha software (`v0.7.0-alpha.1`).** The native shell, the System Engine, Projects, Workspaces, Storage, the AI Center, Knowledge, the Automation engine and Timeline & Focus are real; many other screens are
+> **S is alpha software (`v0.8.0-alpha.1`).** The native shell, the System Engine, Projects, Workspaces, Storage, the AI Center, Knowledge, the Automation engine, Timeline & Focus and the S Assistant are real; many other screens are
 > **interactive prototypes with clearly labelled demo data**. Expect breaking changes. Not ready for production use.
 
 ## What S is
@@ -74,7 +74,7 @@ Screens without an engine show a "Demo data" label.
 | Knowledge indexing | **Real** — only folders, files or projects you grant (metadata preview + confirmation); local FTS5 search with Turkish folding, notes, graph of stated links; PDF/Office parsed in an isolated helper. No OCR, no embeddings, nothing leaves the computer |
 | Automation engine | **Real** — closed set of typed triggers, conditions and actions (no shell, paths, URLs or deletion), dry run, per-run single-use approval for anything that opens something, cancellation, run history. Event-driven scheduler; nothing re-runs after a crash |
 | Timeline & Focus | **Real** — native Focus sessions (monotonic time; sleep and clock changes not counted), day/week/month timeline from S's own records, explainable summaries with no score; "not observed" is never shown as zero. Optional foreground-app observer is off by default (previewed consent; app name only — never titles, keys, screens, URLs or content) |
-| LLM-based S Assistant | Rule-based prototype · planned (Phase 11) |
+| S Assistant | **Real** — Local Intelligence (deterministic TR/EN intents over S's own data, no model needed); optional Ollama (loopback only) or OpenAI / Anthropic / Gemini / OpenAI-compatible with your own key (Windows Credential Manager only). Every external send is previewed and consented; nothing is shared by default. Actions only through single-use approval cards. Real cloud providers are not yet verified end to end (manual) |
 | Stand-alone native S Island | In-window prototype · planned (Phase 13) |
 
 <details>
@@ -92,7 +92,7 @@ All screenshots come from the real application (release build, English, dark the
 
 ## Install and run
 
-There is **no signed installer or binary download yet**; `v0.7.0-alpha.1` is a source release. Build it yourself:
+There is **no signed installer or binary download yet**; `v0.8.0-alpha.1` is a source release. Build it yourself:
 
 **Requirements:** Windows 10/11 x64 · [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/)
 (preinstalled on Windows 11) · Rust stable with the MSVC toolchain · Visual Studio 2022 Build Tools (C++ workload,
@@ -168,8 +168,8 @@ Your numbers will differ.
 
 ## Roadmap
 
-Phases 00–10 (foundation, brand, approved prototype, native shell, System Engine, Projects Engine, Workspaces,
-Storage Intelligence, AI Center, Knowledge Engine, Automation Engine, Timeline & Focus) are complete. Next: **Phase 11 — S Assistant & Personal Intelligence** (local intent engine over S's own modules, optional AI providers, typed tools with approval). Full plan: [ROADMAP](ROADMAP.md).
+Phases 00–11 (foundation, brand, approved prototype, native shell, System Engine, Projects Engine, Workspaces,
+Storage Intelligence, AI Center, Knowledge Engine, Automation Engine, Timeline & Focus, S Assistant) are complete. Next: **Phase 12 — Unified System Atlas & Spatial Experiences**. Full plan: [ROADMAP](ROADMAP.md).
 
 ## Contributing
 

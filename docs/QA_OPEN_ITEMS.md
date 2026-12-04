@@ -218,4 +218,19 @@ Yöntem: release `S.exe`, `tests/qa-system.mjs` (gerçek donanım, Windows araç
 | TF-05 | Focus ekranı tasarım değişiklikleri (90/15, Tamamla, +dk, Focus Studio bölümü, proje/çalışma alanı seçimi) | Görsel QA | MANUAL | Onaylı Focus ekranına eklemeler yapıldı; kullanıcı görsel onayı bekleniyor. |
 | TF-06 | Live Timeline görsel QA (iki tema × iki dil) | Görsel QA | MANUAL | Yalnız koyu tema + Türkçe ekran görüntüsü alındı (`tests/out/phase10`). |
 | TF-07 | Island / Home / Command'ın native Focus ile birlikte davranışı | Entegrasyon | KISMİ | Aynı `core/focus.ts` API'si kullanılıyor; qa-native tepsi/yeniden açma senaryosu geçti. Island, Phase 13'e kadar prototip pencere içinde. |
-| TF-08 | Asistan adaptörü | Entegrasyon | KISMİ | Native uygulamada Asistan yalnız bugünkü Focus özetini okur, Focus başlatmaz. Gerçek asistan sonraki fazlarda. |
+| TF-08 | Asistan adaptörü | Entegrasyon | KAPANDI (Phase 11) | Native Asistan Focus durumunu ve özetlerini `get_focus_state` / `get_activity_summary` ile okur. Focus başlatma, duraklatma, devam ve bitirme yalnız onay kartıyla yapılır (qa-assistant). |
+
+## Phase 11 — S Assistant & Personal Intelligence (2026-12-04)
+| No | Konu | Alan | Durum | Not |
+|---|---|---|---|---|
+| AS-01 | Gerçek OpenAI / Anthropic / Gemini hesabıyla sohbet, akış, araç çağrısı, kullanım | Sağlayıcı | MANUAL | Otomatik testlerde gerçek veya ücretli hesap kullanılmadı. Tel biçimleri sentetik akışlarla, WinHTTP yolu yerel HTTP sunucusuyla doğrulandı. Kullanıcı kendi anahtarıyla bir kez denemeli. |
+| AS-02 | Gerçek Ollama modeliyle uçtan uca (araç çağrısını destekleyen bir modelle) | Sağlayıcı | MANUAL | QA, gerçek TCP üzerinden sentetik Ollama sunucusu kullandı. Gerçek model davranışı (araç seçimi kalitesi, hız) doğrulanmadı. |
+| AS-03 | OpenAI uyumlu uç noktalarda araç çağrısı ve kullanım bilgisi | Sağlayıcı | UNVERIFIED | Yetenek matrisinde `unverified` olarak gösterilir. |
+| AS-04 | Gerçek TLS uç noktası (sertifika doğrulama, HTTP/1.1 üzerinden SSE) | Ağ | MANUAL | Test anahtarı yalnız 127.0.0.1'e düz HTTP açar; üretim taşıyıcısı TLS dışını reddeder (birim testi). Gerçek TLS el sıkışması AS-01 ile birlikte doğrulanır. |
+| AS-05 | Asistan ekranı görsel QA (iki tema × iki dil, sağlayıcı paneli, onay kartı, onay diyaloğu) | Görsel QA | MANUAL | Yalnız koyu tema + Türkçe ekran görüntüsü alındı (`tests/out/phase11`). Onaylı `.as` düzenine eklemeler yapıldı: sohbet listesi, sağlayıcı ve gizlilik panelleri. |
+| AS-06 | Uygulama içi Island onay rozeti, Projects ve Knowledge "Asistana sor" bağlantıları | Görsel QA / Entegrasyon | MANUAL | Kod ve tip kontrolü yapıldı; görsel onay bekleniyor. Home onaylı ekran olduğu için yeniden tasarlanmadı; erişim Dock, S Command ve Island rozetiyle sağlanıyor. |
+| AS-07 | Storage / Automation / Timeline ekranlarından doğrudan "Asistana sor" | Entegrasyon | KISMİ | Bu ekranlara buton eklenmedi. Asistan bu verileri tipli araçlarla okur. Otomasyon taslağı oluşturma (görsel akış taslağı) yapılmadı. |
+| AS-08 | GPU / VRAM bilgisi (Ollama donanım notu) | Bilgi | UNSUPPORTED | Yalnız toplam RAM okunur; GPU belleği "bilinmiyor" olarak kalır. |
+| AS-09 | Fiziksel güvenli silme | Gizlilik | UNSUPPORTED | SQLite satır silme; dosya düzeyinde üzerine yazma garantisi yok (KN-06 ile aynı). Dış sağlayıcıya gönderilen içerik S'den silinemez. |
+| AS-10 | Yapılandırılmış çıktı (JSON schema yanıt biçimi) | Sağlayıcı | NOT_USED | Araç çağrısı yeterli olduğu için kullanılmıyor; matriste `notUsed`. |
+
