@@ -132,7 +132,8 @@ export function DocSheet({ id, onClose }: { id: number; onClose: () => void }) {
       {m && (m.pages != null || m.slides != null || m.sheets != null || m.words != null) && <p className="muted">{[m.pages != null && t("kl.meta.pages", { n: m.pages }), m.slides != null && t("kl.meta.slides", { n: m.slides }), m.sheets != null && t("kl.meta.sheets", { n: m.sheets }), m.words != null && t("kl.meta.words", { n: fmtNum(m.words) })].filter(Boolean).join(" · ")}</p>}
       {d.doc.state !== "indexed" && <p className="kl-why">{t(`kl.why.${d.doc.state}`)}</p>}
       <div className="kl-acts">{d.canOpen && <button type="button" className="btn btn--sm btn--ghost" onClick={() => void act(() => commands.knowledgeOpenDocument(id))}>{t("kl.open")}</button>}
-        {d.canOpen && <button type="button" className="btn btn--sm btn--ghost" onClick={() => void act(() => commands.knowledgeRevealDocument(id))}>{t("kl.reveal")}</button>}</div>
+        {d.canOpen && <button type="button" className="btn btn--sm btn--ghost" onClick={() => void act(() => commands.knowledgeRevealDocument(id))}>{t("kl.reveal")}</button>}
+        <a className="btn btn--sm btn--ghost" href={`#/assistant/doc/${id}`}>{t("kl.askAssistant")}</a></div>
       {d.preview != null && <><p className="overline">{t("kl.preview")}{d.doc.truncated || d.previewTruncated ? ` · ${t("kl.truncated")}` : ""}</p><pre className="kl-text" tabIndex={0}>{d.preview}</pre></>}
       {(d.refs.length > 0 || d.backrefs.length > 0) && <><p className="overline">{t("kn.relations", { n: d.refs.length + d.backrefs.length })}</p>
         <ul className="kn-rlist">{d.refs.map((r) => <li key={`o${r.id}`}><a href={`#/knowledge/documents/${r.id}`}><span className="kn-rtype"><svg viewBox="0 0 28 8" aria-hidden="true"><line x1="1" y1="4" x2="27" y2="4" className="kl kl--references" /></svg>{t("kl.rel.refers")}</span><b>{r.name}</b></a></li>)}

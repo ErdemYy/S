@@ -1,0 +1,42 @@
+// Phase 11 — Assistant i18n completeness (node --test). Every `asl.*` key the Rust engine or the IPC shell can emit
+// must exist in both languages, and tr / en must have the same key set. Reads source files as text only.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
+
+const root = join(import.meta.dirname, "..", "..", "..", "..");
+const dict = readFileSync(join(root, "apps/desktop/src/core/i18n-asl.ts"), "utf8");
+const block = (name: string) => {
+  const a = dict.indexOf(`const ${name}: Record<string, string> = {`);
+  const b = dict.indexOf("\n};", a);
+  return new Set([...dict.slice(a, b).matchAll(/"(asl\.[A-Za-z0-9_.]+)":/g)].map((m) => m[1]));
+};
+const TR = block("TR"), EN = block("EN");
+
+function rustFiles(dir: string): string[] {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? rustFiles(join(dir, e.name)) : e.name.endsWith(".rs") && e.name !== "tests.rs" ? [join(dir, e.name)] : []));
+}
+
+test("tr and en have the same Assistant keys", () => {
+  assert.ok(TR.size > 250, `${TR.size}`);
+  assert.deepEqual([...TR].filter((k) => !EN.has(k)), []);
+  assert.deepEqual([...EN].filter((k) => !TR.has(k)), []);
+});
+
+test("every key the backend emits is translated", () => {
+  const files = [...rustFiles(join(root, "crates/s-assistant/src")), join(root, "apps/desktop/src-tauri/src/assistant_cmd.rs")];
+  const used = new Set<string>();
+  for (const f of files) for (const m of readFileSync(f, "utf8").matchAll(/"(asl\.[A-Za-z0-9_.]+)"/g)) if (!m[1].endsWith(".")) used.add(m[1]);
+  // keys built with format!(): plan titles per action tool, screen links, entity questions
+  const tools = readFileSync(join(root, "crates/s-assistant/src/tools.rs"), "utf8");
+  for (const m of tools.matchAll(/name: "((?:open|prepare|start|pause|resume|stop)_[a-z_]+)"/g)) used.add(`asl.plan.${m[1]}`);
+  for (const m of tools.matchAll(/\("([a-z]+)", Screen::/g)) used.add(`asl.l.${m[1]}`);
+  for (const e of ["project", "workspace", "workflow"]) used.add(`asl.a.need.${e}`);
+  assert.ok(used.size > 120, `${used.size}`);
+  assert.deepEqual([...used].filter((k) => !TR.has(k)).sort(), []);
+});
+
+test("the dictionary has no HTML (strings are rendered as text)", () => {
+  assert.doesNotMatch(dict, /<\/?(script|img|a|iframe|b|i)\b/i);
+});

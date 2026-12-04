@@ -33,12 +33,14 @@ addDict({
 
 // Desktop app only: statements about where data lives / what "prototype" means must be true here.
 if (isNative) addOverrides({
+  "as.noLlm": "Yerel Zekâ veya seçtiğin model",
   "se.sub": "Tercihler bu bilgisayarda yerel veri tabanında (SQLite) sürümlü ve doğrulanmış olarak saklanır. “Uygulanıyor” etiketi bu sürümde gerçekten etkili olan ayarları gösterir; “gelecek” etiketliler ilgili fazda uygulanana kadar yalnız kaydedilir.",
   "se.futureTip": "Native S özelliği. Tercih kaydedilir ama bu sürümde henüz uygulanmaz; işletim sistemi ayarı değiştirilmez.",
   "se.local.d": "Bu bilgisayarda yerel veri tabanında saklanan S verisi. Kimlik bilgisi, API anahtarı veya kişisel dosya yazılmaz.",
   "se.wipe": "Bütün yerel S verisini sil", "se.wipe.d": "Tercihler, demo akışları, notlar ve Focus geçmişi S'nin yerel veri tabanından silinir. Bilgisayardaki diğer dosyalar etkilenmez.", "se.wiped": "Yerel S verisi silindi",
   "se.version": "Sürüm", "au.savedToast": "Akış kaydedildi (demo, bu bilgisayarda)", "project.noteSaved": "Not bu bilgisayarda saklandı (demo proje).", "set.resetDone": "Tercihler sıfırlandı",
 }, {
+  "as.noLlm": "Local Intelligence or your chosen model",
   "se.sub": "Preferences are stored on this computer in a local database (SQLite), versioned and validated. “Applied” marks settings that take effect in this version; “future” ones are only saved until their phase applies them.",
   "se.futureTip": "Native S feature. The preference is saved but not applied in this version yet; no operating-system setting is changed.",
   "se.local.d": "S data stored on this computer in the local database. No credentials, API keys or personal files are written.",

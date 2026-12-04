@@ -1,0 +1,24 @@
+[package]
+name = "s-assistant"
+description = "S Assistant engine (MODULE_CATALOG layer 5): deterministic local intents, a closed typed tool registry over S engines (through the shell's Host trait), context building with a separate external-sharing boundary, plan approvals, a bounded tool loop, provider adapters (Ollama on loopback; OpenAI, Anthropic, Gemini, OpenAI-compatible over HTTPS) and conversation persistence. No filesystem, shell or SQL access of its own."
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json = { workspace = true, features = ["preserve_order"] }
+specta.workspace = true
+s-core.workspace = true
+s-persistence.workspace = true
+s-security.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows.workspace = true
+
+[dev-dependencies]
+# tests only: inspect the stored rows directly (same version as s-persistence; no new crate)
+rusqlite = { version = "0.43", features = ["bundled"] }

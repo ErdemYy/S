@@ -430,9 +430,38 @@ const MIGRATIONS: &[(i64, &str)] = &[
         value TEXT NOT NULL CHECK (length(value) <= 16)
      );",
     ),
+    (
+        10,
+        // v10 (Phase 11): S Assistant. Conversations are stored only when the user keeps history on (default on,
+        // visible switch; "chat without saving" is per conversation). Messages hold the visible text and a small JSON
+        // `meta` (sources, tool names + outcomes, plan status) — never credentials, authorization headers or raw
+        // tool payloads. Settings are small typed values (no API keys: those live in Windows Credential Manager).
+        "CREATE TABLE assistant_conversations (
+        id         TEXT    PRIMARY KEY CHECK (length(id) = 18 AND id LIKE 'cv%'),
+        title      TEXT    NOT NULL CHECK (length(title) <= 120),
+        provider   TEXT    NOT NULL CHECK (length(provider) BETWEEN 1 AND 24),
+        project_id TEXT    CHECK (project_id IS NULL OR length(project_id) <= 24),
+        created_at INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL
+     );
+     CREATE INDEX assistant_conversations_updated ON assistant_conversations(updated_at);
+     CREATE TABLE assistant_messages (
+        conversation_id TEXT    NOT NULL REFERENCES assistant_conversations(id) ON DELETE CASCADE,
+        seq             INTEGER NOT NULL CHECK (seq >= 0),
+        role            TEXT    NOT NULL CHECK (role IN ('user', 'assistant', 'tool', 'notice')),
+        text            TEXT    NOT NULL CHECK (length(text) <= 32000),
+        meta            TEXT    NOT NULL DEFAULT '{}' CHECK (length(meta) <= 16000),
+        at              INTEGER NOT NULL,
+        PRIMARY KEY (conversation_id, seq)
+     );
+     CREATE TABLE assistant_settings (
+        key   TEXT PRIMARY KEY CHECK (length(key) BETWEEN 1 AND 32),
+        value TEXT NOT NULL CHECK (length(value) <= 400)
+     );",
+    ),
 ];
 
-pub const LATEST_VERSION: i64 = 9;
+pub const LATEST_VERSION: i64 = 10;
 #[cfg(test)]
 pub(crate) const MIGRATIONS_FOR_TEST: &[(i64, &str)] = MIGRATIONS;
 

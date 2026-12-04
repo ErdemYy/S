@@ -296,6 +296,37 @@ export const commands = {
 	activitySetSettings: (patch: SettingsPatch_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<Settings_Serialize>("activity_set_settings", { patch }, options),
 	activityExecuteAppTracking: (token: string, options?: InvokeOptions) => __TAURI_INVOKE<Settings_Serialize>("activity_execute_app_tracking", { token }, options),
 	activityExecuteClear: (token: string, options?: InvokeOptions) => __TAURI_INVOKE<Counts>("activity_execute_clear", { token }, options),
+	/**  Provider list with capabilities and `keyStored` (never the key), local preferences, sharing policy. */
+	assistantGetSettings: (options?: InvokeOptions) => __TAURI_INVOKE<AssistantSettings_Serialize>("assistant_get_settings", undefined, options),
+	/**  The typed tool registry (name, risk, approval, model-callable) for the UI's transparency panel. */
+	assistantListTools: (options?: InvokeOptions) => __TAURI_INVOKE<AsstToolInfo[]>("assistant_list_tools", undefined, options),
+	assistantListConversations: (options?: InvokeOptions) => __TAURI_INVOKE<AsstConversationSummary_Serialize[]>("assistant_list_conversations", undefined, options),
+	assistantGetConversation: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<AsstConversation_Serialize>("assistant_get_conversation", { id }, options),
+	/**  Running turns + pending approvals (in-app Island / Home indicator). */
+	assistantGetStatus: (options?: InvokeOptions) => __TAURI_INVOKE<AssistantStatus>("assistant_get_status", undefined, options),
+	assistantSetSettings: (patch: AsstSettingsPatch_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<AssistantSettings_Serialize>("assistant_set_settings", { patch }, options),
+	/**  Store a key in Windows Credential Manager. The response says only that a key is stored. */
+	assistantSetKey: (provider: AsstProviderId, key: string, options?: InvokeOptions) => __TAURI_INVOKE<AssistantSettings_Serialize>("assistant_set_key", { provider, key }, options),
+	assistantDeleteKey: (provider: AsstProviderId, options?: InvokeOptions) => __TAURI_INVOKE<AssistantSettings_Serialize>("assistant_delete_key", { provider }, options),
+	/**  Connection test: lists the provider's models (no chat request, no tokens billed). */
+	assistantCheckProvider: (provider: AsstProviderId, options?: InvokeOptions) => __TAURI_INVOKE<AsstProviderInfo_Serialize>("assistant_check_provider", { provider }, options),
+	/**
+	 *  Local provider / local model: starts a turn. External provider: returns a consent preview + token; nothing is
+	 *  sent until `assistant_confirm_send`.
+	 */
+	assistantSend: (input: AsstSendInput_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<AsstSendOutcome>("assistant_send", { input }, options),
+	assistantStop: (conversationId: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("assistant_stop", { conversationId }, options),
+	/**  Retry the last model request of a conversation (never re-runs an action; external providers ask again). */
+	assistantRetry: (conversationId: string, lang: AsstLang, options?: InvokeOptions) => __TAURI_INVOKE<AsstSendOutcome>("assistant_retry", { conversationId, lang }, options),
+	assistantReject: (token: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("assistant_reject", { token }, options),
+	/**  One conversation (the UI asks first). Clearing everything is the two-step `plan_clear` / `execute_clear`. */
+	assistantDeleteConversation: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("assistant_delete_conversation", { id }, options),
+	assistantPlanClear: (options?: InvokeOptions) => __TAURI_INVOKE<AsstClearPreview>("assistant_plan_clear", undefined, options),
+	/**  Send the previewed message to the external provider (single-use consent token, bound to provider + model). */
+	assistantConfirmSend: (token: string, options?: InvokeOptions) => __TAURI_INVOKE<AsstSendOutcome>("assistant_confirm_send", { token }, options),
+	/**  Run an approved card: the plan is re-resolved against live state and refused if it changed. */
+	assistantApprove: (token: string, options?: InvokeOptions) => __TAURI_INVOKE<AsstPlanView_Serialize>("assistant_approve", { token }, options),
+	assistantExecuteClear: (token: string, options?: InvokeOptions) => __TAURI_INVOKE<number>("assistant_execute_clear", { token }, options),
 };
 
 /* Types */
@@ -680,6 +711,491 @@ export type ApprovalState = "none" | "required" | "approved" | "denied" | "expir
  *  cost; recognition always needs evidence beyond the folder name (a sibling manifest or a marker file inside).
  */
 export type ArtifactKind = "nodeModules" | "nextBuild" | "frameworkBuild" | "bundlerCache" | "nodeDist" | "pnpmStore" | "rustTarget" | "rustProfile" | "rustIncremental" | "pythonVenv" | "pythonBytecode" | "pythonToolCache" | "unityLibrary" | "unityShaderCache" | "unityTemp" | "unityLogs" | "unityObj" | "unityBuild" | "unrealIntermediate" | "unrealDdc" | "unrealBinaries" | "unrealSaved";
+
+/**  Pushed to the UI (`assistant://event`). */
+export type AssistantEvent = AssistantEvent_Serialize | AssistantEvent_Deserialize;
+
+/**  Pushed to the UI (`assistant://event`). */
+export type AssistantEvent_Deserialize = { type: "turn"; conversationId: string; turnId: string; state: AsstTurnState; error?: string | null } | { type: "delta"; conversationId: string; turnId: string; text: string } | { type: "message"; conversationId: string; message: AsstMessageView_Deserialize } | 
+/**  conversation list / pending approvals changed */
+{ type: "changed" };
+
+/**  Pushed to the UI (`assistant://event`). */
+export type AssistantEvent_Serialize = { type: "turn"; conversationId: string; turnId: string; state: AsstTurnState; error: string | null } | { type: "delta"; conversationId: string; turnId: string; text: string } | { type: "message"; conversationId: string; message: AsstMessageView_Serialize } | 
+/**  conversation list / pending approvals changed */
+{ type: "changed" };
+
+export type AssistantSettings = AssistantSettings_Serialize | AssistantSettings_Deserialize;
+
+export type AssistantSettings_Deserialize = {
+	provider: AsstProviderId,
+	saveHistory: boolean,
+	retentionDays: number,
+	timeoutS: number,
+	contextChars: number,
+	responseTokens: number,
+	share: AsstSharePolicy,
+	providers: AsstProviderInfo_Deserialize[],
+	/**  what the local machine has (informational; never a performance promise) */
+	hardware?: AsstHardwareHint_Deserialize | null,
+};
+
+export type AssistantSettings_Serialize = {
+	provider: AsstProviderId,
+	saveHistory: boolean,
+	retentionDays: number,
+	timeoutS: number,
+	contextChars: number,
+	responseTokens: number,
+	share: AsstSharePolicy,
+	providers: AsstProviderInfo_Serialize[],
+	/**  what the local machine has (informational; never a performance promise) */
+	hardware: AsstHardwareHint_Serialize | null,
+};
+
+export type AssistantStatus = {
+	provider: AsstProviderId,
+	running: number,
+	/**  approval cards waiting for the user (S Island indicator) */
+	pendingApprovals: number,
+};
+
+/**  How far a capability is implemented and verified in S (not what the vendor advertises). */
+export type AsstCapStatus = 
+/**  implemented and verified against the real thing in automated tests */
+"real" | 
+/**  implemented; verified only against a synthetic server / transport — the real service is MANUAL */
+"synthetic" | 
+/**  implemented from the vendor documentation; not verified at all */
+"unverified" | 
+/**  the provider offers it, S does not use it */
+"notUsed" | "unsupported" | "notApplicable";
+
+export type AsstCapabilities = {
+	auth: AsstCapStatus,
+	models: AsstCapStatus,
+	streaming: AsstCapStatus,
+	tools: AsstCapStatus,
+	structured: AsstCapStatus,
+	usage: AsstCapStatus,
+	cancel: AsstCapStatus,
+	timeout: AsstCapStatus,
+	errors: AsstCapStatus,
+};
+
+export type AsstClearPreview = {
+	token: string,
+	conversations: number,
+	messages: number,
+};
+
+export type AsstConnState = "ready" | 
+/**  an API key / endpoint is missing */
+"notConfigured" | 
+/**  not checked yet in this session */
+"unknown" | "unreachable" | "failed";
+
+/**  What the user explicitly selected for this message. */
+export type AsstContextInput = AsstContextInput_Serialize | AsstContextInput_Deserialize;
+
+/**  What the user explicitly selected for this message. */
+export type AsstContextInput_Deserialize = {
+	projectId?: string | null,
+	/**  knowledge document ids (≤ 5) */
+	documents: number[],
+	kinds: AsstContextKind[],
+};
+
+/**  What the user explicitly selected for this message. */
+export type AsstContextInput_Serialize = {
+	projectId: string | null,
+	/**  knowledge document ids (≤ 5) */
+	documents: number[],
+	kinds: AsstContextKind[],
+};
+
+/**  One item of the context actually built for a message (shown in the UI). */
+export type AsstContextItemView = {
+	kind: AsstContextKind,
+	label: string,
+	chars: number,
+	/**  part of what was sent to the model (false: local only, or withheld by the sharing policy) */
+	sent: boolean,
+	/**  withheld from an external provider by the sharing policy */
+	withheld: boolean,
+};
+
+export type AsstContextKind = "system" | "projects" | "knowledge" | "activity" | "ai" | "storage" | "automation" | "workspaces";
+
+export type AsstConversation = AsstConversation_Serialize | AsstConversation_Deserialize;
+
+export type AsstConversationSummary = AsstConversationSummary_Serialize | AsstConversationSummary_Deserialize;
+
+export type AsstConversationSummary_Deserialize = {
+	id: string,
+	title: string,
+	provider: AsstProviderId,
+	projectId?: string | null,
+	updatedAt: number | null,
+	/**  not stored (chat without saving, or history off) */
+	ephemeral: boolean,
+	running: boolean,
+};
+
+export type AsstConversationSummary_Serialize = {
+	id: string,
+	title: string,
+	provider: AsstProviderId,
+	projectId: string | null,
+	updatedAt: number | null,
+	/**  not stored (chat without saving, or history off) */
+	ephemeral: boolean,
+	running: boolean,
+};
+
+export type AsstConversation_Deserialize = {
+	summary: AsstConversationSummary_Deserialize,
+	messages: AsstMessageView_Deserialize[],
+};
+
+export type AsstConversation_Serialize = {
+	summary: AsstConversationSummary_Serialize,
+	messages: AsstMessageView_Serialize[],
+};
+
+export type AsstHardwareHint = AsstHardwareHint_Serialize | AsstHardwareHint_Deserialize;
+
+export type AsstHardwareHint_Deserialize = {
+	ramGb?: number | null,
+	gpu?: string | null,
+	vramGb?: number | null,
+};
+
+export type AsstHardwareHint_Serialize = {
+	ramGb: number | null,
+	gpu: string | null,
+	vramGb: number | null,
+};
+
+export type AsstLang = "tr" | "en";
+
+export type AsstLink = {
+	/**  i18n key */
+	key: string,
+	/**  S-internal hash route only (`#/…`, validated) */
+	href: string,
+};
+
+/**  A deterministic Local Intelligence answer: rendered by the UI from i18n keys. */
+export type AsstLocalAnswer = {
+	intent: string,
+	key: string,
+	params: { [key in string]: string },
+	rows: AsstRow[],
+	links: AsstLink[],
+	/**  unknown request: suggestions (i18n keys of example questions) */
+	suggestions: string[],
+};
+
+export type AsstMessageMeta = AsstMessageMeta_Serialize | AsstMessageMeta_Deserialize;
+
+export type AsstMessageMeta_Deserialize = {
+	local?: AsstLocalAnswer | null,
+	tools?: AsstToolActivity_Deserialize[],
+	sources?: AsstSourceRef_Deserialize[],
+	context?: AsstContextItemView[],
+	plan?: AsstPlanView_Deserialize | null,
+	provider?: AsstProviderId | null,
+	model?: string | null,
+	usage?: AsstUsage_Deserialize | null,
+	state?: AsstTurnState | null,
+	/**  i18n key of a turn error */
+	error?: string | null,
+	tainted?: boolean,
+};
+
+export type AsstMessageMeta_Serialize = {
+	local?: AsstLocalAnswer,
+	tools?: AsstToolActivity_Serialize[],
+	sources?: AsstSourceRef_Serialize[],
+	context?: AsstContextItemView[],
+	plan?: AsstPlanView_Serialize,
+	provider?: AsstProviderId,
+	model?: string,
+	usage?: AsstUsage_Serialize,
+	state?: AsstTurnState,
+	/**  i18n key of a turn error */
+	error?: string,
+	tainted?: boolean,
+};
+
+export type AsstMessageView = AsstMessageView_Serialize | AsstMessageView_Deserialize;
+
+export type AsstMessageView_Deserialize = {
+	seq: number,
+	role: AsstRole,
+	text: string,
+	at: number | null,
+	meta: AsstMessageMeta_Deserialize,
+};
+
+export type AsstMessageView_Serialize = {
+	seq: number,
+	role: AsstRole,
+	text: string,
+	at: number | null,
+	meta: AsstMessageMeta_Serialize,
+};
+
+export type AsstModelChoice = {
+	provider: AsstProviderId,
+	model: string,
+};
+
+export type AsstPlanStatus = "proposed" | "running" | "done" | "failed" | "cancelled" | "expired";
+
+export type AsstPlanStepView = {
+	tool: string,
+	risk: AsstRisk,
+	rows: AsstRow[],
+};
+
+export type AsstPlanView = AsstPlanView_Serialize | AsstPlanView_Deserialize;
+
+export type AsstPlanView_Deserialize = {
+	id: string,
+	/**  single-use approval token while `proposed` (bound to this plan's exact parameters) */
+	token?: string | null,
+	titleKey: string,
+	title: string,
+	risk: AsstRisk,
+	steps: AsstPlanStepView[],
+	warnings: string[],
+	status: AsstPlanStatus,
+	/**  backend result rows (only after a real execution) */
+	result: AsstRow[],
+	error?: string | null,
+	/**  proposed in a turn whose context contained untrusted document content */
+	tainted: boolean,
+	expiresAt: number | null,
+};
+
+export type AsstPlanView_Serialize = {
+	id: string,
+	/**  single-use approval token while `proposed` (bound to this plan's exact parameters) */
+	token: string | null,
+	titleKey: string,
+	title: string,
+	risk: AsstRisk,
+	steps: AsstPlanStepView[],
+	warnings: string[],
+	status: AsstPlanStatus,
+	/**  backend result rows (only after a real execution) */
+	result: AsstRow[],
+	error: string | null,
+	/**  proposed in a turn whose context contained untrusted document content */
+	tainted: boolean,
+	expiresAt: number | null,
+};
+
+export type AsstProviderId = 
+/**  deterministic Local Intelligence (no model) */
+"local" | "ollama" | "openai" | "anthropic" | "gemini" | "openaiCompatible";
+
+export type AsstProviderInfo = AsstProviderInfo_Serialize | AsstProviderInfo_Deserialize;
+
+export type AsstProviderInfo_Deserialize = {
+	id: AsstProviderId,
+	external: boolean,
+	/**  calls may cost money on the user's account */
+	paid: boolean,
+	caps: AsstCapabilities,
+	/**  a key exists in Windows Credential Manager (the key itself is never returned) */
+	keyStored: boolean,
+	state: AsstConnState,
+	/**  i18n key explaining the state */
+	reason?: string | null,
+	models: string[],
+	model?: string | null,
+	/**  OpenAI-compatible only: the configured base URL (https, validated; no credentials in it) */
+	endpoint?: string | null,
+};
+
+export type AsstProviderInfo_Serialize = {
+	id: AsstProviderId,
+	external: boolean,
+	/**  calls may cost money on the user's account */
+	paid: boolean,
+	caps: AsstCapabilities,
+	/**  a key exists in Windows Credential Manager (the key itself is never returned) */
+	keyStored: boolean,
+	state: AsstConnState,
+	/**  i18n key explaining the state */
+	reason: string | null,
+	models: string[],
+	model: string | null,
+	/**  OpenAI-compatible only: the configured base URL (https, validated; no credentials in it) */
+	endpoint: string | null,
+};
+
+export type AsstRisk = "read" | "low" | "confirm";
+
+export type AsstRole = "user" | "assistant" | "tool" | "notice";
+
+export type AsstRow = {
+	/**  i18n key unless `literal` */
+	k: string,
+	v: string,
+	literal: boolean,
+};
+
+export type AsstSendInput = AsstSendInput_Serialize | AsstSendInput_Deserialize;
+
+export type AsstSendInput_Deserialize = {
+	conversationId?: string | null,
+	text: string,
+	context: AsstContextInput_Deserialize,
+	lang: AsstLang,
+	/**  new conversation only: do not store it even if history is on */
+	ephemeral: boolean,
+};
+
+export type AsstSendInput_Serialize = {
+	conversationId: string | null,
+	text: string,
+	context: AsstContextInput_Serialize,
+	lang: AsstLang,
+	/**  new conversation only: do not store it even if history is on */
+	ephemeral: boolean,
+};
+
+export type AsstSendOutcome = { kind: "started"; conversationId: string; turnId: string } | 
+/**  an external provider: show what would be sent; `assistant_confirm_send(token)` starts it */
+{ kind: "needsConsent"; token: string; preview: AsstSendPreview };
+
+export type AsstSendPreview = {
+	provider: AsstProviderId,
+	model: string,
+	context: AsstContextItemView[],
+	chars: number,
+};
+
+export type AsstSettingsPatch = AsstSettingsPatch_Serialize | AsstSettingsPatch_Deserialize;
+
+export type AsstSettingsPatch_Deserialize = {
+	provider?: AsstProviderId | null,
+	model?: AsstModelChoice | null,
+	saveHistory?: boolean | null,
+	retentionDays?: number | null,
+	timeoutS?: number | null,
+	contextChars?: number | null,
+	responseTokens?: number | null,
+	share?: AsstSharePolicy | null,
+	endpoint?: string | null,
+};
+
+export type AsstSettingsPatch_Serialize = {
+	provider: AsstProviderId | null,
+	model: AsstModelChoice | null,
+	saveHistory: boolean | null,
+	retentionDays: number | null,
+	timeoutS: number | null,
+	contextChars: number | null,
+	responseTokens: number | null,
+	share: AsstSharePolicy | null,
+	endpoint: string | null,
+};
+
+/**
+ *  What may be sent to an **external** provider. Reading a source for a local answer is a separate decision
+ *  (the user selects context); both must allow it before anything leaves the computer.
+ */
+export type AsstSharePolicy = {
+	system: boolean,
+	projects: boolean,
+	knowledge: boolean,
+	activity: boolean,
+	ai: boolean,
+	storage: boolean,
+	automation: boolean,
+	workspaces: boolean,
+};
+
+export type AsstSourceRef = AsstSourceRef_Serialize | AsstSourceRef_Deserialize;
+
+export type AsstSourceRef_Deserialize = {
+	kind: string,
+	id: string,
+	title: string,
+	href?: string | null,
+};
+
+export type AsstSourceRef_Serialize = {
+	kind: string,
+	id: string,
+	title: string,
+	href: string | null,
+};
+
+export type AsstToolActivity = AsstToolActivity_Serialize | AsstToolActivity_Deserialize;
+
+export type AsstToolActivity_Deserialize = {
+	tool: string,
+	risk: AsstRisk,
+	status: AsstToolStatus,
+	/**  i18n key of the error / rejection reason */
+	reason?: string | null,
+	ms: number,
+	/**  short, local-only summary rows for the user (never sent anywhere by themselves) */
+	rows: AsstRow[],
+};
+
+export type AsstToolActivity_Serialize = {
+	tool: string,
+	risk: AsstRisk,
+	status: AsstToolStatus,
+	/**  i18n key of the error / rejection reason */
+	reason: string | null,
+	ms: number,
+	/**  short, local-only summary rows for the user (never sent anywhere by themselves) */
+	rows: AsstRow[],
+};
+
+export type AsstToolInfo = {
+	name: string,
+	risk: AsstRisk,
+	/**  the model may request it (user-only tools are run only from an approval card) */
+	modelCallable: boolean,
+	approval: boolean,
+	permission: string,
+	category: AsstContextKind,
+	maxMs: number,
+	sideEffects: string,
+	errors: string,
+	/**  JSON Schema of the input (as text; validated again in Rust) */
+	inputSchema: string,
+	output: string,
+};
+
+export type AsstToolStatus = "ok" | "error" | "rejected" | 
+/**  a controlled action became an approval card; nothing ran */
+"needsApproval" | 
+/**  not sent to the external model by the sharing policy (the user still sees the local result) */
+"withheld" | "duplicate";
+
+export type AsstTurnState = "running" | "done" | "stopped" | "failed" | "timeout";
+
+export type AsstUsage = AsstUsage_Serialize | AsstUsage_Deserialize;
+
+export type AsstUsage_Deserialize = {
+	inputTokens?: number | null,
+	outputTokens?: number | null,
+};
+
+export type AsstUsage_Serialize = {
+	inputTokens: number | null,
+	outputTokens: number | null,
+};
 
 export type AuNodeKind = "trigger" | "condition" | "action" | "delay" | "approval" | "success" | "failure" | "end";
 

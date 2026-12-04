@@ -122,6 +122,8 @@ pub struct ShellHost {
     app: AppHandle,
     test: bool,
     pending: Arc<AtomicBool>,
+    /// audit event name of performed actions (`automation.action` | `assistant.action`)
+    tag: &'static str,
 }
 
 impl ShellHost {
@@ -130,6 +132,15 @@ impl ShellHost {
             app,
             test,
             pending: Arc::new(AtomicBool::new(false)),
+            tag: "automation.action",
+        }
+    }
+    /// The same action paths (launch plans, scoped documents, granted roots, workspace plans) for an approved
+    /// Assistant card (Phase 11); audited as `assistant.action`.
+    pub fn for_assistant(app: AppHandle, test: bool) -> Self {
+        Self {
+            tag: "assistant.action",
+            ..Self::new(app, test)
         }
     }
 }
@@ -520,7 +531,7 @@ impl Host for ShellHost {
             _ => Err(ActError::Internal),
         })();
         st.audit.record(
-            "automation.action",
+            self.tag,
             spec.type_id(),
             match &res {
                 Ok(_) => "ok",
@@ -632,7 +643,7 @@ impl Host for ShellHost {
                 _ => ActError::Unavailable,
             });
         st.audit.record(
-            "automation.action",
+            self.tag,
             "workspaceApply",
             if r.is_ok() { "ok" } else { "refused" },
         );

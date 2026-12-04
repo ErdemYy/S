@@ -80,7 +80,7 @@ const tr: Dict = {
   "cmd.a.cleanup": "Geliştirme önbelleklerini temizle…", "cmd.a.dock": "Dock konumunu değiştir", "cmd.a.island": "Island senaryosunu değiştir",
   "cmd.nl.unknown": "Bu komutu anlayamadım. Örnek: \"projeleri aç\", \"odak başlat\", \"temayı açık yap\".",
 
-  "isl.label": "S Island", "isl.scenario": "Senaryo", "isl.demo": "demo senaryosu",
+  "isl.label": "S Island", "isl.asst": "Asistan: {n} onay kartı bekliyor", "isl.scenario": "Senaryo", "isl.demo": "demo senaryosu",
   "isl.idle": "Boşta", "isl.workspace": "Aktif çalışma alanı", "isl.focus": "Odak", "isl.ai": "AI görevi", "isl.background": "Arka plan görevi", "isl.warning": "Sistem uyarısı",
   "isl.idle.v": "Sakin", "isl.workspace.v": "Development · S", "isl.ai.v": "Claude CLI · test yazıyor", "isl.background.v": "Depolama taraması %{p}",
   "isl.warning.v": "D: %92 dolu", "isl.ai.d": "Oturum 14 dk · 3 dosya değişti · onay bekleyen eylem yok", "isl.background.d": "C:\\Proje · 18.420 dosya · iptal edilebilir",
@@ -175,7 +175,7 @@ const en: Dict = {
   "cmd.a.cleanup": "Clean development caches…", "cmd.a.dock": "Change dock position", "cmd.a.island": "Change Island scenario",
   "cmd.nl.unknown": "I could not understand that. Try: \"open projects\", \"start focus\", \"light theme\".",
 
-  "isl.label": "S Island", "isl.scenario": "Scenario", "isl.demo": "demo scenario",
+  "isl.label": "S Island", "isl.asst": "Assistant: {n} approval cards waiting", "isl.scenario": "Scenario", "isl.demo": "demo scenario",
   "isl.idle": "Idle", "isl.workspace": "Active workspace", "isl.focus": "Focus", "isl.ai": "AI task", "isl.background": "Background task", "isl.warning": "System warning",
   "isl.idle.v": "Calm", "isl.workspace.v": "Development · S", "isl.ai.v": "Claude CLI · writing tests", "isl.background.v": "Storage scan {p}%",
   "isl.warning.v": "D: 92% full", "isl.ai.d": "Session 14 min · 3 files changed · no pending action", "isl.background.d": "C:\\Proje · 18,420 files · cancellable",

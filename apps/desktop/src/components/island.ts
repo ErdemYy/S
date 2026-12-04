@@ -12,6 +12,7 @@ import { onProjects } from "../projects/live";
 import { islandProjectContext } from "../projects/adapters";
 import { onAi, aiState, isOpen, providerName } from "../ai/live";
 import { onWorkspaces, workspacesState, running as wsRunning, cancelRun } from "../workspaces/live";
+import { onAssistant, assistantStatus } from "../assistant/live";
 
 /** Native: the workspace activation S runs (or ran last in this session) — real progress, no demo text. */
 function wsRun() { return isNative ? workspacesState().run : null; }
@@ -55,7 +56,7 @@ let offAi: (() => void) | null = null;
 
 function render() {
   const s = eff();
-  el.dataset.scn = s; el.dataset.open = String(open);
+  el.dataset.scn = s; el.dataset.open = String(open); el.dataset.asst = String(isNative && (assistantStatus()?.pendingApprovals ?? 0) > 0);
   const glyph = s === "idle" ? `<span class="island__glyph">${logoSvg("logo-glyph")}</span>` : s === "focus" ? `<span class="live-dot" aria-hidden="true"></span>` : `<span class="island__glyph"><svg class="i" aria-hidden="true"><use href="#i-${GLYPH[s]}"/></svg></span>`;
   const acts: Record<IslandScenario, string> = {
     idle: "",
@@ -69,6 +70,7 @@ function render() {
   };
   el.innerHTML = `<button type="button" class="island__cap" aria-expanded="${open}" aria-controls="island-body" aria-label="${esc(t("isl.label"))}: ${esc(t(`isl.${s}`))} — ${esc(value(s))}. ${esc(t(open ? "isl.collapse" : "isl.expand"))}">
       ${glyph}<span class="island__k">${esc(t(`isl.${s}`))}</span><span class="island__v">${esc(value(s))}</span></button>
+    ${isNative && (assistantStatus()?.pendingApprovals ?? 0) > 0 ? `<button type="button" class="island__asst" data-act="asst" aria-label="${esc(t("isl.asst", { n: assistantStatus()!.pendingApprovals }))}"><svg class="i" aria-hidden="true"><use href="#i-assistant"/></svg>${esc(String(assistantStatus()!.pendingApprovals))}</button>` : ""}
     ${s === "background" ? `<div class="island__prog" aria-hidden="true"><i style="--p:${bg}%"></i></div>` : ""}
     ${s === "workspace" && wsRunning(wsRun()) ? `<div class="island__prog" aria-hidden="true"><i style="--p:${Math.round((100 * wsRun()!.steps.filter((x) => FINAL.has(x.status)).length) / Math.max(1, wsRun()!.steps.length))}%"></i></div>` : ""}
     <div class="island__body" id="island-body" ${open ? "" : "hidden"}>
@@ -91,6 +93,8 @@ export function mountIsland() {
   el = document.createElement("section"); el.className = "island"; el.id = "island"; el.setAttribute("aria-label", "S Island");
   document.body.append(el);
   if (isNative) onProjects(() => { if (store.get().island === "workspace") render(); });
+  // Phase 11: pending Assistant approval cards (count only; the cards themselves live in the Assistant)
+  if (isNative) { let last = -1; onAssistant((a) => { const n = a?.pendingApprovals ?? 0; if (n !== last) { last = n; render(); } }); }
   // a confirmed activation brings the workspace capsule forward once (when the user allows that content type)
   let shownRun = 0;
   if (isNative) onWorkspaces((w) => {
@@ -111,6 +115,7 @@ export function mountIsland() {
     else if (a === "wsCancel") void cancelRun();
     else if (a === "wsOpen") { const r = wsRun(); const w = r && workspacesState().list.find((x) => x.id === r.workspaceId); router.go(w ? `#/workspaces/${w.category}/${w.id}` : "#/workspaces"); }
     else if (a === "proj") { const c = islandProjectContext(); if (c) router.go(`#/projects/${encodeURIComponent(c.id)}`); }
+    else if (a === "asst") router.go("#/assistant");
     else if (a === "proto") toast(t("cmd.protoToast", { label: t(`isl.${store.get().island}`) }));
   });
   el.addEventListener("keydown", (e) => { if (e.key === "Escape" && open) { e.preventDefault(); toggleIsland(false); } });

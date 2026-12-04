@@ -4,6 +4,7 @@
 //! migrated is left untouched on disk and the caller runs without persistence (reported as Unavailable).
 pub mod activity;
 pub mod ai;
+pub mod assistant;
 pub mod automation;
 mod error;
 pub mod knowledge;

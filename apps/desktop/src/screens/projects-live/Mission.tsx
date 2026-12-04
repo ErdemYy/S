@@ -66,6 +66,7 @@ export function Mission({ route }: { route: Route }) {
     </header>
     <div className="ptools" role="group" aria-label={t("pd.tools")}>
       {tools.map((x) => <button key={x.id} type="button" className={`btn btn--sm${x.id === "folder" ? " btn--primary" : ""}`} aria-disabled={!x.available} data-tip={x.available ? x.label : `${x.label} — ${t(x.reason ?? "launch.reason.notInstalled")}`} onClick={() => void launch(x)}>{t(`pd.open.${x.id}`)}</button>)}
+      <a className="btn btn--sm btn--ghost" href={`#/assistant/project/${encodeURIComponent(s.id)}`}>{t("pd.askAssistant")}</a>
     </div>
     <ProjectWorkspaces id={s.id} game={kindOf(s.techs) === "game"} />
     <ProjectStorage id={s.id} />

@@ -83,7 +83,7 @@ const LAZY: Record<ProdName, () => Promise<Mount>> = {
   // Phase 10: the desktop app shows S's own recorded history; the browser prototype keeps the labelled demo history
   timeline: () => (isNative ? import("./screens/timeline-live/index").then((m) => m.mountTimelineLive) : import("./screens/timeline").then((m) => m.mountTimeline)),
   focus: () => import("./screens/focus").then((m) => m.mountFocus),
-  assistant: () => import("./screens/assistant").then((m) => m.mountAssistant),
+  assistant: () => (isNative ? import("./screens/assistant-live/index").then((m) => m.mountAssistantLive) : import("./screens/assistant").then((m) => m.mountAssistant)),
   settings: () => import("./screens/settings").then((m) => m.mountSettings),
 };
 const LIVE_SYSTEM = () => import("./screens/system/index").then((m) => m.mountSystemLive);
@@ -113,7 +113,7 @@ function show(r: Route) {
   // project covers are dark artwork in both themes: keep the brand line legible above them
   const bl = document.getElementById("brandline")!; if (r.name === "project") bl.dataset.theme = "dark"; else delete bl.dataset.theme;
   // native System screen shows real data (its own "live" chip): the global demo chip would be misleading there
-  bl.toggleAttribute("data-live", isNative && (r.name === "system" || r.name === "automations"));
+  bl.toggleAttribute("data-live", isNative && (r.name === "system" || r.name === "automations" || r.name === "assistant"));
   if (handle && mounted === r.name && handle.update) { handle.update(r); return; }
   handle?.destroy(); handle = null; mounted = r.name;
   view.innerHTML = "";
