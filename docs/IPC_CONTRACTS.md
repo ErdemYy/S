@@ -268,3 +268,15 @@ Hiçbir komut dosya sistemi yolu almaz. Kimlikler: kök/tarama `u32 > 0`, düğ�
 - Olay: `assistant://event` — `turn{conversationId, turnId, state, error}`, `delta{…, text}`, `message{conversationId, message}`, `changed`. Anahtar, jeton (kart görünümü dışında) veya ham sağlayıcı hatası taşımaz.
 - Hata anahtarları: `asl.err.*` (ör. `asl.err.approval`, `asl.err.changed`, `asl.err.privateEndpoint`, `asl.err.notCallable`).
 - TS tip adları `Asst*` ön ekiyle üretilir (s-ai `ProviderId` ile ad çakışmasını önler; JSON biçimi değişmez).
+
+## 19. Phase 12 — Unified System Atlas komutları (gerçek durum, 2026-12-04)
+| Komut | Risk | Not |
+|---|---|---|
+| `atlas_get_graph(query)` | READ_ONLY | `AtlasQuery`, `deny_unknown_fields`. Alanlar: `layers` (8 katmandan alt küme), `search` (≤ 80 karakter, kontrol karakteri yok), `focus` (kanonik kimlik), `depth` 1–3, `projectId` (güvenli karakter, ≤ 64), `includeIdle`, `limit` 20–600 (varsayılan 400). Yanıt `AtlasView`: düğümler + kenarlar + katman durumları + toplamlar + `hidden`/`truncated` + `buildMs`/`queryMs` |
+| `atlas_get_node(id)` | READ_ONLY | Kimlik `önek:parça` (önek 1–6 küçük harf, parça ≤ 140 güvenli karakter) veya `pc`/`asst`. Yanıt: düğüm + en fazla 200 ilişki + komşular. Bilinmeyen/izni geri alınmış düğüm → `errors.atlas.notFound` |
+
+- Hata anahtarları: `errors.atlas.invalid` (alan adıyla), `errors.atlas.notFound`.
+- Kenar `basis` bir i18n anahtarıdır (`atl.b.*`); `facts[].k` de öyle (`atl.f.*`). Değerler düz metindir, yol içermez.
+- TS tip adları `Atlas*` ön ekiyle üretilir (`AtlasNode`, `AtlasEdge`, `AtlasQuery`, …).
+- Settings → About veri kaynakları (`app_get_capabilities.providers`): masaüstü uygulamasında 11 kaynak da `native` (Phase 12 gerçeklik denetimi). `fixture` modu kaldırıldı; demo verisi yalnız tarayıcı prototipindedir.
+

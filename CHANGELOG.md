@@ -5,6 +5,36 @@ versions follow [Semantic Versioning](https://semver.org/) (pre-1.0: anything ma
 
 ## [Unreleased]
 
+Phase 12 — Unified System Atlas & Spatial Experiences (accepted 2026-12-05; no separate release — `v0.9.0-beta.1` is considered once Phase 12 + 13 are accepted together).
+
+### Added
+- `s-atlas` (ADR-0022): a pure unified graph core fed by the existing engine readers through `AtlasSource`, with no new collector. It provides:
+  - canonical ids and duplicate suppression;
+  - evidence, confidence and basis on every relation, plus stale runtime marking;
+  - bounded queries (layers, search, neighbourhood, project mission view, 20–600 nodes with counted groups).
+- Two new READ_ONLY commands: `atlas_get_graph` and `atlas_get_node`.
+- Live System Atlas screen on the approved design. It offers:
+  - layers, search, idle filter, zoom/pan/reset, focus on a node and neighbourhood depth;
+  - relation and evidence details;
+  - an accessible list view;
+  - navigation to the owning S screen.
+- Project Mission Atlas on Project Details.
+- All six Workspaces rooms are real three.js scenes (shared kit and runtime). Their selectable objects are bound to existing capabilities; decor objects are labelled as decor. Each room has a 2D alternative.
+- Hardware Lab and AI Office links into the Atlas. AI Office shows a pending-reply indicator (real hook state only).
+- Living Home on the desktop shows real data only:
+  - the most recent project;
+  - today's Focus plan;
+  - honest context;
+  - Assistant quick access.
+- "Ask the Assistant" from Storage, Automations and Timeline. The question is only prefilled; nothing is sent automatically.
+
+### Changed
+- Reality audit:
+  - every desktop data source is reported as native in Settings → About (the `fixture` mode was removed);
+  - the "demo data" brandline chip is no longer shown on live screens;
+  - Settings → Providers points to the real AI Center and Assistant states instead of a static list.
+- The Knowledge graph layout moved to a shared module (`components/forceLayout.ts`) that the Atlas reuses. Behaviour is unchanged.
+
 ## [0.8.0-alpha.1] — 2026-12-04
 
 **Personal Intelligence & Assistant** pre-release (Phase 11). Alpha — not for production use. Source only (no binaries).

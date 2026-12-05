@@ -25,6 +25,7 @@ Kural: **Bir yüzey hiçbir zaman başka bir yüzeyin iç durumunu okumaz; ortak
 | **Automation** (`s-automation`) | Phase 09 (ADR-0019): kapalı 32 düğüm türü (tetikleyici, koşul, bekleme, onay, bitiş, 15 eylem), doğrulama, Kleene koşulları, kuru çalıştırma (yalnız `Probe`), olay güdümlü tek koordinatör (zaman, sistem önbelleği, proje, çalışma alanı, doğrulanmış AI, Focus), debounce/bekleme/oran/özyineleme koruması, çalıştırma başına bellekte tek kullanımlık onay, iptal, geçmiş + revizyonlar (şema v8). | Shell/betik, yol/URL/HTTP, silme, süreç sonlandırma, servis, kayıt defteri, git yazma, docker, AI istemi — **asla**; yan etkili adım yeniden denenmez, çökme sonrası yeniden çalıştırılmaz. | core, persistence, security; eylemler/veriler kabuğun uyguladığı `Host`/`Probe` trait'leri üzerinden | 09 |
 | **Activity** (`s-activity`) | Phase 10 (ADR-0020): native Focus motoru (monoton süre, uyku/saat değişimi, çökme kurtarma), merkezî alım (doğrulama, idempotent, sınırlı kuyruk), Timeline (diğer engine'lerin geçmişini yerinde okur), açıklanabilir özetler (aralık birleşimi, gözlenmedi ≠ 0), günlük hedef/plan, onaylı isteğe bağlı uygulama gözlemi, saklama + iki adımlı temizleme (şema v9). | Tuş kaydı / ekran görüntüsü — **asla**. | core, security, persistence, window | 10 |
 | **Assistant** (`s-assistant`) | Phase 11 (ADR-0021): konuşma yöneticisi, TR/EN deterministik Yerel Zekâ, sağlayıcı kaydı (Ollama loopback; OpenAI/Anthropic/Gemini/OpenAI uyumlu WinHTTP), bağlam oluşturucu (bütçe, dış paylaşım politikası), Knowledge geri getirme, 27 tipli araç, onay kartları (tek kullanımlık, plana bağlı, canlı yeniden doğrulama), akış/iptal, konuşma kalıcılığı (şema v10), gizlilik denetimleri, Credential Manager. | Dosya sistemi/shell/SQL/serbest HTTP — **asla**; modelin URL'sini getirmez; model indirmez; ajan başlatmaz; eylemi onaysız yapmaz; yan etkiyi yeniden denemez. | core, persistence, security; S verisi kabuğun uyguladığı `AssistantHost` trait'i üzerinden | 11 |
+| **Atlas** (`s-atlas`) | Phase 12 (ADR-0022): saf birleşik grafik çekirdeği — kanonik kimlikler, tekilleştirme, kanıt/güven/dayanak, bayatlık, sınırlı sorgu (katman, arama, komşuluk, proje görev görünümü, sayılı gruplar) | Kendi collector'ı **asla**; dosya/shell/SQL/ağ/Windows API yok; yol, belge gövdesi, istem veya sohbet metni tutmaz | `serde`, `specta`; S verisi kabuğun uyguladığı `AtlasSource` trait'inden (engine okuyucuları) | 12 |
 
 Assistant Phase 11'de kendi crate'idir (`s-assistant`, ADR-0021). Eski not ("s-ai + tool registry") geçersizdir. `s-ai` yerel AI araçlarını gözlemlemeye devam eder; model istemcisi `s-assistant`'tadır.
 
@@ -36,7 +37,7 @@ Katman 1  s-persistence
 Katman 2  s-security
 Katman 3  s-system · s-process · s-window
 Katman 4  s-projects · s-storage · s-knowledge · s-ai · s-activity
-Katman 5  s-workspaces · s-automation · s-assistant
+Katman 5  s-workspaces · s-automation · s-assistant · s-atlas
 Katman 6  apps/desktop/src-tauri  (IPC kabuğu: komut kaydı, state, pencereler)
 ```
 

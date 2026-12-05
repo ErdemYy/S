@@ -234,3 +234,15 @@ Yöntem: release `S.exe`, `tests/qa-system.mjs` (gerçek donanım, Windows araç
 | AS-09 | Fiziksel güvenli silme | Gizlilik | UNSUPPORTED | SQLite satır silme; dosya düzeyinde üzerine yazma garantisi yok (KN-06 ile aynı). Dış sağlayıcıya gönderilen içerik S'den silinemez. |
 | AS-10 | Yapılandırılmış çıktı (JSON schema yanıt biçimi) | Sağlayıcı | NOT_USED | Araç çağrısı yeterli olduğu için kullanılmıyor; matriste `notUsed`. |
 
+## Phase 12 — Unified System Atlas & Spatial Experiences (2026-12-05)
+| No | Konu | Alan | Durum | Not |
+|---|---|---|---|---|
+| ATL-01 | Atlas, Görev Atlası ve odaların açık tema + EN dil + dar pencere görsel denetimi | Görsel | MANUAL | Ekran görüntüleri yalnız koyu tema / TR / 1440×900. Diğer birleşimler kullanıcı görsel QA'sında. |
+| ATL-02 | Fare ile sürükleme, döndürme, yakınlaştırma (harita ve 3D odalar) | Etkileşim | MANUAL | Klavye, düğmeler ve programatik tıklama test edildi; gerçek fare hareketi kullanıcıda. |
+| ATL-03 | Uygulama → süreç ilişkisi yalnız S'nin doğruladığı açık pencerelerden | Kapsam | LIMITATION | Yeni collector yazılmadı (spec §3). Pencere doğrulaması olmayan uygulama süreçleri Atlas'ta uygulamaya bağlanmaz. |
+| ATL-04 | Docker kaynak tüketimi | Kapsam | UNSUPPORTED | DOCKER-01 ile aynı; Atlas yalnız yayınlanan portları ve kapsayıcı adlarını gösterir. |
+| ATL-05 | Knowledge grafiğinin 600 düğüm sınırı Atlas'a yansır | Kapsam | LIMITATION | Daha büyük dizinlerde belgeler sayılı grup düğümüne katlanır; sessiz kayıp yok. |
+| ATL-06 | Hardware Lab GPU parçasından Atlas'a doğrudan bağlantı | UI | LIMITATION | GPU düğüm kimliği adaptör kimliği gerektirir; CPU, bellek, disk ve genel bakış bağlantılı. |
+| ATL-07 | 12 oda geçişinden sonra özel bellek 170 → ~300 MB, sonra ~200 MB'a iniyor | Performans | MEASURED | WebGL bağlamları ve GC gecikmesi. Sahneler yok edildiğinde renderer kalmıyor (`__s3d` yok); büyüme eşiğin (150 MB) altında. Uzun süreli kullanım kullanıcıda. **Phase 14 optimizasyon adayı** (geçici artış). |
+| ATL-08 | Gerçek kullanıcı verisiyle (çok proje, çok belge) Atlas | Veri | MANUAL | Otomatik testler yalnız sentetik `s-test-*` fikstürleri ve bu makinenin gerçek sistem grafiğiyle (salt okunur) çalıştı. |
+

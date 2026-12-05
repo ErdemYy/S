@@ -230,3 +230,13 @@ Her engine işlemi derleme zamanında bir risk seviyesiyle etiketlenir (`#[s_com
 - **XSS:** Model, belge ve araç metni React metni olarak basılır. HTML elemanı oluşmaz, `javascript:` bağlantısı oluşmaz. Kod blokları yalnız gösterilir ve kopyalanabilir; çalıştırılmaz.
 - **Kalıcılık:** Jetonlar ve ayrıntılı araç satırları geçmişe yazılmaz. Saklama süresi uygulanır. Temizleme iki adımlıdır. Fiziksel güvenli silme garanti edilmez.
 - **CSP, capability ve izin** genişletilmedi. Yeni komutların her biri `allow-<komut>` ile tek tek eklendi ve `COMMAND_RISK` etiketi taşır. Yeni crate yok; yalnız `windows` özellikleri eklendi: `Win32_Networking_WinHttp`, `Win32_Security_Credentials`.
+
+## 24. Phase 12 uygulaması — Unified System Atlas ve odalar (2026-12-04, ADR-0022)
+- **Erişim sınırı:** `s-atlas` saf bir çekirdektir; dosya, kabuk, SQL, ağ veya Windows API erişimi yoktur. Kabuktaki `ShellAtlasSource` yalnız engine'lerin mevcut okuyucularını çağırır. Yeni collector yoktur ve System Engine'de örnekleme tetiklenmez (önbellek okunur).
+- **Girdi doğrulama:** Sorgu `deny_unknown_fields` ile alınır. Kimlik, arama, derinlik, proje kimliği ve sınır Rust'ta doğrulanır. Düğüm kimliği karakter kümesiyle sınırlıdır (yol, işaretleme ve 140 karakter üstü reddedilir). Grafik en fazla 20 000 düğüm / 60 000 kenar, yanıt en fazla 600 düğüm / 200 ilişki.
+- **Gizlilik:** Adlar yalnız görüntü metnidir. Yol görünümlü değerler son bileşene indirgenir. Belge gövdesi, pencere başlığı, istem ve sohbet metni grafiğe girmez. Asistan düğümü yalnız sağlayıcı adı ve bekleyen onay sayısını taşır (QA: fikstür yolu ve gövde işaretleri grafikte yok).
+- **İzin geri alma:** Knowledge kaynağı veya proje kökü kaldırılınca anlık görüntü hemen geçersiz kılınır; ilgili düğüm ve ilişkiler bir sonraki istekte yoktur. Kayıt silme ve proje gizleme sonraki anlık görüntüde (≤ 1,5 sn) yansır. Ayrıntı isteği `notFound` döner (QA: kaynak kaldırma bekleme olmadan doğrulandı).
+- **Bağlam içinde kaçış:** Atlas, Görev Atlası ve oda metinleri React metni olarak basılır. `href` yalnız `safeHref` ile uygulama içi `#/…` rotası olur. Ön yüz kimlikleri Rust kuralıyla aynı desenle denetler; sahte rota kimliği istek üretmez.
+- **3D eylem sınırı:** Nesne seçimi hiçbir şey başlatmaz. Çalışma alanı yalnız mevcut etkinleştirme akışıyla başlar. AI CLI açmak onay ister. Gaming odasının sistem göstergeleri salt okunurdur: hız aşırtma, otomatik optimizasyon veya süreç sonlandırma yoktur.
+- **CSP, capability ve izin** genişletilmedi. Yalnız `allow-atlas-get-graph` ve `allow-atlas-get-node` eklendi. Yeni üçüncü taraf bağımlılık, indirilen 3D model veya doku yoktur.
+
