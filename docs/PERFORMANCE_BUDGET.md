@@ -15,7 +15,7 @@ Phase 00'da tespit edilen geliştirme makinesi (ölçüm referansı):
 | Güç | Bataryalı dizüstü (pil modu senaryoları test edilmeli) |
 | WebView2 | 158.0.4370.45 |
 
-Ek olarak "düşük seviye profil" (ör. 4 çekirdek, 8 GB, yalnız iGPU) için hedefler Phase 14'te sanal/fiziksel bir cihazda doğrulanacaktır.
+Ek olarak "düşük seviye profil" (ör. 4 çekirdek, 8 GB, yalnız iGPU) için hedefler Phase 20'de (eski Phase 14; ROADMAP revizyonu 2026-12-05) sanal/fiziksel bir cihazda doğrulanacaktır.
 
 ## 2. Bütçe tablosu
 

@@ -26,6 +26,8 @@ Kural: **Bir yüzey hiçbir zaman başka bir yüzeyin iç durumunu okumaz; ortak
 | **Activity** (`s-activity`) | Phase 10 (ADR-0020): native Focus motoru (monoton süre, uyku/saat değişimi, çökme kurtarma), merkezî alım (doğrulama, idempotent, sınırlı kuyruk), Timeline (diğer engine'lerin geçmişini yerinde okur), açıklanabilir özetler (aralık birleşimi, gözlenmedi ≠ 0), günlük hedef/plan, onaylı isteğe bağlı uygulama gözlemi, saklama + iki adımlı temizleme (şema v9). | Tuş kaydı / ekran görüntüsü — **asla**. | core, security, persistence, window | 10 |
 | **Assistant** (`s-assistant`) | Phase 11 (ADR-0021): konuşma yöneticisi, TR/EN deterministik Yerel Zekâ, sağlayıcı kaydı (Ollama loopback; OpenAI/Anthropic/Gemini/OpenAI uyumlu WinHTTP), bağlam oluşturucu (bütçe, dış paylaşım politikası), Knowledge geri getirme, 27 tipli araç, onay kartları (tek kullanımlık, plana bağlı, canlı yeniden doğrulama), akış/iptal, konuşma kalıcılığı (şema v10), gizlilik denetimleri, Credential Manager. | Dosya sistemi/shell/SQL/serbest HTTP — **asla**; modelin URL'sini getirmez; model indirmez; ajan başlatmaz; eylemi onaysız yapmaz; yan etkiyi yeniden denemez. | core, persistence, security; S verisi kabuğun uyguladığı `AssistantHost` trait'i üzerinden | 11 |
 | **Atlas** (`s-atlas`) | Phase 12 (ADR-0022): saf birleşik grafik çekirdeği — kanonik kimlikler, tekilleştirme, kanıt/güven/dayanak, bayatlık, sınırlı sorgu (katman, arama, komşuluk, proje görev görünümü, sayılı gruplar) | Kendi collector'ı **asla**; dosya/shell/SQL/ağ/Windows API yok; yol, belge gövdesi, istem veya sohbet metni tutmaz | `serde`, `specta`; S verisi kabuğun uyguladığı `AtlasSource` trait'inden (engine okuyucuları) | 12 |
+| **Island** (`s-island`) | Phase 13 (ADR-0023): saf masaüstü kuralları — doğrulanmış masaüstü ayarları, deterministik etkinlik hakemi (öncelik, sabitleme, geçici bildirim), bildirim politikası (tür, sessiz saat, tam ekran, tekilleştirme, oran sınırı, redaksiyon), monitör/DPI yerleşimi + geri dönüş, kısayol tanımları, tam ekran sınıflandırıcı | I/O, Windows API, SQL, ağ — **asla**; bildirim saklamaz | `serde`, `serde_json`, `specta`, `s-window` (monitör tipleri) | 13 |
+| **Desktop** (`s-desk`) | Phase 13 (ADR-0023): Windows masaüstü hizmetleri — GSMTC medya oturumları + taşıma kontrolleri, Core Audio ses/sessiz/aygıt olayları, isteğe bağlı bellek içi loopback görselleştirici, pil, `RegisterHotKey`, süreç dışı WinEvent ön plan gözlemi, S'nin kendi HKCU Run değeri, S yüzeylerini etkinleştirmeden yerleştirme | Klavye kancası, mikrofon, ses kaydı, başka sürece kanca/enjeksiyon, oyun belleği, hizmet, yönetici yetkisi, ağdan görsel — **asla** | `windows`, `windows-core`, `windows-future`, `windows-registry`, `s-island`, `s-window` | 13 |
 
 Assistant Phase 11'de kendi crate'idir (`s-assistant`, ADR-0021). Eski not ("s-ai + tool registry") geçersizdir. `s-ai` yerel AI araçlarını gözlemlemeye devam eder; model istemcisi `s-assistant`'tadır.
 
@@ -36,8 +38,8 @@ Katman 0  s-core
 Katman 1  s-persistence
 Katman 2  s-security
 Katman 3  s-system · s-process · s-window
-Katman 4  s-projects · s-storage · s-knowledge · s-ai · s-activity
-Katman 5  s-workspaces · s-automation · s-assistant · s-atlas
+Katman 4  s-projects · s-storage · s-knowledge · s-ai · s-activity · s-island
+Katman 5  s-workspaces · s-automation · s-assistant · s-atlas · s-desk
 Katman 6  apps/desktop/src-tauri  (IPC kabuğu: komut kaydı, state, pencereler)
 ```
 

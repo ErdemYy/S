@@ -85,7 +85,7 @@ Spike listesi (13c öncesi): tıklama geçirgenliği + hover, odak çalmama, tam
 - **WebView2:** Edge (Chromium) motoru; prototip zaten Edge'de test ediliyor. CSS `zoom` (metin ölçeği) Chromium'da standarttır. `color-mix`, `field-sizing` desteklenir; Win10'da Evergreen WebView2 şartı.
 - **Offline:** prototip ağ istemiyor (QA'da doğrulandı); fontlar paketli. Native'de de varsayılan sıfır ağ.
 - **Hata yönetimi:** her provider çağrısı `Availability` veya IPC hata zarfı döndürür; UI `LoadState` (loading/empty/unknown/unavailable/error + retry) bileşenini kullanır (prototipte `stateView`).
-- **Paketleme:** Phase 14 (MSI/NSIS, imzalı güncelleme). Phase 02'de yalnız `tauri build` release doğrulaması.
+- **Paketleme:** Phase 20 (eski Phase 14; MSI/NSIS, imzalı güncelleme). Phase 02'de yalnız `tauri build` release doğrulaması.
 
 ## 7. Phase 02 — önerilen kapsam ve kabul kriterleri
 **Sıra:** 02a monorepo + `packages/core` (prototip saf modülleri + birim testleri) → 02b Tauri kabuğu, pencere/tepsi, tipli IPC iskeleti, `PreferencesProvider` (SQLite) → 02c `packages/ui` primitifleri + Dock + Command + boş odalar (fixture adapter ile Home ve Settings) → 02d Ayarlar, İzin Merkezi, Audit Log, i18n → 02e CI, Playwright'a taşınmış klavye akışları, ölçüm betiği (`perf-gpu.mjs` yöntemi + native bellek).

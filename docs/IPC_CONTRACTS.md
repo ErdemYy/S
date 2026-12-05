@@ -280,3 +280,31 @@ Hiçbir komut dosya sistemi yolu almaz. Kimlikler: kök/tarama `u32 > 0`, düğ�
 - TS tip adları `Atlas*` ön ekiyle üretilir (`AtlasNode`, `AtlasEdge`, `AtlasQuery`, …).
 - Settings → About veri kaynakları (`app_get_capabilities.providers`): masaüstü uygulamasında 11 kaynak da `native` (Phase 12 gerçeklik denetimi). `fixture` modu kaldırıldı; demo verisi yalnız tarayıcı prototipindedir.
 
+
+## 20. Phase 13 — Masaüstü entegrasyonu komutları (gerçek durum, 2026-12-05)
+Her komut önce çağıran pencerenin etiketini denetler (`only()`), ayrıca capability dosyaları pencereye bağlıdır (`main.json`, `island.json`, `dock.json`). Yanlış pencereden çağrı → `errors.desk.window`.
+
+| Komut | Risk | Pencere | Not |
+|---|---|---|---|
+| `desktop_get_status()` | READ_ONLY | main | `DeskStatus`: ayarlar, kalıcılık, kısayol durumları, monitörler, Island monitörü + geri dönüş, başlangıç kaydı (`null` = okunamadı), yüzey, `nativeToasts: false`, medya/ses kullanılabilirliği, pil varlığı, görselleştirici durumu |
+| `desktop_get_view()` | READ_ONLY | island, main | `DeskView` anlık görüntüsü (aynı içerik `desktop://island` olayıyla da gelir) |
+| `desktop_get_dock()` | READ_ONLY | dock | `DeskDock`: yalnız ayarlardaki modüller + kayıt defterinde kurulu favoriler + kayıtlı projeler |
+| `desktop_media_art(token)` | READ_ONLY | island | Oturumun yerel küçük resmi `data:` URL olarak; bilinmeyen token → `null`. Ağdan görsel indirilmez; gizlilik modunda verilmez |
+| `desktop_set_settings(settings)` | LOW_RISK | main | `deny_unknown_fields`; Rust `normalized()` ile sınırlar (ör. üst boşluk ≤ 48, daralma 2–30 sn, bildirim 2–15 sn, dakika başı 1–10), tekilleştirme, istisnalarda yalnız çıplak `.exe` adı, Dock favorilerinde yalnız geçerli kimlik biçimi; geçersiz kısayol saklanmaz (kapalı). Kısayollar ve başlangıç kaydı eşzamanlı uygulanır, yanıt gerçek durumu taşır |
+| `desktop_reset_settings()` | LOW_RISK | main | Varsayılanlara döner; başlangıç değeri varsa silinir |
+| `desktop_island_input(input)` | LOW_RISK | island, main | `show/hide/toggle/expand/preview/collapse/leave`. `fullscreenOn/Off` her pencereden reddedilir (yalnız OS gözlemcisi). Island kendini `show` edemez. Island kapalıyken `hide` dışındaki her girdi → `errors.desk.islandOff` |
+| `desktop_island_pin(kind \| null)` | LOW_RISK | island | Yalnız canlı etkinlik sabitlenebilir; etkinlik bitince sabitleme düşer |
+| `desktop_notice_dismiss(id)` | LOW_RISK | island | Bellek içi bildirim kuyruğu |
+| `desktop_open(route)` | LOW_RISK | island, dock | Kapalı `DeskRoute` kümesi → sabit `#/…` hash. Async (WebView2 kilitlenmesi, ADR-0023) |
+| `desktop_media_control(token, action)` | LOW_RISK | island | Yalnız oturumun bildirdiği yetenek; bilinmeyen/bayat token → `desk.err.stale`, desteklenmeyen → `desk.err.unsupported`, reddedilen → `desk.err.refused` |
+| `desktop_media_select(token \| null)` | LOW_RISK | island | Gösterilen oturumu seçer |
+| `desktop_set_volume(percent)` | LOW_RISK | island | 0–100, dışı reddedilir; S'nin kendi değişikliği ses göstergesini tetiklemez |
+| `desktop_set_mute(muted)` | LOW_RISK | island | Varsayılan çıkış aygıtı |
+| `desktop_focus(action)` | LOW_RISK | island | `pause/resume/break/skipBreak/complete` → Phase 10 Focus motoru (aynı doğrulama) |
+| `desktop_automation_cancel(runId)` | LOW_RISK | island | Mevcut otomasyon iptal yolu; bilinmeyen çalıştırma → `errors.desk.notRunning` |
+| `desktop_dock_launch(id)` | LOW_RISK | dock | Yalnız ayarlardaki kimlikler: `m:<modül>` (S ekranı), `k:`/`c…` (kayıt defteri, `launcher` parmak izi yeniden doğrulaması), `p:<proje>`; denetim kaydı |
+
+- Olaylar: `desktop://island` (`DeskView`), `desktop://viz` (`VizFrame`: 32 bant, tepe, dalga, seviye, `silent`; yalnız Island görünür ve görselleştirici açıkken), `desktop://dock`.
+- Ana pencere navigasyonu: mevcut `app://navigate`; `#/command` bir ekran değildir, S Command paletini açar.
+- Asistan: üç yeni tipli araç `launch_application` (Confirm), `control_media` (Low), `set_system_volume` (Low). Yalnız onay kartıyla uygulanır. Denetim konuları `launchApp:<kimlik>`, `media`, `volume`. Toplam araç sayısı 30.
+- Hata anahtarları: `errors.desk.window`, `errors.desk.islandOff`, `errors.desk.save`, `errors.desk.startup`, `errors.desk.notRunning`, `desk.err.unavailable`, `desk.err.stale`, `desk.err.unsupported`, `desk.err.refused`, `desk.err.invalid` (Island bunları kendi `nisl.err.*` metinlerine eşler), `launch.r.*` (6).

@@ -31,7 +31,7 @@
 <p align="center"><img src="docs/assets/screenshots/system-hardware.webp" alt="S Hardware Laboratory showing live CPU data of the computer it runs on" width="900"></p>
 
 > [!WARNING]
-> **S is alpha software (`v0.8.0-alpha.1`).** The native shell, the System Engine, Projects, Workspaces, Storage, the AI Center, Knowledge, the Automation engine, Timeline & Focus and the S Assistant are real; many other screens are
+> **S is beta software (`v0.9.0-beta.1`).** The native shell, the System Engine, Projects, Workspaces, Storage, the AI Center, Knowledge, the Automation engine, Timeline & Focus, the S Assistant, the System Atlas and the native S Island are real; many other screens are
 > **interactive prototypes with clearly labelled demo data**. Expect breaking changes. Not ready for production use.
 
 ## What S is
@@ -92,7 +92,7 @@ All screenshots come from the real application (release build, English, dark the
 
 ## Install and run
 
-There is **no signed installer or binary download yet**; `v0.8.0-alpha.1` is a source release. Build it yourself:
+There is **no signed installer or binary download yet**; `v0.9.0-beta.1` is a source release. Build it yourself:
 
 **Requirements:** Windows 10/11 x64 · [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/)
 (preinstalled on Windows 11) · Rust stable with the MSVC toolchain · Visual Studio 2022 Build Tools (C++ workload,

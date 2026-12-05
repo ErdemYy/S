@@ -243,6 +243,23 @@ Yöntem: release `S.exe`, `tests/qa-system.mjs` (gerçek donanım, Windows araç
 | ATL-04 | Docker kaynak tüketimi | Kapsam | UNSUPPORTED | DOCKER-01 ile aynı; Atlas yalnız yayınlanan portları ve kapsayıcı adlarını gösterir. |
 | ATL-05 | Knowledge grafiğinin 600 düğüm sınırı Atlas'a yansır | Kapsam | LIMITATION | Daha büyük dizinlerde belgeler sayılı grup düğümüne katlanır; sessiz kayıp yok. |
 | ATL-06 | Hardware Lab GPU parçasından Atlas'a doğrudan bağlantı | UI | LIMITATION | GPU düğüm kimliği adaptör kimliği gerektirir; CPU, bellek, disk ve genel bakış bağlantılı. |
-| ATL-07 | 12 oda geçişinden sonra özel bellek 170 → ~300 MB, sonra ~200 MB'a iniyor | Performans | MEASURED | WebGL bağlamları ve GC gecikmesi. Sahneler yok edildiğinde renderer kalmıyor (`__s3d` yok); büyüme eşiğin (150 MB) altında. Uzun süreli kullanım kullanıcıda. **Phase 14 optimizasyon adayı** (geçici artış). |
+| ATL-07 | 12 oda geçişinden sonra özel bellek 170 → ~300 MB, sonra ~200 MB'a iniyor | Performans | MEASURED | WebGL bağlamları ve GC gecikmesi. Sahneler yok edildiğinde renderer kalmıyor (`__s3d` yok); büyüme eşiğin (150 MB) altında. Uzun süreli kullanım kullanıcıda. **Phase 20 optimizasyon adayı** (geçici artış; engelleyici değil). |
 | ATL-08 | Gerçek kullanıcı verisiyle (çok proje, çok belge) Atlas | Veri | MANUAL | Otomatik testler yalnız sentetik `s-test-*` fikstürleri ve bu makinenin gerçek sistem grafiğiyle (salt okunur) çalıştı. |
 
+
+## Phase 13 — Native S Island & Desktop Integration (2026-12-05)
+| No | Konu | Alan | Durum | Not |
+|---|---|---|---|---|
+| ISL-01 | Island görsel tasarım ve animasyonlar | Görsel | **KAPANDI (kullanıcı manuel QA)** | Kullanıcı 2026-12-05 görsel tasarım ve animasyonları ACCEPTED etti. Açık tema / EN birleşimleri kullanıcı kullanımında. |
+| ISL-02 | Tam ekran bastırması — genel davranış (borderless/exclusive oyunlar, video oynatıcılar, sunum) | Masaüstü | KISMİ / MANUAL | QA sırasında gerçek bir borderless tam ekran oyun Island'ı birincil monitörde bastırdı (yalnız ön plan dikdörtgeni okundu). Exclusive tam ekran kipleri Windows bildirmezse algılanamayabilir (belgelenmiş sınır). |
+| ISL-03 | Gerçek medya uygulamasında bilgi, albüm kapağı, durdurma, sonraki şarkı, ses kontrolü | Medya | **KAPANDI (kullanıcı manuel QA)** | Kullanıcı 2026-12-05 gerçek medya bilgileri, albüm kapağı, durdurma, sonraki şarkı ve ses kontrolünü PASS olarak doğruladı. Otomatik QA kullanıcının çalmasına dokunmaz. |
+| ISL-04 | Varsayılan kısayollar AltGr karakterleriyle çakışıyordu (Türkçe-Q: Ctrl+Alt+A/I/S) | Kısayol | **KAPANDI** | Varsayılanlar Ctrl+Alt+Space / Ctrl+Alt+Shift+A / I / S (Shift içeren birleşim AltGr değildir). Değiştirilmemiş eski varsayılanlar `shortcuts.rev` ile bir kez taşınır; kullanıcının kendi seçimi korunur (birim testi). Çakışma denetimi yerinde kalır. |
+| ISL-05 | Çoklu monitör: çıkarma/takma (hot-plug), farklı DPI'lar, negatif koordinatlar | Masaüstü | KISMİ / MANUAL | Yerleşim ve geri dönüş kuralları birim testli (`s-island::place`); bu makinede tek monitör var. |
+| ISL-06 | Görselleştirici gerçek müzikle | Ses | **KAPANDI (kullanıcı manuel QA)** | Kullanıcı müziğe tepki veren görselleştiriciyi PASS olarak doğruladı. Uzun süreli CPU ölçümü Phase 20 genel performans kapsamında. Mikrofon kullanılmaz. |
+| ISL-07 | Windows bildirim merkezi (toast) | Bildirim | DESTEKLENMİYOR | İmzasız/paketlenmemiş uygulamada güvenilir değil; bildirimler yalnız Island'da (`nativeToasts: false`). Phase 20 kod imzalama kararıyla yeniden değerlendirilir. |
+| ISL-08 | Windows ile başlatma — gerçek HKCU Run anahtarı ve yeniden başlatma | Başlangıç | MANUAL | QA yalnız izole `HKCU\Software\S-test-*\Run` anahtarına yazdı; gerçek Run anahtarı parmak iziyle değişmedi. |
+| ISL-09 | Asistandan gerçek uygulama başlatma, medya ve ses değişikliği | Asistan | KISMİ | Kullanıcı Claude başlatma onay kartını PASS olarak doğruladı; onay sonrası gerçek başlatma sonucu MANUAL olarak açık. |
+| ISL-10 | Tepsideyken Island açıksa WebView2 tarayıcısı yaşar (≈ 147 MB, 7 süreç) | Performans | MEASURED | Island kapalıyken Phase 02 garantisi aynen geçerli (tepside WebView yok, qa-native). Phase 20 optimizasyon adayı (engelleyici değil). |
+| ISL-11 | Antigravity bilinen uygulama değil | Asistan | BİLİNÇLİ SINIR | Yalnız kullanıcının Workspaces'te kaydettiği özel uygulama olarak başlatılabilir. |
+| ISL-12 | Gerçek AI oturumu (Claude/Codex) sırasında Island AI durumu | AI | MANUAL | Island AI durumu Phase 07 hook köprüsünden gelir; gerçek Claude/Codex otomatik testlerde çalıştırılmadı. AI durumu ekran görüntüsü alınmadı. |
+| ISL-13 | Çalışan bir otomasyon akışıyla Island Automation durumu (native uçtan uca) | Otomasyon | NOT_RUN | Island otomasyon motoru olaylarına bağlı; öncelik kuralları birim testli; native QA yalnız sahte çalıştırma kimliğiyle iptalin reddini doğruladı. |

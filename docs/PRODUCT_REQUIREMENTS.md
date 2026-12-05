@@ -173,7 +173,7 @@ Gereksinim kimlikleri: `FR-<MODÜL>-<NN>` (fonksiyonel), `NFR-<NN>` (fonksiyonel
 | NFR-04 | Çevrimdışı çalışma: Ağ gerektiren entegrasyonlar dışında tüm özellikler çevrimdışı çalışır. |
 | NFR-05 | Veri dürüstlüğü: Her gösterilen metrik bir `Availability` durumu ve kaynak (provenance) taşır. |
 | NFR-06 | Dayanıklılık: Bir modülün hatası uygulamayı çökertmez; modül "degraded" durumuna geçer. |
-| NFR-07 | Güncellenebilirlik: İmzalı güncelleme (Phase 14); veritabanı migration'ları ileri uyumlu. |
+| NFR-07 | Güncellenebilirlik: İmzalı güncelleme (Phase 20); veritabanı migration'ları ileri uyumlu. |
 | NFR-08 | Platform: Windows 11 x64 (22H2+). Windows 10 ve ARM64 test edilmez, engellenmez. |
 | NFR-09 | Test edilebilirlik: Native modüller trait arkasında soyutlanır; donanım bağımlı kaynaklar sahte (fake) sağlayıcılarla test edilir. |
 

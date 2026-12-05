@@ -31,7 +31,7 @@
 <p align="center"><img src="docs/assets/screenshots/system-hardware.webp" alt="Çalıştığı bilgisayarın canlı CPU verisini gösteren S Donanım Laboratuvarı" width="900"></p>
 
 > [!WARNING]
-> **S alpha aşamasındadır (`v0.8.0-alpha.1`).** Native kabuk, System Engine, Projeler, Çalışma alanları, Depolama, AI Center, Knowledge, Otomasyon motoru, Timeline & Focus ve S Assistant gerçektir; diğer ekranların çoğu
+> **S beta aşamasındadır (`v0.9.0-beta.1`).** Native kabuk, System Engine, Projeler, Çalışma alanları, Depolama, AI Center, Knowledge, Otomasyon motoru, Timeline & Focus, S Assistant, Sistem Atlası ve native S Island gerçektir; diğer ekranların çoğu
 > **açıkça "Demo verisi" etiketli etkileşimli prototiplerdir**. Uyumsuz değişiklikler olacaktır. Üretim kullanımına hazır değildir.
 
 ## S nedir?

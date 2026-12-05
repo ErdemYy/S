@@ -114,6 +114,68 @@ Her fazın ortak kabul kriterleri (aşağıda tekrar edilmez):
 - **Testler:** PB-07; çakışma senaryoları; tam ekran oyun testi.
 - **Riskler:** R-07, R-08, U-03.
 
-## Phase 14 — Security, Performance & Release
-- **Alt fazlar:** 14a Güvenlik denetimi (tehdit modeli gözden geçirme, bağımlılık denetimi, sızma testleri) · 14b Performans bütçesinin tam ölçümü + düşük profil cihaz · 14c Kurulum paketi (MSI/NSIS), imzalı güncelleme, kod imzalama kararı · 14d Kullanıcı dokümantasyonu, sürüm notları.
-- **Kabul:** Bütçe tablosundaki tüm satırlar ölçülmüş (PASS/FAIL gerekçeli).
+- **Gerçekleşen (2026-12-05, ADR-0023):** `s-island` + `s-desk`; native Island (kompakt/önizleme/açık/bildirim/bastırılmış), isteğe bağlı Dock, genel kısayollar (`RegisterHotKey`, çakışma durumu), çoklu monitör/DPI, monitör başına tam ekran bastırması, GSMTC medya, Core Audio ses, pil, isteğe bağlı loopback görselleştirici, Island içi bildirimler, onaylı HKCU başlangıç, Asistandan onaylı uygulama/medya/ses kontrolü. Rapor: `docs/reports/PHASE_13_REPORT.md`.
+
+## Yol haritası revizyonu (2026-12-05, kullanıcı kararı)
+Kullanıcı, nihai ürün tamamlama ve stable sürümden **önce** planlanan bütün gelişmiş özelliklerin geliştirilmesini istedi. Yeni sıralama:
+
+| Faz | Ad | Durum |
+|---|---|---|
+| 14 | Windows Control Engine | Planlandı — ayrıntılı prompt kullanıcıdan |
+| 15 | AI Task Orchestration | Planlandı |
+| 16 | S Voice Intelligence | Planlandı |
+| 17 | Remote Command Center | Planlandı |
+| 18 | Personal Intelligence Pro | Planlandı |
+| 19 | Unified Experience & Integration | Planlandı |
+| 20 | Final Product Quality, Security, Performance & Stable Release | Planlandı (eski Phase 14 kapsamı) |
+
+**Ürün hedefi:** S yalnız kişisel yönetim paneli değil; Windows kontrolleri, yapay zekâ koordinasyonu, sesli asistan, uzaktan telefon erişimi, kişisel bilgi yönetimi ve güvenli otomasyonları tek merkezde birleştiren bir Personal Command Center olmalıdır.
+
+**Değişmeyen kurallar (bütün yeni fazlar):**
+- Local-first; uydurma veri yok; serbest shell yok; frontend güvenilmez.
+- Yıkıcı/riskli işlemler iki adımlı ve kullanıcı onaylı; yönetici yetkisi ancak ADR ile.
+- Gizlilik varsayılan kapalı paylaşım; gizli bilgi yalnız Credential Manager.
+- Risk odaklı minimum test politikası (CLAUDE.md); her faz kendi ADR'si, tehdit modeli notu ve faz raporuyla kapanır.
+- Her fazın ayrıntılı geliştirme promptu kullanıcı tarafından sırayla verilir; kapsam o promptla kesinleşir. Kullanıcı onayı olmadan bir sonraki faza geçilmez.
+
+**Kalite erteleme kuralı:** Phase 20 genel optimizasyon ve dağıtım fazıdır, ama **kritik güvenlik sorunları, veri bütünlüğü hataları ve geliştirmeyi engelleyen performans sorunları Phase 20'ye ertelenmez** — bulunduğu fazda düzeltilir. Her faz kendi kalite ve güvenlik kontrollerini (fmt/clippy/test, ilgili native QA, güvenlik kontrol listesi, ölçülmüş performans etkisi) geçmeden kapanmaz. Phase 20'ye yalnız engelleyici olmayan iyileştirmeler (ör. ATL-07, ISL-10) taşınır.
+
+**Sürümler:**
+- `v0.9.0-beta.1`: yalnız kaynak kod pre-release; Phase 12 + 13 birlikte kabul edildikten sonra, kullanıcı onayıyla (plan korunuyor).
+- Phase 14–19 arasında kaynak kodlu pre-release'ler yalnız kullanıcı onayıyla.
+- **`v1.0.0` stable yalnız Phase 20'de** — öncesinde oluşturulmaz. İmzasız EXE/installer yayınlanmaz.
+
+**Eski atıflar:** Phase 13 öncesi belgelerde "Phase 14" olarak geçen paketleme (MSI/NSIS), imzalı güncelleme, kod imzalama, SBOM, düşük profil cihaz ölçümü, tam performans bütçesi ve güvenlik denetimi artık **Phase 20** kapsamındadır. Kabul edilmiş ADR'lerin (ADR-0002, ADR-0006) metni değiştirilmez; oradaki "PRIVILEGED yardımcı (Phase 14 kararı)" ifadesi şöyle okunur: Windows Control Engine (Phase 14) yönetici yetkisi gerektiren bir işlem önerirse karar o fazın ADR'sinde verilir; aksi hâlde Phase 20.
+
+## Phase 14 — Windows Control Engine
+- **Amaç:** Windows ayarlarının ve masaüstü kontrollerinin S'den tipli, doğrulanmış ve onaylı kontrolü (ör. ses ve çıkış aygıtı, parlaklık, ekran, güç planı, ağ bağdaştırıcıları, varsayılan uygulamalar gibi — kesin liste fazın promptunda).
+- **Sınırlar:** Belgelenmiş API'ler; serbest shell / betik yok; yıkıcı veya sistem geneli işlem plan → onay → yürütme; yönetici yetkisi gerekirse ayrı ADR. Phase 13'teki `s-desk` hizmetleri temel alınır.
+- **Bağımlılık:** 03, 05, 11, 13.
+
+## Phase 15 — AI Task Orchestration
+- **Amaç:** AI araçlarına (Claude, Codex vb.) kullanıcı onayıyla görev devri, çoklu ajan izleme, el değiştirme ve sonuç toplama.
+- **Sınırlar:** Otomatik istem gönderimi varsayılan kapalı; her gönderim önizleme + onay; resmî arayüzler (hook/CLI) dışında araç sürecine müdahale yok.
+- **Bağımlılık:** 07, 09, 11.
+
+## Phase 16 — S Voice Intelligence
+- **Amaç:** İsteğe bağlı, yerel öncelikli sesli komut ve yanıt.
+- **Sınırlar:** Mikrofon yalnız açık kullanıcı eylemi/onayıyla; kayıt, saklama ve dış gönderim politikası ayrı ADR'de; varsayılan kapalı.
+- **Bağımlılık:** 11, 13.
+
+## Phase 17 — Remote Command Center
+- **Amaç:** Telefondan/uzak cihazdan S'ye güvenli, eşleştirmeli erişim.
+- **Sınırlar:** Varsayılan kapalı; uçtan uca kimlik doğrulama ve şifreleme; riskli eylemler yine onaylı; açık ağ dinleyicisi tehdit modeliyle.
+- **Bağımlılık:** 11, 14.
+
+## Phase 18 — Personal Intelligence Pro
+- **Amaç:** Kişisel bilgi, alışkanlık ve proje zekâsının derinleştirilmesi.
+- **Sınırlar:** Gizlilik, saklama ve silme denetimleri öncelikli; dış sağlayıcıya paylaşım varsayılan kapalı.
+- **Bağımlılık:** 08, 10, 11, 12.
+
+## Phase 19 — Unified Experience & Integration
+- **Amaç:** Bütün modüllerin tek ve tutarlı deneyimde birleştirilmesi: çapraz modül akışları, tutarlı gezinme/komutlar, Island–Assistant–Automation–Voice–Remote bütünlüğü.
+- **Bağımlılık:** 14–18.
+
+## Phase 20 — Final Product Quality, Security, Performance & Stable Release
+- **Alt fazlar (eski Phase 14 kapsamı):** 20a Güvenlik denetimi (tehdit modeli gözden geçirme, bağımlılık denetimi, sızma testleri) · 20b Performans bütçesinin tam ölçümü + düşük profil cihaz + genel optimizasyon (ATL-07, ISL-10 gibi engelleyici olmayan maddeler) · 20c Kurulum paketi (MSI/NSIS), imzalı güncelleme, kod imzalama kararı, SBOM, Windows bildirim merkezi yeniden değerlendirmesi (ISL-07) · 20d Kullanıcı dokümantasyonu, sürüm notları · 20e açık QA maddelerinin kapanışı.
+- **Kabul:** Bütçe tablosundaki tüm satırlar ölçülmüş (PASS/FAIL gerekçeli); `v1.0.0` stable yalnız bu fazda ve kullanıcı onayıyla.

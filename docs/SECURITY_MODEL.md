@@ -33,7 +33,7 @@ Her engine işlemi derleme zamanında bir risk seviyesiyle etiketlenir (`#[s_com
 | `READ_ONLY` | Durum değiştirmez; izinli kapsamda okur. | Metrik okuma, süreç listesi, git durumu, indeks araması. | İzin kapsamı kontrolü. |
 | `LOW_RISK` | Geri alınabilir, kullanıcı verisini değiştirmeyen yan etki. | Uygulama/klasör/URL açma, pencere taşıma, odak başlatma, S içi not/görev. | Kapsam + audit (özet). |
 | `CONFIRMATION_REQUIRED` | Veri/oturum kaybına yol açabilir. | Dosyayı Geri Dönüşüm Kutusu'na taşıma, süreç sonlandırma, workspace kapatma, harici AI'a içerik gönderme, otomasyonu etkinleştirme. | Önizleme → onay jetonu → yürütme → audit (tam). |
-| `PRIVILEGED` | Yönetici yetkisi veya sistem geneli etki. | Servis başlat/durdur, sistem önbelleklerini temizleme, korumalı konumlara yazma. | Ayrı UAC isteği ile kısa ömürlü yardımcı süreç (Phase 14'te değerlendirilecek); otomasyon ve asistanda **varsayılan yasak**. |
+| `PRIVILEGED` | Yönetici yetkisi veya sistem geneli etki. | Servis başlat/durdur, sistem önbelleklerini temizleme, korumalı konumlara yazma. | Ayrı UAC isteği ile kısa ömürlü yardımcı süreç (gerekirse Phase 14 Windows Control Engine ADR'sinde, aksi hâlde Phase 20'de değerlendirilecek); otomasyon ve asistanda **varsayılan yasak**. |
 | `FORBIDDEN` | Hiçbir koşulda yapılmaz. | Serbest shell, tuş kaydı, gizli ekran görüntüsü, kritik süreç sonlandırma, `C:\Windows`/`Program Files` altında silme, kayıt defteri "temizliği", güvenlik yazılımını devre dışı bırakma. | Kod yolu yoktur. |
 
 ### Onay jetonu
@@ -86,7 +86,7 @@ Her engine işlemi derleme zamanında bir risk seviyesiyle etiketlenir (`#[s_com
 - `tracing` alanları için redaksiyon: anahtar adlarında `token|key|secret|password|authorization|cookie` geçen alanlar maskelenir; kullanıcı yolları `%USERPROFILE%` olarak kısaltılır.
 - Dosya içerikleri, prompt gövdeleri ve AI yanıtları varsayılan olarak loglanmaz.
 
-## 11. Güncelleme ve dağıtım (Phase 14)
+## 11. Güncelleme ve dağıtım (Phase 20; eski Phase 14 — ROADMAP revizyonu 2026-12-05)
 
 İmzalı güncellemeler (`tauri-plugin-updater` + imza anahtarı), kod imzalama değerlendirmesi, SBOM, `cargo deny` lisans/advisory politikası.
 
@@ -240,3 +240,15 @@ Her engine işlemi derleme zamanında bir risk seviyesiyle etiketlenir (`#[s_com
 - **3D eylem sınırı:** Nesne seçimi hiçbir şey başlatmaz. Çalışma alanı yalnız mevcut etkinleştirme akışıyla başlar. AI CLI açmak onay ister. Gaming odasının sistem göstergeleri salt okunurdur: hız aşırtma, otomatik optimizasyon veya süreç sonlandırma yoktur.
 - **CSP, capability ve izin** genişletilmedi. Yalnız `allow-atlas-get-graph` ve `allow-atlas-get-node` eklendi. Yeni üçüncü taraf bağımlılık, indirilen 3D model veya doku yoktur.
 
+
+## 25. Phase 13 uygulaması — Native S Island ve masaüstü entegrasyonu (2026-12-05, ADR-0023)
+- **Pencere başına capability:** Island ve Dock'un kendi capability dosyaları vardır; ana pencerenin izinleri kopyalanmaz. Island yalnız kendi masaüstü komutlarını, Asistanın gönder/onayla/reddet komutlarını ve olay dinlemeyi çağırabilir. Her masaüstü komutu Rust'ta çağıran pencere etiketini ayrıca denetler (QA: 28 negatif kontrol). Island'da window/shell/fs/sql/http/opener/process izni yoktur. CSP gevşetilmedi.
+- **Girdi doğrulama:** Ayarlar `deny_unknown_fields` + `normalized()` (sınırlar, tekilleştirme, istisnalarda yalnız çıplak `.exe` adı, Dock'ta yalnız geçerli kimlik biçimi). Medya kontrolleri oturum token'ı ve oturumun bildirdiği yetenekle sınırlı; ses 0–100. `fullscreenOn/Off` girdisi hiçbir pencereden kabul edilmez.
+- **Klavye:** Yalnız `RegisterHotKey`; klavye kancası ve tuş kaydı yoktur. Win tuşu ve tek tuş reddedilir; başka uygulamanın kısayolu ele geçirilmez (çakışma raporlanır).
+- **Tam ekran / oyunlar:** Yalnız ön plan penceresinin dikdörtgeni, monitörü, yürütülebilir adı ve `SHQueryUserNotificationState`. DLL enjeksiyonu, DirectX kancası, oyun belleği okuma, anti-cheat etkileşimi yoktur. WinEvent süreç dışıdır (`WINEVENT_OUTOFCONTEXT`).
+- **Ses:** Görselleştirici varsayılan kapalı ve onay ister; yalnız varsayılan **çıkış** aygıtının loopback'i. Mikrofon, mikrofon izni, kayıt, dosyaya/SQLite'a/Timeline'a/ağa ses verisi yoktur; örnekler bellekte banda indirgenip atılır.
+- **Medya görseli:** Yalnız oturumun verdiği yerel küçük resim (`data:` URL); uzak adresten indirme yok; gizlilik modunda verilmez.
+- **Bildirimler:** Yalnız Island içinde; yol, belge içeriği, AI istemi ve anahtar bildirimlere yazılmaz (redaksiyon + QA). Kuyruk bellekte.
+- **Asistan eylemleri:** `launch_application` (Confirm), `control_media`, `set_system_volume` (Low) yalnız onay kartıyla; uygulama yalnız kayıt defteri kimliğiyle, özel uygulama parmak izi başlatmadan önce yeniden doğrulanır. Yol/komut satırı/URL kabul edilmez; araca istem gönderilmez; kurulum yapılmaz; serbest shell yoktur. Denetim kaydı tutulur.
+- **Başlangıç:** Yalnız onayla, yalnız HKCU `Run` altında S'nin kendi değeri; hizmet ve yönetici yetkisi yok. Testler izole `HKCU\Software\S-test-*` anahtarını kullanır.
+- **Yeni bağımlılık:** `windows-core` 0.62, `windows-future` 0.3 (Microsoft, MIT/Apache-2.0, aktif bakımlı; `windows` ailesinin parçası). `cargo deny check` PASS.

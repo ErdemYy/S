@@ -27,7 +27,7 @@ Bu belge, S'nin **gerçekte** hangi veriye nasıl erişebildiğini tanımlar. Bu
 | Tam ekran / oyun durumu | `SHQueryUserNotificationState` (QUNS_BUSY, QUNS_RUNNING_D3D_FULL_SCREEN) | Ön plan penceresi monitör kaplama kontrolü | Kullanıcı | — | `Unknown` | Doc |
 | Donanım envanteri | WMI (`Win32_Processor`, `Win32_VideoController`, `Win32_DiskDrive`, `MSFT_PhysicalDisk`) | — | Kullanıcı | — | Kısmi | **P00-probe: CPU/GPU adları okundu** |
 
-**ETW**: Gerçek zamanlı süreç başlatma/bitiş ve süreç bazlı ağ için kernel sağlayıcıları **yönetici** gerektirir → ilk sürümde kullanılmaz; süreç değişimi sistem örnekleme farkı ile tespit edilir. Kullanıcı modu ETW sağlayıcıları (ör. kendi performans izlerimiz) Phase 14'te ölçüm için değerlendirilir.
+**ETW**: Gerçek zamanlı süreç başlatma/bitiş ve süreç bazlı ağ için kernel sağlayıcıları **yönetici** gerektirir → ilk sürümde kullanılmaz; süreç değişimi sistem örnekleme farkı ile tespit edilir. Kullanıcı modu ETW sağlayıcıları (ör. kendi performans izlerimiz) Phase 20'de ölçüm için değerlendirilir.
 
 ## 2. Süreçler, servisler, portlar
 

@@ -17,8 +17,14 @@ The detailed plan (Turkish) is in [docs/ROADMAP.md](docs/ROADMAP.md); phase repo
 | 09 | Automation engine (typed, dry-run first) | ✅ Done — `v0.6.0-alpha.1` |
 | 10 | Timeline & Focus with opt-in activity | ✅ Done — `v0.7.0-alpha.1` |
 | 11 | S Assistant (LLM, tool calls through the permission system) | ✅ Done — `v0.8.0-alpha.1` |
-| 12 | System Atlas & 3D experiences | Next |
-| 13 | S Command, stand-alone native S Island, desktop integration | Planned |
-| 14 | Security hardening, performance, signed release & installer | Planned |
+| 12 | Unified System Atlas & spatial experiences | ✅ Done — `v0.9.0-beta.1` |
+| 13 | Native S Island & desktop integration | ✅ Done — `v0.9.0-beta.1` |
+| 14 | Windows Control Engine: typed, approved control of supported Windows features | Next |
+| 15 | AI Task Orchestration | Planned |
+| 16 | S Voice Intelligence (opt-in, local-first) | Planned |
+| 17 | Remote Command Center (paired, off by default) | Planned |
+| 18 | Personal Intelligence Pro | Planned |
+| 19 | Unified Experience & Integration | Planned |
+| 20 | Final quality, security, performance, signed installer & stable `v1.0.0` | Planned |
 
 Plans can change; nothing listed as planned is promised for a specific date.

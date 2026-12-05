@@ -5,7 +5,30 @@ versions follow [Semantic Versioning](https://semver.org/) (pre-1.0: anything ma
 
 ## [Unreleased]
 
-Phase 12 — Unified System Atlas & Spatial Experiences (accepted 2026-12-05; no separate release — `v0.9.0-beta.1` is considered once Phase 12 + 13 are accepted together).
+## [0.9.0-beta.1] — 2026-12-05
+
+Source-only pre-release for Phase 12 + Phase 13 (no binaries; no signed installer yet).
+
+Phase 13 — Native S Island & Desktop Integration (accepted 2026-12-05).
+
+### Added
+- `s-island` (pure desktop rules) and `s-desk` (Windows desktop services) — ADR-0023.
+- Native S Island: a separate frameless, top-centre, always-on-top window outside the taskbar and Alt+Tab. It is small by default and grows on hover without taking focus; click opens tabbed panels (Focus, Media, Controls, Assistant, approvals, alerts).
+- Deterministic activity priority: approval > alert > pinned > user order (Focus / Automation / AI / Media).
+- Media sessions (Windows media controls), system volume / mute / output device, battery, optional loopback visualizer (opt-in, output only — never the microphone, nothing recorded).
+- Global shortcuts via `RegisterHotKey` with honest conflict reporting (including AltGr).
+- Optional S Dock (off by default), multi-monitor / DPI placement with fallback, per-monitor fullscreen suppression.
+- In-Island notifications with per-type switches, quiet hours, duplicate suppression, rate limit and redaction.
+- Opt-in start with Windows (HKCU Run, S's own value only).
+- Settings → S Island: Desktop Integration settings.
+- Assistant: `launch_application`, `control_media`, `set_system_volume` tools (approval cards only, TR/EN).
+
+### Changed
+- With the Island shown, the shared WebView2 browser stays alive while the main window is in the tray. With the Island off, the tray still has no WebView.
+- Default global shortcuts are Ctrl+Alt+Space and Ctrl+Alt+Shift+A / I / S (Ctrl+Alt+letter is AltGr on many layouts).
+- The roadmap was revised: Phase 14–19 add Windows control, AI task orchestration, voice, remote access, personal intelligence and unified experience; installer, signing and stable `v1.0.0` move to Phase 20.
+
+Phase 12 — Unified System Atlas & Spatial Experiences (accepted 2026-12-05).
 
 ### Added
 - `s-atlas` (ADR-0022): a pure unified graph core fed by the existing engine readers through `AtlasSource`, with no new collector. It provides:
