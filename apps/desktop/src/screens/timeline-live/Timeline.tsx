@@ -122,7 +122,7 @@ export function Timeline({ route }: { route: Route }) {
   return (
     <div className="tl" data-scale={scale} data-live="true">
       <header className="in-head"><p className="overline">{t("tlv.kicker")}</p><h1>{t("tl.title")}</h1><p className="in-head__sub">{t("tlv.sub")}</p>
-        <div className="in-head__tools"><a className="tl-priv" href="#/settings/privacy" title={t("tlv.privTip")}><svg className="i" aria-hidden="true"><use href="#i-permission" /></svg>{t(appTracking ? "tlv.priv.on" : "tlv.priv.off")}</a></div></header>
+        <div className="in-head__tools"><a className="tl-priv" href="#/settings/privacy" title={t("tlv.privTip")}><svg className="i" aria-hidden="true"><use href="#i-permission" /></svg>{t(appTracking ? "tlv.priv.on" : "tlv.priv.off")}</a><a className="btn btn--sm btn--ghost" href="#/assistant/about/activity" data-tip={t("ask.assistantTip")}>{t("ask.assistant")}</a></div></header>
       <div className="tl-bar">
         <div className="tl-nav" role="group" aria-label={t("tl.dateNav")}>
           <button type="button" className="btn btn--ghost btn--sm btn--icon" onClick={() => step(-1)} aria-label={t(`tl.prev.${scale}`)}><svg className="i" aria-hidden="true"><use href="#i-chev-left" /></svg></button>

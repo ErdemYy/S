@@ -56,6 +56,7 @@ export function Storage({ route }: { route: Route }) {
       <p className="in-head__sub">{sub}</p>
       <div className="in-head__tools">
         <span className="proto-chip proto-chip--live" data-tip={t("sl.liveTip")} tabIndex={0}>{t("sl.live")}</span>
+        <a className="btn btn--sm btn--ghost" href="#/assistant/about/storage" data-tip={t("ask.assistantTip")}>{t("ask.assistant")}</a>
         {root?.last && <StateChip s={root.last.old && root.last.state === "available" ? "stale" : root.last.state} />}
         <div className="seg" role="radiogroup" aria-label={t("sl.basis")}>
           {(["allocated", "logical"] as Basis[]).map((b) => <button key={b} type="button" role="radio" aria-checked={basis === b} onClick={() => setBasis(b)}>{t(`sl.basis.${b}`)}</button>)}

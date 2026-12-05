@@ -87,6 +87,21 @@ struct Sub {
     sent: [u32; 12],
 }
 
+/// Copies of the cached frames (Phase 12, System Atlas).
+#[derive(Debug, Clone, Default)]
+pub struct CachedFrames {
+    pub inventory: Option<Inventory>,
+    pub network: Option<NetworkFrame>,
+    pub network_at: Option<f64>,
+    pub disk: Option<DiskFrame>,
+    pub disk_at: Option<f64>,
+    pub processes: Option<ProcessFrame>,
+    pub services: Option<ServiceFrame>,
+    pub ports: Option<PortFrame>,
+    pub docker: Option<DockerFrame>,
+    pub wsl: Option<WslFrame>,
+}
+
 #[derive(Default)]
 struct Cache {
     seq: [u32; 12],
@@ -356,6 +371,26 @@ impl Engine {
                 .filter(|f| f.state == "running")
                 .map(|f| f.containers.clone()),
             at: now_ms(),
+        }
+    }
+
+    /// Phase 12 (System Atlas): clones of the cached frames with their sample times. Read-only — nothing is
+    /// sampled or subscribed; a topic nobody has subscribed yet is `None` (the Atlas shows it as not sampled).
+    pub fn cached_frames(&self) -> CachedFrames {
+        let s = self.inner.lock();
+        let c = &s.cache;
+        let at = |t: Topic| Some(c.at[t.idx()]).filter(|x| *x > 0.0);
+        CachedFrames {
+            inventory: c.inventory.clone(),
+            network: c.network.clone(),
+            network_at: at(Topic::Network),
+            disk: c.disk.clone(),
+            disk_at: at(Topic::Disk),
+            processes: c.processes.clone(),
+            services: c.services.clone(),
+            ports: c.ports.clone(),
+            docker: c.docker.clone(),
+            wsl: c.wsl.clone(),
         }
     }
 

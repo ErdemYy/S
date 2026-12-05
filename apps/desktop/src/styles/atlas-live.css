@@ -1,0 +1,30 @@
+/* Phase 12 — live System Atlas additions (ADR-0022). Tokens only; the stage, nodes, evidence strokes and panel are
+   the approved Atlas classes (intel.css `at-*`). Signal Orange appears only as the live dot and the selection ring. */
+.react-host { display: contents; }
+.proto-chip--live::before { background: var(--s-accent); border-radius: 50%; }
+
+.atl-tools { flex-wrap: wrap; gap: 10px; }
+.atl-layers { display: flex; flex-wrap: wrap; gap: 6px; }
+.atl-lchip small { margin-left: 6px; color: var(--s-text-muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+.atl-lchip.atl-ls--notSampled small, .atl-lchip.atl-ls--unavailable small { color: var(--s-warning); }
+.atl-search input { width: min(280px, 40vw); }
+.atl-scope { display: flex; align-items: center; gap: 12px; margin: 0 0 10px; }
+.atl-depth { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--s-text-secondary); }
+.atl-status { font-size: 12px; margin: 0 0 8px; }
+
+.al.is-stale { stroke-dasharray: 1 4; stroke-opacity: .7; }
+.at-key .al.is-stale { stroke-dasharray: 1 4; }
+.atl-label { font-size: 11px; }
+.at-node.is-dim .atl-live { opacity: .2; }
+.atl-live { fill: var(--s-accent); stroke: var(--s-bg-primary); stroke-width: 1.5; pointer-events: none; }
+.atl-st--stale circle:first-of-type { stroke-dasharray: 1 3; }
+.at-group circle { fill: transparent; stroke: var(--s-text-secondary); stroke-dasharray: 4 3; }
+.at-computer circle:first-of-type { fill: var(--s-text-primary); }
+.atl-panel { max-height: calc(100% - 32px); overflow: auto; }
+.atl-dl { margin-bottom: 8px; }
+.atl-rlist small { overflow-wrap: anywhere; }
+.atl-list button b { overflow-wrap: anywhere; }
+
+@media (forced-colors: active) {
+  .atl-live, .proto-chip--live::before { fill: CanvasText; background: CanvasText; }
+}

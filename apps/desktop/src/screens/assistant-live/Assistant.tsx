@@ -27,6 +27,7 @@ import { pushDelta, resetStream, subscribe, current } from "./stream";
 
 const PROVIDERS: Pid[] = ["local", "ollama", "openai", "anthropic", "gemini", "openaiCompatible"];
 const KINDS: Kind[] = ["system", "projects", "knowledge", "activity", "ai", "storage", "automation", "workspaces"];
+const ABOUT: Kind[] = ["storage", "automation", "activity"];
 const RISK_ICON = { read: "eye", low: "ok", confirm: "warning" } as const;
 const MAX_TEXT = 4000;
 
@@ -245,7 +246,7 @@ export function Assistant({ route }: { route: Route }) {
 
   useEffect(() => { scrollEnd(); }, [conv?.messages.length, scrollEnd]);
 
-  // deep links: #/assistant/ask/<text> · #/assistant/project/<id> · #/assistant/doc/<id>
+  // deep links: #/assistant/ask/<text> · #/assistant/project/<id> · #/assistant/doc/<id> · #/assistant/about/<storage|automation|activity>
   useEffect(() => {
     const v = route.params.view; const sel = route.params.sel ? decodeURIComponent(route.params.sel) : "";
     if (v === "project" && /^[A-Za-z0-9_-]{1,40}$/.test(sel)) { setConv(null); setCtxProject(sel); taRef.current?.focus(); router.go("#/assistant", { replace: true }); }
@@ -253,6 +254,10 @@ export function Assistant({ route }: { route: Route }) {
       const id = Number(sel); setConv(null);
       void commands.knowledgeGetDocument(id).then((d) => setCtxDocs([{ id, title: d.doc.title ?? d.doc.name }]), () => toast(t("asl.err.notFound")));
       router.go("#/assistant", { replace: true });
+    } else if (v === "about" && (ABOUT as string[]).includes(sel)) {
+      // Phase 12: "ask about Storage / Automation / Timeline" — preselects that one local context kind and suggests a
+      // question; nothing is sent until the user presses Send (external providers still ask for consent)
+      setConv(null); setCtxKinds([sel as Kind]); setText(t(`asl.q.${sel}`)); router.go("#/assistant", { replace: true }); requestAnimationFrame(() => taRef.current?.focus());
     } else if (v === "ask" && sel) { setConv(null); setText(sel.slice(0, MAX_TEXT)); router.go("#/assistant", { replace: true }); requestAnimationFrame(() => taRef.current?.focus()); }
   }, [route]);
 

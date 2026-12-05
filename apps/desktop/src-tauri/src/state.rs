@@ -48,6 +48,8 @@ pub struct AppState {
     pub activity: Arc<s_activity::Activity>,
     /// Phase 11 S Assistant (Local Intelligence, providers, typed tools, approvals, conversations)
     pub assistant: Arc<s_assistant::Assistant>,
+    /// Phase 12: unified System Atlas (bounded graph over the engines above)
+    pub atlas: Arc<s_atlas::Atlas>,
     pub audit: s_security::audit::Audit,
     pub db_info: DbInfo,
     pub prefs: Mutex<Value>,

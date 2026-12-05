@@ -191,6 +191,8 @@ fn main() {
         "assistant_confirm_send",
         "assistant_approve",
         "assistant_execute_clear",
+        "atlas_get_graph",
+        "atlas_get_node",
         "activity_set_settings",
         "activity_execute_app_tracking",
         "activity_execute_clear",

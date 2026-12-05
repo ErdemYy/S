@@ -3156,6 +3156,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "s-atlas"
+version = "0.8.0-alpha.1"
+dependencies = [
+ "serde",
+ "specta",
+]
+
+[[package]]
 name = "s-automation"
 version = "0.8.0-alpha.1"
 dependencies = [
@@ -3186,6 +3194,7 @@ dependencies = [
  "s-activity",
  "s-ai",
  "s-assistant",
+ "s-atlas",
  "s-automation",
  "s-core",
  "s-knowledge",

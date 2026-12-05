@@ -28,7 +28,7 @@ addDict({
   "ail.evidence": "Kanıt", "ail.ev.hook": "Resmî hook olayı · S yardımcısı ve yerel kanal doğrulandı",
   "ail.firstSeen": "S ilk gördü", "ail.started": "Sağlayıcının bildirdiği başlangıç", "ail.startUnknown": "Bilinmiyor (oturum S bağlanmadan önce başlamış olabilir)",
   "ail.lastEvent": "Son olay", "ail.ended": "Bitti", "ail.events": "Olay sayısı", "ail.testing": "Test olarak işaretle", "ail.testingHelp": "Yalnız senin işaretin; olaylardan türetilmez.",
-  "ail.showActivity": "Etkinliği göster", "ail.focus": "Odakla",
+  "ail.showActivity": "Etkinliği göster", "ail.inAtlas": "Atlas'ta göster", "ail.waitingN": "{n} oturum senden yanıt bekliyor", "ail.waitingTip": "Sağlayıcının hook'u kullanıcı yanıtı veya izin beklediğini bildirdi. Onay CLI'da verilir; S onay vermez.", "ail.focus": "Odakla",
   // sessions
   "ail.none": "Bu filtrelerle oturum yok.", "ail.latest": "En son 100 oturum gösterilir; eskileri Gizlilik'teki saklama süresine göre silinir.",
   // activity
@@ -105,7 +105,7 @@ addDict({
   "ail.evidence": "Evidence", "ail.ev.hook": "Official hook event · S helper and local channel verified",
   "ail.firstSeen": "First seen by S", "ail.started": "Start reported by the provider", "ail.startUnknown": "Unknown (the session may have started before S was connected)",
   "ail.lastEvent": "Last event", "ail.ended": "Ended", "ail.events": "Events", "ail.testing": "Mark as testing", "ail.testingHelp": "Your mark only; never derived from events.",
-  "ail.showActivity": "Show activity", "ail.focus": "Focus",
+  "ail.showActivity": "Show activity", "ail.inAtlas": "Show in the Atlas", "ail.waitingN": "{n} sessions waiting for you", "ail.waitingTip": "The provider's hook reported it is waiting for a reply or a permission. Approval happens in the CLI; S never approves.", "ail.focus": "Focus",
   "ail.none": "No sessions with these filters.", "ail.latest": "The latest 100 sessions are shown; older ones are removed by the retention period in Privacy.",
   "ail.act.title": "Activity stream", "ail.act.sub": "Event type, tool name and time. Prompts, responses, code and tool input are never received.",
   "ail.act.older": "Older events", "ail.act.end": "No older events.", "ail.act.none": "No events yet.", "ail.act.filtered": "This session only", "ail.act.all": "Show all",

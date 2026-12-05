@@ -127,3 +127,13 @@
 .tl-wsruns__list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; max-height: 180px; overflow: auto; font-size: 13px; }
 .tl-wsruns__list li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
 .tl-wsruns__list a { color: var(--s-text-primary); }
+
+/* Phase 12D — room object details (tokens only) */
+.wr-apps { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 4px; width: 100%; }
+.wr-apps li { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; }
+.wr-apps li span { color: var(--s-text-secondary); font-size: 12px; }
+.wr-apps li.is-off b { color: var(--s-text-secondary); font-weight: 500; }
+.wr-sys { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 14px; margin: 0 0 8px; width: 100%; }
+.wr-sys dt { font-size: 11px; color: var(--s-text-muted); }
+.wr-sys dd { margin: 0; font-variant-numeric: tabular-nums; }
+.wr-sys p { grid-column: 1 / -1; margin: 2px 0 0; font-size: 12px; }

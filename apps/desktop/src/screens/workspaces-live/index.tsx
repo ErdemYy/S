@@ -4,6 +4,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import "../../core/i18n-projects";
 import "../../core/i18n-workspaces";
+import "../../core/i18n-wr";
 import "../../styles/projects-live.css";
 import "../../styles/workspaces-live.css";
 import type { Route } from "../../core/router";

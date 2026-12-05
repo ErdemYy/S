@@ -35,3 +35,7 @@
 .ail-retention { display: flex; flex-wrap: wrap; gap: 14px; align-items: end; margin-top: 16px; }
 .ail-acts { display: flex; flex-wrap: wrap; gap: 6px; }
 @media (max-width: 760px) { .ail-stream li { grid-template-columns: 1fr; gap: 2px; } }
+
+/* Phase 12 — pending-reply indicator (real hook state only) */
+.ail-waiting { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--s-warning); text-decoration: none; }
+.ail-waiting:hover { text-decoration: underline; }

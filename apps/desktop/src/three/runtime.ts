@@ -65,8 +65,15 @@ export function createRuntime(host: HTMLElement, def: SceneDef, opts: { reduced:
 
   const camera = new THREE.PerspectiveCamera(def.camera.fov, 1, 0.05, 60);
   const home = { pos: new THREE.Vector3(...def.camera.pos), target: new THREE.Vector3(...def.camera.target) };
-  camera.position.copy(home.pos);
   const L = def.limits ?? {};
+  // start (and reset) just inside the distance limits: a radius sitting exactly on OrbitControls' clamp makes
+  // damped update() report sub-epsilon float jitter as change forever → a 60 fps idle loop (measured in Phase 12)
+  {
+    const off = home.pos.clone().sub(home.target); const len = off.length();
+    const lo = (L.minDist ?? 1.1) + 0.05, hi = (L.maxDist ?? 7.5) - 0.05;
+    if (len > hi || len < lo) home.pos.copy(home.target).addScaledVector(off.normalize(), Math.min(hi, Math.max(lo, len)));
+  }
+  camera.position.copy(home.pos);
   const controls = new OrbitControls(camera, canvas);
   controls.target.copy(home.target); controls.enablePan = false;
   controls.enableDamping = !opts.reduced(); controls.dampingFactor = 0.09; controls.rotateSpeed = 0.55; controls.zoomSpeed = 0.7;

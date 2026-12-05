@@ -327,6 +327,10 @@ export const commands = {
 	/**  Run an approved card: the plan is re-resolved against live state and refused if it changed. */
 	assistantApprove: (token: string, options?: InvokeOptions) => __TAURI_INVOKE<AsstPlanView_Serialize>("assistant_approve", { token }, options),
 	assistantExecuteClear: (token: string, options?: InvokeOptions) => __TAURI_INVOKE<number>("assistant_execute_clear", { token }, options),
+	/**  READ_ONLY — a bounded view of the unified graph (layers, search, neighbourhood, project mission view). */
+	atlasGetGraph: (query: AtlasQuery_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<AtlasView_Serialize>("atlas_get_graph", { query }, options),
+	/**  READ_ONLY — one node with all its relations and their evidence. */
+	atlasGetNode: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<AtlasNodeDetail_Serialize>("atlas_get_node", { id }, options),
 };
 
 /* Types */
@@ -1195,6 +1199,262 @@ export type AsstUsage_Deserialize = {
 export type AsstUsage_Serialize = {
 	inputTokens: number | null,
 	outputTokens: number | null,
+};
+
+/**  Certain = verifiable now; Probable = strong but indirect evidence; Unknown = cannot be verified. */
+export type AtlasConfidence = "unknown" | "probable" | "certain";
+
+export type AtlasEdge = AtlasEdge_Serialize | AtlasEdge_Deserialize;
+
+export type AtlasEdge_Deserialize = {
+	id: string,
+	rel: AtlasRel,
+	from: string,
+	to: string,
+	evidence: AtlasEvidence,
+	confidence: AtlasConfidence,
+	module: AtlasModule,
+	/**  i18n key naming the verifiable source of the relation (e.g. `atl.b.ownerPid`) */
+	basis: string,
+	observedAt?: number | null,
+	/**  an observed runtime relation whose observation is older than the source's freshness window */
+	stale: boolean,
+};
+
+export type AtlasEdge_Serialize = {
+	id: string,
+	rel: AtlasRel,
+	from: string,
+	to: string,
+	evidence: AtlasEvidence,
+	confidence: AtlasConfidence,
+	module: AtlasModule,
+	/**  i18n key naming the verifiable source of the relation (e.g. `atl.b.ownerPid`) */
+	basis: string,
+	observedAt: number | null,
+	/**  an observed runtime relation whose observation is older than the source's freshness window */
+	stale: boolean,
+};
+
+/**  How a relation is known: declared by the user / S's records, observed on the computer, or inferred. */
+export type AtlasEvidence = "inferred" | "declared" | "observed";
+
+/**  A short labelled value shown in the detail panel. `k` is an i18n key; `v` is plain text (never a path). */
+export type AtlasFact = {
+	k: string,
+	v: string,
+};
+
+export type AtlasLayer = "hardware" | "projects" | "runtime" | "ai" | "knowledge" | "automation" | "focus" | "workspace";
+
+export type AtlasLayerInfo = AtlasLayerInfo_Serialize | AtlasLayerInfo_Deserialize;
+
+export type AtlasLayerInfo_Deserialize = {
+	layer: AtlasLayer,
+	state: AtlasLayerState,
+	/**  nodes of this layer in the full graph */
+	nodes: number,
+	observedAt?: number | null,
+	reason?: string | null,
+};
+
+export type AtlasLayerInfo_Serialize = {
+	layer: AtlasLayer,
+	state: AtlasLayerState,
+	/**  nodes of this layer in the full graph */
+	nodes: number,
+	observedAt: number | null,
+	reason: string | null,
+};
+
+/**  Whether a layer's source could be read for this graph. */
+export type AtlasLayerState = "live" | 
+/**  readable, nothing recorded yet */
+"empty" | 
+/**  the source has not sampled yet (e.g. the System Engine topic is not subscribed) */
+"notSampled" | "unavailable";
+
+/**  The S module a fact came from. */
+export type AtlasModule = "system" | "projects" | "workspaces" | "storage" | "ai" | "knowledge" | "automation" | "activity" | "assistant";
+
+export type AtlasNode = AtlasNode_Serialize | AtlasNode_Deserialize;
+
+export type AtlasNodeDetail = AtlasNodeDetail_Serialize | AtlasNodeDetail_Deserialize;
+
+export type AtlasNodeDetail_Deserialize = {
+	node: AtlasNode_Deserialize,
+	/**  every relation of the node (bounded), with the nodes on the other side */
+	edges: AtlasEdge_Deserialize[],
+	neighbors: AtlasNode_Deserialize[],
+	truncated: boolean,
+};
+
+export type AtlasNodeDetail_Serialize = {
+	node: AtlasNode_Serialize,
+	/**  every relation of the node (bounded), with the nodes on the other side */
+	edges: AtlasEdge_Serialize[],
+	neighbors: AtlasNode_Serialize[],
+	truncated: boolean,
+};
+
+export type AtlasNodeKind = "computer" | "hardware" | "volume" | "adapter" | "process" | "service" | "port" | "container" | "wsl" | "project" | "workspace" | "application" | "monitor" | "aiProvider" | "aiSession" | "department" | "document" | "note" | "workflow" | "trigger" | "action" | "execution" | "focus" | "storageSummary" | "assistantContext" | 
+/**  an aggregate standing for several nodes of one kind that the bounded view did not draw */
+"group";
+
+/**
+ *  How current a node is. `Stale` = last observed longer ago than the source's refresh interval allows;
+ *  `Idle` = known (declared) but not running / not active; `Unavailable` = known but not reachable now.
+ */
+export type AtlasNodeState = "unavailable" | "stale" | "idle" | "live";
+
+export type AtlasNode_Deserialize = {
+	/**  canonical, stable id (`kind-prefix:part`) — the same entity reported by two modules has one id */
+	id: string,
+	kind: AtlasNodeKind,
+	layer: AtlasLayer,
+	name: string,
+	module: AtlasModule,
+	state: AtlasNodeState,
+	/**  when S last observed / recorded this, unix ms (`None` = not time-based) */
+	observedAt?: number | null,
+	projectId?: string | null,
+	confidence: AtlasConfidence,
+	/**  the S screen that owns this entity (route hash; validated by the UI router) */
+	href?: string | null,
+	facts: AtlasFact[],
+	/**  Group nodes: how many nodes this one stands for */
+	count?: number | null,
+};
+
+export type AtlasNode_Serialize = {
+	/**  canonical, stable id (`kind-prefix:part`) — the same entity reported by two modules has one id */
+	id: string,
+	kind: AtlasNodeKind,
+	layer: AtlasLayer,
+	name: string,
+	module: AtlasModule,
+	state: AtlasNodeState,
+	/**  when S last observed / recorded this, unix ms (`None` = not time-based) */
+	observedAt: number | null,
+	projectId: string | null,
+	confidence: AtlasConfidence,
+	/**  the S screen that owns this entity (route hash; validated by the UI router) */
+	href: string | null,
+	facts: AtlasFact[],
+	/**  Group nodes: how many nodes this one stands for */
+	count: number | null,
+};
+
+export type AtlasQuery = AtlasQuery_Serialize | AtlasQuery_Deserialize;
+
+export type AtlasQuery_Deserialize = {
+	/**  empty = every layer */
+	layers?: AtlasLayer[],
+	search?: string | null,
+	/**  expand the neighbourhood of this node */
+	focus?: string | null,
+	/**  1..=3 hops (default 1) */
+	depth?: number | null,
+	/**  project mission view: only what is linked to this registered project */
+	projectId?: string | null,
+	/**  show idle / unavailable nodes too (default true) */
+	includeIdle?: boolean | null,
+	/**  20..=600 nodes (default 400) */
+	limit?: number | null,
+};
+
+export type AtlasQuery_Serialize = {
+	/**  empty = every layer */
+	layers: AtlasLayer[],
+	search: string | null,
+	/**  expand the neighbourhood of this node */
+	focus: string | null,
+	/**  1..=3 hops (default 1) */
+	depth: number | null,
+	/**  project mission view: only what is linked to this registered project */
+	projectId: string | null,
+	/**  show idle / unavailable nodes too (default true) */
+	includeIdle: boolean | null,
+	/**  20..=600 nodes (default 400) */
+	limit: number | null,
+};
+
+export type AtlasRel = 
+/**  computer → hardware / volume / adapter / WSL distribution */
+"has" | 
+/**  process → port (owning PID) */
+"listens" | 
+/**  service → process (SCM PID) */
+"runsAs" | 
+/**  project → process / port / container (projects engine runtime evidence) */
+"runs" | 
+/**  container → port (Docker published port) */
+"publishes" | 
+/**  project → workspace (workspace record) */
+"workspace" | 
+/**  workspace → application (workspace definition) */
+"opens" | 
+/**  workspace application → monitor (saved slot) */
+"places" | 
+/**  application → process (verified open window) */
+"window" | 
+/**  project → document / note (knowledge source membership) */
+"documents" | 
+/**  project → storage summary (last measured scan) */
+"measured" | 
+/**  project → volume (registered folder location) */
+"onVolume" | 
+/**  AI session → project (hook-reported folder matched a registered project) */
+"worksOn" | 
+/**  AI provider → AI session */
+"session" | 
+/**  AI session → department (user assignment) */
+"assigned" | 
+/**  project → Focus session (declared at start) */
+"focus" | 
+/**  workflow → trigger / action node; workflow → project / workspace it references */
+"triggers" | "performs" | "uses" | 
+/**  workflow → execution (run record) */
+"executed" | 
+/**  note → document / note (user link or wiki link) */
+"links" | 
+/**  document → document (verified Markdown link) */
+"references";
+
+export type AtlasView = AtlasView_Serialize | AtlasView_Deserialize;
+
+export type AtlasView_Deserialize = {
+	nodes: AtlasNode_Deserialize[],
+	edges: AtlasEdge_Deserialize[],
+	layers: AtlasLayerInfo_Deserialize[],
+	/**  totals of the full graph before filtering / bounding */
+	totalNodes: number,
+	totalEdges: number,
+	/**  nodes matching the query that were collapsed into group nodes or cut by the limit */
+	hidden: number,
+	truncated: boolean,
+	builtAt: number | null,
+	/**  time spent building the full graph from the engines (ms) */
+	buildMs: number | null,
+	/**  time spent answering this query (ms) */
+	queryMs: number | null,
+};
+
+export type AtlasView_Serialize = {
+	nodes: AtlasNode_Serialize[],
+	edges: AtlasEdge_Serialize[],
+	layers: AtlasLayerInfo_Serialize[],
+	/**  totals of the full graph before filtering / bounding */
+	totalNodes: number,
+	totalEdges: number,
+	/**  nodes matching the query that were collapsed into group nodes or cut by the limit */
+	hidden: number,
+	truncated: boolean,
+	builtAt: number | null,
+	/**  time spent building the full graph from the engines (ms) */
+	buildMs: number | null,
+	/**  time spent answering this query (ms) */
+	queryMs: number | null,
 };
 
 export type AuNodeKind = "trigger" | "condition" | "action" | "delay" | "approval" | "success" | "failure" | "end";
@@ -3927,8 +4187,6 @@ export type ProviderInfo_Serialize = {
 export type ProviderMode = 
 /**  real data from this computer */
 "native" | 
-/**  demo data shipped with S, always labelled in the UI */
-"fixture" | 
 /**  cannot be provided right now */
 "unavailable";
 

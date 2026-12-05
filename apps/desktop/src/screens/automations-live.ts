@@ -125,6 +125,7 @@ export function mountAutomationsLive(view: HTMLElement, route: Route) {
       <div class="au__body" id="au-body"></div></div>`;
     // real engine data: the shared header's demo chip becomes the live chip (no "demo" label on real data)
     const chip = $(".in-head__tools .proto-chip", view); if (chip) { chip.className = "proto-chip proto-chip--live"; chip.textContent = t("sys.live.chip"); chip.removeAttribute("data-tip"); }
+    $(".in-head__tools", view)?.insertAdjacentHTML("beforeend", `<a class="btn btn--sm btn--ghost" href="#/assistant/about/automation" data-tip="${esc(t("ask.assistantTip"))}">${esc(t("ask.assistant"))}</a>`);
     full();
   }
   function full() {

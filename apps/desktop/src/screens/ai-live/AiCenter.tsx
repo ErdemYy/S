@@ -135,12 +135,15 @@ function Office({ sessions, sel0, connected }: { sessions: Session[]; sel0: stri
 
   const pick = (v: string) => setSel(v);
   const provIds = [...new Set(sessions.map((x) => x.provider))];
+  // sessions whose provider reported it is waiting for the user (e.g. a permission prompt in the CLI) — real hook state only
+  const waiting = sessions.filter((x) => x.state === "waitingForUser").length;
   if (!sessions.length && !connected) return <div className="empty ail-onboard"><h2>{t("ail.onboard.title")}</h2><p>{t("ail.onboard.d")}</p><a className="btn btn--primary" href="#/ai/providers">{t("ail.onboard.go")}</a></div>;
   return <>
     <div className="toolbar" role="toolbar" aria-label={t("ail.filters")}>
       <label className="field"><span className="sr-only">{t("ail.provider")}</span><select value={prov} onChange={(e) => setProv(e.target.value as ProviderId | "")}><option value="">{t("ail.allProviders")}</option>{provIds.map((p) => <option key={p} value={p}>{providerName(p)}</option>)}</select></label>
       <label className="field"><span className="sr-only">{t("ail.state")}</span><select value={stf} onChange={(e) => setStf(e.target.value as AiSessionState | "")}><option value="">{t("ail.allStates")}</option>{STATES.map((x) => <option key={x} value={x}>{t(`ail.st.${x}`)}</option>)}</select></label>
       <span className="tblview__sum" role="status">{t("ail.matching", { n: shown.length, total: sessions.length })}</span>
+      {waiting > 0 && <a className="ail-waiting" href="#/ai/sessions" title={t("ail.waitingTip")}><i className="dot dot--waiting" aria-hidden="true" />{t("ail.waitingN", { n: waiting })}</a>}
     </div>
     <div className="office">
       <div className="stage3d__view office__stage" data-theme="dark">
@@ -215,6 +218,6 @@ function Panel({ s, sel, onFocus }: { s?: Session; sel: string; onFocus?: () => 
         <option value="">{t("ail.d.none")}</option>{DEPTS.map((d) => <option key={d} value={d}>{t(`ail.d.${d}`)}</option>)}</select>
       <small className="muted">{t("ail.deptHelp")}</small></label>
     <label className="ail-check"><input type="checkbox" checked={s.userTesting} disabled={busy || ended} onChange={(e) => void run(() => commands.aiSetTesting(s.id, e.target.checked))} /> {t("ail.testing")}<small className="muted"> · {t("ail.testingHelp")}</small></label>
-    <div className="sheet__acts">{onFocus && <button type="button" className="btn btn--sm" onClick={onFocus}>{t("ail.focus")}</button>}<a className="btn btn--sm btn--ghost" href={`#/ai/activity/${s.id}`}>{t("ail.showActivity")}</a></div>
+    <div className="sheet__acts">{onFocus && <button type="button" className="btn btn--sm" onClick={onFocus}>{t("ail.focus")}</button>}<a className="btn btn--sm btn--ghost" href={`#/ai/activity/${s.id}`}>{t("ail.showActivity")}</a>{/^[A-Za-z0-9._-]{1,64}$/.test(s.id) && <a className="btn btn--sm btn--ghost" href={`#/atlas/node/${encodeURIComponent(`ais:${s.id}`)}`}>{t("ail.inAtlas")}</a>}</div>
   </aside>;
 }

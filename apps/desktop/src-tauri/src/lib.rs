@@ -3,6 +3,7 @@
 mod activity_cmd;
 mod ai_cmd;
 mod assistant_cmd;
+mod atlas_cmd;
 mod automation_cmd;
 mod commands;
 mod datadir;
@@ -222,6 +223,8 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             assistant_cmd::assistant_confirm_send,
             assistant_cmd::assistant_approve,
             assistant_cmd::assistant_execute_clear,
+            atlas_cmd::atlas_get_graph,
+            atlas_cmd::atlas_get_node,
         ])
         // payload of `assistant://event` (not returned by a command, exported for the frontend)
         .typ::<s_assistant::model::AssistantEvent>()
@@ -352,8 +355,11 @@ fn setup(app: &mut tauri::App, started: Instant) -> Result<(), Box<dyn std::erro
     ));
     // Phase 11: nothing is contacted at startup (no provider check, no model list); keys stay in Credential Manager
     let assistant = assistant_cmd::build(app.handle(), db.clone(), test_mode);
+    // Phase 12: the Atlas only reads what the engines already hold (no collector of its own, nothing at startup)
+    let atlas = atlas_cmd::build(app.handle());
     app.manage(AppState {
         assistant,
+        atlas,
         automation: automation.clone(),
         activity: activity.clone(),
         projects,

@@ -232,6 +232,8 @@ pub const COMMAND_RISK: &[(&str, Risk)] = &[
     ("assistant_confirm_send", Risk::ConfirmationRequired),
     ("assistant_approve", Risk::ConfirmationRequired),
     ("assistant_execute_clear", Risk::ConfirmationRequired),
+    ("atlas_get_graph", Risk::ReadOnly),
+    ("atlas_get_node", Risk::ReadOnly),
 ];
 
 // ── types ──
@@ -285,8 +287,6 @@ pub struct PersistenceInfo {
 pub enum ProviderMode {
     /// real data from this computer
     Native,
-    /// demo data shipped with S, always labelled in the UI
-    Fixture,
     /// cannot be provided right now
     Unavailable,
 }
@@ -447,7 +447,9 @@ pub fn set_close_action(st: &AppState, choice: CloseChoice) -> Result<(), SError
 }
 
 pub fn providers(native_prefs: bool) -> Vec<ProviderStatus> {
-    // NATIVE_HANDOFF §4. Phase 03: preferences + system are native; everything else is labelled demo data.
+    // NATIVE_HANDOFF §4. Every data source of the desktop app is native since its phase (03–12); demo data exists
+    // only in the browser prototype, which has no Rust side. Phase 12 reality audit: this list is what Settings →
+    // About shows, so it must not call a live source "demo".
     let p = |id: &str, mode, native_phase| ProviderStatus {
         id: id.to_owned(),
         mode,
@@ -464,13 +466,15 @@ pub fn providers(native_prefs: bool) -> Vec<ProviderStatus> {
             2,
         ),
         p("system", ProviderMode::Native, 3),
-        p("project", ProviderMode::Fixture, 4),
-        p("workspace", ProviderMode::Fixture, 5),
-        p("storage", ProviderMode::Fixture, 6),
-        p("ai", ProviderMode::Fixture, 7),
-        p("knowledge", ProviderMode::Fixture, 8),
-        p("automation", ProviderMode::Fixture, 9),
-        p("activity", ProviderMode::Fixture, 10),
+        p("project", ProviderMode::Native, 4),
+        p("workspace", ProviderMode::Native, 5),
+        p("storage", ProviderMode::Native, 6),
+        p("ai", ProviderMode::Native, 7),
+        p("knowledge", ProviderMode::Native, 8),
+        p("automation", ProviderMode::Native, 9),
+        p("activity", ProviderMode::Native, 10),
+        p("assistant", ProviderMode::Native, 11),
+        p("atlas", ProviderMode::Native, 12),
     ]
 }
 
@@ -667,6 +671,11 @@ mod tests {
     use std::sync::atomic::AtomicBool;
     use std::time::Instant;
 
+    struct NoAtlas;
+    impl s_atlas::AtlasSource for NoAtlas {
+        fn collect(&self, _b: &mut s_atlas::Builder) {}
+    }
+
     fn st(with_db: bool) -> AppState {
         let db = if with_db {
             Some(std::sync::Arc::new(Db::open_in_memory("test").unwrap()))
@@ -702,6 +711,7 @@ mod tests {
                 std::sync::Arc::new(s_assistant::net::WinHttp::new()),
                 1,
             ),
+            atlas: std::sync::Arc::new(s_atlas::Atlas::new(std::sync::Arc::new(NoAtlas))),
             projects,
             system: s_system::sampler::Engine::start(sp, db.clone(), audit.clone()),
             audit,
@@ -855,15 +865,13 @@ mod tests {
     }
 
     #[test]
-    fn preferences_and_system_are_native_in_phase_03() {
+    fn every_desktop_source_is_native_phase_12() {
         let p = providers(true);
-        assert_eq!(p.len(), 9);
-        assert!(matches!(p[0].mode, ProviderMode::Native));
-        assert!(matches!(p[1].mode, ProviderMode::Native));
-        assert!(
-            p[2..]
-                .iter()
-                .all(|x| matches!(x.mode, ProviderMode::Fixture))
+        assert_eq!(p.len(), 11);
+        assert!(p.iter().all(|x| matches!(x.mode, ProviderMode::Native)));
+        assert_eq!(
+            p.last().map(|x| (x.id.as_str(), x.native_phase)),
+            Some(("atlas", 12))
         );
         assert!(matches!(
             providers(false)[0].mode,

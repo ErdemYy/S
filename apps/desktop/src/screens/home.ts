@@ -16,6 +16,44 @@ import { onAi, aiState, isOpen } from "../ai/live";
 import { onKnowledge, knowledgeState, fmtDate as knDate } from "../knowledge/live";
 import { onAuto, autoState } from "../automation/live";
 import { onWorkspaces, workspacesState, currentWs, favorites, activate as activateWs, running } from "../workspaces/live";
+import { commands, type Plan_Serialize as Plan } from "../ipc/bindings";
+
+// ── Phase 12F (native): the approved Home with real data only. The browser prototype keeps its labelled demo. ──
+const dayKey = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+/** today's Focus plan, read from S's own records; null = not loaded / unreadable */
+let todayPlans: Plan[] | null = null; let todayFailed = false;
+function todayHtml() {
+  if (todayFailed) return `<li class="muted">${esc(t("home.today.unavailable"))}</li>`;
+  if (!todayPlans) return "";
+  if (!todayPlans.length) return `<li class="muted">${esc(t("home.today.empty"))} <a href="#/focus">${esc(t("home.today.plan"))}</a></li>`;
+  return todayPlans.slice(0, 5).map((p) => `<li data-state="${esc(p.state)}"><a href="#/focus">${esc(p.title)}</a><span class="meta">${esc(String(p.plannedMin))} ${esc(t("home.plan.min"))}</span></li>`).join("");
+}
+function recentProject() {
+  const st = projectsState(); if (!st.loaded) return null;
+  return st.projects.filter((p) => !p.hidden && !p.archived && p.status === "available" && p.lastInteraction).sort((a, b) => (b.lastInteraction ?? 0) - (a.lastInteraction ?? 0))[0] ?? null;
+}
+function liveHero() {
+  const p = recentProject();
+  if (!p) return `<a class="hero hero--live" href="#/projects"><div class="hero__body"><p class="hero__kicker">${esc(t("home.hero.kicker"))}</p><h2 class="hero__title">${esc(t("home.hero.none"))}</h2><p class="hero__tag">${esc(t("hp.add.d"))}</p>
+    <div class="hero__actions"><span class="btn btn--primary btn--lg">${esc(t("hp.add"))}</span></div></div></a>`;
+  const min = Math.max(0, Math.round((Date.now() - (p.lastInteraction ?? Date.now())) / 60000));
+  return `<a class="hero hero--live" href="#/projects/${esc(encodeURIComponent(p.id))}" aria-label="${esc(t("home.hero.open"))}: ${esc(p.name)}"><span class="hero__mono" aria-hidden="true">${esc((p.name[0] ?? "?").toLocaleUpperCase("tr-TR"))}</span>
+    <div class="hero__body"><p class="hero__kicker">${esc(t("home.hero.kicker"))}</p><h2 class="hero__title">${esc(p.name)}</h2>
+      <p class="hero__tag">${esc(stackOf(p.techs).slice(0, 4).map((x) => TECH_LABEL[x]).join(" · ") || t("hp.unknown"))}</p>
+      <div class="hero__actions"><span class="btn btn--primary btn--lg">${esc(t("home.hero.open"))}</span><span class="hero__meta">${esc(ago(min))}</span></div></div></a>`;
+}
+/** The Home mode is the user's choice, not an observation: no live dot, no invented counts. */
+function nativeCtx(state: HomeState) {
+  if (state === "neutral") return t("home.ctx.neutral");
+  if (state === "study") return t("home.ctx.studyLive");
+  const p = recentProject(); return p ? t("home.ctx.recent", { room: t(`ws.${state}`), project: p.name }) : t("home.ctx.noProject", { room: t(`ws.${state}`) });
+}
+function livePlan() {
+  return `<div class="plan"><p class="overline plan__sub">${esc(t("home.today"))}</p><h2>${esc(t("home.plan.title"))}</h2>
+    <ol class="plan__live" id="home-plan">${todayHtml()}</ol>
+    <div class="plan__links"><a href="#/knowledge/notes"><svg class="i" aria-hidden="true"><use href="#i-file"/></svg>${esc(t("home.plan.notes"))}</a><a href="#/knowledge/documents"><svg class="i" aria-hidden="true"><use href="#i-knowledge"/></svg>${esc(t("home.plan.docs"))}</a></div></div>`;
+}
+
 
 const STATES: HomeState[] = ["neutral", "development", "gamedev", "study", "focus"];
 const HERO: Partial<Record<HomeState, string>> = { development: "s", gamedev: "wrong-floor" };
@@ -61,6 +99,8 @@ function rightPane(state: HomeState) {
     return `<div class="pick"><h2>${esc(t("home.pick.title"))}</h2><p>${esc(t("home.pick.lede"))}</p>
       <div class="rooms-mini">${rooms.map((r) => `<button type="button" class="room-mini" data-room="${r}" aria-label="${esc(t("home.pick.open", { room: t(`ws.${r}`) }))}"><img src="concepts/${r}.webp" alt="" loading="lazy" decoding="async"><span>${esc(t(`ws.${r}`))}</span></button>`).join("")}</div></div>`;
   }
+  if (isNative && state === "study") return livePlan();
+  if (isNative) return liveHero();
   if (state === "study") {
     return `<div class="plan"><p class="overline plan__sub">${esc(t("home.study.sub"))} · ${esc(t("app.demoData"))}</p><h2>${esc(t("home.study.title"))}</h2>
       <p class="plan__next">${esc(t("home.study.next"))}</p><div class="plan__blocks" aria-hidden="true"><i class="now"></i><i></i></div>
@@ -155,7 +195,8 @@ function sysline(state: HomeState) {
 function focusView() {
   const f = focus.focusState();
   return `<div class="focus">
-    <p class="focus__now">${esc(t("home.focus.task"))}: <b>${esc(store.get().lang === "tr" ? "Development 3D sahnesi QA" : "QA the Development 3D scene")}</b> · <span class="muted">${esc(t("app.demoData"))}</span></p>
+    ${isNative ? `<p class="focus__now">${esc(t("home.focus.task"))}: <b>${esc(f.goal || (f.project ? t("home.focus.project", { name: projectsState().projects.find((p) => p.id === f.project)?.name ?? f.project }) : t("home.focus.noTask")))}</b></p>`
+      : `<p class="focus__now">${esc(t("home.focus.task"))}: <b>${esc(store.get().lang === "tr" ? "Development 3D sahnesi QA" : "QA the Development 3D scene")}</b> · <span class="muted">${esc(t("app.demoData"))}</span></p>`}
     <p class="focus__timer num" id="focus-timer" aria-live="off">${focus.fmt()}</p>
     <div class="focus__ring" role="progressbar" aria-label="${esc(t("home.state.focus"))}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(f.progress * 100)}"><i style="--p:${f.progress * 100}%"></i></div>
     <div class="focus__actions"><button type="button" class="btn btn--primary btn--lg" data-f="toggle">${esc(t(f.running ? "home.focus.pause" : f.left < f.total ? "home.focus.resume" : "home.focus.start"))}</button>
@@ -172,7 +213,7 @@ export function mountHome(view: HTMLElement) {
     const d = new Date();
     const head = `<div class="home__head"><div class="home__states"><span class="overline" id="hs-label" data-tip="${esc(t("home.state.hint"))}" tabindex="-1">${esc(t("home.state.label"))}</span>
       <div class="seg" role="radiogroup" aria-labelledby="hs-label">${STATES.map((x) => `<button type="button" role="radio" data-state="${x}" aria-checked="${x === state}" tabindex="${x === state ? 0 : -1}">${esc(t(`home.state.${x}`))}</button>`).join("")}</div></div>
-      <span class="proto-chip" data-tip="${esc(t("app.demoNote"))}" tabindex="0">${esc(t("app.demoData"))}</span></div>`;
+      ${isNative ? `<span class="proto-chip proto-chip--live" data-tip="${esc(t("home.live.tip"))}" tabindex="0">${esc(t("home.live.chip"))}</span>` : `<span class="proto-chip" data-tip="${esc(t("app.demoNote"))}" tabindex="0">${esc(t("app.demoData"))}</span>`}</div>`;
     if (state === "focus") { view.innerHTML = `<h1 class="sr-only">${esc(t("nav.home"))}</h1><div class="home">${head}${focusView()}</div>`; return; }
     const date = d.toLocaleDateString(locale(), { weekday: "long", day: "numeric", month: "long" });
     const heroP = HERO[state] ? byId(HERO[state]!) : null;
@@ -180,17 +221,21 @@ export function mountHome(view: HTMLElement) {
       <div class="home__left">
         <p class="home__greet">${esc(t(`home.greet.${greetKey(d.getHours())}`))} · <span class="home__date">${esc(date)}</span></p>
         <p class="clock" id="clock" aria-label="${esc(d.toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" }))}">${clock()}</p>
-        <p class="home__ctx">${state !== "neutral" ? '<span class="live-dot" aria-hidden="true"></span>' : ""}${esc(t(`home.ctx.${state}`, { project: heroP?.name ?? "" }))}</p>${focusChip()}${isNative ? `<div class="hws" id="home-ws" aria-label="${esc(t("wh.title"))}">${wsLine()}</div><div class="hws" id="home-st" aria-label="${esc(t("sl.home.title"))}">${stLine()}</div><div class="hws" id="home-ai" aria-label="${esc(t("ail.home.title"))}">${aiLine()}</div><div class="hws" id="home-kn" aria-label="${esc(t("kl.home.title"))}">${knLine()}</div><div class="hws" id="home-au" aria-label="${esc(t("au.home.title"))}">${auLine()}</div>` : ""}
-        <button type="button" class="home__quick" data-quick><svg class="i" aria-hidden="true"><use href="#i-search"/></svg><span>${esc(t("home.quick").replace(" Ctrl K", ""))}</span><kbd>Ctrl</kbd><kbd>K</kbd></button>
+        <p class="home__ctx">${isNative ? esc(nativeCtx(state)) : `${state !== "neutral" ? '<span class="live-dot" aria-hidden="true"></span>' : ""}${esc(t(`home.ctx.${state}`, { project: heroP?.name ?? "" }))}`}</p>${focusChip()}${isNative ? `<div class="hws" id="home-ws" aria-label="${esc(t("wh.title"))}">${wsLine()}</div><div class="hws" id="home-st" aria-label="${esc(t("sl.home.title"))}">${stLine()}</div><div class="hws" id="home-ai" aria-label="${esc(t("ail.home.title"))}">${aiLine()}</div><div class="hws" id="home-kn" aria-label="${esc(t("kl.home.title"))}">${knLine()}</div><div class="hws" id="home-au" aria-label="${esc(t("au.home.title"))}">${auLine()}</div>` : ""}
+        <button type="button" class="home__quick" data-quick><svg class="i" aria-hidden="true"><use href="#i-search"/></svg><span>${esc(t("home.quick").replace(" Ctrl K", ""))}</span><kbd>Ctrl</kbd><kbd>K</kbd></button>${isNative ? `<a class="home__quick home__ask" href="#/assistant" data-tip="${esc(t("ask.assistantTip"))}"><svg class="i" aria-hidden="true"><use href="#i-assistant"/></svg><span>${esc(t("ask.assistant"))}</span></a>` : ""}
         <section class="today" aria-labelledby="today-h"><p class="overline" id="today-h">${esc(t("home.today"))}</p>
-          <ol>${TODAY[state].map((x, i) => `<li><input type="checkbox" id="td-${i}"><label for="td-${i}">${esc(x[s.lang])}</label><span class="meta">${esc(x.meta)}</span></li>`).join("")}</ol></section>
+          ${isNative ? `<ol id="home-today" class="today__live">${todayHtml()}</ol>` : `<ol>${TODAY[state].map((x, i) => `<li><input type="checkbox" id="td-${i}"><label for="td-${i}">${esc(x[s.lang])}</label><span class="meta">${esc(x.meta)}</span></li>`).join("")}</ol>`}</section>
       </div>
       <div class="home__right">${rightPane(state)}${continuing(state)}</div>
       ${sysline(state)}</div>`;
   };
   render();
+  let dead = false;
+  const paintToday = () => { const a = $("#home-today", view); if (a) a.innerHTML = todayHtml(); const b = $("#home-plan", view); if (b) b.innerHTML = todayHtml(); };
+  const loadToday = () => { if (!isNative) return; commands.focusListPlans(dayKey()).then((p) => { if (dead) return; todayPlans = p; todayFailed = false; paintToday(); }, () => { if (dead) return; todayFailed = true; paintToday(); }); };
+  loadToday();
   const offSys = isNative ? mountHomeLine(view) : () => {};
-  const offProj = isNative ? onProjects(() => { const h = $("#home-projects", view); if (h) h.innerHTML = liveItems(); }) : () => {};
+  const offProj = isNative ? onProjects(() => { const h = $("#home-projects", view); if (h) h.innerHTML = liveItems(); const hero = $(".hero--live", view); if (hero) hero.outerHTML = liveHero(); }) : () => {};
   const offWs = isNative ? onWorkspaces(() => { const h = $("#home-ws", view); if (h) h.innerHTML = wsLine(); }) : () => {};
   const offSt = isNative ? onStorage(() => { const h = $("#home-st", view); if (h) h.innerHTML = stLine(); }) : () => {};
   const offAi = isNative ? onAi(() => { const h = $("#home-ai", view); if (h) h.innerHTML = aiLine(); }) : () => {};
@@ -229,12 +274,12 @@ export function mountHome(view: HTMLElement) {
   let chipStatus = focus.focusState().status;
   const offFocus = focus.onFocus(() => {
     if (store.get().homeState !== "focus") {
-      const st = focus.focusState().status; if (st !== chipStatus) { chipStatus = st; render(); return; }
+      const st = focus.focusState().status; if (st !== chipStatus) { chipStatus = st; render(); loadToday(); return; }
       const c = $("#home-focus b", view); if (c) c.textContent = focus.fmt(); return;
     }
     const f = focus.focusState(); const tm = $("#focus-timer", view); if (tm) tm.textContent = focus.fmt();
     const ring = $(".focus__ring", view); if (ring) { ring.setAttribute("aria-valuenow", String(Math.round(f.progress * 100))); (ring.firstElementChild as HTMLElement).style.setProperty("--p", `${f.progress * 100}%`); }
     const tb = $('[data-f="toggle"]', view); if (tb) tb.textContent = t(f.running ? "home.focus.pause" : f.left < f.total ? "home.focus.resume" : "home.focus.start");
   });
-  return () => { clearTimeout(clockTimer); view.removeEventListener("click", onClick); view.removeEventListener("keydown", onKey); offStore(); offFocus(); offSys(); offProj(); offWs(); offSt(); offAi(); offKn(); offAu(); delete root.dataset.home; };
+  return () => { dead = true; clearTimeout(clockTimer); view.removeEventListener("click", onClick); view.removeEventListener("keydown", onKey); offStore(); offFocus(); offSys(); offProj(); offWs(); offSt(); offAi(); offKn(); offAu(); delete root.dataset.home; };
 }

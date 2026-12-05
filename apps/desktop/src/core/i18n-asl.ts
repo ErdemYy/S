@@ -4,6 +4,7 @@
 import { addDict } from "./i18n";
 
 const TR: Record<string, string> = {
+  "asl.q.storage": "Depolama durumum nasıl, en çok yer kaplayan projeler hangileri?", "asl.q.automation": "Otomasyonlarım son zamanlarda nasıl çalıştı?", "asl.q.activity": "Bu hafta zamanımı nasıl kullandım?",
   "asl.kicker": "Asistan · yerel zekâ, isteğe bağlı model",
   "asl.sub": "S'nin kendi verisini tipli araçlarla okur, açıklar ve onaylayabileceğin eylem kartları önerir. Bir model bağlamazsan yerel kurallarla çalışır; hiçbir eylem onayın olmadan yapılmaz.",
   "asl.mode.local": "Yerel Zekâ · model yok", "asl.mode.ollama": "{p} · {m} · yerel", "asl.mode.external": "{p} · {m} · dış sağlayıcı",
@@ -108,6 +109,7 @@ const TR: Record<string, string> = {
 };
 
 const EN: Record<string, string> = {
+  "asl.q.storage": "How is my storage, which projects take the most space?", "asl.q.automation": "How have my automations been running lately?", "asl.q.activity": "How did I spend my time this week?",
   "asl.kicker": "Assistant · local intelligence, optional model",
   "asl.sub": "Reads S's own data through typed tools, explains it and proposes action cards you can approve. Without a model it works with local rules; no action happens without your approval.",
   "asl.mode.local": "Local Intelligence · no model", "asl.mode.ollama": "{p} · {m} · local", "asl.mode.external": "{p} · {m} · external provider",

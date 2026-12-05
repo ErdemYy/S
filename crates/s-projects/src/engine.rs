@@ -505,6 +505,44 @@ impl Engine {
         Ok(out)
     }
 
+    /// Phase 12 (System Atlas): the full runtime evidence of every available project from one snapshot, with
+    /// executable paths resolved once (same rules as `runtime`; nothing new is collected).
+    pub fn runtime_all(
+        &self,
+        snap: &RuntimeSnapshot,
+        image_path: &dyn Fn(u32) -> Option<String>,
+    ) -> Result<Vec<(String, RuntimeInfo)>, EngineError> {
+        let mut paths: HashMap<u32, Option<String>> = HashMap::new();
+        if let Some(procs) = &snap.procs {
+            for p in procs.iter().filter(|p| p.pid > 4) {
+                paths.insert(p.pid, image_path(p.pid));
+            }
+        }
+        let cached = |pid: u32| paths.get(&pid).cloned().flatten();
+        let mut out = Vec::new();
+        for r in self
+            .db()?
+            .projects_list()?
+            .iter()
+            .filter(|r| r.status == "available")
+        {
+            let info: ScanInfo = serde_json::from_str(&r.scan).unwrap_or_default();
+            let Ok((sp, _, _)) = self.scoped(&r.id) else {
+                continue;
+            };
+            out.push((
+                r.id.clone(),
+                runtime::correlate(
+                    sp.as_path(),
+                    info.techs.contains(&Tech::DockerCompose),
+                    snap,
+                    &cached,
+                ),
+            ));
+        }
+        Ok(out)
+    }
+
     // ── tools & launch ──
     fn ctx(&self, sp: &ScopedPath, info: &ScanInfo) -> ProjectCtx {
         ProjectCtx {

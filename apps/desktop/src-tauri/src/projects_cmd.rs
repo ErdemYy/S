@@ -258,6 +258,7 @@ pub fn projects_remove_root(state: State<'_, AppState>, id: u32) -> Result<u32, 
         return Err(SError::invalid("errors.input.out_of_range", "id"));
     }
     let n = engine(&state).remove_root(i64::from(id)).map_err(map)?;
+    state.atlas.invalidate();
     state.audit.record(
         "projects.root.remove",
         &format!("root:{id}"),

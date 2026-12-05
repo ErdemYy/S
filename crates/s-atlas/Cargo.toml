@@ -1,0 +1,13 @@
+[package]
+name = "s-atlas"
+description = "S Unified System Atlas (MODULE_CATALOG layer 5): the shared graph contract (canonical node / edge ids, kinds, layers, evidence and confidence), duplicate suppression, staleness, and bounded graph queries (layer filter, search, neighbourhood expansion, project mission view, aggregation). Collects nothing itself: the shell feeds it from the engines' existing readers through the AtlasSource trait."
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[dependencies]
+serde.workspace = true
+specta.workspace = true

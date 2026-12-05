@@ -2,6 +2,7 @@
 // representation through an imperative adapter: the scene is built once per mount; live values only update the
 // HTML label text and the React datasheet — they never rebuild geometry or start a render loop.
 import { memo, useEffect, useRef, useState } from "react";
+import "../../core/i18n-atl";
 import { t } from "../../core/i18n";
 import { reduced } from "../../core/motion";
 import type { RuntimeApi } from "../../three/runtime";
@@ -215,12 +216,14 @@ function Sheet({ s, now, part, onFocus }: { s: LiveState; now: number; part: Par
     rows = [{ k: "x", label: part === "cooler" ? t("sys.m.fan") : t("sys.m.psu"), m: na("sys.reason.permissionDenied") }];
     note = t("sys.x.fan");
   }
+  // Phase 12: the same component in the unified Atlas (canonical ids of s-atlas; GPUs need the adapter id, so no link)
+  const atlasId = part === "cpu" ? "hw:cpu" : part === "ram" ? "hw:mem" : part === "ssd" && inv?.disks.length ? `hw:disk-${inv.disks[Math.min(ui.disk, inv.disks.length - 1)].index}` : !part ? "pc" : null;
   return <aside className="sheet" aria-labelledby="sheet-h" data-part={part ?? "overview"}>
     <p className="overline">{t("sys.sheet")} · {t("sys.live.chip")}</p><h2 id="sheet-h">{title}</h2>{spec ? <p className="sheet__spec mono">{spec}</p> : null}
     <SheetRows rows={rows} now={now} />{extra}
     {note ? <p className="sheet__hint">{note}</p> : !part ? <p className="sheet__hint">{t("sys.live.hint")}</p> : null}
     <Tech rows={rows} now={now} />
-    {onFocus || part === "cpu" || part === "ram" ? <div className="sheet__acts">{onFocus ? <button type="button" className="btn btn--sm" onClick={onFocus}>{t("ws.focusObj")}</button> : null}{part === "cpu" || part === "ram" ? <a className="btn btn--sm btn--ghost" href="#/system/processes">{t("sys.v.processes")}</a> : null}</div> : null}
+    {onFocus || part === "cpu" || part === "ram" || atlasId ? <div className="sheet__acts">{onFocus ? <button type="button" className="btn btn--sm" onClick={onFocus}>{t("ws.focusObj")}</button> : null}{part === "cpu" || part === "ram" ? <a className="btn btn--sm btn--ghost" href="#/system/processes">{t("sys.v.processes")}</a> : null}{atlasId ? <a className="btn btn--sm btn--ghost" href={`#/atlas/node/${encodeURIComponent(atlasId)}`}>{t("atl.missionOpen")}</a> : null}</div> : null}
   </aside>;
 }
 

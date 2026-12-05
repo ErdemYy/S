@@ -1,6 +1,6 @@
 // Live Workspaces screen (Phase 05, native; ADR-0012 controlled React migration). Keeps the approved spatial
-// layout and classes (.ws, .rooms, .stage3d, .inspector, .plan2d, .ws-opens) and the existing three.js Development
-// diorama; the demo launch set below the stage is replaced by S's real workspace records for the room.
+// layout and classes (.ws, .rooms, .stage3d, .inspector, .plan2d, .ws-opens); Phase 12D makes all six rooms real
+// three.js scenes (shared kit, one runtime) with selectable objects bound to existing capabilities (roomObjects.tsx).
 // Rendering: the scene renders on change only (devScene), is created lazily, destroyed when leaving the room or the
 // 3D view, and a 2D list offers every function without WebGL. No polling: data comes from user actions and Rust
 // progress events.
@@ -13,18 +13,14 @@ import { reduced, transition } from "../../core/motion";
 import { toast } from "../../components/ui";
 import { confirmDialog } from "../../components/intel";
 import { esc } from "../../core/dom";
-import { errKey as projErr } from "../../projects/live";
 import type { SceneApi } from "../../three/devScene";
 import { activate, cancelRun, errKey, onWorkspaces, reload, running, workspacesState, appKey, ROOMS, type RoomId } from "../../workspaces/live";
 import { since } from "../projects-live/ui";
 import { Editor } from "./Editor";
 import { LayoutStudio } from "./LayoutStudio";
 import { Snapshots } from "./Snapshots";
+import { ROOM_OBJS, ObjActions, objName, objFn, type ObjSpec } from "./roomObjects";
 
-const OBJ3D = ["monitorMain", "monitorSide", "keyboard", "pc", "lamp", "mug", "chair"] as const;
-type Obj = (typeof OBJ3D)[number] | "ai";
-const OBJS: Obj[] = [...OBJ3D, "ai"];
-const DECOR = new Set<Obj>(["lamp", "chair"]);
 let viewMode: "3d" | "2d" = "3d";
 
 function useLive() {
@@ -64,43 +60,45 @@ export function Workspaces({ route }: { route: Route }) {
   </div>;
 }
 
-// ── stage: 3D diorama (Development) or concept image, with the object inspector ──
+// ── stage: the room's 3D scene (all six rooms, Phase 12D) with the object inspector; 2D list without WebGL ──
 function Stage({ room, ws }: { room: RoomId; ws: Workspace | null }) {
   const host = useRef<HTMLDivElement>(null);
   const scene = useRef<SceneApi | null>(null);
   const [mode, setMode] = useState(viewMode);
   const [webgl, setWebgl] = useState(true);
   const [ready, setReady] = useState(false);
-  const [sel, setSel] = useState<Obj | null>(null);
+  const [sel, setSel] = useState<string | null>(null);
   const [lamp, setLamp] = useState(true);
-  const dev = room === "development";
-  const show3d = dev && mode === "3d" && webgl;
+  const objs = ROOM_OBJS[room];
+  const spec = objs.find((x) => x.id === sel) ?? null;
+  const show3d = mode === "3d" && webgl;
 
+  useEffect(() => { setSel(null); setLamp(true); }, [room]);
   useEffect(() => {
     if (!show3d || !host.current) return;
     let dead = false; const el = host.current;
     void import("../../three/devScene").then((mod) => {
       if (dead) return;
       if (!mod.webglAvailable()) { setWebgl(false); return; }
-      try { scene.current = mod.createScene(el, "development", { reduced, label: t("ws.sceneLabel") }); } catch { setWebgl(false); return; }
-      scene.current.onSelect((id) => setSel((id as Obj | null) ?? null));
+      try { scene.current = mod.createScene(el, room, { reduced, label: t("ws.sceneLabel3d", { room: t(`ws.${room}`) }) }); } catch { setWebgl(false); return; }
+      scene.current.onSelect((id) => setSel(id ?? null));
       setReady(true);
     });
+    // leaving the room or the 3D view disposes every WebGL resource of the scene
     return () => { dead = true; scene.current?.destroy(); scene.current = null; setReady(false); };
-  }, [show3d]);
-  useEffect(() => { if (ready && sel && sel !== "ai") scene.current?.select(sel); }, [ready, sel]);
+  }, [show3d, room]);
+  useEffect(() => { if (ready && spec?.in3d) scene.current?.select(spec.id); }, [ready, spec]);
 
-  const pick = (o: Obj) => { const n = o === sel ? null : o; setSel(n); if (scene.current && o !== "ai") scene.current.select(n); };
+  const pick = (o: ObjSpec) => { const n = o.id === sel ? null : o.id; setSel(n); if (scene.current && o.in3d) scene.current.select(n); };
   const setView = (m: "3d" | "2d") => { viewMode = m; setMode(m); };
 
-  return <div className="stage3d__view" ref={host} data-theme="dark" data-room={room} data-view={dev ? (show3d ? "3d" : "2d") : "concept"}>
-    {!dev && <img className="concept" src={`concepts/${room}.webp`} alt={t(`ws.d.${room}`)} decoding="async" />}
-    {dev && !show3d && <div className="plan2d">{webgl ? null : <p className="plan2d__warn">{t("ws.webglMissing")}</p>}
-      <ul>{OBJS.map((id) => <li key={id}><button type="button" aria-pressed={id === sel} onClick={() => pick(id)}><b>{objName(id)}</b><span>{DECOR.has(id) ? t("wo.none") : objFn(id)}</span></button></li>)}</ul></div>}
+  return <div className="stage3d__view" ref={host} data-theme="dark" data-room={room} data-view={show3d ? "3d" : "2d"}>
+    {!show3d && <div className="plan2d">{webgl ? null : <p className="plan2d__warn">{t("ws.webglMissing")}</p>}
+      <ul>{objs.map((o) => <li key={o.id}><button type="button" aria-pressed={o.id === sel} data-obj={o.id} onClick={() => pick(o)}><b>{objName(room, o.id)}</b><span>{objFn(room, o)}</span></button></li>)}</ul></div>}
     {show3d && !ready && <div className="ws-loading" role="status">{t("ws.loading")}</div>}
     <div className="stage3d__bar">
-      <span className="proto-chip stage3d__chip">{t(dev ? "ws.interactive" : "ws.concept")}</span>
-      {dev && <div className="glassbar">
+      <span className="proto-chip stage3d__chip">{t("ws.interactive")}</span>
+      <div className="glassbar">
         <div className="seg" role="radiogroup" aria-label={t("ws.viewMode")}>
           <button type="button" role="radio" aria-checked={mode === "3d" && webgl} disabled={!webgl} onClick={() => setView("3d")}>{t("ws.view3d")}</button>
           <button type="button" role="radio" aria-checked={!show3d} onClick={() => setView("2d")}>{t("ws.view2d")}</button></div>
@@ -108,38 +106,20 @@ function Stage({ room, ws }: { room: RoomId; ws: Workspace | null }) {
           <button type="button" className="btn btn--ghost btn--sm btn--icon" aria-label={t("ws.zoomOut")} data-tip={t("ws.zoomOut")} onClick={() => scene.current?.zoom(1.25)}><svg className="i" aria-hidden="true"><use href="#i-minus" /></svg></button>
           <button type="button" className="btn btn--ghost btn--sm btn--icon" aria-label={t("ws.zoomIn")} data-tip={t("ws.zoomIn")} onClick={() => scene.current?.zoom(0.8)}><svg className="i" aria-hidden="true"><use href="#i-plus" /></svg></button>
           <button type="button" className="btn btn--ghost btn--sm btn--icon" aria-label={t("ws.reset")} data-tip={t("ws.reset")} onClick={() => scene.current?.reset()}><svg className="i" aria-hidden="true"><use href="#i-reset" /></svg></button></>}
-      </div>}
+      </div>
     </div>
     <div className="stage3d__title"><h2 id="stage-title" lang="en">{t(`ws.${room}`)}</h2><p>{ws ? ws.name : t(`ws.d.${room}`)}</p></div>
-    {dev ? <Inspector sel={sel} ws={ws} pick={pick} lamp={lamp} onLamp={() => { setLamp(!lamp); scene.current?.toggleLamp("lamp"); }} onFocusObj={show3d && sel && sel !== "ai" ? () => scene.current?.focus(sel) : null} />
-      : <aside className="inspector inspector--concept" aria-label={t(`ws.${room}`)}><p>{t("ws.conceptNote")}</p></aside>}
+    <Inspector room={room} spec={spec} ws={ws} pick={pick} lamp={lamp} onLamp={() => { setLamp(!lamp); scene.current?.toggleLamp("lamp"); }} onFocusObj={show3d && spec?.in3d ? () => scene.current?.focus(spec.id) : null} />
     {show3d && <p className="ctl-hint">{t("ws.controls")} · {t("ws.keys")}</p>}
   </div>;
 }
 
-const objName = (o: Obj) => (o === "ai" ? t("wo.ai") : t(`ws.obj.${o}`));
-const objFn = (o: Obj) => (o === "ai" ? t("wo.ai.d") : t(`wo.${o}`));
-
-function Inspector({ sel, ws, pick, lamp, onLamp, onFocusObj }: { sel: Obj | null; ws: Workspace | null; pick: (o: Obj) => void; lamp: boolean; onLamp: () => void; onFocusObj: (() => void) | null }) {
-  const proj = ws?.project && ws.project.available ? ws.project : null;
-  const openTool = async (tool: "terminal" | "claudeCli" | "codexCli") => {
-    if (!proj) return;
-    if (tool !== "terminal" && !(await confirmDialog({ title: t("pd.open.aiQ", { tool: tool === "claudeCli" ? "Claude CLI" : "Codex CLI" }), body: `<p>${esc(t("pd.open.aiD"))}</p>`, confirm: t(`pd.open.${tool}`) }))) return;
-    try { await commands.projectsOpen(proj.id, tool); toast(t("pd.open.done", { tool: t(`pd.open.${tool}`) })); } catch (e) { toast(t(projErr(e))); }
-  };
-  const need = (cond: boolean, key: string) => (cond ? null : <p className="muted">{t(key)}</p>);
-  let acts: React.ReactNode = null;
-  if (sel === "monitorMain") acts = need(!!ws?.spec, "wo.needWs") ?? <button type="button" className="btn btn--sm" onClick={() => go(ws!.category, ws!.id, "layout")}>{t("wo.open.layout")}</button>;
-  else if (sel === "monitorSide") acts = need(!!ws, "wo.needWs") ?? need(!!proj, "wo.needProject") ?? <a className="btn btn--sm" href={`#/projects/${proj!.id}`}>{t("wo.open.project")}</a>;
-  else if (sel === "keyboard") acts = need(!!ws, "wo.needWs") ?? need(!!proj, "wo.needProject") ?? <button type="button" className="btn btn--sm" onClick={() => void openTool("terminal")}>{t("wo.open.terminal")}</button>;
-  else if (sel === "pc") acts = <a className="btn btn--sm" href="#/system">{t("wo.open.system")}</a>;
-  else if (sel === "mug") acts = <a className="btn btn--sm" href="#/focus">{t("wo.open.focus")}</a>;
-  else if (sel === "ai") acts = need(!!ws, "wo.needWs") ?? need(!!proj, "wo.needProject") ?? <><button type="button" className="btn btn--sm" onClick={() => void openTool("claudeCli")}>{t("pd.open.claudeCli")}</button><button type="button" className="btn btn--sm" onClick={() => void openTool("codexCli")}>{t("pd.open.codexCli")}</button></>;
-  else if (sel === "lamp") acts = <button type="button" className="btn btn--sm" aria-pressed={!lamp} onClick={onLamp}>{t(lamp ? "ws.lamp.on" : "ws.lamp.off")}</button>;
+function Inspector({ room, spec, ws, pick, lamp, onLamp, onFocusObj }: { room: RoomId; spec: ObjSpec | null; ws: Workspace | null; pick: (o: ObjSpec) => void; lamp: boolean; onLamp: () => void; onFocusObj: (() => void) | null }) {
+  const objs = ROOM_OBJS[room];
   return <aside className="inspector" aria-labelledby="insp-h">
-    {sel ? <><p className="overline">{t("wo.fn")}</p><h3 id="insp-h">{objName(sel)}</h3><p>{DECOR.has(sel) ? t("wo.none") : objFn(sel)}</p></> : <><h3 id="insp-h">{t("ws.objects")}</h3><p>{t("ws.selectHint")}</p></>}
-    {sel && <div className="acts">{onFocusObj && <button type="button" className="btn btn--sm" onClick={onFocusObj}>{t("ws.focusObj")}</button>}{acts}</div>}
-    <ul className="objlist">{OBJS.map((id) => <li key={id}><button type="button" aria-pressed={id === sel} onClick={() => pick(id)}><span>{objName(id)}</span>{DECOR.has(id) ? <small className="muted">{t("wo.decor")}</small> : id === sel ? <span className="live-dot" aria-hidden="true"></span> : null}</button></li>)}</ul>
+    {spec ? <><p className="overline">{t("wo.fn")}</p><h3 id="insp-h">{objName(room, spec.id)}</h3><p>{objFn(room, spec)}</p></> : <><h3 id="insp-h">{t("ws.objects")}</h3><p>{t("ws.selectHint")}</p></>}
+    {spec && <div className="acts">{onFocusObj && <button type="button" className="btn btn--sm" onClick={onFocusObj}>{t("ws.focusObj")}</button>}<ObjActions room={room} spec={spec} ws={ws} go={go} lamp={lamp} onLamp={onLamp} /></div>}
+    <ul className="objlist">{objs.map((o) => <li key={o.id}><button type="button" aria-pressed={o.id === spec?.id} onClick={() => pick(o)}><span>{objName(room, o.id)}</span>{!o.act || o.act === "lamp" ? <small className="muted">{t("wo.decor")}</small> : o.id === spec?.id ? <span className="live-dot" aria-hidden="true"></span> : null}</button></li>)}</ul>
   </aside>;
 }
 

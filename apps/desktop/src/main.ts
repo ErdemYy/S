@@ -96,6 +96,8 @@ const LIVE_STORAGE = () => import("./screens/storage-live/index").then((m) => m.
 // Phase 08: real knowledge (native only); the browser prototype keeps the labelled demo Knowledge Universe
 const LIVE_KNOWLEDGE = () => import("./screens/knowledge-live/index").then((m) => m.mountKnowledgeLive);
 const LIVE_AI = () => import("./screens/ai-live/index").then((m) => m.mountAiLive);
+const SCREEN_DATA: Record<Route["name"], "live" | "mixed" | "demo"> = { home: "live", projects: "live", project: "live", workspaces: "live", system: "live", storage: "live", ai: "live", knowledge: "live", atlas: "live", automations: "live", timeline: "live", focus: "live", assistant: "live", settings: "live" };
+const LIVE_ATLAS = () => import("./screens/atlas-live/index").then((m) => m.mountAtlasLive);
 let navToken = 0;
 function mountLazy(name: ProdName, r: Route, load: () => Promise<Mount> = LAZY[name as keyof typeof LAZY]): Handle {
   const my = ++navToken; let latest = r; let real: Handle | null = null; let dead = false;
@@ -113,7 +115,11 @@ function show(r: Route) {
   // project covers are dark artwork in both themes: keep the brand line legible above them
   const bl = document.getElementById("brandline")!; if (r.name === "project") bl.dataset.theme = "dark"; else delete bl.dataset.theme;
   // native System screen shows real data (its own "live" chip): the global demo chip would be misleading there
-  bl.toggleAttribute("data-live", isNative && (r.name === "system" || r.name === "automations" || r.name === "assistant"));
+  // Phase 12 reality audit: what each screen shows. Desktop app: every route reads S's real engines (Settings →
+  // About lists the same sources); the browser prototype is demo data throughout. A "mixed" screen would keep the
+  // chip with its own label — there is none today. The brandline chip is shown only where it is true.
+  const kind = isNative ? SCREEN_DATA[r.name] : "demo";
+  bl.dataset.data = kind; bl.toggleAttribute("data-live", kind === "live");
   if (handle && mounted === r.name && handle.update) { handle.update(r); return; }
   handle?.destroy(); handle = null; mounted = r.name;
   view.innerHTML = "";
@@ -126,7 +132,7 @@ function show(r: Route) {
   else if (r.name === "storage") handle = isNative ? mountLazy("storage" as ProdName, r, LIVE_STORAGE) : mountStorage(view, r);
   else if (r.name === "ai") handle = isNative ? mountLazy("ai" as ProdName, r, LIVE_AI) : mountAI(view, r);
   else if (r.name === "knowledge") handle = isNative ? mountLazy("knowledge" as ProdName, r, LIVE_KNOWLEDGE) : mountKnowledge(view, r);
-  else if (r.name === "atlas") handle = mountAtlas(view, r);
+  else if (r.name === "atlas") handle = isNative ? mountLazy("atlas" as ProdName, r, LIVE_ATLAS) : mountAtlas(view, r);
   else handle = mountLazy(r.name as ProdName, r);
   window.scrollTo({ top: 0 });
   // move focus to the new content on in-app navigation only (first load keeps the skip link as first Tab stop)

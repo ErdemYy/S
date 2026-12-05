@@ -13,7 +13,7 @@ addDict({
   "nat.col.source": "Kaynak", "nat.col.mode": "Durum", "nat.col.phase": "Gerçek veri",
   "nat.mode.native": "Gerçek (bu bilgisayar)", "nat.mode.fixture": "Demo verisi", "nat.mode.unavailable": "Kullanılamıyor",
   "nat.src.preferences": "Tercihler", "nat.src.system": "Sistem", "nat.src.project": "Projeler", "nat.src.workspace": "Çalışma alanları", "nat.src.storage": "Depolama",
-  "nat.src.ai": "AI araçları", "nat.src.knowledge": "Bilgi", "nat.src.automation": "Otomasyonlar", "nat.src.activity": "Etkinlik",
+  "nat.src.ai": "AI araçları", "nat.src.knowledge": "Bilgi", "nat.src.automation": "Otomasyonlar", "nat.src.activity": "Etkinlik", "nat.src.assistant": "S Assistant", "nat.src.atlas": "Sistem Atlası",
   "nat.persistErr": "Değişiklik kaydedilemedi. Uygulama çalışmaya devam ediyor.", "nat.phase": "Phase 03 · Native System Engine",
 }, {
   "win.min": "Minimise", "win.max": "Maximise", "win.restore": "Restore down", "win.close": "Close", "win.controls": "Window controls",
@@ -27,7 +27,7 @@ addDict({
   "nat.col.source": "Source", "nat.col.mode": "State", "nat.col.phase": "Real data",
   "nat.mode.native": "Real (this computer)", "nat.mode.fixture": "Demo data", "nat.mode.unavailable": "Unavailable",
   "nat.src.preferences": "Preferences", "nat.src.system": "System", "nat.src.project": "Projects", "nat.src.workspace": "Workspaces", "nat.src.storage": "Storage",
-  "nat.src.ai": "AI tools", "nat.src.knowledge": "Knowledge", "nat.src.automation": "Automations", "nat.src.activity": "Activity",
+  "nat.src.ai": "AI tools", "nat.src.knowledge": "Knowledge", "nat.src.automation": "Automations", "nat.src.activity": "Activity", "nat.src.assistant": "S Assistant", "nat.src.atlas": "System Atlas",
   "nat.persistErr": "A change could not be saved. The app keeps running.", "nat.phase": "Phase 03 · Native System Engine",
 });
 
@@ -60,4 +60,21 @@ addDict({
   "cmd.pj.noIde": "No installed IDE found (VS Code, Visual Studio, JetBrains, Unity)", "cmd.pj.opened": "{tool} opened", "cmd.pj.failed": "Could not open",
   "hp.git.clean": "Git clean", "hp.git.modified": "Git: {n} changes", "hp.git.unknown": "Git unknown", "hp.git.unavailable": "Git unavailable", "hp.git.tip": "Read at the last scan or in details",
   "pl.rt.running": "Running", "pl.rt.noVerified": "No verified components", "pl.rt.partial": "Partially detected", "pl.rt.unknown": "Unknown",
+});
+
+// Phase 12F — Assistant shortcuts on live screens (the question is only prefilled; nothing is sent automatically)
+addDict({
+  "ask.assistant": "Asistana sor", "ask.assistantTip": "Asistan bu ekranın yerel bağlamıyla açılır; soru yalnız sen gönderince gider (dış sağlayıcıda ayrıca onay istenir).",
+  "home.live.chip": "Canlı · bu bilgisayar", "home.live.tip": "Ana ekrandaki bilgiler S'nin bu bilgisayarda okuduğu ve kaydettiği gerçek verilerdir.",
+  "home.today.empty": "Bugün için plan yok.", "home.today.plan": "Focus'ta plan ekle", "home.today.unavailable": "Günlük plan okunamadı.",
+  "home.hero.kicker": "Son çalıştığın proje", "home.hero.none": "Henüz S'de açılmış bir proje yok.", "home.hero.open": "Projeye devam et",
+  "home.focus.noTask": "Bağlı görev yok", "home.focus.project": "Proje: {name}",
+  "home.plan.title": "Bugünün planı", "se.prov.native": "AI araçlarının (Claude Code, Codex) gerçek kurulum ve bağlantı durumu AI Center → Sağlayıcılar'da; asistan sağlayıcıları (Yerel, Ollama, bulut) Asistan ayarlarındadır. Burada sabit veya örnek bir liste gösterilmez.", "se.prov.toAi": "AI Center · Sağlayıcılar", "se.prov.toAsst": "Asistan ayarları", "home.ctx.studyLive": "Study görünümü · bugünün planı ve notların", "home.ctx.noProject": "{room} görünümü · henüz açılmış proje yok", "home.ctx.recent": "{room} görünümü · son proje: {project}", "home.plan.min": "dk", "home.plan.notes": "Notlar", "home.plan.docs": "Belgeler",
+}, {
+  "ask.assistant": "Ask the Assistant", "ask.assistantTip": "The Assistant opens with this screen's local context; the question is only sent when you send it (an external provider also asks for consent).",
+  "home.live.chip": "Live · this computer", "home.live.tip": "What Home shows is real data S read or recorded on this computer.",
+  "home.today.empty": "No plan for today.", "home.today.plan": "Add a plan in Focus", "home.today.unavailable": "The daily plan could not be read.",
+  "home.hero.kicker": "Your most recent project", "home.hero.none": "No project opened in S yet.", "home.hero.open": "Continue the project",
+  "home.focus.noTask": "No linked task", "home.focus.project": "Project: {name}",
+  "home.plan.title": "Today's plan", "se.prov.native": "The real install and connection state of AI tools (Claude Code, Codex) is in AI Center → Providers; assistant providers (Local, Ollama, cloud) are in the Assistant settings. No fixed or sample list is shown here.", "se.prov.toAi": "AI Center · Providers", "se.prov.toAsst": "Assistant settings", "home.ctx.studyLive": "Study view · today's plan and your notes", "home.ctx.noProject": "{room} view · no project opened yet", "home.ctx.recent": "{room} view · most recent project: {project}", "home.plan.min": "min", "home.plan.notes": "Notes", "home.plan.docs": "Documents",
 });

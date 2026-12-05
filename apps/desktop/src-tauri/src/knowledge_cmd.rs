@@ -449,6 +449,8 @@ pub async fn knowledge_remove_source(state: State<'_, AppState>, id: u32) -> Res
     let sid = check_id(id, "id")?;
     let e = engine(&state);
     let n = blocking(move || e.remove_source(sid).map_err(map)).await?;
+    // a revoked grant must leave the Atlas now, not after the snapshot cache expires
+    state.atlas.invalidate();
     state.audit.record(
         "knowledge.source.remove",
         &format!("source:{id}"),

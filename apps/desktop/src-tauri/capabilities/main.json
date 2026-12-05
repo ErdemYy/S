@@ -205,6 +205,8 @@
     "allow-assistant-confirm-send",
     "allow-assistant-approve",
     "allow-assistant-execute-clear",
+    "allow-atlas-get-graph",
+    "allow-atlas-get-node",
     "allow-activity-set-settings",
     "allow-activity-execute-app-tracking",
     "allow-activity-execute-clear"

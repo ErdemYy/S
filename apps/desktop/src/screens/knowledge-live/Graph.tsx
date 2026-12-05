@@ -7,6 +7,7 @@ import { commands, type KnowledgeGraph_Serialize as G, type GraphNodeKind, type 
 import { t } from "../../core/i18n";
 import { router } from "../../core/router";
 import { panzoom, type PanZoom } from "../../components/panzoom";
+import { forceLayout } from "../../components/forceLayout";
 import { errKey, generation, NODE_KINDS, fmtNum } from "../../knowledge/live";
 import { useKnowledge, shapePath, Glyph, projectList, StateTag } from "./shared";
 
@@ -16,37 +17,8 @@ const LINE: Record<GraphRel, string> = { contains: "contains", references: "refe
 const R: Record<GraphNodeKind, number> = { project: 13, source: 11, tag: 10, adr: 9, document: 8, note: 8 };
 const W = 1600, H = 760;
 
-/** Deterministic force layout (Fruchterman–Reingold style) from an evenly spread sunflower start. Spring pull is
- *  shared by a node's degree and each step is capped, so hub-and-spoke data (one source with hundreds of
- *  documents) spreads out instead of collapsing; iterations scale down with size to stay within a frame budget. */
-function layout(g: G): Map<string, { x: number; y: number }> {
-  const n = g.nodes.length; if (!n) return new Map();
-  const GA = Math.PI * (3 - Math.sqrt(5));
-  const P = g.nodes.map((_, i) => { const r = Math.sqrt((i + 0.5) / n); return { x: W / 2 + Math.cos(i * GA) * r * W * 0.4, y: H / 2 + Math.sin(i * GA) * r * H * 0.4, vx: 0, vy: 0 }; });
-  const idx = new Map(g.nodes.map((v, i) => [v.id, i]));
-  const E = g.edges.map((e) => [idx.get(e.a), idx.get(e.b)] as const).filter((x): x is readonly [number, number] => x[0] != null && x[1] != null && x[0] !== x[1]);
-  const deg = new Array<number>(n).fill(0); for (const [a, b] of E) { deg[a]++; deg[b]++; }
-  const iters = Math.max(40, Math.min(300, Math.round(6_000_000 / Math.max(1, n * n))));
-  const k = Math.sqrt((W * H) / n) * 0.8; // ideal distance
-  for (let it = 0; it < iters; it++) {
-    const maxStep = Math.max(2, k * 0.6 * (1 - it / iters));
-    for (const p of P) { p.vx = 0; p.vy = 0; }
-    for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) {
-      let dx = P[j].x - P[i].x, dy = P[j].y - P[i].y; let d2 = dx * dx + dy * dy;
-      if (d2 < 1e-4) { const a = (((i * 7 + j * 13) % 360) * Math.PI) / 180; dx = Math.cos(a) * 0.01; dy = Math.sin(a) * 0.01; d2 = 1e-4; }
-      const d = Math.sqrt(d2); const f = (k * k) / Math.max(d, 1);
-      P[i].vx -= (dx / d) * f; P[i].vy -= (dy / d) * f; P[j].vx += (dx / d) * f; P[j].vy += (dy / d) * f;
-    }
-    for (const [a, b] of E) {
-      const dx = P[b].x - P[a].x, dy = P[b].y - P[a].y; const d = Math.max(0.01, Math.hypot(dx, dy)); const f = (d * d) / k;
-      P[a].vx += ((dx / d) * f) / deg[a]; P[a].vy += ((dy / d) * f) / deg[a]; P[b].vx -= ((dx / d) * f) / deg[b]; P[b].vy -= ((dy / d) * f) / deg[b];
-    }
-    for (const p of P) { p.vx += (W / 2 - p.x) * 0.02; p.vy += (H / 2 - p.y) * 0.03; const m = Math.hypot(p.vx, p.vy); const s = m > maxStep ? maxStep / m : 1; p.x += p.vx * s; p.y += p.vy * s; }
-  }
-  const xs = P.map((p) => p.x), ys = P.map((p) => p.y); const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
-  const fx = (v: number) => 70 + ((v - x0) / Math.max(1, x1 - x0)) * (W - 70 - 380), fy = (v: number) => 56 + ((v - y0) / Math.max(1, y1 - y0)) * (H - 56 - 70);
-  return new Map(g.nodes.map((v, i) => [v.id, { x: fx(P[i].x), y: fy(P[i].y) }]));
-}
+/** Layout: the shared deterministic force engine (components/forceLayout.ts, also used by the Phase 12 Atlas). */
+const layout = (g: G) => forceLayout(g.nodes.map((n) => n.id), g.edges.map((e) => [e.a, e.b] as const), { w: W, h: H, pad: [70, 380, 56, 70] });
 
 function href(n: N): string | null {
   if (n.kind === "document" || n.kind === "adr") return `#/knowledge/documents/${n.refId}`;
