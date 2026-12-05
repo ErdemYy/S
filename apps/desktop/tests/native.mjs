@@ -84,21 +84,78 @@ export function launch({ debugPort = 0, env = {} } = {}) {
   return { proc, pid: proc.pid, t0 };
 }
 
-/** Wait until the main window title starts with "S · " (set by the frontend after the first screen rendered). */
+/** Phase 13: the main window by title among ALL top-level windows of the S process (the Island / Dock are visible,
+ *  unowned windows too, so .NET's `MainWindowHandle` / `MainWindowTitle` may pick them). Read-only. */
+const MAINWIN_CS = `Add-Type -TypeDefinition @"
+using System; using System.Text; using System.Runtime.InteropServices;
+public static class SQaMain {
+  public delegate bool EP(IntPtr h, IntPtr l);
+  [DllImport("user32.dll")] static extern bool EnumWindows(EP f, IntPtr l);
+  [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint p);
+  [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
+  public static string Find(uint pid) { string hit = "0|";
+    EnumWindows((h, l) => { uint p; GetWindowThreadProcessId(h, out p); if (p != pid) return true;
+      var t = new StringBuilder(512); GetWindowText(h, t, 512); var s = t.ToString();
+      if (s == "S" || s.StartsWith("S · ")) { hit = h.ToInt64() + "|" + s; return false; } return true; }, IntPtr.Zero);
+    return hit; }
+}
+"@`;
+export function mainWindow(pid) {
+  const out = ps(`${MAINWIN_CS}
+[SQaMain]::Find(${Number(pid)})`);
+  const i = out.indexOf("|");
+  return { hwnd: out.slice(0, i) || "0", title: out.slice(i + 1) };
+}
+export const mainHwnd = (pid) => mainWindow(pid).hwnd;
+export const mainTitle = (pid) => mainWindow(pid).title;
+
+/** Wait until the main window title starts with "S · " (set by the frontend after the first screen rendered).
+ *  Phase 13: S also owns the native Island (a visible, unowned, topmost window titled "S Island"), so .NET's
+ *  `Process.MainWindowTitle` heuristic can no longer be trusted to pick the main window. One PowerShell process
+ *  compiles a tiny EnumWindows helper once and polls every 25 ms in-process over ALL top-level windows of the S
+ *  process; it prints the wall-clock time of the first match. `bounded` = matched on the very first poll, i.e. the
+ *  measured time may be limited by the watcher's own start-up (reported, not hidden). */
 export async function waitTitle(pid, prefix = "S · ", timeoutMs = 15000) {
-  const t = performance.now();
-  while (performance.now() - t < timeoutMs) {
-    const title = ps(`(Get-Process -Id ${pid} -ErrorAction SilentlyContinue).MainWindowTitle`);
-    if (title.startsWith(prefix)) return { title, ms: performance.now() - t };
-    await sleep(25);
-  }
-  throw new Error("main window title did not appear");
+  const t0 = Date.now();
+  const script = `[Console]::OutputEncoding = [Text.Encoding]::UTF8
+Add-Type -TypeDefinition @"
+using System; using System.Text; using System.Runtime.InteropServices;
+public static class SQaTitle {
+  public delegate bool EP(IntPtr h, IntPtr l);
+  [DllImport("user32.dll")] static extern bool EnumWindows(EP f, IntPtr l);
+  [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint p);
+  [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
+  [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
+  public static string Find(uint pid, string prefix) { string hit = null;
+    EnumWindows((h, l) => { uint p; GetWindowThreadProcessId(h, out p); if (p != pid || !IsWindowVisible(h)) return true;
+      var t = new StringBuilder(512); GetWindowText(h, t, 512); if (t.ToString().StartsWith(prefix)) { hit = t.ToString(); return false; } return true; }, IntPtr.Zero);
+    return hit; }
+}
+"@
+$prefix = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('${Buffer.from(prefix, "utf8").toString("base64")}'))
+$deadline = [DateTime]::UtcNow.AddMilliseconds(${timeoutMs}); $first = $true
+while ([DateTime]::UtcNow -lt $deadline) {
+  $t = [SQaTitle]::Find(${Number(pid)}, $prefix)
+  if ($t) { Write-Output ("{0}|{1}|{2}" -f [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds(), [int]$first, $t); exit 0 }
+  $first = $false; Start-Sleep -Milliseconds 25
+}
+exit 3`;
+  const out = await new Promise((res) => {
+    const c = spawn("powershell.exe", ["-NoProfile", "-NonInteractive", "-EncodedCommand", Buffer.from(script, "utf16le").toString("base64")], { stdio: ["ignore", "pipe", "ignore"] });
+    let o = ""; c.stdout.setEncoding("utf8"); c.stdout.on("data", (d) => { o += d; }); c.on("close", () => res(o.trim()));
+  });
+  const m = /^(\d+)\|([01])\|(.*)$/m.exec(out);
+  if (!m) throw new Error("main window title did not appear");
+  return { title: m[3], ms: Number(m[1]) - t0, bounded: m[2] === "1" };
 }
 
-export async function attach(port, timeoutMs = 15000) {
+/** Attach to one S WebView2 page. Phase 13: the native Island (island.html) and Dock (dock.html) are separate pages of
+ *  the same WebView2 environment — `which` picks the main window ("main", default), "island" or "dock". */
+export async function attach(port, timeoutMs = 15000, which = "main") {
   let target; const t = performance.now();
+  const want = (u) => /tauri\.localhost|127\.0\.0\.1:1420/.test(u) && (which === "main" ? !/\/(island|dock)\.html/.test(u) : u.includes(`/${which}.html`));
   while (!target && performance.now() - t < timeoutMs) {
-    try { target = (await (await fetch(`http://127.0.0.1:${port}/json/list`)).json()).find((x) => x.type === "page" && /tauri\.localhost|127\.0\.0\.1:1420/.test(x.url)); } catch { /* not up yet */ }
+    try { target = (await (await fetch(`http://127.0.0.1:${port}/json/list`)).json()).find((x) => x.type === "page" && want(x.url)); } catch { /* not up yet */ }
     if (!target) await sleep(100);
   }
   if (!target) throw new Error("WebView2 DevTools target not found");

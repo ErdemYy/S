@@ -5,14 +5,14 @@
 // Automations are labelled demo screens by design. Every image must still be reviewed before committing.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { launch, waitTitle, attach, alive, tree, sleep, ps, ROOT, freshTestData, cleanupTestData } from "./native.mjs";
+import { launch, waitTitle, attach, alive, tree, sleep, ps, ROOT, freshTestData, cleanupTestData, mainHwnd } from "./native.mjs";
 
 const OUT = join(ROOT, "docs", "assets", "screenshots"); mkdirSync(OUT, { recursive: true });
 const until = async (p, e, ms = 15000) => { const t = Date.now(); while (Date.now() - t < ms) { try { if (await p.eval(e)) return true; } catch { /* */ } await sleep(100); } return false; };
 freshTestData();
 const { pid } = launch({ debugPort: 9248 }); await waitTitle(pid); const p = await attach(9248);
 try {
-  const hw = ps(`(Get-Process -Id ${pid}).MainWindowHandle`);
+  const hw = mainHwnd(pid);
   ps(`Add-Type -Namespace S -Name P -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr a, int x, int y, int cx, int cy, uint f);'; [void][S.P]::SetWindowPos([IntPtr]${hw}, [IntPtr]::Zero, 0, 0, 1920, 1080, 0x0014)`);
   await p.eval(`(async () => { const s = await window.__TAURI_INTERNALS__.invoke("settings_get"); const d = s.document; d.theme = "dark"; d.lang = "en"; await window.__TAURI_INTERNALS__.invoke("settings_set", { document: d }); location.reload(); })()`, true).catch(() => {});
   await sleep(2500); await until(p, "!!document.querySelector('#view > *')");

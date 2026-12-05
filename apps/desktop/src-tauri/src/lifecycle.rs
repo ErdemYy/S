@@ -152,6 +152,7 @@ pub fn request_quit(app: &AppHandle) {
 
 pub fn on_window_event(w: &tauri::Window, ev: &WindowEvent) {
     if w.label() != MAIN {
+        crate::desktop_cmd::on_window_event(w, ev);
         return;
     }
     let app = w.app_handle();

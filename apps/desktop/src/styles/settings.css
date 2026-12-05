@@ -71,3 +71,14 @@
 .se-logo { width: 64px; height: 64px; color: var(--s-text-primary); }
 .se-about__n { margin: 0; font: 600 34px/1 var(--s-font-display); }
 @media (max-width: 1360px) { .se-body { grid-template-columns: 210px minmax(0, 1fr); gap: 28px; } }
+
+/* Phase 13 — Settings › S Island (native desktop integration) */
+.dk-prev { margin: 0 0 var(--s-space-4); }
+.dk-prev__bar { height: 56px; border-radius: var(--s-radius-md); background: var(--s-bg-secondary); box-shadow: inset 0 0 0 1px var(--s-border-subtle); display: flex; justify-content: center; align-items: flex-start; overflow: hidden; }
+.dk-prev__cap { display: flex; align-items: center; padding: 0 6px; background: var(--s-p-void, #000); box-shadow: inset 0 0 0 1px var(--s-border-subtle); transition: width var(--s-dur-sm) var(--s-ease-standard), height var(--s-dur-sm) var(--s-ease-standard); }
+.dk-prev__cap i { width: 4px; height: 4px; border-radius: 50%; background: var(--s-accent); }
+.dk-st { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 0; font-size: 13px; }
+.dk-st dt { color: var(--s-text-secondary); }
+.dk-st dd { margin: 0; }
+.se-sub { margin: var(--s-space-3) 0 var(--s-space-1); font-size: 12px; font-weight: 600; color: var(--s-text-secondary); }
+.se-hk { width: 170px; font-family: var(--s-font-mono); }

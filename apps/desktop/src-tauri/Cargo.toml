@@ -45,6 +45,9 @@ s-automation.workspace = true
 s-activity.workspace = true
 s-assistant.workspace = true
 s-atlas.workspace = true
+# Phase 13: Island decisions (pure) + Windows desktop services (media session, audio, power, shortcuts)
+s-island.workspace = true
+s-desk.workspace = true
 # already in the tree through Tauri (MIT): the 250 ms coalescing delay for `ai://changed`
 tokio = { version = "1", default-features = false, features = ["time"] }
 

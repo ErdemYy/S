@@ -6,7 +6,7 @@
 import { writeFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { cpus } from "node:os";
-import { launch, waitTitle, attach, tree, alive, sleep, ps, mb, ROOT } from "./native.mjs";
+import { launch, waitTitle, attach, tree, alive, sleep, ps, mb, ROOT, mainHwnd } from "./native.mjs";
 
 const OUT = join(ROOT, "apps", "desktop", "tests", "out"); mkdirSync(OUT, { recursive: true });
 const PORT = 9246; const CORES = cpus().length;
@@ -32,7 +32,7 @@ async function window_(pid, seconds) {
 const starts = [];
 for (let i = 0; i < 5; i++) {
   const t = performance.now(); const { pid } = launch({ debugPort: PORT });
-  let win = 0; while (!win) { const h = ps(`(Get-Process -Id ${pid} -ErrorAction SilentlyContinue).MainWindowHandle`); if (h && h !== "0") win = performance.now() - t; else await sleep(10); }
+  let win = 0; while (!win) { const h = mainHwnd(pid); if (h && h !== "0") win = performance.now() - t; else await sleep(10); }
   const w = await waitTitle(pid, "S · ", 20000); const first = performance.now() - t;
   const p = await attach(PORT); await until(p, "!!document.querySelector('.home')");
   const nav = await p.eval("(() => { const n = performance.getEntriesByType('navigation')[0]; return { domContentLoaded: Math.round(n.domContentLoadedEventEnd), load: Math.round(n.loadEventEnd) }; })()");

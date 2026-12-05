@@ -459,6 +459,7 @@ fn local_intents_tr_en_entities_and_no_guessing() {
         projects: &p,
         workspaces: &w,
         workflows: &f,
+        apps: &[],
         context_project: None,
     };
     let res = |t: &str| intent::resolve(t, &cat);
@@ -1925,6 +1926,7 @@ fn performance_local_intent_context_and_dispatch() {
         projects: &p,
         workspaces: &w,
         workflows: &f,
+        apps: &[],
         context_project: None,
     };
     let t0 = Instant::now();
@@ -1954,4 +1956,246 @@ fn performance_local_intent_context_and_dispatch() {
             && ctx < Duration::from_millis(20)
             && turn < Duration::from_millis(500)
     );
+}
+
+// ── Phase 13: application control, media and volume (typed, registry-bound, approval-gated) ──
+
+#[test]
+fn phase13_launch_media_volume_intents() {
+    use crate::intent::MediaCmd;
+    let projects = vec![
+        Named {
+            id: "p1".into(),
+            name: "AFET360".into(),
+        },
+        Named {
+            id: "p9".into(),
+            name: "S".into(),
+        },
+    ];
+    let apps = vec![
+        Named {
+            id: "k:claudeCli".into(),
+            name: "Claude Code".into(),
+        },
+        Named {
+            id: "k:claudeCli".into(),
+            name: "Claude".into(),
+        },
+        Named {
+            id: "k:codexCli".into(),
+            name: "Codex".into(),
+        },
+        Named {
+            id: "k:vsCode".into(),
+            name: "Visual Studio Code".into(),
+        },
+        Named {
+            id: "k:vsCode".into(),
+            name: "VS Code".into(),
+        },
+        Named {
+            id: "k:chrome".into(),
+            name: "Chrome".into(),
+        },
+        Named {
+            id: "k:discord".into(),
+            name: "Discord".into(),
+        },
+        Named {
+            id: "c0123456789abcdef".into(),
+            name: "Antigravity".into(),
+        },
+    ];
+    let cat = Catalog {
+        projects: &projects,
+        workspaces: &[],
+        workflows: &[],
+        apps: &apps,
+        context_project: None,
+    };
+    let res = |t: &str| intent::resolve(t, &cat);
+    let launch = |app: &str, project: Option<&str>| {
+        Resolution::Intent(Intent::LaunchApp {
+            app: app.into(),
+            project: project.map(Into::into),
+        })
+    };
+    assert_eq!(res("Claude'u başlat"), launch("k:claudeCli", None));
+    assert_eq!(res("Codex'i aç"), launch("k:codexCli", None));
+    assert_eq!(res("Antigravity'yi aç"), launch("c0123456789abcdef", None));
+    assert_eq!(res("VS Code'u aç"), launch("k:vsCode", None));
+    assert_eq!(res("open Chrome"), launch("k:chrome", None));
+    assert_eq!(res("Discord'u başlat"), launch("k:discord", None));
+    assert_eq!(
+        res("S projesinde Claude'u başlat"),
+        launch("k:claudeCli", Some("p9"))
+    );
+    assert_eq!(
+        res("start Codex in the AFET360 project"),
+        launch("k:codexCli", Some("p1"))
+    );
+    assert_eq!(
+        res("AFET360 projesini aç"),
+        Resolution::Intent(Intent::OpenProject {
+            project: "p1".into()
+        })
+    );
+    // a project word without a named or selected project asks — never a silent pick
+    assert!(matches!(
+        res("projemde Claude'u başlat"),
+        Resolution::NeedsEntity {
+            intent: "launchApp",
+            entity: "project",
+            ..
+        }
+    ));
+    assert!(matches!(
+        res("projeyi aç"),
+        Resolution::NeedsEntity {
+            intent: "openProject",
+            ..
+        }
+    ));
+    // unregistered / unknown applications are never guessed; no path or command is ever an entity
+    assert_eq!(res("Photoshop'u aç"), Resolution::Unknown);
+    assert_eq!(res(r"C:\Windows\System32\cmd.exe aç"), Resolution::Unknown);
+    assert_eq!(res("cmd /c calc çalıştır"), Resolution::Unknown);
+    // "s" alone is not the S project (one-letter names only with "proje")
+    assert_eq!(res("Claude'u s başlat"), launch("k:claudeCli", None));
+    // volume / media
+    assert_eq!(
+        res("Sesi yüzde 30 yap"),
+        Resolution::Intent(Intent::Volume {
+            percent: Some(30),
+            mute: None
+        })
+    );
+    assert_eq!(
+        res("set volume to 45"),
+        Resolution::Intent(Intent::Volume {
+            percent: Some(45),
+            mute: None
+        })
+    );
+    assert_eq!(
+        res("sesi kapat"),
+        Resolution::Intent(Intent::Volume {
+            percent: None,
+            mute: Some(true)
+        })
+    );
+    assert_eq!(
+        res("sesi aç"),
+        Resolution::Intent(Intent::Volume {
+            percent: None,
+            mute: Some(false)
+        })
+    );
+    assert_eq!(
+        res("sesi yüzde 300 yap"),
+        Resolution::Unknown,
+        "out of range is not clamped silently"
+    );
+    assert_eq!(
+        res("müziği durdur"),
+        Resolution::Intent(Intent::Media {
+            action: MediaCmd::Pause
+        })
+    );
+    assert_eq!(
+        res("sonraki şarkı"),
+        Resolution::Intent(Intent::Media {
+            action: MediaCmd::Next
+        })
+    );
+    assert_eq!(
+        res("next track"),
+        Resolution::Intent(Intent::Media {
+            action: MediaCmd::Next
+        })
+    );
+    assert_eq!(
+        res("müziği devam ettir"),
+        Resolution::Intent(Intent::Media {
+            action: MediaCmd::Play
+        })
+    );
+    // Turkish suffixes on the noun and a player name with an action word
+    assert_eq!(
+        res("Spotify'da sonraki şarkıya geç"),
+        Resolution::Intent(Intent::Media {
+            action: MediaCmd::Next
+        })
+    );
+    assert_eq!(
+        res("önceki parçaya dön"),
+        Resolution::Intent(Intent::Media {
+            action: MediaCmd::Previous
+        })
+    );
+    assert_ne!(
+        res("spotify'ı göster"),
+        Resolution::Intent(Intent::Media {
+            action: MediaCmd::Play
+        }),
+        "a player name without an action word is not a media command"
+    );
+    // the existing intents keep working
+    assert_eq!(
+        res("claude oturumlarını göster"),
+        Resolution::Intent(Intent::AiSessions)
+    );
+}
+
+#[test]
+fn phase13_tool_parse_is_strict() {
+    use crate::tools::MediaVerb;
+    let ok = ToolCall::parse(
+        "launch_application",
+        &json!({"app": "k:claudeCli", "project_id": "p1"}),
+    )
+    .unwrap();
+    assert_eq!(
+        ok,
+        ToolCall::LaunchApplication {
+            app: "k:claudeCli".into(),
+            project_id: Some("p1".into())
+        }
+    );
+    for bad in [
+        json!({"app": r"C:\Windows\System32\cmd.exe"}),
+        json!({"app": "cmd /c calc"}),
+        json!({"app": "k:../x"}),
+        json!({"app": "k:claudeCli", "args": "--dangerously-skip-permissions"}),
+        json!({"app": "k:claudeCli", "prompt": "hello"}),
+        json!({}),
+    ] {
+        assert!(
+            ToolCall::parse("launch_application", &bad).is_err(),
+            "{bad}"
+        );
+    }
+    assert_eq!(
+        ToolCall::parse("control_media", &json!({"action": "next"})).unwrap(),
+        ToolCall::ControlMedia {
+            action: MediaVerb::Next
+        }
+    );
+    assert!(ToolCall::parse("control_media", &json!({"action": "seek"})).is_err());
+    assert_eq!(
+        ToolCall::parse("set_system_volume", &json!({"percent": 30})).unwrap(),
+        ToolCall::SetSystemVolume {
+            percent: Some(30),
+            muted: None
+        }
+    );
+    assert!(ToolCall::parse("set_system_volume", &json!({"percent": 101})).is_err());
+    assert!(ToolCall::parse("set_system_volume", &json!({})).is_err());
+    assert!(ToolCall::parse("set_system_volume", &json!({"muted": "yes"})).is_err());
+    // every controlled Phase 13 tool needs the user's approval
+    for n in ["launch_application", "control_media", "set_system_volume"] {
+        let s = crate::tools::by_name(n).unwrap();
+        assert!(s.approval && s.risk != Risk::Read, "{n}");
+    }
 }

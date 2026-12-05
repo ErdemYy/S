@@ -51,7 +51,8 @@ function renderChrome() {
 
 installSprite(); installTooltips();
 applyPrefs(store.get()); renderChrome();
-mountIsland();
+// Phase 13: in the desktop app the Island is its own native window (island.html); the in-app prototype is not mounted
+if (!isNative) mountIsland();
 registerModules([
   { id: "home", icon: "home", label: () => t("nav.home"), route: "#/home", kbd: "G H" },
   { id: "projects", icon: "projects", label: () => t("nav.projects"), route: "#/projects", kbd: "G P" },
@@ -66,7 +67,7 @@ registerModules([
   { id: "focus", icon: "focus", label: () => t("nav.focus"), route: "#/focus", kbd: "G F" },
   { id: "assistant", icon: "assistant", label: () => t("nav.assistant"), route: "#/assistant", kbd: "G I" },
   { id: "command", icon: "command", label: () => t("nav.command"), run: () => openCommand(), kbd: "Ctrl K" },
-  { id: "island", icon: "island", label: () => t("nav.island"), run: () => toggleIsland() },
+  { id: "island", icon: "island", label: () => t("nav.island"), run: () => (isNative ? void import("./ipc/bindings").then((m) => m.commands.desktopIslandInput("toggle")).catch(() => {}) : toggleIsland()) },
 ]);
 mountDock();
 store.subscribe((s, ch) => { if (ch.some((k) => k === "theme" || k === "motion" || k === "lang" || k === "prefs")) applyPrefs(s); if (ch.includes("lang")) { renderChrome(); setTitle(router.current()); } });

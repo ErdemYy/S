@@ -7,6 +7,7 @@ mod atlas_cmd;
 mod automation_cmd;
 mod commands;
 mod datadir;
+mod desktop_cmd;
 mod geometry;
 mod keys;
 mod knowledge_cmd;
@@ -225,9 +226,30 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             assistant_cmd::assistant_execute_clear,
             atlas_cmd::atlas_get_graph,
             atlas_cmd::atlas_get_node,
+            desktop_cmd::desktop_get_status,
+            desktop_cmd::desktop_get_view,
+            desktop_cmd::desktop_get_dock,
+            desktop_cmd::desktop_media_art,
+            desktop_cmd::desktop_set_settings,
+            desktop_cmd::desktop_reset_settings,
+            desktop_cmd::desktop_island_input,
+            desktop_cmd::desktop_island_pin,
+            desktop_cmd::desktop_notice_dismiss,
+            desktop_cmd::desktop_open,
+            desktop_cmd::desktop_media_control,
+            desktop_cmd::desktop_media_select,
+            desktop_cmd::desktop_set_volume,
+            desktop_cmd::desktop_set_mute,
+            desktop_cmd::desktop_focus,
+            desktop_cmd::desktop_automation_cancel,
+            desktop_cmd::desktop_dock_launch,
         ])
         // payload of `assistant://event` (not returned by a command, exported for the frontend)
         .typ::<s_assistant::model::AssistantEvent>()
+        // payloads of `desktop://island`, `desktop://dock`, `desktop://viz` (Phase 13)
+        .typ::<desktop_cmd::IslandView>()
+        .typ::<desktop_cmd::DockView>()
+        .typ::<s_desk::VizFrame>()
 }
 
 /// `%APPDATA%\…` instead of the user's real path (SECURITY_MODEL §10: paths are shortened in UI/logs).
@@ -357,7 +379,10 @@ fn setup(app: &mut tauri::App, started: Instant) -> Result<(), Box<dyn std::erro
     let assistant = assistant_cmd::build(app.handle(), db.clone(), test_mode);
     // Phase 12: the Atlas only reads what the engines already hold (no collector of its own, nothing at startup)
     let atlas = atlas_cmd::build(app.handle());
+    // Phase 13: desktop services start from the stored settings (nothing is shown before `desktop_cmd::start`)
+    let desktop = desktop_cmd::build(app.handle(), db.as_deref());
     app.manage(AppState {
+        desktop,
         assistant,
         atlas,
         automation: automation.clone(),
@@ -406,7 +431,19 @@ fn setup(app: &mut tauri::App, started: Instant) -> Result<(), Box<dyn std::erro
     }
     activity.start();
     tray::build(app.handle())?;
-    lifecycle::create_main(app.handle())?;
+    desktop_cmd::listen(app.handle());
+    // `--autostart` (S's own Run value, opt-in): start hidden in the tray when the user chose so
+    let autostart = std::env::args().any(|a| a == "--autostart");
+    let ds = app.state::<AppState>().desktop.settings();
+    let hidden = autostart && ds.startup.enabled && ds.startup.hidden;
+    if !hidden {
+        lifecycle::create_main(app.handle())?;
+    } else {
+        app.state::<AppState>()
+            .system
+            .set_visibility(s_system::sampler::Visibility::Hidden);
+    }
+    desktop_cmd::start(app.handle(), !autostart || ds.startup.island);
     Ok(())
 }
 
@@ -481,6 +518,8 @@ pub fn run() {
         .expect("S could not start");
     app.run(|app, ev| {
         if let RunEvent::Exit = ev {
+            // Island / Dock windows, shortcuts, WinEvent hooks, media / audio / visualizer threads end here
+            app.state::<AppState>().desktop.shutdown();
             // stop sampler threads and flush the open history buckets
             app.state::<AppState>().system.shutdown();
             // open automation runs are recorded as interrupted (never resumed after a restart)

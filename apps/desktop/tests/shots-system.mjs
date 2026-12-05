@@ -2,7 +2,7 @@
 // The user's S database is backed up and restored. Output: tests/out/phase03/*.png (git-ignored).
 import { copyFileSync, existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { launch, waitTitle, attach, alive, tree, sleep, ps, ROOT , TEST_DATA, freshTestData, productionFingerprint, cleanupTestData } from "./native.mjs";
+import { launch, waitTitle, attach, alive, tree, sleep, ps, ROOT, TEST_DATA, freshTestData, productionFingerprint, cleanupTestData, mainHwnd } from "./native.mjs";
 
 const PROD0 = productionFingerprint();
 const OUT = join(ROOT, "apps", "desktop", "tests", "out"); const SH = process.env.SHOTS_DIR || join(OUT, "phase03");
@@ -12,7 +12,7 @@ const until = async (p, e, ms = 12000) => { const t = Date.now(); while (Date.no
 let pid = 0, p = null;
 try {
   ({ pid } = launch({ debugPort: 9246 })); await waitTitle(pid); p = await attach(9246);
-  const hw = ps(`(Get-Process -Id ${pid}).MainWindowHandle`);
+  const hw = mainHwnd(pid);
   ps(`Add-Type -Namespace S -Name P -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr a, int x, int y, int cx, int cy, uint f);'; [void][S.P]::SetWindowPos([IntPtr]${hw}, [IntPtr]::Zero, 0, 0, 1920, 1080, 0x0014)`);
   await sleep(800);
   const size = await p.eval("[innerWidth, innerHeight]"); console.log("client", size);

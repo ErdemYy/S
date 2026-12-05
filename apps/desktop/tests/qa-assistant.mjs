@@ -102,7 +102,7 @@ try {
   check("external providers marked paid; capability matrix honest", s0.providers.filter((p) => p.external).every((p) => p.paid) && s0.providers.find((p) => p.id === "openai").caps.streaming === "synthetic" && s0.providers.find((p) => p.id === "openaiCompatible").caps.tools === "unverified");
   check("startup contacted no provider", hits.length === 0, `${hits.length} requests`);
   const tools = await invoke(page, "assistant_list_tools");
-  check("tool registry: 27 typed tools; apply/execute are user-only", tools.length === 27 && tools.filter((x) => !x.modelCallable).map((x) => x.name).sort().join() === "apply_approved_workspace_plan,execute_approved_automation");
+  check("tool registry: 30 typed tools (Phase 13: +launch_application, control_media, set_system_volume); apply/execute are user-only", tools.length === 30 && tools.filter((x) => !x.modelCallable).map((x) => x.name).sort().join() === "apply_approved_workspace_plan,execute_approved_automation");
   check("every non-read tool requires approval", tools.filter((x) => x.risk !== "read" && x.name !== "navigate_to_screen").every((x) => x.approval));
 
   group = "local intelligence (real engines, no model)";

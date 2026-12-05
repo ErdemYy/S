@@ -1,12 +1,12 @@
 // A11Y-05 in the real app: Automations at the native minimum client size (1024×640).
 import { writeFileSync, copyFileSync, existsSync, rmSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
-import { launch, waitTitle, attach, tree, alive, sleep, ps, ROOT, cleanupTestData } from "./native.mjs";
+import { launch, waitTitle, attach, tree, alive, sleep, ps, ROOT, cleanupTestData, mainHwnd } from "./native.mjs";
 const OUT = join(ROOT, "apps", "desktop", "tests", "out"); // S runs on an isolated s-test-* data dir (native.mjs)
 const W32 = `Add-Type -Namespace S -Name W -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr a, int x, int y, int cx, int cy, uint f); [DllImport("user32.dll")] public static extern bool GetClientRect(IntPtr h, int[] r); [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, int[] r);';`;
 try {
   const { pid } = launch({ debugPort: 9249 }); await waitTitle(pid); const p = await attach(9249); await sleep(500);
-  const h = ps(`(Get-Process -Id ${pid}).MainWindowHandle`);
+  const h = mainHwnd(pid);
   const b = ps(`${W32} $w = New-Object int[] 4; $c = New-Object int[] 4; [void][S.W]::GetWindowRect([IntPtr]${h}, $w); [void][S.W]::GetClientRect([IntPtr]${h}, $c); "$($w[2]-$w[0]-$c[2]),$($w[3]-$w[1]-$c[3])"`).split(",").map(Number);
   ps(`${W32} [void][S.W]::SetWindowPos([IntPtr]${h}, [IntPtr]::Zero, 40, 40, ${1024 + b[0]}, ${640 + b[1]}, 0x0014)`); await sleep(800);
   for (const v of ["editor", "list"]) {

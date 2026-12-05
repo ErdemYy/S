@@ -1,0 +1,36 @@
+[package]
+name = "s-desk"
+description = "S Desktop Integration services (MODULE_CATALOG layer 4, Phase 13): Windows media session (GSMTC) read + transport controls, Core Audio endpoint volume / mute / device events, opt-in in-memory loopback visualizer analysis, battery status, global shortcuts (RegisterHotKey), foreground observation for fullscreen suppression (out-of-context WinEvents) and S's own per-user start-up value. Documented APIs only: no hooks into other processes, no keyboard hook, no recording."
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[dependencies]
+serde.workspace = true
+specta.workspace = true
+s-island.workspace = true
+s-window.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows-core = "0.62"
+windows-future = "0.3"
+windows-registry.workspace = true
+windows = { workspace = true, features = [
+    "Foundation",
+    "Media",
+    "Media_Control",
+    "Storage",
+    "Storage_Streams",
+    "Win32_Media_Audio",
+    "Win32_Media_Audio_Endpoints",
+    "Win32_Devices_FunctionDiscovery",
+    "Win32_System_Com_StructuredStorage",
+    "Win32_System_Variant",
+    "Win32_UI_Shell_PropertiesSystem",
+    "Win32_System_Power",
+    "Win32_UI_Accessibility",
+    "Win32_UI_Input_KeyboardAndMouse",
+] }

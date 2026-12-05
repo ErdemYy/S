@@ -1,0 +1,15 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "dock",
+  "description": "Phase 13 optional S Dock only (ADR-0023, default off). Reads its own item list, opens a fixed S route, or starts an item the user placed in the Dock (registered app key / registered project — never a path or command line; audited). Every command re-checks the calling window label in Rust.",
+  "windows": [
+    "dock"
+  ],
+  "permissions": [
+    "core:event:allow-listen",
+    "core:event:allow-unlisten",
+    "allow-desktop-get-dock",
+    "allow-desktop-open",
+    "allow-desktop-dock-launch"
+  ]
+}

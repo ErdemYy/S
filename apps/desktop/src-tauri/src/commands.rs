@@ -234,6 +234,24 @@ pub const COMMAND_RISK: &[(&str, Risk)] = &[
     ("assistant_execute_clear", Risk::ConfirmationRequired),
     ("atlas_get_graph", Risk::ReadOnly),
     ("atlas_get_node", Risk::ReadOnly),
+    // Phase 13: S Island / Dock / desktop integration (every command also checks the calling window label)
+    ("desktop_get_status", Risk::ReadOnly),
+    ("desktop_get_view", Risk::ReadOnly),
+    ("desktop_get_dock", Risk::ReadOnly),
+    ("desktop_media_art", Risk::ReadOnly),
+    ("desktop_set_settings", Risk::LowRisk),
+    ("desktop_reset_settings", Risk::LowRisk),
+    ("desktop_island_input", Risk::LowRisk),
+    ("desktop_island_pin", Risk::LowRisk),
+    ("desktop_notice_dismiss", Risk::LowRisk),
+    ("desktop_open", Risk::LowRisk),
+    ("desktop_media_control", Risk::LowRisk),
+    ("desktop_media_select", Risk::LowRisk),
+    ("desktop_set_volume", Risk::LowRisk),
+    ("desktop_set_mute", Risk::LowRisk),
+    ("desktop_focus", Risk::LowRisk),
+    ("desktop_automation_cancel", Risk::LowRisk),
+    ("desktop_dock_launch", Risk::LowRisk),
 ];
 
 // ── types ──
@@ -712,6 +730,7 @@ mod tests {
                 1,
             ),
             atlas: std::sync::Arc::new(s_atlas::Atlas::new(std::sync::Arc::new(NoAtlas))),
+            desktop: crate::desktop_cmd::Hub::inert(),
             projects,
             system: s_system::sampler::Engine::start(sp, db.clone(), audit.clone()),
             audit,
@@ -732,15 +751,20 @@ mod tests {
 
     #[test]
     fn every_command_has_a_risk_label_and_a_capability_grant() {
-        let cap: Value = serde_json::from_str(include_str!("../capabilities/main.json")).unwrap();
-        let granted: Vec<String> = cap["permissions"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .filter_map(|p| p.as_str())
-            .filter_map(|p| p.strip_prefix("allow-"))
-            .map(|p| p.replace('-', "_"))
-            .collect();
+        let grants = |raw: &str| -> Vec<String> {
+            let cap: Value = serde_json::from_str(raw).unwrap();
+            cap["permissions"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .filter_map(|p| p.as_str())
+                .filter_map(|p| p.strip_prefix("allow-"))
+                .map(|p| p.replace('-', "_"))
+                .collect()
+        };
+        let mut granted = grants(include_str!("../capabilities/main.json"));
+        granted.extend(grants(include_str!("../capabilities/island.json")));
+        granted.extend(grants(include_str!("../capabilities/dock.json")));
         let labelled: Vec<&str> = COMMAND_RISK.iter().map(|(n, _)| *n).collect();
         for g in &granted {
             assert!(
@@ -755,9 +779,86 @@ mod tests {
             );
         }
         // no generic plugin permission may ever be granted (ADR-0003)
-        let raw = include_str!("../capabilities/main.json");
-        for banned in ["shell:", "fs:", "sql:", "http:", "opener:", "process:"] {
-            assert!(!raw.contains(banned), "{banned} must not be granted");
+        for raw in [
+            include_str!("../capabilities/main.json"),
+            include_str!("../capabilities/island.json"),
+            include_str!("../capabilities/dock.json"),
+        ] {
+            for banned in ["shell:", "fs:", "sql:", "http:", "opener:", "process:"] {
+                assert!(!raw.contains(banned), "{banned} must not be granted");
+            }
+        }
+    }
+
+    /// Phase 13: the Island and the Dock get an explicit, minimal set — never a copy of the main window's.
+    #[test]
+    fn island_and_dock_capabilities_are_minimal_and_window_bound() {
+        let load = |raw: &str| -> (Vec<String>, Vec<String>) {
+            let cap: Value = serde_json::from_str(raw).unwrap();
+            let list = |k: &str| {
+                cap[k]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .filter_map(|x| x.as_str().map(str::to_owned))
+                    .collect::<Vec<_>>()
+            };
+            (list("windows"), list("permissions"))
+        };
+        let (w, p) = load(include_str!("../capabilities/island.json"));
+        assert_eq!(w, vec!["island"]);
+        let mut expect = vec![
+            "core:event:allow-listen",
+            "core:event:allow-unlisten",
+            "allow-desktop-get-view",
+            "allow-desktop-media-art",
+            "allow-desktop-island-input",
+            "allow-desktop-island-pin",
+            "allow-desktop-notice-dismiss",
+            "allow-desktop-open",
+            "allow-desktop-media-control",
+            "allow-desktop-media-select",
+            "allow-desktop-set-volume",
+            "allow-desktop-set-mute",
+            "allow-desktop-focus",
+            "allow-desktop-automation-cancel",
+            "allow-assistant-send",
+            "allow-assistant-reject",
+            "allow-assistant-approve",
+        ];
+        let mut got: Vec<&str> = p.iter().map(String::as_str).collect();
+        got.sort();
+        expect.sort();
+        assert_eq!(
+            got, expect,
+            "island capability changed: review ADR-0023 first"
+        );
+        let (w, p) = load(include_str!("../capabilities/dock.json"));
+        assert_eq!(w, vec!["dock"]);
+        let mut got: Vec<&str> = p.iter().map(String::as_str).collect();
+        got.sort();
+        assert_eq!(
+            got,
+            vec![
+                "allow-desktop-dock-launch",
+                "allow-desktop-get-dock",
+                "allow-desktop-open",
+                "core:event:allow-listen",
+                "core:event:allow-unlisten"
+            ]
+        );
+        // the main window's capability is bound to the main window only
+        let (w, p) = load(include_str!("../capabilities/main.json"));
+        assert_eq!(w, vec!["main"]);
+        for not_main in [
+            "allow-desktop-get-dock",
+            "allow-desktop-dock-launch",
+            "allow-desktop-media-control",
+        ] {
+            assert!(
+                !p.iter().any(|x| x == not_main),
+                "{not_main} is not a main-window command"
+            );
         }
     }
 

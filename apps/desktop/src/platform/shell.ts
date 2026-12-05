@@ -102,7 +102,9 @@ export async function installNativeShell(setTitleHook: (fn: (title: string) => v
 
   void listen<string>("app://close-requested", (e) => void onCloseRequested(e.payload));
   void listen("app://quit-requested", async () => { await kv.flush(); await commands.appQuit(); });
-  void listen<string>("app://navigate", (e) => { if (/^#\/[a-z0-9/_-]*$/i.test(e.payload)) router.go(e.payload); });
+  // Phase 13: "#/command" is not a screen — the Island / global shortcut ask for the S Command palette
+  const go = (r: string, replace = false) => { if (r === "#/command") void import("../components/command").then((m) => m.openCommand()); else router.go(r, replace ? { replace: true } : undefined); };
+  void listen<string>("app://navigate", (e) => { if (/^#\/[a-z0-9/_-]*$/i.test(e.payload)) go(e.payload); });
 
   let lastErr = 0;
   window.addEventListener("s:persist-error", () => { if (Date.now() - lastErr > 10_000) { lastErr = Date.now(); toast(t("nat.persistErr")); } });
@@ -111,5 +113,5 @@ export async function installNativeShell(setTitleHook: (fn: (title: string) => v
   const soft = <T,>(p: Promise<T>) => p.catch(() => null);
   const [info, caps, route] = await Promise.all([soft(commands.appGetInfo()), soft(commands.appGetCapabilities()), soft(commands.appTakePendingRoute())]);
   runtime.info = info; runtime.caps = caps;
-  if (route && /^#\/[a-z0-9/_-]*$/i.test(route)) router.go(route, { replace: true });
+  if (route && /^#\/[a-z0-9/_-]*$/i.test(route)) go(route, true);
 }

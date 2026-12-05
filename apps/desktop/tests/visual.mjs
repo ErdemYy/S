@@ -5,7 +5,7 @@
 // Expected, intentional differences: native caption buttons, brand line text, "Demo verisi" labels, clock/time.
 import { writeFileSync, mkdirSync, existsSync, copyFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
-import { launch, waitTitle, attach, tree, alive, sleep, ps, ROOT, freshTestData, cleanupTestData } from "./native.mjs";
+import { launch, waitTitle, attach, tree, alive, sleep, ps, ROOT, freshTestData, cleanupTestData, mainHwnd } from "./native.mjs";
 import { launchEdge, openPage } from "../../../design/studio/tests/cdp.mjs";
 
 const OUT = join(ROOT, "apps", "desktop", "tests", "out", "visual"); mkdirSync(OUT, { recursive: true });
@@ -35,7 +35,7 @@ if (PROTO_ONLY) {
 freshTestData();
 try {
   const { pid } = launch({ debugPort: 9247 }); await waitTitle(pid); const p = await attach(9247); await sleep(600);
-  const hwnd = ps(`(Get-Process -Id ${pid}).MainWindowHandle`);
+  const hwnd = mainHwnd(pid);
   for (const [w, h] of SIZES) {
     // outer = client + non-client border (measured once per size)
     const r = ps(`${W32} $h=[IntPtr]${hwnd}; $w = New-Object int[] 4; $c = New-Object int[] 4; [void][S.W]::GetWindowRect($h, $w); [void][S.W]::GetClientRect($h, $c); "$($w[2]-$w[0]-$c[2]),$($w[3]-$w[1]-$c[3])"`).split(",").map(Number);

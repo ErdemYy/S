@@ -5,7 +5,7 @@
 import { copyFileSync, existsSync, mkdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { cpus } from "node:os";
-import { launch, waitTitle, attach, alive, sleep, ps, ROOT , TEST_DATA, freshTestData, productionFingerprint, cleanupTestData } from "./native.mjs";
+import { launch, waitTitle, attach, alive, sleep, ps, ROOT, TEST_DATA, freshTestData, productionFingerprint, cleanupTestData, mainHwnd } from "./native.mjs";
 
 const CORES = cpus().length; const PORT = 9245;
 const APPDATA = TEST_DATA; // isolated s-test-* dir
@@ -85,7 +85,7 @@ try {
 
   // minimised on System hardware: UI sampling + 3D paused
   await go(page, "#/system/hardware"); await until(page, "!!document.querySelector('.hwlab canvas')"); await sleep(3000);
-  const hw = ps(`(Get-Process -Id ${pid}).MainWindowHandle`);
+  const hw = mainHwnd(pid);
   await page.eval(`document.querySelector('[data-win=min]').click()`); await sleep(2000);
   const g0 = await page.eval("window.__s3d ? window.__s3d.stats().frames : -1");
   log("minimised on System (30 s)", await measure(pid, 30));

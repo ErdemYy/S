@@ -11,7 +11,7 @@ use crate::automation_cmd::ShellHost;
 use crate::state::AppState;
 use s_assistant::host::{AssistantHost, HostError, Named, Prepared, ToolData};
 use s_assistant::model::*;
-use s_assistant::tools::{Range, ToolCall};
+use s_assistant::tools::{MediaVerb, Range, ToolCall};
 use s_assistant::{Assistant, AsstError};
 use s_automation::host::Host;
 use s_core::{ErrorCode, SError};
@@ -983,6 +983,75 @@ impl AssistantHost for ShellAssistantHost {
                     None,
                 ))
             }
+            ToolCall::LaunchApplication { app, project_id } => {
+                // Phase 13: registry key + registered project only; the executable is resolved here, never supplied
+                let reg = st.workspaces.registry();
+                let t =
+                    s_workspaces::launcher::resolve(&reg, &st.projects, app, project_id.as_deref())
+                        .map_err(launch_err)?;
+                let mut rows = vec![row("asl.r.app", short(t.label(), 60))];
+                if let Some((_, name)) = t.project() {
+                    rows.push(row("asl.r.project", short(name, 80)));
+                }
+                rows.push(row("asl.r.action", "asl.act.launch"));
+                let mut warnings = Vec::new();
+                if t.ai() {
+                    // S starts the tool; it never types into it
+                    warnings.push("asl.w.noPrompt".to_owned());
+                }
+                Ok(mk(short(t.label(), 80), rows, warnings, None))
+            }
+            ToolCall::ControlMedia { action } => {
+                let s = st.desktop.settings();
+                if !s.media.enabled {
+                    return Err(HostError::Unavailable);
+                }
+                let m = st.desktop.desk.media();
+                let cur = m.current().ok_or(HostError::NotFound)?;
+                let c = &cur.caps;
+                let able = match action {
+                    MediaVerb::Play => c.play || c.toggle,
+                    MediaVerb::Pause => c.pause || c.toggle,
+                    MediaVerb::Next => c.next,
+                    MediaVerb::Previous => c.previous,
+                };
+                if !able {
+                    return Err(HostError::Forbidden);
+                }
+                let mut rows = vec![
+                    row("asl.r.app", short(&cur.app, 40)),
+                    row("asl.r.action", format!("asl.media.{}", action.as_str())),
+                ];
+                if !s.island.privacy && !cur.title.is_empty() {
+                    rows.push(lit(short(&cur.title, 60), short(&cur.artist, 40)));
+                }
+                Ok(mk(short(&cur.app, 40), rows, vec![], None))
+            }
+            ToolCall::SetSystemVolume { percent, muted } => {
+                let a = st.desktop.desk.audio();
+                if a.availability != s_desk::Avail::Available {
+                    return Err(HostError::Unavailable);
+                }
+                let mut rows = Vec::new();
+                if let Some(dev) = &a.device {
+                    rows.push(row("asl.r.device", short(&dev.name, 60)));
+                }
+                if let Some(p) = percent {
+                    rows.push(row(
+                        "asl.r.volume",
+                        format!(
+                            "{} → {p}",
+                            a.volume
+                                .map(|v| v.to_string())
+                                .unwrap_or_else(|| "?".into())
+                        ),
+                    ));
+                }
+                if let Some(m) = muted {
+                    rows.push(row("asl.r.mute", if *m { "asl.v.on" } else { "asl.v.off" }));
+                }
+                Ok(mk("Volume".into(), rows, vec![], None))
+            }
             ToolCall::PrepareStorageScan { root_id } => {
                 let r = st
                     .storage
@@ -1083,6 +1152,76 @@ impl AssistantHost for ShellAssistantHost {
                 crate::activity_cmd::notify_focus(&self.app);
                 done("asl.act.focusStart")
             }
+            ToolCall::LaunchApplication { app, project_id } => {
+                // re-resolved against live state right before the start (fingerprint / scope re-checked in spawn)
+                let reg = st.workspaces.registry();
+                let t =
+                    s_workspaces::launcher::resolve(&reg, &st.projects, app, project_id.as_deref())
+                        .map_err(launch_err)?;
+                let r = s_workspaces::launcher::spawn(&t, &st.projects);
+                st.audit.record(
+                    "assistant.action",
+                    &format!("launchApp:{}", t.key()),
+                    if r.is_ok() { "ok" } else { "refused" },
+                );
+                let pid = r.map_err(launch_err)?;
+                // honest result: the process was started; whether it is still running a moment later is checked,
+                // not assumed (a console tool may exit at once, e.g. when it is not signed in)
+                std::thread::sleep(std::time::Duration::from_millis(1200));
+                let alive = s_window::is_alive(pid);
+                Ok(vec![
+                    row("asl.r.done", "asl.act.launched"),
+                    row(
+                        "asl.r.verify",
+                        if alive {
+                            "asl.v.running"
+                        } else {
+                            "asl.v.exited"
+                        },
+                    ),
+                ])
+            }
+            ToolCall::ControlMedia { action } => {
+                let m = st.desktop.desk.media();
+                let token = m.selected.clone().ok_or(HostError::Changed)?;
+                let a = match action {
+                    MediaVerb::Play => s_desk::MediaAction::Play,
+                    MediaVerb::Pause => s_desk::MediaAction::Pause,
+                    MediaVerb::Next => s_desk::MediaAction::Next,
+                    MediaVerb::Previous => s_desk::MediaAction::Previous,
+                };
+                let r = st.desktop.desk.media_control(&token, a);
+                st.audit.record(
+                    "assistant.action",
+                    "media",
+                    if r.is_ok() { "ok" } else { "refused" },
+                );
+                r.map_err(|e| match e {
+                    s_desk::DeskError::StaleSession => HostError::Changed,
+                    s_desk::DeskError::Unavailable => HostError::Unavailable,
+                    _ => HostError::Failed,
+                })?;
+                done("asl.act.media")
+            }
+            ToolCall::SetSystemVolume { percent, muted } => {
+                let d = &st.desktop.desk;
+                let mut r = Ok(());
+                if let Some(p) = percent {
+                    r = d.set_volume(*p);
+                }
+                if r.is_ok()
+                    && let Some(m) = muted
+                {
+                    r = d.set_mute(*m);
+                }
+                st.audit.record(
+                    "assistant.action",
+                    "volume",
+                    if r.is_ok() { "ok" } else { "refused" },
+                );
+                r.map_err(|_| HostError::Unavailable)?;
+                done("asl.act.volume")
+            }
             ToolCall::PauseFocus | ToolCall::ResumeFocus | ToolCall::StopFocus => {
                 let (r, what) = match &p.call {
                     ToolCall::PauseFocus => (st.activity.focus.pause(), "focusPause"),
@@ -1149,6 +1288,24 @@ impl AssistantHost for ShellAssistantHost {
             })
             .collect()
     }
+    fn apps(&self) -> Vec<Named> {
+        let Ok(st) = self.st() else { return vec![] };
+        let reg = st.workspaces.registry();
+        let mut out = Vec::new();
+        for (key, label, _) in s_workspaces::launcher::launchable(&reg) {
+            for a in app_aliases(&key) {
+                out.push(Named {
+                    id: key.clone(),
+                    name: (*a).to_owned(),
+                });
+            }
+            out.push(Named {
+                id: key,
+                name: label,
+            });
+        }
+        out
+    }
     fn workspace_for_project(&self, project_id: &str) -> Option<String> {
         let st = self.st().ok()?;
         let ws: Vec<_> = st
@@ -1209,6 +1366,36 @@ pub fn build(app: &AppHandle, db: Option<Arc<s_persistence::Db>>, test: bool) ->
         let _ = h.emit(EV_ASSISTANT, e);
     }));
     a
+}
+
+/// Spoken names of known applications (Turkish / English); custom apps use their own label.
+fn app_aliases(key: &str) -> &'static [&'static str] {
+    match key {
+        "k:claudeCli" => &["Claude", "Claude Code"],
+        "k:codexCli" => &["Codex"],
+        "k:vsCode" => &["VS Code", "VSCode", "Visual Studio Code"],
+        "k:visualStudio" => &["Visual Studio"],
+        "k:chrome" => &["Chrome", "Google Chrome"],
+        "k:edge" => &["Edge", "Microsoft Edge"],
+        "k:firefox" => &["Firefox"],
+        "k:terminal" => &["Terminal", "Windows Terminal", "Terminali"],
+        "k:explorer" => &["Explorer", "Dosya Gezgini", "File Explorer"],
+        "k:unityHub" => &["Unity Hub", "Unity"],
+        "k:notepadPlusPlus" => &["Notepad++"],
+        "k:jetBrains" => &["JetBrains", "Rider", "IntelliJ"],
+        _ => &[],
+    }
+}
+
+fn launch_err(r: s_workspaces::launcher::Refusal) -> HostError {
+    use s_workspaces::launcher::Refusal as R;
+    match r {
+        R::UnknownApp | R::ProjectMissing => HostError::NotFound,
+        R::NotInstalled => HostError::Unavailable,
+        R::Changed => HostError::Changed,
+        R::NoProjectTool => HostError::Forbidden,
+        R::Failed => HostError::Failed,
+    }
 }
 
 #[cfg(test)]

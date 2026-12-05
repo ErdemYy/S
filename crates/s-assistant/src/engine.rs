@@ -14,12 +14,12 @@
 use crate::context;
 use crate::cred::{SecretStore, valid_key};
 use crate::host::{AssistantHost, HostError, Named, Prepared, ToolData};
-use crate::intent::{self, Catalog, Intent, Resolution};
+use crate::intent::{self, Catalog, Intent, MediaCmd, Resolution};
 use crate::model::*;
 use crate::net::{Cancel, Endpoint, Loopback, Transport, parse_custom_endpoint};
 use crate::privacy::{bound, clean_text, redact_secrets};
 use crate::provider::{self, ChatEvent, ChatMsg, ChatRequest, ProvError, ToolDef, ToolReq};
-use crate::tools::{self, Range, Screen, ToolCall};
+use crate::tools::{self, MediaVerb, Range, Screen, ToolCall};
 use s_persistence::Db;
 use s_persistence::assistant::ConversationRow;
 use s_security::confirm::{Confirmations, random_hex};
@@ -1259,12 +1259,17 @@ impl Assistant {
             Some(h) => h,
             None => return (TurnState::Failed, Some("asl.err.unavailable")),
         };
-        let (projects, workspaces, workflows) =
-            (host.projects(), host.workspaces(), host.workflows());
+        let (projects, workspaces, workflows, apps) = (
+            host.projects(),
+            host.workspaces(),
+            host.workflows(),
+            host.apps(),
+        );
         let cat = Catalog {
             projects: &projects,
             workspaces: &workspaces,
             workflows: &workflows,
+            apps: &apps,
             context_project: p.context.project_id.as_deref(),
         };
         let name_of = |list: &[Named], id: &str| {
@@ -1451,6 +1456,45 @@ impl Assistant {
                     Intent::FocusStop => {
                         action = Some(ToolCall::StopFocus);
                         ("focusStop", "asl.a.focusPlan")
+                    }
+                    Intent::LaunchApp { app, project } => {
+                        answer.params.insert("app".into(), name_of(&apps, app));
+                        if let Some(pid) = project {
+                            answer
+                                .params
+                                .insert("project".into(), name_of(&projects, pid));
+                        }
+                        action = Some(ToolCall::LaunchApplication {
+                            app: app.clone(),
+                            project_id: project.clone(),
+                        });
+                        ("launchApp", "asl.a.launchPlan")
+                    }
+                    Intent::OpenProject { project } => {
+                        answer
+                            .params
+                            .insert("project".into(), name_of(&projects, project));
+                        action = Some(ToolCall::OpenRegisteredProject {
+                            project_id: project.clone(),
+                        });
+                        ("openProject", "asl.a.openPlan")
+                    }
+                    Intent::Media { action: m } => {
+                        let verb = match m {
+                            MediaCmd::Play => MediaVerb::Play,
+                            MediaCmd::Pause => MediaVerb::Pause,
+                            MediaCmd::Next => MediaVerb::Next,
+                            MediaCmd::Previous => MediaVerb::Previous,
+                        };
+                        action = Some(ToolCall::ControlMedia { action: verb });
+                        ("media", "asl.a.mediaPlan")
+                    }
+                    Intent::Volume { percent, mute } => {
+                        action = Some(ToolCall::SetSystemVolume {
+                            percent: *percent,
+                            muted: *mute,
+                        });
+                        ("volume", "asl.a.volumePlan")
                     }
                 };
                 if answer.key.is_empty() {

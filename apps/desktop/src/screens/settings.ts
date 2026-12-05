@@ -86,6 +86,8 @@ export function mountSettings(view: HTMLElement, route: Route) {
             ${sw(`pin.${id}`, d.pinned.includes(id), `${t("dock.pin")}: ${t(`nav.${id}`)}`)}</li>`).join("")}</ul>`);
       }
       case "island": {
+        // Phase 13: in the desktop app this section is the real Desktop Integration panel (settings-desktop.ts)
+        if (isNative) return h + `<div id="dk-desk" aria-busy="true"></div>`;
         const i = p.island;
         return h + `<div class="se-isl" aria-label="${esc(t("se.islPreview"))}" role="img"><div class="se-islp se-islp--${esc(i.size)}"><span class="se-islp__k">${esc(t("se.isl.idle"))}</span><i class="se-cap se-cap--idle"></i></div><div class="se-islp se-islp--${esc(i.size)}"><span class="se-islp__k">${esc(t("se.isl.compact"))}</span><i class="se-cap se-cap--compact"><b></b><em>24:12</em></i></div><div class="se-islp se-islp--${esc(i.size)}"><span class="se-islp__k">${esc(t("se.isl.expanded"))}</span><i class="se-cap se-cap--expanded"><b></b><em>24:12</em><u></u><u></u></i></div></div>` +
           group(t("se.g.islBasic"), row(t("se.isl.enabled"), t("se.isl.enabled.d"), sw("island.enabled", i.enabled, t("se.isl.enabled")), applied()) +
@@ -102,7 +104,7 @@ export function mountSettings(view: HTMLElement, route: Route) {
       case "keyboard": {
         const go = p.keys.go; const dup = conflicts(go);
         return h + group(t("se.g.cmdKey"), row(t("se.cmdKey"), t("se.cmdKey.d"), seg("cmdKey", t("se.cmdKey"), [["Ctrl+K", "Ctrl K"], ["Ctrl+Space", "Ctrl Space"], ["Alt+Space", "Alt Space"]], p.keys.command), applied()) +
-            row(t("se.globalKey"), t("se.globalKey.d"), `<kbd>Win</kbd><kbd>Alt</kbd><kbd>S</kbd>`, future("13"))) +
+            (isNative ? row(t("se.globalKey"), t("se.globalKey.d"), `<a class="btn btn--sm" href="#/settings/island">${esc(t("se.s.island"))}</a>`) : row(t("se.globalKey"), t("se.globalKey.d"), `<kbd>Win</kbd><kbd>Alt</kbd><kbd>S</kbd>`, future("13")))) +
           group(t("se.g.goKeys"), `<p class="se-note">${esc(t("se.goKeys.d"))}</p>${dup.size ? `<p class="se-conflict" role="alert"><svg class="i" aria-hidden="true"><use href="#i-warning"/></svg>${esc(t("se.conflict", { k: [...dup].map((x) => `G ${x.toUpperCase()}`).join(", ") }))}</p>` : ""}
             <table class="dtable se-keys"><caption class="sr-only">${esc(t("se.g.goKeys"))}</caption><thead><tr><th>${esc(t("se.col.module"))}</th><th>${esc(t("se.col.key"))}</th><th>${esc(t("se.col.state"))}</th></tr></thead><tbody>
             ${Object.keys(GO_DEFAULT).map((id) => `<tr ${dup.has(go[id]) ? 'class="is-conflict"' : ""}><td><svg class="i" aria-hidden="true"><use href="#i-${esc(ICONS[id])}"/></svg> ${esc(t(`nav.${id}`))}</td><td><span class="se-chord"><kbd>G</kbd><input class="se-key" data-key="${esc(id)}" value="${esc(go[id].toUpperCase())}" maxlength="1" aria-label="${esc(t("se.keyFor", { m: t(`nav.${id}`) }))}" ${dup.has(go[id]) ? 'aria-invalid="true"' : ""}></span></td><td>${dup.has(go[id]) ? `<span class="au-bad">${esc(t("se.conflictShort"))}</span>` : go[id] !== GO_DEFAULT[id] ? esc(t("se.changed")) : `<span class="muted">${esc(t("se.default"))}</span>`}</td></tr>`).join("")}</tbody></table>
@@ -177,6 +179,7 @@ export function mountSettings(view: HTMLElement, route: Route) {
   // Settings › System: data from the native engine (sources, audit, history size). Rendered after the static rows.
   let fillToken = 0;
   async function fillSystem() {
+    if (sec === "island" && isNative) { const el = $("#dk-desk", view); if (el) void import("./settings-desktop").then((m) => m.fillDesktop(el)); return; }
     if (sec === "privacy" && isNative) { const el = $("#act-priv", view); if (el) void import("./settings-activity").then((m) => m.fillActivity(el)); return; }
     if (sec !== "system" || !isNative) return;
     const my = ++fillToken; const l = lang();

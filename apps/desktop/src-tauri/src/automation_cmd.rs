@@ -22,7 +22,7 @@ use tauri::{AppHandle, Emitter, Manager, State};
 pub const EV_CHANGED: &str = "automation://changed";
 pub const EV_EFFECT: &str = "automation://effect";
 
-fn map(e: EngineError) -> SError {
+pub fn map(e: EngineError) -> SError {
     match e {
         EngineError::NotFound => SError::new(ErrorCode::NotFound, "errors.automation.notFound"),
         EngineError::Invalid(k) => SError::new(ErrorCode::InvalidInput, k),

@@ -34,6 +34,9 @@ pub enum ToolId {
     ResumeFocus,
     StopFocus,
     PrepareStorageScan,
+    LaunchApplication,
+    ControlMedia,
+    SetSystemVolume,
 }
 
 pub struct ToolSpec {
@@ -454,6 +457,48 @@ pub static TOOLS: &[ToolSpec] = &[
         ERR_ACT,
         "approval card"
     ),
+    spec!(
+        LaunchApplication,
+        "launch_application",
+        "Propose starting a registered application (app key from the S app registry), optionally opened in a registered project. S sends nothing to the application (no prompt). Needs the user's approval.",
+        Confirm,
+        true,
+        true,
+        "apps.launch",
+        Workspaces,
+        5000,
+        "starts the application (no prompt or input is sent to it)",
+        ERR_ACT,
+        "approval card"
+    ),
+    spec!(
+        ControlMedia,
+        "control_media",
+        "Propose play / pause / next / previous on the current media session (only what the session itself supports). Needs the user's approval.",
+        Low,
+        true,
+        true,
+        "media.control",
+        System,
+        3000,
+        "controls the current media session",
+        ERR_ACT,
+        "approval card"
+    ),
+    spec!(
+        SetSystemVolume,
+        "set_system_volume",
+        "Propose setting the default output device volume (0-100) and/or mute. Needs the user's approval.",
+        Low,
+        true,
+        true,
+        "audio.volume",
+        System,
+        3000,
+        "changes the system output volume",
+        ERR_ACT,
+        "approval card"
+    ),
 ];
 
 pub fn spec(id: ToolId) -> &'static ToolSpec {
@@ -582,6 +627,56 @@ pub enum ToolCall {
     PrepareStorageScan {
         root_id: u32,
     },
+    LaunchApplication {
+        /// `k:<known>` or a custom id from the registry (never a path)
+        app: String,
+        project_id: Option<String>,
+    },
+    ControlMedia {
+        action: MediaVerb,
+    },
+    SetSystemVolume {
+        percent: Option<u32>,
+        muted: Option<bool>,
+    },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum MediaVerb {
+    Play,
+    Pause,
+    Next,
+    Previous,
+}
+
+impl MediaVerb {
+    pub fn parse(s: &str) -> Option<Self> {
+        Some(match s {
+            "play" => MediaVerb::Play,
+            "pause" => MediaVerb::Pause,
+            "next" => MediaVerb::Next,
+            "previous" => MediaVerb::Previous,
+            _ => return None,
+        })
+    }
+    pub fn as_str(self) -> &'static str {
+        match self {
+            MediaVerb::Play => "play",
+            MediaVerb::Pause => "pause",
+            MediaVerb::Next => "next",
+            MediaVerb::Previous => "previous",
+        }
+    }
+}
+
+/// Registry app key: `k:<known app>` or a custom id (`c` + 16 hex); the host re-checks it exists and is available.
+pub fn valid_app_key(s: &str) -> bool {
+    match s.strip_prefix("k:") {
+        Some(k) => !k.is_empty() && k.len() <= 32 && k.bytes().all(|b| b.is_ascii_alphanumeric()),
+        None => {
+            s.len() == 17 && s.starts_with('c') && s[1..].bytes().all(|b| b.is_ascii_hexdigit())
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -632,6 +727,9 @@ impl ToolCall {
             C::ResumeFocus => ToolId::ResumeFocus,
             C::StopFocus => ToolId::StopFocus,
             C::PrepareStorageScan { .. } => ToolId::PrepareStorageScan,
+            C::LaunchApplication { .. } => ToolId::LaunchApplication,
+            C::ControlMedia { .. } => ToolId::ControlMedia,
+            C::SetSystemVolume { .. } => ToolId::SetSystemVolume,
         }
     }
     pub fn spec(&self) -> &'static ToolSpec {
@@ -727,6 +825,29 @@ impl ToolCall {
             T::PrepareStorageScan => ToolCall::PrepareStorageScan {
                 root_id: a.num("root_id", 1, u32::MAX as u64)? as u32,
             },
+            T::LaunchApplication => ToolCall::LaunchApplication {
+                app: match a.text("app", 40)? {
+                    k if valid_app_key(&k) => k,
+                    _ => return Err(ToolError::Invalid("app")),
+                },
+                project_id: a.opt_id("project_id")?,
+            },
+            T::ControlMedia => ToolCall::ControlMedia {
+                action: MediaVerb::parse(&a.text("action", 10)?)
+                    .ok_or(ToolError::Invalid("action"))?,
+            },
+            T::SetSystemVolume => {
+                let percent = a.opt_num("percent", 0, 100)?.map(|v| v as u32);
+                let muted = match a.0.get("muted") {
+                    None | Some(Value::Null) => None,
+                    Some(Value::Bool(b)) => Some(*b),
+                    _ => return Err(ToolError::Invalid("muted")),
+                };
+                if percent.is_none() && muted.is_none() {
+                    return Err(ToolError::Invalid("percent"));
+                }
+                ToolCall::SetSystemVolume { percent, muted }
+            }
             T::ApplyApprovedWorkspacePlan | T::ExecuteApprovedAutomation => {
                 return Err(ToolError::NotCallable);
             }
@@ -749,6 +870,9 @@ fn allowed_fields(id: ToolId) -> &'static [&'static str] {
         T::PrepareAutomationRun => &["workflow_id"],
         T::StartFocus => &["minutes", "project_id"],
         T::PrepareStorageScan => &["root_id"],
+        T::LaunchApplication => &["app", "project_id"],
+        T::ControlMedia => &["action"],
+        T::SetSystemVolume => &["percent", "muted"],
         _ => &[],
     }
 }
@@ -828,6 +952,14 @@ pub fn input_schema(id: ToolId) -> Value {
                     "workflow_id" => idp("id from get_automation_summary"),
                     "doc_id" | "root_id" => json!({"type": "integer", "minimum": 1}),
                     "minutes" => json!({"type": "integer", "minimum": 5, "maximum": 180}),
+                    "app" => {
+                        json!({"type": "string", "description": "app key from the S app registry (k:<name> or custom id)", "maxLength": 40})
+                    }
+                    "action" => {
+                        json!({"type": "string", "enum": ["play", "pause", "next", "previous"]})
+                    }
+                    "percent" => json!({"type": "integer", "minimum": 0, "maximum": 100}),
+                    "muted" => json!({"type": "boolean"}),
                     "range" => json!({"type": "string", "enum": ["today", "week"]}),
                     "screen" => {
                         json!({"type": "string", "enum": Screen::ALL.iter().map(|x| x.0).collect::<Vec<_>>()})
@@ -850,6 +982,8 @@ pub fn input_schema(id: ToolId) -> Value {
         ToolId::GetAuthorizedDocumentExcerpt | ToolId::OpenAuthorizedDocument => vec!["doc_id"],
         ToolId::NavigateToScreen => vec!["screen"],
         ToolId::PrepareStorageScan => vec!["root_id"],
+        ToolId::LaunchApplication => vec!["app"],
+        ToolId::ControlMedia => vec!["action"],
         _ => vec![],
     };
     json!({"type": "object", "properties": props, "required": required, "additionalProperties": false})

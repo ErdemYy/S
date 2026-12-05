@@ -627,6 +627,17 @@ impl Engine {
         })
     }
 
+    /// Phase 13 (S Island): the most recent sessions only — no provider detection, no process list, no pruning.
+    pub fn sessions(&self, limit: u32) -> Result<Vec<AiSession>, AiError> {
+        let db = self.db()?;
+        let now = now_ms() as f64;
+        Ok(db
+            .ai_sessions(limit.clamp(1, 100))?
+            .into_iter()
+            .filter_map(|r| to_session(r, now))
+            .collect())
+    }
+
     // ── preferences ──
 
     pub fn set_observe(&self, p: ProviderId, observe: bool) -> Result<(), AiError> {

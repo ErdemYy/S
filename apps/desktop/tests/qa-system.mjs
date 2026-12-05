@@ -7,7 +7,7 @@ import { copyFileSync, existsSync, mkdirSync, rmSync, writeFileSync } from "node
 import { join } from "node:path";
 import { execFile } from "node:child_process";
 const psAsync = (script) => new Promise((res, rej) => execFile("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", script], { encoding: "utf8" }, (e, out) => (e ? rej(e) : res(out.trim()))));
-import { launch, waitTitle, attach, tree, alive, sleep, ps, ROOT , TEST_DATA, freshTestData, productionFingerprint, cleanupTestData } from "./native.mjs";
+import { launch, waitTitle, attach, tree, alive, sleep, ps, ROOT, TEST_DATA, freshTestData, productionFingerprint, cleanupTestData, mainHwnd } from "./native.mjs";
 
 const PROD0 = productionFingerprint(); // the user's real S folder is never opened (isolated s-test-* dir)
 const OUT = join(ROOT, "apps", "desktop", "tests", "out"); const SHOTS = join(OUT, "phase03"); mkdirSync(SHOTS, { recursive: true });
@@ -220,9 +220,12 @@ try {
   await page.eval(`(() => { const i = document.querySelector('.cmd input, [role=combobox]'); const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; set.call(i, 'cpu'); i.dispatchEvent(new Event('input', { bubbles: true })); })()`);
   check("S Command offers 'CPU kullanımını göster' (live, navigation only)", await until(page, `[...document.querySelectorAll('[role=option]')].some((o) => /CPU kullanımını göster/.test(o.textContent))`, 3000));
   await page.eval(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
-  await go(page, "#/atlas/live");
-  check("Atlas live layer shows verified relations, separate from the demo map", await until(page, "document.querySelectorAll('.at-live__list li').length > 3", 10000));
-  check("Atlas live: project links only with evidence (no guessed links)", await page.eval(`/kanıt|evidence/i.test(document.querySelector('.at-live')?.textContent ?? '') && !document.querySelector('.at-live a[href*="#/projects/"]:not([href*="/runtime"])')`));
+  // Phase 12 replaced the native Atlas (#/atlas → atlas-live). These two checks were stale since then (qa-system was
+  // skipped in Phase 12) and were updated in Phase 13 to the same intent on the new Atlas.
+  await go(page, "#/atlas");
+  check("Atlas shows the live map built from real engines (not the demo map)", await until(page, "!!document.querySelector('.atl svg.at-svg') && !document.querySelector('.at-map')", 10000));
+  const ag = await page.eval(`window.__TAURI_INTERNALS__.invoke("atlas_get_graph", { query: { layers: [], search: null, focus: null, depth: null, projectId: null, includeIdle: true, limit: 400 } })`, true);
+  check("Atlas: every relation carries evidence and a basis (no guessed links)", ag.nodes.length > 3 && ag.edges.every((x) => x.evidence && x.basis?.startsWith("atl.b.")), `${ag.nodes.length} nodes · ${ag.edges.length} edges`);
 
   // ═════ settings drive native behaviour ═════
   group = "settings";
@@ -250,7 +253,7 @@ try {
   // ═════ minimise ═════
   group = "window";
   await go(page, "#/system/hardware"); await until(page, "!!document.querySelector('.hwlab canvas')"); await sleep(1500);
-  const HW = ps(`(Get-Process -Id ${pid}).MainWindowHandle`); // captured while visible (unreliable when minimised)
+  const HW = mainHwnd(pid); // captured while visible (unreliable when minimised)
   await page.eval(`document.querySelector('[data-win=min]').click()`); await sleep(1200);
   st = await status(page);
   check("minimised → UI sampling paused (only the 5 s history baseline)", st.visible === "minimized" && iv(st).cpu === 5000 && iv(st).processes === 0, `${st.visible} ${JSON.stringify(iv(st))}`);

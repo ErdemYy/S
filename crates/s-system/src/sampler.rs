@@ -125,6 +125,8 @@ struct Shared {
     cache: Cache,
     prefs: SystemPrefs,
     visibility: Visibility,
+    /// Phase 13: the native S Island is on screen (independent of the main window)
+    island: bool,
     next_id: u32,
     shutdown: bool,
     next_due: [f64; 12],
@@ -185,6 +187,7 @@ impl Engine {
                 cache: Cache::default(),
                 prefs,
                 visibility: Visibility::Visible,
+                island: false,
                 next_id: 1,
                 shutdown: false,
                 next_due: [0.0; 12],
@@ -271,10 +274,41 @@ impl Engine {
         n != s.subs.len()
     }
 
-    /// The WebView is gone (tray): every UI subscription ends.
+    /// The main WebView is gone (tray): every main-window subscription ends. The Island is a separate window and
+    /// keeps its own subscription (Phase 13).
     pub fn unsubscribe_all(&self) {
-        self.inner.lock().subs.clear();
+        self.inner
+            .lock()
+            .subs
+            .retain(|x| x.client == Client::Island);
         self.inner.cv.notify_all();
+    }
+
+    /// Phase 13 (S Island): only alerts whose condition holds now (`None` = health alerts are switched off).
+    /// `cached_vitals().alerts` also lists recently cleared ones; that existing behaviour is unchanged.
+    pub fn active_alerts(&self) -> Option<Vec<(String, String)>> {
+        let s = self.inner.lock();
+        s.prefs.alerts.then(|| {
+            s.health
+                .alerts()
+                .into_iter()
+                .filter(|a| a.active)
+                .map(|a| (a.id, a.rule))
+                .collect()
+        })
+    }
+
+    /// Phase 13: the Island is visible / hidden. Island subscriptions are sampled only while it is visible.
+    pub fn set_island_visible(&self, on: bool) {
+        let mut s = self.inner.lock();
+        if s.island != on {
+            s.island = on;
+            if on {
+                s.next_due = [0.0; 12];
+            }
+            drop(s);
+            self.inner.cv.notify_all();
+        }
     }
 
     pub fn set_visibility(&self, v: Visibility) {
@@ -533,8 +567,16 @@ fn demand(s: &Shared) -> [u32; 12] {
         let e = &mut iv[t.idx()];
         *e = if *e == 0 { ms } else { (*e).min(ms) };
     };
-    if s.visibility == Visibility::Visible {
-        for sub in &s.subs {
+    // the main window's subscribers count while it is visible; the Island's while the Island is on screen
+    let main_visible = s.visibility == Visibility::Visible;
+    {
+        for sub in s.subs.iter().filter(|x| {
+            if x.client == Client::Island {
+                s.island || main_visible
+            } else {
+                main_visible
+            }
+        }) {
             for t in &sub.topics {
                 let ms = interval_ms(*t, sub.rate, &s.prefs.profile);
                 want(*t, ms);
@@ -1479,6 +1521,45 @@ mod tests {
         e.set_visibility(Visibility::Visible);
         assert!(e.unsubscribe(id));
         assert!(!e.unsubscribe(id));
+        e.shutdown();
+    }
+
+    #[test]
+    fn island_subscription_follows_island_visibility() {
+        let e = Engine::start(prefs(), None, Audit::new(None));
+        let id = e
+            .subscribe(
+                Client::Island,
+                vec![Topic::Cpu, Topic::Memory],
+                Rate::Slow,
+                Arc::new(|_| true),
+            )
+            .unwrap();
+        e.set_visibility(Visibility::Hidden);
+        assert!(
+            e.status().intervals.iter().all(|(_, ms)| *ms == 0),
+            "main hidden, Island not shown → idle"
+        );
+        e.set_island_visible(true);
+        let iv: HashMap<Topic, u32> = e.status().intervals.into_iter().collect();
+        assert!(
+            iv[&Topic::Cpu] > 0 && iv[&Topic::Memory] > 0,
+            "Island visible → its topics sampled"
+        );
+        assert_eq!(
+            iv[&Topic::Processes],
+            0,
+            "nothing beyond the Island's own topics"
+        );
+        // the main WebView closing does not end the Island's subscription
+        e.unsubscribe_all();
+        assert!(e.status().intervals.iter().any(|(_, ms)| *ms > 0));
+        e.set_island_visible(false);
+        assert!(
+            e.status().intervals.iter().all(|(_, ms)| *ms == 0),
+            "Island hidden → idle again"
+        );
+        assert!(e.unsubscribe(id));
         e.shutdown();
     }
 

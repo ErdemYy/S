@@ -1,5 +1,6 @@
 import { defineConfig } from "vite";
 import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 
 const pkg = JSON.parse(readFileSync(new URL("./package.json", import.meta.url), "utf8")) as { version: string };
 
@@ -20,5 +21,13 @@ export default defineConfig({
     assetsInlineLimit: 0,
     chunkSizeWarningLimit: 700,
     sourcemap: false,
+    // Phase 13: the native Island and the optional Dock are separate, lightweight pages (no three.js, no main bundle)
+    rollupOptions: {
+      input: {
+        main: fileURLToPath(new URL("./index.html", import.meta.url)),
+        island: fileURLToPath(new URL("./island.html", import.meta.url)),
+        dock: fileURLToPath(new URL("./dock.html", import.meta.url)),
+      },
+    },
   },
 });

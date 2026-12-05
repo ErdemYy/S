@@ -6,6 +6,7 @@
 //!
 //! Never closes, kills, minimises or focuses anything; never reads window titles or content.
 pub mod engine;
+pub mod launcher;
 pub mod model;
 pub mod registry;
 pub mod spec;

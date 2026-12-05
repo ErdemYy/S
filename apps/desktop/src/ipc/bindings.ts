@@ -331,6 +331,31 @@ export const commands = {
 	atlasGetGraph: (query: AtlasQuery_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<AtlasView_Serialize>("atlas_get_graph", { query }, options),
 	/**  READ_ONLY — one node with all its relations and their evidence. */
 	atlasGetNode: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<AtlasNodeDetail_Serialize>("atlas_get_node", { id }, options),
+	desktopGetStatus: (options?: InvokeOptions) => __TAURI_INVOKE<DeskStatus_Serialize>("desktop_get_status", undefined, options),
+	desktopGetView: (options?: InvokeOptions) => __TAURI_INVOKE<DeskView_Serialize | null>("desktop_get_view", undefined, options),
+	desktopGetDock: (options?: InvokeOptions) => __TAURI_INVOKE<DeskDock | null>("desktop_get_dock", undefined, options),
+	/**
+	 *  Artwork bytes of a live media session as a `data:` URL (PNG / JPEG / BMP / GIF ≤ 2 MB, in memory only; never a
+	 *  remote URL, never stored).
+	 */
+	desktopMediaArt: (token: string, options?: InvokeOptions) => __TAURI_INVOKE<string | null>("desktop_media_art", { token }, options),
+	desktopSetSettings: (settings: DeskSettings_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<DeskStatus_Serialize>("desktop_set_settings", { settings }, options),
+	desktopResetSettings: (options?: InvokeOptions) => __TAURI_INVOKE<DeskStatus_Serialize>("desktop_reset_settings", undefined, options),
+	desktopIslandInput: (input: Input, options?: InvokeOptions) => __TAURI_INVOKE<null>("desktop_island_input", { input }, options),
+	desktopIslandPin: (kind: ActivityKind | null, options?: InvokeOptions) => __TAURI_INVOKE<null>("desktop_island_pin", { kind }, options),
+	desktopNoticeDismiss: (id: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("desktop_notice_dismiss", { id }, options),
+	/**  Open the main window at a fixed S route (closed enum; never a URL). */
+	desktopOpen: (route: DeskRoute, options?: InvokeOptions) => __TAURI_INVOKE<null>("desktop_open", { route }, options),
+	desktopMediaControl: (token: string, action: MediaAction, options?: InvokeOptions) => __TAURI_INVOKE<null>("desktop_media_control", { token, action }, options),
+	desktopMediaSelect: (token: string | null, options?: InvokeOptions) => __TAURI_INVOKE<null>("desktop_media_select", { token }, options),
+	desktopSetVolume: (percent: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("desktop_set_volume", { percent }, options),
+	desktopSetMute: (muted: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("desktop_set_mute", { muted }, options),
+	/**  Focus controls through the Phase 10 engine (the same validated transitions as the Focus screen). */
+	desktopFocus: (action: DeskFocusAction, options?: InvokeOptions) => __TAURI_INVOKE<null>("desktop_focus", { action }, options),
+	/**  Cancel the running automation shown on the Island (safe cancel: the engine stops between steps). */
+	desktopAutomationCancel: (runId: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("desktop_automation_cancel", { runId }, options),
+	/**  Dock item: a module route, a favourite app (only keys the user put in the Dock) or a favourite project's folder. */
+	desktopDockLaunch: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("desktop_dock_launch", { id }, options),
 };
 
 /* Types */
@@ -420,6 +445,9 @@ export type ActivationStatus_Serialize = {
 	finishedAt: number | null,
 	focus: FocusPref,
 };
+
+/**  Live activities the Island can show. `Approval` and `Alert` always come first (not user-orderable). */
+export type ActivityKind = "approval" | "alert" | "focus" | "automation" | "ai" | "media";
 
 export type AdapterKind = "ethernet" | "wifi" | "virtual" | "other";
 
@@ -709,6 +737,24 @@ export type AppStatus = "available" | "notInstalled" |
 "changed";
 
 export type ApprovalState = "none" | "required" | "approved" | "denied" | "expired";
+
+export type Arbitration = Arbitration_Serialize | Arbitration_Deserialize;
+
+export type Arbitration_Deserialize = {
+	primary?: ActivityKind | null,
+	/**  the other live activities, in priority order (indicator dots / tabs) */
+	secondary: ActivityKind[],
+	/**  the pin still applies (a pinned activity that ended is dropped) */
+	pinned?: ActivityKind | null,
+};
+
+export type Arbitration_Serialize = {
+	primary: ActivityKind | null,
+	/**  the other live activities, in priority order (indicator dots / tabs) */
+	secondary: ActivityKind[],
+	/**  the pin still applies (a pinned activity that ended is dropped) */
+	pinned: ActivityKind | null,
+};
 
 /**
  *  A recognised developer artifact folder. The table in `classify.rs` gives its category, base risk and rebuild
@@ -1466,6 +1512,35 @@ export type AuStepResult = "ok" | "true" | "false" |
 /**  condition data unavailable/stale, branch stopped */
 "unknown" | "skipped" | "failed" | "denied" | "expired" | "cancelled";
 
+export type AudioDevice = {
+	/**  Windows' friendly name ("Speakers (Realtek(R) Audio)") */
+	name: string,
+	kind: DeviceKind,
+	bus: DeviceBus,
+};
+
+export type AudioState = AudioState_Serialize | AudioState_Deserialize;
+
+export type AudioState_Deserialize = {
+	availability: Avail,
+	/**  0–100 of the default render endpoint (`None` = unknown) */
+	volume?: number | null,
+	muted?: boolean | null,
+	device?: AudioDevice | null,
+	/**  active render endpoints (names only), for the output-device list */
+	outputs: AudioDevice[],
+};
+
+export type AudioState_Serialize = {
+	availability: Avail,
+	/**  0–100 of the default render endpoint (`None` = unknown) */
+	volume: number | null,
+	muted: boolean | null,
+	device: AudioDevice | null,
+	/**  active render endpoints (names only), for the output-device list */
+	outputs: AudioDevice[],
+};
+
 export type AuditEntry = {
 	at: number | null,
 	kind: string,
@@ -1495,7 +1570,39 @@ export type AutomationOverview_Serialize = {
 	scheduler: SchedulerStatus,
 };
 
+export type Avail = "available" | 
+/**  the user switched the feature off (the service is stopped) */
+"disabled" | 
+/**  Windows reported no such facility / the API failed */
+"unavailable";
+
 export type Availability<T> = { state: "available"; value: T } | { state: "unknown"; reason: string } | { state: "unavailable"; reason: string } | { state: "permissionRequired"; permission: string };
+
+export type Battery = Battery_Serialize | Battery_Deserialize;
+
+export type Battery_Deserialize = {
+	/**  a system battery exists */
+	present: boolean,
+	percent?: number | null,
+	/**  on AC power (`None` = unknown) */
+	ac?: boolean | null,
+	charging: boolean,
+	/**  Windows' estimate; `None` while charging or when Windows does not know */
+	secondsLeft?: number | null,
+	saver: boolean,
+};
+
+export type Battery_Serialize = {
+	/**  a system battery exists */
+	present: boolean,
+	percent: number | null,
+	/**  on AC power (`None` = unknown) */
+	ac: boolean | null,
+	charging: boolean,
+	/**  Windows' estimate; `None` while charging or when Windows does not know */
+	secondsLeft: number | null,
+	saver: boolean,
+};
 
 export type Bucket = Bucket_Serialize | Bucket_Deserialize;
 
@@ -1986,6 +2093,489 @@ export type Days = "daily" | "weekdays" | "weekend" |
 /**  a single date (`date` required) */
 "once";
 
+export type DeskAi = DeskAi_Serialize | DeskAi_Deserialize;
+
+export type DeskAi_Deserialize = {
+	provider: ProviderId,
+	state: AiSessionState,
+	/**  other observed sessions that are working / waiting */
+	others: number,
+	/**  registered project name (hidden in privacy mode) */
+	project?: string | null,
+	since: number | null,
+};
+
+export type DeskAi_Serialize = {
+	provider: ProviderId,
+	state: AiSessionState,
+	/**  other observed sessions that are working / waiting */
+	others: number,
+	/**  registered project name (hidden in privacy mode) */
+	project: string | null,
+	since: number | null,
+};
+
+export type DeskAlert = {
+	id: string,
+	rule: string,
+	count: number,
+};
+
+export type DeskApproval = DeskApproval_Serialize | DeskApproval_Deserialize;
+
+export type DeskApproval_Deserialize = {
+	automation: number,
+	assistant: number,
+	/**  workflow name of the first automation approval (no target paths) */
+	title?: string | null,
+};
+
+export type DeskApproval_Serialize = {
+	automation: number,
+	assistant: number,
+	/**  workflow name of the first automation approval (no target paths) */
+	title: string | null,
+};
+
+export type DeskAutomation = {
+	runId: string,
+	workflow: string,
+	status: RunStatus,
+	/**  steps recorded so far (the engine does not know the remaining path ahead of time) */
+	steps: number,
+	failedSteps: number,
+	startedAt: number | null,
+	running: number,
+};
+
+export type DeskContext = DeskContext_Serialize | DeskContext_Deserialize;
+
+export type DeskContext_Deserialize = {
+	workspace?: string | null,
+	workspaceState?: string | null,
+	/**  project of S's most recent interaction (opened / tool launched from S) */
+	project?: string | null,
+	projectId?: string | null,
+};
+
+export type DeskContext_Serialize = {
+	workspace: string | null,
+	workspaceState: string | null,
+	/**  project of S's most recent interaction (opened / tool launched from S) */
+	project: string | null,
+	projectId: string | null,
+};
+
+export type DeskDock = {
+	edge: DockEdge,
+	items: DeskDockItem[],
+	lang: string,
+	dark: boolean,
+};
+
+export type DeskDockItem = {
+	/**  `m:<module>` | app key | `p:<project id>` */
+	id: string,
+	label: string,
+	kind: string,
+};
+
+export type DeskDockSettings = DeskDockSettings_Serialize | DeskDockSettings_Deserialize;
+
+export type DeskDockSettings_Deserialize = {
+	/**  optional desktop Dock window; off by default */
+	enabled?: boolean,
+	alwaysOnTop?: boolean,
+	edge?: DockEdge,
+	modules?: DockModule[],
+	/**  registered application ids (`known:<id>` / `custom:<n>`), at most 8 */
+	apps?: string[],
+	/**  registered project ids, at most 8 */
+	projects?: string[],
+	hideFullscreen?: boolean,
+};
+
+export type DeskDockSettings_Serialize = {
+	/**  optional desktop Dock window; off by default */
+	enabled: boolean,
+	alwaysOnTop: boolean,
+	edge: DockEdge,
+	modules: DockModule[],
+	/**  registered application ids (`known:<id>` / `custom:<n>`), at most 8 */
+	apps: string[],
+	/**  registered project ids, at most 8 */
+	projects: string[],
+	hideFullscreen: boolean,
+};
+
+export type DeskFocus = DeskFocus_Serialize | DeskFocus_Deserialize;
+
+export type DeskFocusAction = "pause" | "resume" | "break" | "skipBreak" | "complete";
+
+export type DeskFocus_Deserialize = {
+	state: FocusState,
+	mode?: Mode | null,
+	plannedMs?: number | null,
+	breakPlannedMs?: number | null,
+	activeMs: number | null,
+	breakMs: number | null,
+	ticking: boolean,
+	/**  engine wall clock of this status (the Island counts locally from here; no ticks are sent) */
+	at: number | null,
+};
+
+export type DeskFocus_Serialize = {
+	state: FocusState,
+	mode: Mode | null,
+	plannedMs: number | null,
+	breakPlannedMs: number | null,
+	activeMs: number | null,
+	breakMs: number | null,
+	ticking: boolean,
+	/**  engine wall clock of this status (the Island counts locally from here; no ticks are sent) */
+	at: number | null,
+};
+
+export type DeskIslandSettings = DeskIslandSettings_Serialize | DeskIslandSettings_Deserialize;
+
+export type DeskIslandSettings_Deserialize = {
+	enabled?: boolean,
+	alwaysOnTop?: boolean,
+	expand?: ExpandMode,
+	monitor?: MonitorChoice,
+	monitorKey?: string,
+	size?: IslandSize,
+	style?: IslandStyle,
+	/**  logical px between the top of the work area and the Island (0–48) */
+	offsetY?: number,
+	hideFullscreen?: boolean,
+	/**  executable names that never hide the Island (e.g. `vlc.exe`), at most 20 */
+	fullscreenExceptions?: string[],
+	motion?: MotionLevel,
+	/**  expanded → compact after this long without interaction (2–30 s) */
+	autoCollapseMs?: number,
+	/**  how long a transient notification stays (2–15 s) */
+	notifyMs?: number,
+	/**  compact capsule hides titles and project names */
+	privacy?: boolean,
+	focus?: boolean,
+	automation?: boolean,
+	ai?: boolean,
+	system?: boolean,
+	/**  user order of the orderable activities (approval and alerts always lead) */
+	order?: ActivityKind[],
+	/**  Quick Control Center cards, in display order (absent = hidden) */
+	quick?: QuickCard[],
+};
+
+export type DeskIslandSettings_Serialize = {
+	enabled: boolean,
+	alwaysOnTop: boolean,
+	expand: ExpandMode,
+	monitor: MonitorChoice,
+	monitorKey: string,
+	size: IslandSize,
+	style: IslandStyle,
+	/**  logical px between the top of the work area and the Island (0–48) */
+	offsetY: number,
+	hideFullscreen: boolean,
+	/**  executable names that never hide the Island (e.g. `vlc.exe`), at most 20 */
+	fullscreenExceptions: string[],
+	motion: MotionLevel,
+	/**  expanded → compact after this long without interaction (2–30 s) */
+	autoCollapseMs: number,
+	/**  how long a transient notification stays (2–15 s) */
+	notifyMs: number,
+	/**  compact capsule hides titles and project names */
+	privacy: boolean,
+	focus: boolean,
+	automation: boolean,
+	ai: boolean,
+	system: boolean,
+	/**  user order of the orderable activities (approval and alerts always lead) */
+	order: ActivityKind[],
+	/**  Quick Control Center cards, in display order (absent = hidden) */
+	quick: QuickCard[],
+};
+
+export type DeskMediaSettings = DeskMediaSettings_Serialize | DeskMediaSettings_Deserialize;
+
+export type DeskMediaSettings_Deserialize = {
+	/**  read the Windows media session (title, artist, app, artwork in memory only) */
+	enabled?: boolean,
+	/**  separate consent: analyse the system output (loopback) for the visualizer; off by default */
+	visualizer?: boolean,
+	vizStyle?: VizStyle,
+	vizColor?: VizColor,
+	artworkTint?: boolean,
+	/**  system volume / mute controls and the volume HUD */
+	volume?: boolean,
+};
+
+export type DeskMediaSettings_Serialize = {
+	/**  read the Windows media session (title, artist, app, artwork in memory only) */
+	enabled: boolean,
+	/**  separate consent: analyse the system output (loopback) for the visualizer; off by default */
+	visualizer: boolean,
+	vizStyle: VizStyle,
+	vizColor: VizColor,
+	artworkTint: boolean,
+	/**  system volume / mute controls and the volume HUD */
+	volume: boolean,
+};
+
+export type DeskMonitor = {
+	key: string,
+	index: number,
+	primary: boolean,
+	width: number,
+	height: number,
+	dpi: number,
+};
+
+export type DeskNotifySettings = DeskNotifySettings_Serialize | DeskNotifySettings_Deserialize;
+
+export type DeskNotifySettings_Deserialize = {
+	focus?: boolean,
+	automation?: boolean,
+	approval?: boolean,
+	ai?: boolean,
+	system?: boolean,
+	battery?: boolean,
+	devices?: boolean,
+	volumeHud?: boolean,
+	quiet?: boolean,
+	/**  minutes after midnight (0–1439); the range may cross midnight */
+	quietStart?: number,
+	quietEnd?: number,
+	fullscreen?: FullscreenNotify,
+	/**  at most this many transient notifications per minute (1–10); the volume HUD is not counted */
+	perMinute?: number,
+};
+
+export type DeskNotifySettings_Serialize = {
+	focus: boolean,
+	automation: boolean,
+	approval: boolean,
+	ai: boolean,
+	system: boolean,
+	battery: boolean,
+	devices: boolean,
+	volumeHud: boolean,
+	quiet: boolean,
+	/**  minutes after midnight (0–1439); the range may cross midnight */
+	quietStart: number,
+	quietEnd: number,
+	fullscreen: FullscreenNotify,
+	/**  at most this many transient notifications per minute (1–10); the volume HUD is not counted */
+	perMinute: number,
+};
+
+export type DeskRoute = "home" | "projects" | "workspaces" | "system" | "storage" | "ai" | "knowledge" | "automations" | "timeline" | "focus" | "assistant" | "settings" | "settingsDesktop" | "command";
+
+export type DeskSettings = DeskSettings_Serialize | DeskSettings_Deserialize;
+
+export type DeskSettings_Deserialize = {
+	island?: DeskIslandSettings_Deserialize,
+	media?: DeskMediaSettings_Deserialize,
+	dock?: DeskDockSettings_Deserialize,
+	shortcuts?: DeskShortcutSettings_Deserialize,
+	startup?: DeskStartupSettings_Deserialize,
+	notify?: DeskNotifySettings_Deserialize,
+};
+
+export type DeskSettings_Serialize = {
+	island: DeskIslandSettings_Serialize,
+	media: DeskMediaSettings_Serialize,
+	dock: DeskDockSettings_Serialize,
+	shortcuts: DeskShortcutSettings_Serialize,
+	startup: DeskStartupSettings_Serialize,
+	notify: DeskNotifySettings_Serialize,
+};
+
+/**  Global shortcuts as canonical specs (`Ctrl+Alt+Space`); empty = disabled. */
+export type DeskShortcutSettings = DeskShortcutSettings_Serialize | DeskShortcutSettings_Deserialize;
+
+/**  Global shortcuts as canonical specs (`Ctrl+Alt+Space`); empty = disabled. */
+export type DeskShortcutSettings_Deserialize = {
+	/**
+	 *  Defaults revision. 0 = saved before rev 1 (missing in older JSON): the Ctrl+Alt+letter defaults collided with
+	 *  AltGr characters on Turkish Q and other layouts, so unchanged old defaults move to Ctrl+Alt+Shift+letter.
+	 */
+	rev?: number,
+	enabled?: boolean,
+	command?: string,
+	assistant?: string,
+	island?: string,
+	main?: string,
+};
+
+/**  Global shortcuts as canonical specs (`Ctrl+Alt+Space`); empty = disabled. */
+export type DeskShortcutSettings_Serialize = {
+	/**
+	 *  Defaults revision. 0 = saved before rev 1 (missing in older JSON): the Ctrl+Alt+letter defaults collided with
+	 *  AltGr characters on Turkish Q and other layouts, so unchanged old defaults move to Ctrl+Alt+Shift+letter.
+	 */
+	rev: number,
+	enabled: boolean,
+	command: string,
+	assistant: string,
+	island: string,
+	main: string,
+};
+
+/**
+ *  Windows start-up behaviour. `enabled` is the user's consent; the shell writes/removes only S's own value under
+ *  the per-user Run key and reports the real registration state separately.
+ */
+export type DeskStartupSettings = DeskStartupSettings_Serialize | DeskStartupSettings_Deserialize;
+
+/**
+ *  Windows start-up behaviour. `enabled` is the user's consent; the shell writes/removes only S's own value under
+ *  the per-user Run key and reports the real registration state separately.
+ */
+export type DeskStartupSettings_Deserialize = {
+	enabled?: boolean,
+	/**  start in the tray without the main window */
+	hidden?: boolean,
+	/**  show the Island at start-up (otherwise it waits for the shortcut or the tray) */
+	island?: boolean,
+};
+
+/**
+ *  Windows start-up behaviour. `enabled` is the user's consent; the shell writes/removes only S's own value under
+ *  the per-user Run key and reports the real registration state separately.
+ */
+export type DeskStartupSettings_Serialize = {
+	enabled: boolean,
+	/**  start in the tray without the main window */
+	hidden: boolean,
+	/**  show the Island at start-up (otherwise it waits for the shortcut or the tray) */
+	island: boolean,
+};
+
+export type DeskStatus = DeskStatus_Serialize | DeskStatus_Deserialize;
+
+export type DeskStatus_Deserialize = {
+	settings: DeskSettings_Deserialize,
+	persisted: boolean,
+	hotkeys: HotkeyState[],
+	monitors: DeskMonitor[],
+	/**  the Island's monitor right now (None = not shown) */
+	islandMonitor?: string | null,
+	monitorFallback: boolean,
+	/**  S's own Run value exists (None = could not be read) */
+	startupRegistered?: boolean | null,
+	surface: Surface,
+	/**
+	 *  native Windows toast notifications are not used (unpackaged app without an AUMID); the Island is the
+	 *  notification surface — reported, never claimed
+	 */
+	nativeToasts: boolean,
+	media: Avail,
+	audio: Avail,
+	batteryPresent: boolean,
+	vizRunning: boolean,
+};
+
+export type DeskStatus_Serialize = {
+	settings: DeskSettings_Serialize,
+	persisted: boolean,
+	hotkeys: HotkeyState[],
+	monitors: DeskMonitor[],
+	/**  the Island's monitor right now (None = not shown) */
+	islandMonitor: string | null,
+	monitorFallback: boolean,
+	/**  S's own Run value exists (None = could not be read) */
+	startupRegistered: boolean | null,
+	surface: Surface,
+	/**
+	 *  native Windows toast notifications are not used (unpackaged app without an AUMID); the Island is the
+	 *  notification surface — reported, never claimed
+	 */
+	nativeToasts: boolean,
+	media: Avail,
+	audio: Avail,
+	batteryPresent: boolean,
+	vizRunning: boolean,
+};
+
+export type DeskSystem = DeskSystem_Serialize | DeskSystem_Deserialize;
+
+export type DeskSystem_Deserialize = {
+	/**  None = not sampled (shown as unknown, never 0) */
+	cpu?: number | null,
+	mem?: number | null,
+	/**  fullest fixed volume, used % */
+	disk?: number | null,
+	at: number | null,
+};
+
+export type DeskSystem_Serialize = {
+	/**  None = not sampled (shown as unknown, never 0) */
+	cpu: number | null,
+	mem: number | null,
+	/**  fullest fixed volume, used % */
+	disk: number | null,
+	at: number | null,
+};
+
+export type DeskView = DeskView_Serialize | DeskView_Deserialize;
+
+export type DeskView_Deserialize = {
+	seq: number,
+	surface: Surface,
+	arbitration: Arbitration_Deserialize,
+	notice?: Notice_Deserialize | null,
+	focus?: DeskFocus_Deserialize | null,
+	ai?: DeskAi_Deserialize | null,
+	automation?: DeskAutomation | null,
+	approval?: DeskApproval_Deserialize | null,
+	alert?: DeskAlert | null,
+	media: MediaState_Deserialize,
+	audio: AudioState_Deserialize,
+	battery: Battery_Deserialize,
+	system: DeskSystem_Deserialize,
+	context: DeskContext_Deserialize,
+	assistantRunning: number,
+	/**  the visualizer analysis is running right now (system output, opt-in) */
+	viz: boolean,
+	settings: DeskSettings_Deserialize,
+	lang: string,
+	dark: boolean,
+	fullscreen: boolean,
+	monitorFallback: boolean,
+};
+
+export type DeskView_Serialize = {
+	seq: number,
+	surface: Surface,
+	arbitration: Arbitration_Serialize,
+	notice: Notice_Serialize | null,
+	focus: DeskFocus_Serialize | null,
+	ai: DeskAi_Serialize | null,
+	automation: DeskAutomation | null,
+	approval: DeskApproval_Serialize | null,
+	alert: DeskAlert | null,
+	media: MediaState_Serialize,
+	audio: AudioState_Serialize,
+	battery: Battery_Serialize,
+	system: DeskSystem_Serialize,
+	context: DeskContext_Serialize,
+	assistantRunning: number,
+	/**  the visualizer analysis is running right now (system output, opt-in) */
+	viz: boolean,
+	settings: DeskSettings_Serialize,
+	lang: string,
+	dark: boolean,
+	fullscreen: boolean,
+	monitorFallback: boolean,
+};
+
+export type DeviceBus = "bluetooth" | "usb" | "internal" | "unknown";
+
+export type DeviceKind = "speakers" | "headphones" | "headset" | "hdmi" | "spdif" | "lineOut" | "other";
+
 export type DiskFrame = DiskFrame_Serialize | DiskFrame_Deserialize;
 
 export type DiskFrame_Deserialize = {
@@ -2216,6 +2806,10 @@ export type DocSummary_Serialize = {
 	tags: string[],
 };
 
+export type DockEdge = "bottom" | "left" | "right";
+
+export type DockModule = "home" | "projects" | "workspaces" | "system" | "ai" | "assistant" | "focus" | "settings";
+
 export type DockerFrame = DockerFrame_Serialize | DockerFrame_Deserialize;
 
 export type DockerFrame_Deserialize = {
@@ -2352,6 +2946,8 @@ export type Evidence = {
 	tech: Tech,
 	file: string,
 };
+
+export type ExpandMode = "click" | "hover" | "hoverDelayed";
 
 export type Expr = Expr_Serialize | Expr_Deserialize;
 
@@ -2620,6 +3216,8 @@ export type Frame_Serialize = {
 	inventory: Inventory_Serialize | null,
 	health: HealthFrame_Serialize | null,
 };
+
+export type FullscreenNotify = "suppress" | "show";
 
 export type GitAvailability = "available" | "notRepository" | 
 /**  git.exe not installed: file-based facts only, counts unknown */
@@ -2928,6 +3526,20 @@ export type HookResult_Serialize = {
 	backupFile: string | null,
 };
 
+export type HotkeyState = {
+	action: ShortcutAction,
+	spec: string,
+	status: HotkeyStatus,
+};
+
+export type HotkeyStatus = "registered" | "disabled" | "invalid" | 
+/**  another application already owns the combination (not taken over) */
+"conflict" | 
+/**  Ctrl+Alt+key types a character on the current keyboard layout (AltGr); not registered */
+"altGr" | 
+/**  the service is not running */
+"unavailable";
+
 export type HubStats = {
 	accepted: number,
 	duplicates: number,
@@ -2971,6 +3583,10 @@ export type IndexStatus_Serialize = {
 	cancelling: boolean,
 };
 
+export type Input = "show" | "hide" | "toggle" | "expand" | "preview" | "collapse" | 
+/**  pointer left / focus lost / Escape / auto-collapse timer */
+"leave" | "fullscreenOn" | "fullscreenOff";
+
 export type Insight = Insight_Serialize | Insight_Deserialize;
 
 export type Insight_Deserialize = {
@@ -3008,6 +3624,10 @@ export type Inventory_Serialize = {
 	gpus: GpuInfo[],
 	disks: DiskInfo_Serialize[],
 };
+
+export type IslandSize = "s" | "m" | "l";
+
+export type IslandStyle = "minimal" | "wide";
 
 export type Issue = Issue_Serialize | Issue_Deserialize;
 
@@ -3232,6 +3852,88 @@ export type MeasureInfo_Serialize = {
 
 export type Media = "ssd" | "hdd" | "unknown";
 
+export type MediaAction = { kind: "togglePlay" } | { kind: "play" } | { kind: "pause" } | { kind: "next" } | { kind: "previous" } | { kind: "seek"; positionMs: number | null } | { kind: "shuffle"; on: boolean } | { kind: "setRepeat"; mode: Repeat };
+
+/**  What the session itself says it supports. A control the session does not advertise is never shown as active. */
+export type MediaCaps = {
+	play: boolean,
+	pause: boolean,
+	toggle: boolean,
+	next: boolean,
+	previous: boolean,
+	seek: boolean,
+	shuffle: boolean,
+	repeat: boolean,
+};
+
+export type MediaSession = MediaSession_Serialize | MediaSession_Deserialize;
+
+export type MediaSession_Deserialize = {
+	/**  opaque, per-S-run token (`m1`, `m2`, …); stale tokens are refused */
+	token: string,
+	/**  display name derived from the app id (no path, no raw id) */
+	app: string,
+	status: PlayStatus,
+	title: string,
+	artist: string,
+	album: string,
+	/**  the session offers a thumbnail (fetched on demand, in memory only) */
+	hasArt: boolean,
+	/**  changes when the track (and so the artwork) changes */
+	artRev: number,
+	positionMs?: number | null,
+	durationMs?: number | null,
+	/**  wall-clock ms when Windows last updated the position (the UI interpolates while playing) */
+	positionAtMs?: number | null,
+	rate: number | null,
+	shuffle?: boolean | null,
+	repeat?: Repeat | null,
+	caps: MediaCaps,
+	/**  Windows' own "current session" */
+	systemCurrent: boolean,
+};
+
+export type MediaSession_Serialize = {
+	/**  opaque, per-S-run token (`m1`, `m2`, …); stale tokens are refused */
+	token: string,
+	/**  display name derived from the app id (no path, no raw id) */
+	app: string,
+	status: PlayStatus,
+	title: string,
+	artist: string,
+	album: string,
+	/**  the session offers a thumbnail (fetched on demand, in memory only) */
+	hasArt: boolean,
+	/**  changes when the track (and so the artwork) changes */
+	artRev: number,
+	positionMs: number | null,
+	durationMs: number | null,
+	/**  wall-clock ms when Windows last updated the position (the UI interpolates while playing) */
+	positionAtMs: number | null,
+	rate: number | null,
+	shuffle: boolean | null,
+	repeat: Repeat | null,
+	caps: MediaCaps,
+	/**  Windows' own "current session" */
+	systemCurrent: boolean,
+};
+
+export type MediaState = MediaState_Serialize | MediaState_Deserialize;
+
+export type MediaState_Deserialize = {
+	availability: Avail,
+	sessions: MediaSession_Deserialize[],
+	selected?: string | null,
+	reason?: PickReason | null,
+};
+
+export type MediaState_Serialize = {
+	availability: Avail,
+	sessions: MediaSession_Serialize[],
+	selected: string | null,
+	reason: PickReason | null,
+};
+
 export type MemInventory = MemInventory_Serialize | MemInventory_Deserialize;
 
 export type MemInventory_Deserialize = {
@@ -3368,6 +4070,14 @@ export type Monitor = {
 	dpi: number,
 };
 
+export type MonitorChoice = "primary" | 
+/**  the monitor under the mouse pointer when the Island is (re)placed */
+"cursor" | 
+/**  the monitor of the foreground window when the Island is (re)placed */
+"active" | 
+/**  `monitor_key`; falls back to the primary monitor while it is disconnected */
+"chosen";
+
 export type MonitorMatch = 
 /**  the saved monitor is connected */
 "exact" | 
@@ -3384,6 +4094,8 @@ export type MonitorRef = {
 	index: number,
 	primary: boolean,
 };
+
+export type MotionLevel = "full" | "reduced" | "off";
 
 /**  Rectangle relative to a monitor work area, each value in 0..=1. */
 export type NRect = {
@@ -3538,6 +4250,34 @@ export type NoteSummary_Serialize = {
 	excerpt: string,
 };
 
+export type Notice = Notice_Serialize | Notice_Deserialize;
+
+export type NoticeKind = "focusDone" | "breakDone" | "automationDone" | "automationFailed" | "approval" | "aiDone" | "aiFailed" | "aiWaiting" | "systemAlert" | "batteryCharging" | "batteryUnplugged" | "batteryFull" | "batteryLow" | "deviceConnected" | "deviceRemoved" | "defaultDevice" | "volume";
+
+export type Notice_Deserialize = {
+	id: number,
+	kind: NoticeKind,
+	/**  redacted, ≤ 80 chars */
+	title: string,
+	/**  redacted, ≤ 80 chars */
+	detail: string,
+	/**  0–100 for progress-like notices (volume, battery), else None */
+	value?: number | null,
+	untilMs: number | null,
+};
+
+export type Notice_Serialize = {
+	id: number,
+	kind: NoticeKind,
+	/**  redacted, ≤ 80 chars */
+	title: string,
+	/**  redacted, ≤ 80 chars */
+	detail: string,
+	/**  0–100 for progress-like notices (volume, battery), else None */
+	value: number | null,
+	untilMs: number | null,
+};
+
 export type OllamaInfo = OllamaInfo_Serialize | OllamaInfo_Deserialize;
 
 export type OllamaInfo_Deserialize = {
@@ -3654,6 +4394,16 @@ export type PersistenceInfo = {
 	migratedFrom: number,
 	backupTaken: boolean,
 };
+
+export type PickReason = 
+/**  the user chose this session in the session picker */
+"user" | 
+/**  the only (or most recently started) playing session */
+"playing" | 
+/**  Windows' current session */
+"system" | 
+/**  the most recently active paused session */
+"recent";
 
 export type Plan = Plan_Serialize | Plan_Deserialize;
 
@@ -3791,6 +4541,8 @@ export type PlannedSlot = {
 	target: Rect,
 	maximized: boolean,
 };
+
+export type PlayStatus = "closed" | "opened" | "changing" | "stopped" | "playing" | "paused";
 
 export type Policy = {
 	/**  minimum time between two triggered runs (manual runs ignore it); 0…86400 */
@@ -4205,6 +4957,8 @@ export type Quality =
 /**  approximation (documented in the detail panel) */
 "estimated" | "none";
 
+export type QuickCard = "media" | "volume" | "focus" | "system" | "battery" | "workspace" | "ai" | "automation" | "assistant" | "notifications";
+
 /**  How fresh a subscriber needs its data (the engine maps it to intervals; see `sampler::interval_ms`). */
 export type Rate = 
 /**  System screen in view (~1 s fast metrics) */
@@ -4298,6 +5052,8 @@ export type RemoteInfo_Serialize = {
 	/**  https web page built from validated owner/repo (known providers only) */
 	webUrl: string | null,
 };
+
+export type Repeat = "none" | "track" | "list";
 
 /**  Phase 11 retrieval adapter output: a bounded local passage. Nothing is sent anywhere by this engine. */
 export type RetrievedPassage = RetrievedPassage_Serialize | RetrievedPassage_Deserialize;
@@ -4851,6 +5607,8 @@ export type Share = {
 	ms: number | null,
 };
 
+export type ShortcutAction = "command" | "assistant" | "island" | "main";
+
 export type Sizes = Sizes_Serialize | Sizes_Deserialize;
 
 export type Sizes_Deserialize = {
@@ -5305,6 +6063,15 @@ export type SummaryQuery_Serialize = {
 	projectId: string | null,
 };
 
+/**  Window state of the Island (one native window, one lifecycle). */
+export type Surface = 
+/**  user hid it or it is disabled — no window */
+"hidden" | 
+/**  a fullscreen app/game is in front on the Island's monitor — window hidden, resources paused */
+"suppressed" | "compact" | 
+/**  hover preview: expanded content, no activation, collapses when the pointer leaves */
+"preview" | "expanded";
+
 export type SvcRow = SvcRow_Serialize | SvcRow_Deserialize;
 
 export type SvcRow_Deserialize = {
@@ -5531,6 +6298,19 @@ export type Tri = "true" | "false" | "unknown";
 export type Unit = "percent" | "bytes" | "bytesPerSec" | "bitsPerSec" | "mhz" | "celsius" | "watts" | "milliseconds" | "seconds" | "count";
 
 export type Val = boolean | number | null | string;
+
+export type VizColor = "signal" | "artwork" | "mono";
+
+/**  Visualizer frame for the Island (the analysis result only — no audio samples beyond a 48-point preview line). */
+export type VizFrame = {
+	bands: number[],
+	peaks: number[],
+	wave: number[],
+	level: number,
+	silent: boolean,
+};
+
+export type VizStyle = "bars" | "wave" | "pulse" | "glow";
 
 export type VolumeInfo = VolumeInfo_Serialize | VolumeInfo_Deserialize;
 

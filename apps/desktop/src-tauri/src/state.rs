@@ -50,6 +50,8 @@ pub struct AppState {
     pub assistant: Arc<s_assistant::Assistant>,
     /// Phase 12: unified System Atlas (bounded graph over the engines above)
     pub atlas: Arc<s_atlas::Atlas>,
+    /// Phase 13: native S Island, optional Dock, shortcuts, media / audio / power services
+    pub desktop: Arc<crate::desktop_cmd::Hub>,
     pub audit: s_security::audit::Audit,
     pub db_info: DbInfo,
     pub prefs: Mutex<Value>,

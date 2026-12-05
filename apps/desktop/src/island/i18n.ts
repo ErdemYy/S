@@ -1,0 +1,99 @@
+// Phase 13 — native S Island / Dock strings (tr + en together). The Island page is a separate, lightweight entry:
+// it does not load the main window's dictionaries. Keys produced by Rust notices (`isl.n.*`) and the Phase 13
+// Assistant plan keys the Island can show are here too; a key missing in one language fails tests/unit.
+const TR: Record<string, string> = {
+  "nisl.label": "S Island", "nisl.expand": "Island'ı genişlet", "nisl.collapse": "Daralt", "nisl.pin": "Bu etkinliği sabitle", "nisl.unpin": "Sabitlemeyi kaldır",
+  "nisl.hide": "Island'ı gizle", "nisl.openS": "S'de aç", "nisl.idle": "S", "nisl.quick": "Kontroller", "nisl.dismiss": "Kapat",
+  "nisl.k.approval": "Onay", "nisl.k.alert": "Uyarı", "nisl.k.focus": "Focus", "nisl.k.automation": "Otomasyon", "nisl.k.ai": "AI", "nisl.k.media": "Medya",
+  "nisl.approval.v": "{n} onay bekliyor", "nisl.approval.auto": "Otomasyon onayı: {n}", "nisl.approval.asst": "Asistan onay kartı: {n}",
+  "nisl.approval.note": "Onaylar S'nin ilgili ekranında, aynı güvenlik kontrolleriyle verilir.",
+  "nisl.alert.v": "{n} sistem uyarısı",
+  "nisl.focus.run": "Focus", "nisl.focus.paused": "Duraklatıldı", "nisl.focus.break": "Mola", "nisl.focus.left": "kalan", "nisl.focus.elapsed": "geçen",
+  "nisl.focus.pause": "Duraklat", "nisl.focus.resume": "Devam", "nisl.focus.breakStart": "Mola ver", "nisl.focus.skip": "Molayı atla", "nisl.focus.complete": "Tamamla",
+  "nisl.auto.steps": "{n} adım", "nisl.auto.failed": "{n} adım hatalı", "nisl.auto.cancel": "İptal et", "nisl.auto.more": "+{n} çalışıyor",
+  "nisl.ai.working": "çalışıyor", "nisl.ai.waitingForUser": "senin yanıtını bekliyor", "nisl.ai.others": "+{n} oturum", "nisl.ai.observed": "Yalnız gözlemlenen hook olayları",
+  "nisl.media.playing": "Çalıyor", "nisl.media.paused": "Duraklatıldı", "nisl.media.stopped": "Durdu", "nisl.media.changing": "Değişiyor", "nisl.media.opened": "Hazır", "nisl.media.closed": "Kapandı",
+  "nisl.media.play": "Oynat", "nisl.media.pause": "Duraklat", "nisl.media.next": "Sonraki", "nisl.media.prev": "Önceki", "nisl.media.shuffle": "Karıştır", "nisl.media.repeat": "Tekrarla",
+  "nisl.media.seek": "Konum", "nisl.media.session": "Medya oturumu", "nisl.media.none": "Çalan medya yok", "nisl.media.off": "Medya bilgisi kapalı",
+  "nisl.media.private": "Gizlilik modu: parça bilgisi gizli", "nisl.media.unknownTitle": "Bilinmeyen parça",
+  "nisl.viz.label": "Sistem çıkışı görselleştirici (gerçek ses analizi)", "nisl.viz.decor": "Dekoratif simge — ses analizi kapalı",
+  "nisl.vol.label": "Sistem sesi", "nisl.vol.mute": "Sesi kapat", "nisl.vol.unmute": "Sesi aç", "nisl.vol.device": "Çıkış aygıtı", "nisl.vol.unknown": "Ses seviyesi okunamadı",
+  "nisl.bat.label": "Pil", "nisl.bat.charging": "Şarj oluyor", "nisl.bat.ac": "Prize takılı", "nisl.bat.battery": "Pilde", "nisl.bat.left": "~{t} kaldı", "nisl.bat.saver": "Pil tasarrufu açık", "nisl.bat.unknown": "bilinmiyor",
+  "nisl.sys.cpu": "CPU", "nisl.sys.mem": "Bellek", "nisl.sys.disk": "Disk", "nisl.sys.unknown": "—", "nisl.sys.label": "Sistem",
+  "nisl.ws.label": "Çalışma alanı", "nisl.ws.none": "Etkin çalışma alanı yok", "nisl.proj.last": "Son proje",
+  "nisl.asst.label": "Asistan", "nisl.asst.ph": "Asistan'a yaz… (ör. Claude'u başlat, sesi yüzde 30 yap)", "nisl.asst.send": "Gönder", "nisl.asst.asked": "Soru:",
+  "nisl.asst.thinking": "Yanıt hazırlanıyor…", "nisl.asst.ready": "Yanıt hazır.", "nisl.asst.open": "Asistan'da aç", "nisl.asst.consent": "Bu istek dış bir sağlayıcıya gidecek; önizleme ve onay için Asistan'da aç.",
+  "nisl.asst.approve": "Onayla", "nisl.asst.reject": "Reddet", "nisl.asst.done": "Tamamlandı", "nisl.asst.failed": "Yapılamadı", "nisl.asst.err": "İstek gönderilemedi",
+  "nisl.notif.label": "Bildirimler", "nisl.notif.note": "Bildirimler yalnız bu Island'da gösterilir; Windows bildirim merkezine gönderilmez.",
+  "nisl.err": "İşlem yapılamadı", "nisl.err.stale": "Bu medya oturumu artık yok", "nisl.err.unsupported": "Bu oturum bu kontrolü desteklemiyor",
+  "nisl.fallback": "Seçili monitör bulunamadı; birincil monitör kullanılıyor",
+  // notices (keys from the Rust hub)
+  "isl.n.focusDone": "Focus tamamlandı", "isl.n.breakDone": "Mola bitti", "isl.n.autoDone": "Otomasyon tamamlandı", "isl.n.autoFailed": "Otomasyon başarısız",
+  "isl.n.approval": "Onay bekleyen işlem var", "isl.n.aiDone": "AI oturumu tamamlandı", "isl.n.aiFailed": "AI oturumu hata bildirdi", "isl.n.aiWaiting": "AI senin yanıtını bekliyor",
+  "isl.n.alert": "Sistem uyarısı", "isl.n.charging": "Şarj başladı", "isl.n.unplugged": "Şarj kablosu çıkarıldı", "isl.n.batteryFull": "Pil doldu", "isl.n.batteryLow": "Pil azaldı",
+  "isl.n.devConnected": "Ses aygıtı bağlandı", "isl.n.devRemoved": "Ses aygıtı ayrıldı", "isl.n.devDefault": "Varsayılan ses aygıtı değişti", "isl.n.volume": "Ses", "isl.n.muted": "Ses kapalı",
+  // health rules (System alerts)
+  "nisl.rule.ram": "Bellek kullanımı yüksek", "nisl.rule.cpu": "CPU kullanımı yüksek", "nisl.rule.disk": "Disk alanı azaldı", "nisl.rule.other": "Sistem uyarısı",
+  // Dock
+  "dock.label": "S Dock", "dock.m.home": "Ana alan", "dock.m.projects": "Projeler", "dock.m.workspaces": "Çalışma alanları", "dock.m.system": "Sistem", "dock.m.ai": "AI Center",
+  "dock.m.assistant": "Asistan", "dock.m.focus": "Focus", "dock.m.settings": "Ayarlar", "dock.launchFailed": "Başlatılamadı",
+  // Phase 13 Assistant plan / result keys the Island can show
+  "asl.plan.launch_application": "Uygulamayı başlat", "asl.plan.control_media": "Medya kontrolü", "asl.plan.set_system_volume": "Sistem sesi",
+  "asl.plan.open_registered_project": "Proje klasörünü aç", "asl.plan.start_focus": "Focus başlat", "asl.plan.pause_focus": "Focus'u duraklat", "asl.plan.resume_focus": "Focus'a devam et", "asl.plan.stop_focus": "Focus'u bitir",
+  "asl.r.app": "Uygulama", "asl.r.project": "Proje", "asl.r.action": "Eylem", "asl.r.device": "Aygıt", "asl.r.volume": "Ses", "asl.r.mute": "Sessiz", "asl.r.done": "Sonuç", "asl.r.verify": "Doğrulama",
+  "asl.act.launch": "Başlatılacak (S uygulamaya komut veya prompt göndermez)", "asl.act.launched": "Başlatıldı", "asl.act.media": "Medya komutu gönderildi", "asl.act.volume": "Ses ayarlandı",
+  "asl.v.running": "Süreç çalışıyor", "asl.v.exited": "Süreç hemen kapandı — uygulamayı kontrol et", "asl.v.on": "açık", "asl.v.off": "kapalı",
+  "asl.media.play": "Oynat", "asl.media.pause": "Duraklat", "asl.media.next": "Sonraki parça", "asl.media.previous": "Önceki parça",
+  "asl.w.noPrompt": "S yalnız aracı başlatır; ona prompt göndermez.",
+};
+
+const EN: Record<string, string> = {
+  "nisl.label": "S Island", "nisl.expand": "Expand Island", "nisl.collapse": "Collapse", "nisl.pin": "Pin this activity", "nisl.unpin": "Unpin",
+  "nisl.hide": "Hide Island", "nisl.openS": "Open in S", "nisl.idle": "S", "nisl.quick": "Controls", "nisl.dismiss": "Dismiss",
+  "nisl.k.approval": "Approval", "nisl.k.alert": "Alert", "nisl.k.focus": "Focus", "nisl.k.automation": "Automation", "nisl.k.ai": "AI", "nisl.k.media": "Media",
+  "nisl.approval.v": "{n} waiting for approval", "nisl.approval.auto": "Automation approvals: {n}", "nisl.approval.asst": "Assistant approval cards: {n}",
+  "nisl.approval.note": "Approvals are given in the matching S screen, with the same safety checks.",
+  "nisl.alert.v": "{n} system alerts",
+  "nisl.focus.run": "Focus", "nisl.focus.paused": "Paused", "nisl.focus.break": "Break", "nisl.focus.left": "left", "nisl.focus.elapsed": "elapsed",
+  "nisl.focus.pause": "Pause", "nisl.focus.resume": "Resume", "nisl.focus.breakStart": "Take a break", "nisl.focus.skip": "Skip break", "nisl.focus.complete": "Complete",
+  "nisl.auto.steps": "{n} steps", "nisl.auto.failed": "{n} steps failed", "nisl.auto.cancel": "Cancel", "nisl.auto.more": "+{n} running",
+  "nisl.ai.working": "working", "nisl.ai.waitingForUser": "waiting for you", "nisl.ai.others": "+{n} sessions", "nisl.ai.observed": "Observed hook events only",
+  "nisl.media.playing": "Playing", "nisl.media.paused": "Paused", "nisl.media.stopped": "Stopped", "nisl.media.changing": "Changing", "nisl.media.opened": "Ready", "nisl.media.closed": "Closed",
+  "nisl.media.play": "Play", "nisl.media.pause": "Pause", "nisl.media.next": "Next", "nisl.media.prev": "Previous", "nisl.media.shuffle": "Shuffle", "nisl.media.repeat": "Repeat",
+  "nisl.media.seek": "Position", "nisl.media.session": "Media session", "nisl.media.none": "Nothing playing", "nisl.media.off": "Media info is off",
+  "nisl.media.private": "Privacy mode: track details hidden", "nisl.media.unknownTitle": "Unknown track",
+  "nisl.viz.label": "System output visualizer (real audio analysis)", "nisl.viz.decor": "Decorative icon — audio analysis is off",
+  "nisl.vol.label": "System volume", "nisl.vol.mute": "Mute", "nisl.vol.unmute": "Unmute", "nisl.vol.device": "Output device", "nisl.vol.unknown": "Volume could not be read",
+  "nisl.bat.label": "Battery", "nisl.bat.charging": "Charging", "nisl.bat.ac": "Plugged in", "nisl.bat.battery": "On battery", "nisl.bat.left": "~{t} left", "nisl.bat.saver": "Battery saver on", "nisl.bat.unknown": "unknown",
+  "nisl.sys.cpu": "CPU", "nisl.sys.mem": "Memory", "nisl.sys.disk": "Disk", "nisl.sys.unknown": "—", "nisl.sys.label": "System",
+  "nisl.ws.label": "Workspace", "nisl.ws.none": "No active workspace", "nisl.proj.last": "Last project",
+  "nisl.asst.label": "Assistant", "nisl.asst.ph": "Ask the Assistant… (e.g. start Claude, set volume to 30)", "nisl.asst.send": "Send", "nisl.asst.asked": "You asked:",
+  "nisl.asst.thinking": "Preparing a reply…", "nisl.asst.ready": "Reply ready.", "nisl.asst.open": "Open in Assistant", "nisl.asst.consent": "This request would go to an external provider; open the Assistant to preview and consent.",
+  "nisl.asst.approve": "Approve", "nisl.asst.reject": "Reject", "nisl.asst.done": "Done", "nisl.asst.failed": "Could not be done", "nisl.asst.err": "The request could not be sent",
+  "nisl.notif.label": "Notifications", "nisl.notif.note": "Notifications appear on this Island only; nothing is sent to the Windows notification center.",
+  "nisl.err": "The action failed", "nisl.err.stale": "This media session is gone", "nisl.err.unsupported": "This session does not support that control",
+  "nisl.fallback": "The chosen monitor is not available; using the primary monitor",
+  "isl.n.focusDone": "Focus complete", "isl.n.breakDone": "Break over", "isl.n.autoDone": "Automation completed", "isl.n.autoFailed": "Automation failed",
+  "isl.n.approval": "Something is waiting for approval", "isl.n.aiDone": "AI session completed", "isl.n.aiFailed": "AI session reported a failure", "isl.n.aiWaiting": "AI is waiting for you",
+  "isl.n.alert": "System alert", "isl.n.charging": "Charging started", "isl.n.unplugged": "Charger unplugged", "isl.n.batteryFull": "Battery full", "isl.n.batteryLow": "Battery low",
+  "isl.n.devConnected": "Audio device connected", "isl.n.devRemoved": "Audio device removed", "isl.n.devDefault": "Default audio device changed", "isl.n.volume": "Volume", "isl.n.muted": "Muted",
+  "nisl.rule.ram": "High memory use", "nisl.rule.cpu": "High CPU use", "nisl.rule.disk": "Low disk space", "nisl.rule.other": "System alert",
+  "dock.label": "S Dock", "dock.m.home": "Home", "dock.m.projects": "Projects", "dock.m.workspaces": "Workspaces", "dock.m.system": "System", "dock.m.ai": "AI Center",
+  "dock.m.assistant": "Assistant", "dock.m.focus": "Focus", "dock.m.settings": "Settings", "dock.launchFailed": "Could not start",
+  "asl.plan.launch_application": "Start application", "asl.plan.control_media": "Media control", "asl.plan.set_system_volume": "System volume",
+  "asl.plan.open_registered_project": "Open project folder", "asl.plan.start_focus": "Start Focus", "asl.plan.pause_focus": "Pause Focus", "asl.plan.resume_focus": "Resume Focus", "asl.plan.stop_focus": "End Focus",
+  "asl.r.app": "Application", "asl.r.project": "Project", "asl.r.action": "Action", "asl.r.device": "Device", "asl.r.volume": "Volume", "asl.r.mute": "Mute", "asl.r.done": "Result", "asl.r.verify": "Verification",
+  "asl.act.launch": "Will be started (S sends no command or prompt to it)", "asl.act.launched": "Started", "asl.act.media": "Media command sent", "asl.act.volume": "Volume set",
+  "asl.v.running": "Process is running", "asl.v.exited": "Process exited right away — check the application", "asl.v.on": "on", "asl.v.off": "off",
+  "asl.media.play": "Play", "asl.media.pause": "Pause", "asl.media.next": "Next track", "asl.media.previous": "Previous track",
+  "asl.w.noPrompt": "S only starts the tool; it sends it no prompt.",
+};
+
+let lang: "tr" | "en" = "tr";
+export const setLang = (l: string) => { lang = l === "en" ? "en" : "tr"; document.documentElement.lang = lang; };
+export const has = (k: string) => k in TR;
+export function t(k: string, p: Record<string, string | number> = {}): string {
+  const s = (lang === "en" ? EN : TR)[k] ?? TR[k] ?? k;
+  return s.replace(/\{(\w+)\}/g, (_, n: string) => String(p[n] ?? ""));
+}
+export const ISLAND_KEYS = { tr: Object.keys(TR), en: Object.keys(EN) };

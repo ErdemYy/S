@@ -74,6 +74,11 @@ pub trait AssistantHost: Send + Sync {
     fn projects(&self) -> Vec<Named>;
     fn workspaces(&self) -> Vec<Named>;
     fn workflows(&self) -> Vec<Named>;
+    /// Registered, available applications (Phase 13): id = app key, name = label or an alias (several entries may
+    /// share one id). Used only for deterministic entity matching.
+    fn apps(&self) -> Vec<Named> {
+        Vec::new()
+    }
     /// The workspace stated as belonging to a project (Phase 05 project link), if exactly one.
     fn workspace_for_project(&self, _project_id: &str) -> Option<String> {
         None

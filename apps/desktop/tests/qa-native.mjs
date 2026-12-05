@@ -6,7 +6,7 @@
 import { DatabaseSync } from "node:sqlite";
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { launch, waitTitle, attach, tree, alive, sleep, ps, ROOT, TEST_DATA, TEST_DB, freshTestData, productionFingerprint, cleanupTestData } from "./native.mjs";
+import { launch, waitTitle, attach, tree, alive, sleep, ps, ROOT, TEST_DATA, TEST_DB, freshTestData, productionFingerprint, cleanupTestData, mainHwnd, mainTitle } from "./native.mjs";
 
 const APPDATA = TEST_DATA; // isolated test directory, never %APPDATA%\app.s.desktop
 const DB = TEST_DB;
@@ -22,7 +22,7 @@ const W32 = `Add-Type -Namespace S -Name W -MemberDefinition '[DllImport("user32
 // MainWindowHandle is unreliable for a minimised window (it can return a hidden helper window of the same
 // process), so the handle is captured once while the main window is visible and reused (refreshed on reopen).
 let HWND = "0";
-const grabHwnd = (pid) => { HWND = ps(`(Get-Process -Id ${pid}).MainWindowHandle`); return HWND; };
+const grabHwnd = (pid) => { HWND = mainHwnd(pid); return HWND; };
 const hwnd = () => HWND;
 /** a visible top-level S window exists (MainWindowHandle may point at a hidden helper window while in the tray) */
 const mainVisible = () => ps(`${W32} $h=[IntPtr]${hwnd()}; ($h -ne [IntPtr]::Zero) -and [S.W]::IsWindowVisible($h)`) === "True";
@@ -76,7 +76,7 @@ try {
     const ok = await until(page, "!!document.querySelector('#view h1, #view h2, #view .home, #view canvas') && !document.querySelector('#view [aria-busy=true]') && !document.querySelector('.lstate--error[role=alert]')", 10000);
     await sleep(250);
     const st = await page.eval(`({ title: document.title, native: (() => { try { return ''; } catch { return ''; } })(), demo: !!document.querySelector('.proto-chip') || /Demo verisi|Bu bilgisayarda saklanır/.test(document.body.innerText) })`);
-    const winTitle = ps(`(Get-Process -Id ${pid}).MainWindowTitle`);
+    const winTitle = mainTitle(pid);
     check(`${hash} renders`, ok, `${st.title} · native title "${winTitle}"`);
     check(`${hash} labels demo vs real data`, st.demo);
     const broken = await page.eval("[...document.images].filter((i) => i.complete && i.naturalWidth === 0).map((i) => i.getAttribute('src'))");
@@ -172,8 +172,9 @@ try {
   await page.eval("location.hash = '#/settings/dock'"); await until(page, "!!document.querySelector('[data-seg=dockPos]')");
   await page.eval("document.querySelector('[data-seg=dockPos] [data-v=left]').click()"); await sleep(150);
   await page.eval("document.querySelector('[data-down=home]').click()"); await sleep(150);
-  await page.eval("location.hash = '#/settings/island'"); await until(page, "!!document.querySelector('[data-seg=islSize]')");
-  await page.eval("document.querySelector('[data-seg=islSize] [data-v=l]').click()"); await sleep(150);
+  // Phase 13: Settings › S Island is the real desktop-integration panel (settings stored by Rust in app_meta)
+  await page.eval("location.hash = '#/settings/island'"); await until(page, `!!document.querySelector('[data-dk="island.size"]')`);
+  await page.eval(`const e = document.querySelector('[data-dk="island.size"]'); e.value = 'l'; e.dispatchEvent(new Event('change', { bubbles: true }))`); await sleep(400);
   await page.eval("location.hash = '#/settings/general'"); await until(page, "!!document.querySelector('[data-seg=lang]')");
   await page.eval("document.querySelector('#closeAction').value = 'tray'; document.querySelector('#closeAction').dispatchEvent(new Event('change', { bubbles: true }))"); await sleep(150);
   await page.eval("document.querySelector('[data-seg=lang] [data-v=en]').click()"); await sleep(150);
@@ -181,12 +182,15 @@ try {
   await page.eval("location.hash = '#/settings/general'"); await sleep(300);
   await quit();
   const doc = dbSnapshot((d) => JSON.parse(d.prepare("SELECT document FROM preferences WHERE id = 1").get().document));
-  check("preferences stored in SQLite (not localStorage)", doc.theme === "light" && doc.lang === "en" && doc.motion === "reduced" && doc.dock.position === "left" && doc.prefs.island.size === "l" && doc.prefs.app.closeAction === "tray", JSON.stringify({ t: doc.theme, l: doc.lang, m: doc.motion, d: doc.dock.position, i: doc.prefs.island.size, c: doc.prefs.app.closeAction }));
+  check("preferences stored in SQLite (not localStorage)", doc.theme === "light" && doc.lang === "en" && doc.motion === "reduced" && doc.dock.position === "left" && doc.prefs.app.closeAction === "tray", JSON.stringify({ t: doc.theme, l: doc.lang, m: doc.motion, d: doc.dock.position, c: doc.prefs.app.closeAction }));
+  const desk = dbSnapshot((d) => JSON.parse(d.prepare("SELECT value FROM app_meta WHERE key = 'desktop.settings'").get()?.value ?? "{}"));
+  check("Island size stored in S's database (desktop settings)", desk.island?.size === "l", desk.island?.size);
   check("dock order stored", doc.dock.order.indexOf("home") === 1, doc.dock.order.slice(0, 3).join(","));
   ({ pid, page } = await start("prefs restore"));
-  const ui = await page.eval("({ theme: document.documentElement.dataset.theme, lang: document.documentElement.lang, motion: document.documentElement.dataset.motion, dock: document.documentElement.dataset.dock, island: document.documentElement.dataset.islandSize, ls: Object.keys(localStorage).filter((k) => k.startsWith('s-')).length, title: document.title })");
-  check("theme, language, motion, dock, island restored after restart", ui.theme === "light" && ui.lang === "en" && ui.motion === "reduced" && ui.dock === "left" && ui.island === "l", JSON.stringify(ui));
-  check("native title follows language", ps(`(Get-Process -Id ${pid}).MainWindowTitle`).startsWith("S · Home"));
+  const ui = await page.eval("({ theme: document.documentElement.dataset.theme, lang: document.documentElement.lang, motion: document.documentElement.dataset.motion, dock: document.documentElement.dataset.dock, ls: Object.keys(localStorage).filter((k) => k.startsWith('s-')).length, title: document.title })");
+  const deskSize = (await page.eval(`window.__TAURI_INTERNALS__.invoke("desktop_get_status")`, true)).settings.island.size;
+  check("theme, language, motion, dock, Island size restored after restart", ui.theme === "light" && ui.lang === "en" && ui.motion === "reduced" && ui.dock === "left" && deskSize === "l", JSON.stringify({ ...ui, island: deskSize }));
+  check("native title follows language", mainTitle(pid).startsWith("S · Home"));
   check("production prefs do not use localStorage", ui.ls === 0, `${ui.ls} keys`);
   await quit();
 
@@ -244,7 +248,9 @@ try {
   page.close();
   await sleep(1500);
   const trayTree = tree(pid);
-  check("hide to tray: S stays running, WebView processes released", alive([pid]).length === 1 && !trayTree.some((x) => /msedgewebview2/i.test(x.name)), `${trayTree.length} process(es) left: ${trayTree.map((x) => x.name).join(",")}`);
+  // Phase 13: with the native Island on (default) the shared WebView2 browser stays for the Island; the main window's
+  // own view is released. The Phase 02 guarantee (no WebView in the tray) is checked with the Island off in group 7.
+  check("hide to tray: S stays running, main window hidden (Island keeps only its own WebView)", alive([pid]).length === 1 && !mainVisible(pid), `${trayTree.length} process(es) left: ${trayTree.map((x) => x.name).join(",")}`);
   check("no visible main window while in the tray", !mainVisible(pid));
   await sleep(4000);
   // reopen (what "Open S" in the tray and a second launch both call: show_main)
@@ -282,6 +288,10 @@ try {
   // ═════ 7. close button → ask dialog → tray (remember) ═════
   group = "close";
   await page.eval("location.hash = '#/home'"); await sleep(300);
+  { // Island off for this group: the tray must then hold no WebView at all (Phase 02 guarantee)
+    const ds = (await page.eval(`window.__TAURI_INTERNALS__.invoke("desktop_get_status")`, true)).settings; ds.island.enabled = false;
+    await page.eval(`window.__TAURI_INTERNALS__.invoke("desktop_set_settings", { settings: ${JSON.stringify(ds)} })`, true); await sleep(800);
+  }
   await capBtn(page, "close"); const dlg = await until(page, "!!document.querySelector('.dlg-scrim--native')", 4000);
   check("close button asks (default 'ask'; no silent background mode)", dlg);
   check("dialog safe default focus is Cancel", await page.eval("document.activeElement?.dataset.r === 'cancel'"));
@@ -290,7 +300,7 @@ try {
   await capBtn(page, "close"); await until(page, "!!document.querySelector('.dlg-scrim--native')", 4000);
   await page.eval("document.querySelector('#cl-rem').checked = true; document.querySelector('.dlg-scrim--native [data-r=tray]').click()");
   page.close(); await sleep(1500);
-  check("'Keep running in the tray' hides the window, S keeps running", alive([pid]).length === 1 && !mainVisible(pid) && !tree(pid).some((x) => /msedgewebview2/i.test(x.name)));
+  check("'Keep running in the tray' hides the window, S keeps running (Island off → no WebView left)", alive([pid]).length === 1 && !mainVisible(pid) && !tree(pid).some((x) => /msedgewebview2/i.test(x.name)));
   const remembered = dbSnapshot((d) => JSON.parse(d.prepare("SELECT document FROM preferences WHERE id = 1").get().document).prefs.app.closeAction);
   check("remembered choice stored", remembered === "tray");
   launch({}); await waitTitle(pid, "S · ", 15000); grabHwnd(pid); page = await attach(PORT); cur = { pid, page }; await until(page, "!!window.__sqa");

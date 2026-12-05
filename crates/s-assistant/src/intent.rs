@@ -10,19 +10,61 @@ pub enum Intent {
     SystemStatus,
     ResourceUsage,
     StorageTop,
-    FindProject { query: Option<String> },
-    ProjectGit { project: String },
-    ProjectRuntime { project: String },
-    KnowledgeSearch { query: String },
+    FindProject {
+        query: Option<String>,
+    },
+    ProjectGit {
+        project: String,
+    },
+    ProjectRuntime {
+        project: String,
+    },
+    KnowledgeSearch {
+        query: String,
+    },
     AiSessions,
     FocusToday,
-    WorkSummary { range: Range },
-    PrepareWorkspace { workspace: String },
-    AutomationPreview { workflow: String },
-    FocusStart { minutes: Option<u32> },
+    WorkSummary {
+        range: Range,
+    },
+    PrepareWorkspace {
+        workspace: String,
+    },
+    AutomationPreview {
+        workflow: String,
+    },
+    FocusStart {
+        minutes: Option<u32>,
+    },
     FocusPause,
     FocusResume,
     FocusStop,
+    /// Phase 13: start a registered application (app key from the registry), optionally in a registered project
+    LaunchApp {
+        app: String,
+        project: Option<String>,
+    },
+    /// Phase 13: open a registered project's folder (Phase 04 launch plan)
+    OpenProject {
+        project: String,
+    },
+    /// Phase 13: the current media session (GSMTC)
+    Media {
+        action: MediaCmd,
+    },
+    /// Phase 13: default output volume (0–100) and/or mute
+    Volume {
+        percent: Option<u32>,
+        mute: Option<bool>,
+    },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MediaCmd {
+    Play,
+    Pause,
+    Next,
+    Previous,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -88,7 +130,20 @@ pub fn match_entity(f: &str, items: &[Named]) -> EntityMatch {
     let mut best_len = 0;
     for it in items {
         let n = fold(&it.name);
+        if n.is_empty() {
+            continue;
+        }
+        // one-letter names ("S") only when the text says it is a project: "s projesinde", "s project"
         if n.chars().count() < 2 {
+            if padded.contains(&format!(" {n} proje")) || padded.contains(&format!(" {n} project"))
+            {
+                if best_len < 1 {
+                    best_len = 1;
+                    best = vec![it];
+                } else if best_len == 1 {
+                    best.push(it);
+                }
+            }
             continue;
         }
         let hit = padded.contains(&format!(" {n} "))
@@ -122,6 +177,8 @@ pub struct Catalog<'a> {
     pub projects: &'a [Named],
     pub workspaces: &'a [Named],
     pub workflows: &'a [Named],
+    /// registered, available applications (app key + label / aliases) — Phase 13
+    pub apps: &'a [Named],
     /// project selected as context in the UI (used when the text names none)
     pub context_project: Option<&'a str>,
 }
@@ -196,6 +253,131 @@ pub fn resolve(text: &str, cat: &Catalog<'_>) -> Resolution {
             return Resolution::Intent(Intent::FocusStart {
                 minutes: minutes(&ws),
             });
+        }
+    }
+    // ── Phase 13: volume / media (before app launch: "sesi aç" is unmute, not "open") ──
+    let vol = ws
+        .iter()
+        .any(|w| ["ses", "sesi", "sesini", "volume", "sound", "hoparlor"].contains(w));
+    if vol {
+        let pct = ws
+            .iter()
+            .filter_map(|w| w.parse::<u32>().ok())
+            .find(|n| *n <= 100);
+        let mute = if has(&ws, &["kapat", "sustur", "mute", "sessiz"]) && !phrase(&f, &["unmute"]) {
+            Some(true)
+        } else if ws.iter().any(|w| ["ac", "unmute", "acin"].contains(w)) && pct.is_none() {
+            Some(false)
+        } else {
+            None
+        };
+        if pct.is_some() || mute.is_some() {
+            return Resolution::Intent(Intent::Volume { percent: pct, mute });
+        }
+    }
+    // Turkish suffixes vary (şarkıya, şarkıyı, müziği, parçaya): match the stems; a player name alone is not
+    // enough — an action word is still required below ("Spotify'ı aç" stays an app launch)
+    let media = ws.iter().any(|w| {
+        [
+            "muzi", "sarki", "parca", "music", "song", "track", "medya", "media",
+        ]
+        .iter()
+        .any(|stem| w.starts_with(stem))
+            || ["spotify", "youtube"].contains(w)
+    });
+    if media {
+        let action = if has(&ws, &["sonraki", "next", "atla", "skip", "gec"]) {
+            Some(MediaCmd::Next)
+        } else if has(&ws, &["onceki", "previous", "prev", "geri"]) {
+            Some(MediaCmd::Previous)
+        } else if has(&ws, &["durdur", "duraklat", "pause", "stop", "kes"]) {
+            Some(MediaCmd::Pause)
+        } else if has(&ws, &["cal", "devam", "oynat", "play", "resume", "baslat"]) {
+            Some(MediaCmd::Play)
+        } else {
+            None
+        };
+        if let Some(action) = action {
+            return Resolution::Intent(Intent::Media { action });
+        }
+    }
+    // ── Phase 13: start an application (registered apps only), optionally in a project ──
+    let open_verb = has(&ws, &["baslat", "calistir", "start", "launch", "run"])
+        || ws.iter().any(|w| {
+            [
+                "ac",
+                "acin",
+                "acar",
+                "acsana",
+                "acabilir",
+                "acabilirmisin",
+                "open",
+            ]
+            .contains(w)
+        });
+    if open_verb {
+        let app = match_entity(&f, cat.apps);
+        let app = match app {
+            // aliases of one app are not an ambiguity
+            EntityMatch::Ambiguous(c) if c.iter().all(|x| x.id == c[0].id) => {
+                EntityMatch::One(c[0].id.clone())
+            }
+            other => other,
+        };
+        let proj_named = match_entity(&f, cat.projects);
+        let proj_word = has(&ws, &["proje", "project", "repo"]);
+        match app {
+            EntityMatch::One(app) => {
+                let project = match proj_named {
+                    EntityMatch::One(p) => Some(p),
+                    EntityMatch::Ambiguous(c) => return need("launchApp", "project", c),
+                    // "projemde Claude'u başlat": the project selected in the UI; never a silent guess
+                    EntityMatch::None if proj_word => match cat.context_project {
+                        Some(p) => Some(p.to_owned()),
+                        None => {
+                            return need(
+                                "launchApp",
+                                "project",
+                                cat.projects.iter().take(8).cloned().collect(),
+                            );
+                        }
+                    },
+                    EntityMatch::None => None,
+                };
+                return Resolution::Intent(Intent::LaunchApp { app, project });
+            }
+            EntityMatch::Ambiguous(c) => {
+                let mut seen: Vec<Named> = Vec::new();
+                for x in c {
+                    if !seen.iter().any(|y| y.id == x.id) {
+                        seen.push(x);
+                    }
+                }
+                return need("launchApp", "app", seen);
+            }
+            EntityMatch::None
+                if proj_word
+                    && !has(
+                        &ws,
+                        &["calisma", "ortam", "workspace", "hazirla", "prepare"],
+                    ) =>
+            {
+                return match proj_named {
+                    EntityMatch::One(p) => Resolution::Intent(Intent::OpenProject { project: p }),
+                    EntityMatch::Ambiguous(c) => need("openProject", "project", c),
+                    EntityMatch::None => match cat.context_project {
+                        Some(p) => Resolution::Intent(Intent::OpenProject {
+                            project: p.to_owned(),
+                        }),
+                        None => need(
+                            "openProject",
+                            "project",
+                            cat.projects.iter().take(8).cloned().collect(),
+                        ),
+                    },
+                };
+            }
+            EntityMatch::None => {}
         }
     }
     // ── work history / Focus summary ──
@@ -517,4 +699,6 @@ pub const SUGGESTIONS: &[&str] = &[
     "asl.sg.summary",
     "asl.sg.workspace",
     "asl.sg.ai",
+    "asl.sg.launch",
+    "asl.sg.volume",
 ];
