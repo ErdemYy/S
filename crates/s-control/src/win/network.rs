@@ -119,6 +119,25 @@ fn connectivity() -> Connectivity {
     }
 }
 
+/// Memory returned by a Native Wifi call (non-null by type), freed once with `WlanFreeMemory`.
+struct WlanMem<T>(std::ptr::NonNull<T>);
+impl<T> WlanMem<T> {
+    /// SAFETY (caller): `p` was written by a successful Wlan* call that allocates with WlanFreeMemory semantics.
+    unsafe fn new(p: *mut T) -> Option<Self> {
+        std::ptr::NonNull::new(p).map(WlanMem)
+    }
+    fn get(&self) -> &T {
+        // SAFETY: non-null, allocated and initialised by the WLAN API, valid until Drop
+        unsafe { self.0.as_ref() }
+    }
+}
+impl<T> Drop for WlanMem<T> {
+    fn drop(&mut self) {
+        // SAFETY: allocated by the WLAN API, freed exactly once here
+        unsafe { WlanFreeMemory(self.0.as_ptr() as *const c_void) };
+    }
+}
+
 struct Wlan(HANDLE);
 impl Wlan {
     fn open() -> Option<Wlan> {
@@ -130,13 +149,12 @@ impl Wlan {
     fn iface(&self) -> Option<GUID> {
         unsafe {
             let mut list: *mut WLAN_INTERFACE_INFO_LIST = std::ptr::null_mut();
-            if WlanEnumInterfaces(self.0, None, &mut list) != 0 || list.is_null() {
+            if WlanEnumInterfaces(self.0, None, &mut list) != 0 {
                 return None;
             }
-            let l = &*list;
-            let g = (l.dwNumberOfItems > 0).then(|| l.InterfaceInfo[0].InterfaceGuid);
-            WlanFreeMemory(list as *const c_void);
-            g
+            let m = WlanMem::new(list)?;
+            let l = m.get();
+            (l.dwNumberOfItems > 0).then(|| l.InterfaceInfo[0].InterfaceGuid)
         }
     }
 }
@@ -186,13 +204,17 @@ fn wifi() -> Wifi {
             &mut data,
             None,
         );
-        if r == 0 && !data.is_null() {
-            let c = &*(data as *const WLAN_CONNECTION_ATTRIBUTES);
+        let conn = if r == 0 {
+            WlanMem::new(data as *mut WLAN_CONNECTION_ATTRIBUTES)
+        } else {
+            None
+        };
+        if let Some(m) = conn {
+            let c = m.get();
             if c.isState.0 == 1 {
                 out.connected = Some(ssid_text(&c.wlanAssociationAttributes.dot11Ssid));
                 out.signal = Some(c.wlanAssociationAttributes.wlanSignalQuality.min(100) as u8);
             }
-            WlanFreeMemory(data);
         } else if WIN32_ERROR(r) == ERROR_ACCESS_DENIED {
             return none(Avail::PermissionRequired, "ctl.r.wifiLocation");
         }
@@ -201,8 +223,9 @@ fn wifi() -> Wifi {
         if WIN32_ERROR(r) == ERROR_ACCESS_DENIED {
             return none(Avail::PermissionRequired, "ctl.r.wifiLocation");
         }
-        if r == 0 && !list.is_null() {
-            let l = &*list;
+        if let Some(m) = (r == 0).then(|| WlanMem::new(list)).flatten() {
+            let l = m.get();
+            // API contract: `Network` holds `dwNumberOfItems` contiguous entries (declared `Network[1]`)
             let items = std::slice::from_raw_parts(l.Network.as_ptr(), l.dwNumberOfItems as usize);
             for n in items {
                 let ssid = ssid_text(&n.dot11Ssid);
@@ -225,7 +248,7 @@ fn wifi() -> Wifi {
                     connected,
                 });
             }
-            WlanFreeMemory(list as *const c_void);
+            drop(m);
             out.networks
                 .sort_by(|a, b| b.connected.cmp(&a.connected).then(b.signal.cmp(&a.signal)));
             out.networks.truncate(30);

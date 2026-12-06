@@ -42,10 +42,14 @@ pub fn power() -> Power {
     unsafe {
         let active = {
             let mut p: *mut GUID = std::ptr::null_mut();
-            if PowerGetActiveScheme(None, &mut p).is_ok() && !p.is_null() {
-                let g = *p;
-                let _ = LocalFree(Some(HLOCAL(p as *mut _)));
-                Some(g)
+            if PowerGetActiveScheme(None, &mut p).is_ok() {
+                // SAFETY: on success PowerGetActiveScheme writes a LocalAlloc'd GUID (non-null checked by NonNull);
+                // it is copied out and freed exactly once
+                std::ptr::NonNull::new(p).map(|nn| {
+                    let g = nn.read();
+                    let _ = LocalFree(Some(HLOCAL(nn.as_ptr() as *mut _)));
+                    g
+                })
             } else {
                 None
             }
