@@ -1,11 +1,11 @@
 [workspace]
 resolver = "3"
-members = ["apps/desktop/src-tauri", "crates/s-core", "crates/s-persistence", "crates/s-security", "crates/s-system", "crates/s-projects", "crates/s-window", "crates/s-workspaces", "crates/s-storage", "crates/s-ai", "crates/s-knowledge", "crates/s-knowledge-parse", "crates/s-automation", "crates/s-activity", "crates/s-assistant", "crates/s-atlas", "crates/s-island", "crates/s-desk", "crates/s-control"]
+members = ["apps/desktop/src-tauri", "crates/s-core", "crates/s-persistence", "crates/s-security", "crates/s-system", "crates/s-projects", "crates/s-window", "crates/s-workspaces", "crates/s-storage", "crates/s-ai", "crates/s-knowledge", "crates/s-knowledge-parse", "crates/s-automation", "crates/s-activity", "crates/s-assistant", "crates/s-atlas", "crates/s-island", "crates/s-desk", "crates/s-control", "crates/s-orchestrator"]
 
 [workspace.package]
 # Single source of truth for the S version; apps/desktop/package.json must match
 # (tauri.conf.json reads package.json; checked by scripts/check-version.mjs in CI).
-version = "0.9.0-beta.2"
+version = "0.9.0-beta.3"
 edition = "2024"
 publish = false
 license = "Apache-2.0"
@@ -35,6 +35,7 @@ s-atlas = { path = "crates/s-atlas" }
 s-island = { path = "crates/s-island" }
 s-desk = { path = "crates/s-desk" }
 s-control = { path = "crates/s-control" }
+s-orchestrator = { path = "crates/s-orchestrator" }
 # Read-only registry access (Microsoft windows-rs family, MIT/Apache-2.0); already used by the shell.
 windows-registry = "0.6"
 # Microsoft windows-rs (MIT/Apache-2.0). Same version Tauri already pulls in; features are opted in per crate.
@@ -72,6 +73,8 @@ windows = { version = "0.62", features = [
     "Win32_Security_Authorization",
     # Phase 08: Job Object limits for the isolated document parser helper (memory cap, no child processes)
     "Win32_System_JobObjects",
+    # Phase 15: graceful Ctrl+C to an AI task's own hidden console (AttachConsole / GenerateConsoleCtrlEvent)
+    "Win32_System_Console",
     # Phase 10: opt-in activity observer — Windows session idle time only (GetLastInputInfo; no input content)
     "Win32_UI_Input_KeyboardAndMouse",
     # Phase 11: Assistant — HTTPS to AI providers through Windows' own WinHTTP/TLS stack (no new crate), and API keys

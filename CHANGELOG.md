@@ -5,6 +5,24 @@ versions follow [Semantic Versioning](https://semver.org/) (pre-1.0: anything ma
 
 ## [Unreleased]
 
+## [0.9.0-beta.3] — 2026-12-06
+
+Source-only pre-release for Phase 15 (no binaries; no signed installer yet).
+
+Phase 15 — AI Task Orchestration & Multi-Agent Intelligence (accepted 2026-12-06).
+
+### Added
+- `s-orchestrator` (ADR-0025): AI Task Studio in the AI Center (board/list, task form, exact-prompt execution plans with single-use approvals, dependencies and gates, queue and limits, review center, agent profiles and teams), Claude Code headless dispatch through its official interface only, isolated `s-task/*` worktrees for write tasks (never merged or pushed by S), graceful cancel with a separately approved Stop, restart recovery, Intelligence Office bound to real task state, S Island task states, Assistant drafts (creation and execution are separate approvals), `aiTaskEvent` automation trigger, optional Timeline events, Atlas task nodes, schema v11.
+- Fail-closed access verification: every Claude Code run is checked against the client's own `init` report (tools, permission mode, working folder, MCP servers); any mismatch or unapproved tool call stops that task's process tree as `PolicyViolation`.
+
+### Changed
+- Codex automatic tasks are disabled (fail-closed): its output does not report whether its sandbox is in effect. Tasks can be copied into Codex's own interactive session instead.
+
+### Fixed
+- Task processes inherited S's "ignore Ctrl+C" attribute after the first cancel, so later cancels and exits fell back to the timeout; S now clears it around each spawn (exit with a running task ≈3.4 s → ≈0.5 s).
+- Scheduler lost wake-ups; tasks drafted in the same millisecond could start out of order.
+- qa-ai expectations moved to the current Timeline and Atlas screens.
+
 ## [0.9.0-beta.2] — 2026-12-06
 
 Source-only pre-release for Phase 14 (no binaries; no signed installer yet).

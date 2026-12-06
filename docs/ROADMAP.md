@@ -157,6 +157,7 @@ Kullanıcı, nihai ürün tamamlama ve stable sürümden **önce** planlanan bü
 - **Amaç:** AI araçlarına (Claude, Codex vb.) kullanıcı onayıyla görev devri, çoklu ajan izleme, el değiştirme ve sonuç toplama.
 - **Sınırlar:** Otomatik istem gönderimi varsayılan kapalı; her gönderim önizleme + onay; resmî arayüzler (hook/CLI) dışında araç sürecine müdahale yok.
 - **Bağımlılık:** 07, 09, 11.
+- **Durum (2026-12-06):** **ACCEPTED / CLOSED** (ADR-0025 kabul edildi; `docs/reports/PHASE_15_REPORT.md`; `v0.9.0-beta.3`).
 
 ## Phase 16 — S Voice Intelligence
 - **Amaç:** İsteğe bağlı, yerel öncelikli sesli komut ve yanıt.
