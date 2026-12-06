@@ -5,6 +5,25 @@ versions follow [Semantic Versioning](https://semver.org/) (pre-1.0: anything ma
 
 ## [Unreleased]
 
+## [0.9.0-beta.2] — 2026-12-06
+
+Source-only pre-release for Phase 14 (no binaries; no signed installer yet).
+
+Phase 14 — Windows Control Engine (accepted 2026-12-06).
+
+### Added
+- `s-control` (ADR-0024): capability registry, closed typed actions with backend risk classes, single-use plan-bound approvals with stale-target refusal, display changes that revert after 15 s unless kept, power actions through Windows' own timer (no force) or S's cancellable countdown, file actions inside authorised folders (opaque ids, no overwrite, no delete, executables never opened), Smart Profiles, test-mode synthetic adapter. Research: `docs/WINDOWS_CONTROL_CAPABILITIES.md`.
+- Control Center (`#/control`, 12 views): Quick Controls, audio mixer (per-app sessions), displays and brightness (WMI / DDC/CI), network / Wi-Fi / radios, devices, power, apps and windows, files, capture and clipboard snippets, profiles, Windows Settings links, history.
+- Island quick cards: brightness, Wi-Fi, Bluetooth (in-Island approval), audio device, screenshot; live activities for brightness, screenshot, pending power, network and display revert.
+- Assistant: 10 Windows-control tools and Turkish / English Local Intelligence intents (approval cards redeem the engine's own token).
+- Automation: `desktopEvent` trigger (charger, battery, audio device, display layout) and `setVolume`, `pauseMedia`, `setBrightness`, `lockComputer` actions.
+- Atlas (computer → monitor / audio output / device), optional Timeline events, S Command entries, Home status line.
+
+### Fixed
+- A display change's revert timer could take a newer change made after "Keep" and revert it early; the timer now only reverts its own change.
+- A sleep / hibernate cancel that arrived right as S's countdown ended could still suspend the computer; check and take now happen under one lock.
+- A display change not yet kept is reverted when S exits, and S's own sleep countdown is cancelled; a failed abort keeps the pending shutdown visible.
+
 ## [0.9.0-beta.1] — 2026-12-05
 
 Source-only pre-release for Phase 12 + Phase 13 (no binaries; no signed installer yet).

@@ -31,7 +31,7 @@
 <p align="center"><img src="docs/assets/screenshots/system-hardware.webp" alt="Çalıştığı bilgisayarın canlı CPU verisini gösteren S Donanım Laboratuvarı" width="900"></p>
 
 > [!WARNING]
-> **S beta aşamasındadır (`v0.9.0-beta.1`).** Native kabuk, System Engine, Projeler, Çalışma alanları, Depolama, AI Center, Knowledge, Otomasyon motoru, Timeline & Focus, S Assistant, Sistem Atlası ve native S Island gerçektir; diğer ekranların çoğu
+> **S beta aşamasındadır (`v0.9.0-beta.2`).** Native kabuk, System Engine, Projeler, Çalışma alanları, Depolama, AI Center, Knowledge, Otomasyon motoru, Timeline & Focus, S Assistant, Sistem Atlası, native S Island ve Windows Kontrol Merkezi gerçektir; diğer ekranların çoğu
 > **açıkça "Demo verisi" etiketli etkileşimli prototiplerdir**. Uyumsuz değişiklikler olacaktır. Üretim kullanımına hazır değildir.
 
 ## S nedir?
@@ -92,7 +92,7 @@ Bütün görüntüler gerçek uygulamadan alındı (release derleme, İngilizce,
 
 ## Kurulum ve çalıştırma
 
-Henüz **imzalı kurulum paketi veya hazır EXE yok**; `v0.4.0-alpha.1` bir kaynak kodu sürümüdür. Kendiniz derleyin:
+Henüz **imzalı kurulum paketi veya hazır EXE yok**; `v0.9.0-beta.2` bir kaynak kodu sürümüdür. Kendiniz derleyin:
 
 **Gereksinimler:** Windows 10/11 x64 · [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/)
 (Windows 11'de kurulu gelir) · MSVC araç zinciriyle Rust stable · Visual Studio 2022 Build Tools (C++ iş yükü, Windows

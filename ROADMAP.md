@@ -19,8 +19,8 @@ The detailed plan (Turkish) is in [docs/ROADMAP.md](docs/ROADMAP.md); phase repo
 | 11 | S Assistant (LLM, tool calls through the permission system) | ✅ Done — `v0.8.0-alpha.1` |
 | 12 | Unified System Atlas & spatial experiences | ✅ Done — `v0.9.0-beta.1` |
 | 13 | Native S Island & desktop integration | ✅ Done — `v0.9.0-beta.1` |
-| 14 | Windows Control Engine: typed, approved control of supported Windows features | Next |
-| 15 | AI Task Orchestration | Planned |
+| 14 | Windows Control Engine: typed, approved control of supported Windows features | ✅ Done — `v0.9.0-beta.2` |
+| 15 | AI Task Orchestration | In progress |
 | 16 | S Voice Intelligence (opt-in, local-first) | Planned |
 | 17 | Remote Command Center (paired, off by default) | Planned |
 | 18 | Personal Intelligence Pro | Planned |

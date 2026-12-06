@@ -263,3 +263,20 @@ Yöntem: release `S.exe`, `tests/qa-system.mjs` (gerçek donanım, Windows araç
 | ISL-11 | Antigravity bilinen uygulama değil | Asistan | BİLİNÇLİ SINIR | Yalnız kullanıcının Workspaces'te kaydettiği özel uygulama olarak başlatılabilir. |
 | ISL-12 | Gerçek AI oturumu (Claude/Codex) sırasında Island AI durumu | AI | MANUAL | Island AI durumu Phase 07 hook köprüsünden gelir; gerçek Claude/Codex otomatik testlerde çalıştırılmadı. AI durumu ekran görüntüsü alınmadı. |
 | ISL-13 | Çalışan bir otomasyon akışıyla Island Automation durumu (native uçtan uca) | Otomasyon | NOT_RUN | Island otomasyon motoru olaylarına bağlı; öncelik kuralları birim testli; native QA yalnız sahte çalıştırma kimliğiyle iptalin reddini doğruladı. |
+
+## Phase 14 — Windows Control Engine (2026-12-06)
+| No | Konu | Alan | Durum | Not |
+|---|---|---|---|---|
+| WC-01 | Gerçek parlaklık değişikliği (dahili WMI / harici DDC/CI) | Ekran | MANUAL | QA'da okuma gerçek (dahili panel WMI ile okunuyor), değişiklik benzetildi. Harici monitör bu makinede yok. |
+| WC-02 | Gerçek çözünürlük / yön / çoklu ekran değişikliği ve 15 sn geri alma | Ekran | MANUAL | Benzetildi; geri alma mantığı birim + QA ile doğrulandı. Tek monitör: topoloji `unsupported`. |
+| WC-03 | Gerçek Wi-Fi / Bluetooth radyosu aç-kapat, bilinen ağa bağlanma, bağlantı kesme | Ağ | MANUAL | Windows bu makinede radyo erişimine izin veriyor (`controllable=true`); değişiklikler benzetildi. Konum izni olmayan sistemde `permissionRequired` gerçek davranışı MANUAL. |
+| WC-04 | Gerçek kilitleme, uyku, hazırda bekletme, zamanlanmış kapatma / yeniden başlatma ve iptal | Güç | MANUAL | Otomatik testte bilgisayara uygulanmadı; jeton, geri sayım, Windows zamanlayıcısı ve iptal yolları benzetildi. |
+| WC-05 | Gerçek ana ses / uygulama sesi değişikliği | Ses | MANUAL | Test modunda kabuk tarafı da benzetiliyor (kullanıcının sesi değişmedi). Phase 13 ses kontrolü kullanıcı tarafından PASS. |
+| WC-06 | Gerçek ekran görüntüsü (ekran / pencere) panoya ve dosyaya; kaydetme iletişim kutusu | Yakalama | KISMİ | Test penceresinde PrintWindow + PNG yolu kodlandı; kullanıcının ekranı yerine fikstür kullanıldı. Gerçek pano/dosya çıktısı MANUAL. |
+| WC-07 | Bluetooth aygıtlarının bağlantı durumu ve pil seviyesi | Aygıt | BİLİNÇLİ SINIR | PnP düğümlerinden listelenir (AEP sorgusu 30 sn radyo taraması yapıyordu); bağlantı "bilinmiyor", pil hiç tahmin edilmez. Aygıt türü yalnız Windows'un gösterdiği addaki açık sözcüklerden. |
+| WC-08 | Varsayılan ses aygıtını değiştirme, gece ışığı, HDR, Bluetooth eşleştirme/bağlantı kesme, bölge yakalama | Çeşitli | DESTEKLENMİYOR (yönlendirme) | Belgelenmiş API yok → yalnız Windows Ayarları / Ekran Alıntısı Aracı açılır (`redirectOnly`). |
+| WC-09 | Ağ değişikliği otomasyon tetikleyicisi | Otomasyon | NOT_RUN / kapsam dışı | Bu fazda güvenilir bir olay kaynağı bağlanmadı; tetikleyici sunulmuyor (uydurulmadı). |
+| WC-10 | Knowledge kaynaklarının dosya işlemleri kökü olması | Dosya | KISMİ | İzinli kökler şimdilik kayıtlı proje klasörleri; Knowledge kaynak yolu bu fazda dışa açılmadı. |
+| WC-11 | Island paketi kontrol sözlüğü verisini içeriyor | Performans | MEASURED | Birkaç on KB metin verisi; ana paket yüklenmiyor (birim testi). |
+| WC-12 | Asistan uygulama/pencere ad eşleştirmesi | Asistan | BİLİNÇLİ SINIR | Ad yalnız açık ses oturumları / pencerelerin exe adına göre eşlenir (sık adlar için küçük takma ad tablosu); birden fazla pencerede ilki seçilir ve kartta "1 / N" gösterilir. |
+| WC-13 | Kontrol Merkezi görsel denetimi (açık tema, EN, dar pencere) | Görsel | MANUAL | Ekran görüntüleri koyu tema / TR. |

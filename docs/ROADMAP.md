@@ -121,8 +121,8 @@ Kullanıcı, nihai ürün tamamlama ve stable sürümden **önce** planlanan bü
 
 | Faz | Ad | Durum |
 |---|---|---|
-| 14 | Windows Control Engine | Planlandı — ayrıntılı prompt kullanıcıdan |
-| 15 | AI Task Orchestration | Planlandı |
+| 14 | Windows Control Engine | ACCEPTED / CLOSED (2026-12-06) — `v0.9.0-beta.2` |
+| 15 | AI Task Orchestration | Devam ediyor |
 | 16 | S Voice Intelligence | Planlandı |
 | 17 | Remote Command Center | Planlandı |
 | 18 | Personal Intelligence Pro | Planlandı |
@@ -148,6 +148,7 @@ Kullanıcı, nihai ürün tamamlama ve stable sürümden **önce** planlanan bü
 **Eski atıflar:** Phase 13 öncesi belgelerde "Phase 14" olarak geçen paketleme (MSI/NSIS), imzalı güncelleme, kod imzalama, SBOM, düşük profil cihaz ölçümü, tam performans bütçesi ve güvenlik denetimi artık **Phase 20** kapsamındadır. Kabul edilmiş ADR'lerin (ADR-0002, ADR-0006) metni değiştirilmez; oradaki "PRIVILEGED yardımcı (Phase 14 kararı)" ifadesi şöyle okunur: Windows Control Engine (Phase 14) yönetici yetkisi gerektiren bir işlem önerirse karar o fazın ADR'sinde verilir; aksi hâlde Phase 20.
 
 ## Phase 14 — Windows Control Engine
+- **Gerçekleşen (2026-12-06, ADR-0024 kabul edildi, ACCEPTED / CLOSED — kullanıcı onayı 2026-12-06; `v0.9.0-beta.2` kaynak pre-release):** `s-control` (yetenek kaydı, tipli eylemler, arka uç risk, plana bağlı tek kullanımlık onay, eski hedef reddi), ses karıştırıcısı (`s-desk`), ekran/parlaklık, ağ/radyolar, aygıtlar, güç, uygulama/pencere, güvenli dosya işlemleri, pano parçaları, hızlı yakalama, Ayarlar bağlantıları, Control Center, Akıllı Profiller, Island hızlı kartları, Asistan (10 araç + TR/EN niyetler), Otomasyon (`desktopEvent` + 4 eylem), Atlas/Timeline/Command/Home. Rapor: `docs/reports/PHASE_14_REPORT.md`.
 - **Amaç:** Windows ayarlarının ve masaüstü kontrollerinin S'den tipli, doğrulanmış ve onaylı kontrolü (ör. ses ve çıkış aygıtı, parlaklık, ekran, güç planı, ağ bağdaştırıcıları, varsayılan uygulamalar gibi — kesin liste fazın promptunda).
 - **Sınırlar:** Belgelenmiş API'ler; serbest shell / betik yok; yıkıcı veya sistem geneli işlem plan → onay → yürütme; yönetici yetkisi gerekirse ayrı ADR. Phase 13'teki `s-desk` hizmetleri temel alınır.
 - **Bağımlılık:** 03, 05, 11, 13.
