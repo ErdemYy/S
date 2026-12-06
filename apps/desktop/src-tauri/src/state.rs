@@ -52,6 +52,8 @@ pub struct AppState {
     pub atlas: Arc<s_atlas::Atlas>,
     /// Phase 13: native S Island, optional Dock, shortcuts, media / audio / power services
     pub desktop: Arc<crate::desktop_cmd::Hub>,
+    /// Phase 14: Windows Control Engine (typed actions, approvals, capability registry)
+    pub control: crate::control_cmd::Control,
     pub audit: s_security::audit::Audit,
     pub db_info: DbInfo,
     pub prefs: Mutex<Value>,

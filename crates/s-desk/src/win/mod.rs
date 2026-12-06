@@ -162,6 +162,43 @@ impl Desk {
         rr.recv_timeout(REPLY).unwrap_or(Err(DeskError::Refused))
     }
 
+    /// Phase 14: per-app audio sessions of the default output (starts the audio service if needed).
+    pub fn sessions(&self) -> Result<Vec<AppSession>, DeskError> {
+        self.set_audio(true);
+        let tx = lock(&self.audio)
+            .as_ref()
+            .map(|a| a.tx.clone())
+            .ok_or(DeskError::Unavailable)?;
+        let (rt, rr) = channel();
+        tx.send(audio::Cmd::Sessions(rt))
+            .map_err(|_| DeskError::Unavailable)?;
+        rr.recv_timeout(REPLY).unwrap_or(Err(DeskError::Refused))
+    }
+    /// Change one session (found again by id at this moment; a closed session is `StaleSession`).
+    pub fn set_session(
+        &self,
+        id: &str,
+        volume: Option<u32>,
+        mute: Option<bool>,
+    ) -> Result<AppSession, DeskError> {
+        if volume.is_some_and(|v| v > 100) || !id.starts_with("as") || id.len() != 18 {
+            return Err(DeskError::Invalid);
+        }
+        let tx = lock(&self.audio)
+            .as_ref()
+            .map(|a| a.tx.clone())
+            .ok_or(DeskError::Unavailable)?;
+        let (rt, rr) = channel();
+        tx.send(audio::Cmd::SetSession {
+            id: id.into(),
+            volume,
+            mute,
+            reply: rt,
+        })
+        .map_err(|_| DeskError::Unavailable)?;
+        rr.recv_timeout(REPLY).unwrap_or(Err(DeskError::Refused))
+    }
+
     // ── visualizer (loopback analysis) ──
     pub fn set_viz(&self, on: bool) {
         let mut g = lock(&self.viz);

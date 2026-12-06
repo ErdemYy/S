@@ -2199,3 +2199,345 @@ fn phase13_tool_parse_is_strict() {
         assert!(s.approval && s.risk != Risk::Read, "{n}");
     }
 }
+
+#[test]
+fn phase14_windows_control_intents_tr_en() {
+    let apps = vec![
+        Named {
+            id: "k:claudeCli".into(),
+            name: "Claude".into(),
+        },
+        Named {
+            id: "k:vsCode".into(),
+            name: "VS Code".into(),
+        },
+        Named {
+            id: "k:chrome".into(),
+            name: "Chrome".into(),
+        },
+        Named {
+            id: "k:discord".into(),
+            name: "Discord".into(),
+        },
+        Named {
+            id: "k:unity".into(),
+            name: "Unity".into(),
+        },
+        Named {
+            id: "c0123456789abcdef".into(),
+            name: "Antigravity".into(),
+        },
+    ];
+    let projects = vec![Named {
+        id: "p9".into(),
+        name: "S".into(),
+    }];
+    let cat = Catalog {
+        projects: &projects,
+        workspaces: &[],
+        workflows: &[],
+        apps: &apps,
+        context_project: None,
+    };
+    let res = |t: &str| intent::resolve(t, &cat);
+    let i = |x: Intent| Resolution::Intent(x);
+    // sound and media
+    assert_eq!(
+        res("Sesi yüzde 30 yap"),
+        i(Intent::Volume {
+            percent: Some(30),
+            mute: None
+        })
+    );
+    assert_eq!(
+        res("Sesi kapat"),
+        i(Intent::Volume {
+            percent: None,
+            mute: Some(true)
+        })
+    );
+    assert_eq!(
+        res("Spotify'ın sesini azalt"),
+        i(Intent::AppVolume {
+            app: "spotify".into(),
+            percent: None,
+            delta: Some(-20)
+        })
+    );
+    assert_eq!(
+        res("Chrome sesini 25 yap"),
+        i(Intent::AppVolume {
+            app: "chrome".into(),
+            percent: Some(25),
+            delta: None
+        })
+    );
+    assert_eq!(
+        res("Aktif ses cihazını göster"),
+        i(Intent::WinStatus { topic: "audio" })
+    );
+    // display
+    assert_eq!(
+        res("Ekran parlaklığını yüzde 50 yap"),
+        i(Intent::Brightness {
+            percent: Some(50),
+            delta: None
+        })
+    );
+    assert_eq!(
+        res("increase brightness"),
+        i(Intent::Brightness {
+            percent: None,
+            delta: Some(20)
+        })
+    );
+    assert_eq!(
+        res("Monitörlerimi göster"),
+        i(Intent::WinStatus { topic: "display" })
+    );
+    assert_eq!(
+        res("VS Code'u ekranın soluna yerleştir"),
+        i(Intent::Window {
+            app: "vs code".into(),
+            op: "snapLeft"
+        })
+    );
+    assert_eq!(
+        res("VS Code penceresini öne getir"),
+        i(Intent::Window {
+            app: "vs code".into(),
+            op: "focus"
+        })
+    );
+    assert!(
+        matches!(
+            res("Bu pencereyi ikinci ekrana taşı"),
+            Resolution::NeedsEntity {
+                intent: "window",
+                entity: "app",
+                ..
+            }
+        ),
+        "no app named → ask"
+    );
+    // network and devices
+    assert_eq!(
+        res("Wi-Fi durumunu göster"),
+        i(Intent::WinStatus { topic: "network" })
+    );
+    assert_eq!(
+        res("Hangi ağa bağlıyım?"),
+        i(Intent::WinStatus { topic: "network" })
+    );
+    assert_eq!(
+        res("Bluetooth cihazlarımı göster"),
+        i(Intent::WinStatus { topic: "bluetooth" })
+    );
+    assert_eq!(
+        res("Kulaklığım bağlı mı?"),
+        i(Intent::WinStatus { topic: "bluetooth" })
+    );
+    assert_eq!(
+        res("wifi'yi kapat"),
+        i(Intent::Radio {
+            radio: "wifi",
+            on: false
+        })
+    );
+    assert_eq!(
+        res("turn on bluetooth"),
+        i(Intent::Radio {
+            radio: "bluetooth",
+            on: true
+        })
+    );
+    // applications keep the Phase 13 launcher path
+    assert_eq!(
+        res("Claude'u başlat"),
+        i(Intent::LaunchApp {
+            app: "k:claudeCli".into(),
+            project: None
+        })
+    );
+    assert_eq!(
+        res("Antigravity'yi aç"),
+        i(Intent::LaunchApp {
+            app: "c0123456789abcdef".into(),
+            project: None
+        })
+    );
+    assert_eq!(
+        res("Unity'yi başlat"),
+        i(Intent::LaunchApp {
+            app: "k:unity".into(),
+            project: None
+        })
+    );
+    assert_eq!(
+        res("S projesinde Claude'u aç"),
+        i(Intent::LaunchApp {
+            app: "k:claudeCli".into(),
+            project: Some("p9".into())
+        })
+    );
+    // power
+    assert_eq!(
+        res("Bilgisayarı kilitle"),
+        i(Intent::Power {
+            op: "lock",
+            delay_minutes: None
+        })
+    );
+    assert_eq!(
+        res("Bir saat sonra bilgisayarı kapat"),
+        i(Intent::Power {
+            op: "shutdown",
+            delay_minutes: Some(60)
+        })
+    );
+    assert_eq!(
+        res("shut down the computer in 30 minutes"),
+        i(Intent::Power {
+            op: "shutdown",
+            delay_minutes: Some(30)
+        })
+    );
+    assert_eq!(
+        res("Kapatma işlemini iptal et"),
+        i(Intent::Power {
+            op: "cancel",
+            delay_minutes: None
+        })
+    );
+    assert_eq!(
+        res("Bataryam ne kadar kaldı?"),
+        i(Intent::WinStatus { topic: "battery" })
+    );
+    assert_eq!(
+        res("Güç planını göster"),
+        i(Intent::WinStatus { topic: "power" })
+    );
+    // files and helpers
+    assert_eq!(
+        res("Yetkilendirdiğim PDF dosyasını bul"),
+        i(Intent::FindFile {
+            query: None,
+            ext: Some("pdf".into())
+        })
+    );
+    assert_eq!(
+        res("Ekran görüntüsü al"),
+        i(Intent::Screenshot { to: "clipboard" })
+    );
+    assert_eq!(
+        res("Bu metni panoya kopyala: merhaba dünya"),
+        i(Intent::Clipboard {
+            text: "merhaba dünya".into()
+        })
+    );
+    assert_eq!(
+        res("Windows ses ayarlarını aç"),
+        i(Intent::Settings { page: "sound" })
+    );
+    assert_eq!(
+        res("open bluetooth settings"),
+        i(Intent::Settings { page: "bluetooth" })
+    );
+    // not guessed: an unknown sentence stays unknown; "sesi aç" is still unmute; "pencereyi kapat" never closes
+    assert_eq!(
+        res("sesi aç"),
+        i(Intent::Volume {
+            percent: None,
+            mute: Some(false)
+        })
+    );
+    assert!(
+        !matches!(
+            res("pencereyi kapat"),
+            Resolution::Intent(Intent::Power { .. })
+        ),
+        "closing a window is not a power action"
+    );
+    assert!(
+        !matches!(
+            res("kapat"),
+            Resolution::Intent(Intent::Power { op: "shutdown", .. })
+        ),
+        "a bare 'kapat' never shuts down"
+    );
+}
+
+#[test]
+fn phase14_control_tools_parse_strictly() {
+    use crate::tools::ToolCall as C;
+    assert_eq!(
+        C::parse("set_brightness", &json!({"percent": 40})).unwrap(),
+        C::SetBrightness {
+            percent: Some(40),
+            delta: None
+        }
+    );
+    assert!(
+        C::parse("set_brightness", &json!({"percent": 40, "delta": 10})).is_err(),
+        "exactly one of percent / delta"
+    );
+    assert!(C::parse("set_brightness", &json!({"percent": 140})).is_err());
+    assert!(C::parse("power_action", &json!({"op": "format_disk"})).is_err());
+    assert!(
+        C::parse("power_action", &json!({"op": "shutdown", "force": true})).is_err(),
+        "no force field exists"
+    );
+    assert_eq!(
+        C::parse(
+            "power_action",
+            &json!({"op": "restart", "delay_minutes": 60})
+        )
+        .unwrap(),
+        C::PowerAction {
+            op: "restart",
+            delay_minutes: Some(60)
+        }
+    );
+    assert!(
+        C::parse(
+            "open_windows_settings",
+            &json!({"page": "ms-settings:display"})
+        )
+        .is_err(),
+        "pages are names, never URIs"
+    );
+    assert!(
+        C::parse(
+            "arrange_window",
+            &json!({"app": "C:\\Windows\\notepad.exe", "op": "focus"})
+        )
+        .is_err(),
+        "no paths"
+    );
+    assert!(
+        C::parse("arrange_window", &json!({"app": "code", "op": "close"})).is_err(),
+        "closing is not an arrangement"
+    );
+    assert!(C::parse("set_radio", &json!({"radio": "wifi"})).is_err());
+    assert!(C::parse("copy_to_clipboard", &json!({"text": ""})).is_err());
+    assert!(C::parse("find_authorized_file", &json!({})).is_err());
+    assert!(C::parse("find_authorized_file", &json!({"ext": "../x"})).is_err());
+    assert!(C::parse("get_windows_status", &json!({"topic": "registry"})).is_err());
+    // every Phase 14 controlled tool needs approval; reads never change anything
+    for n in [
+        "set_brightness",
+        "set_app_volume",
+        "arrange_window",
+        "power_action",
+        "set_radio",
+        "open_windows_settings",
+        "copy_to_clipboard",
+        "take_screenshot",
+    ] {
+        let s = crate::tools::by_name(n).unwrap();
+        assert!(s.approval && s.risk != Risk::Read, "{n}");
+    }
+    for n in ["get_windows_status", "find_authorized_file"] {
+        assert_eq!(crate::tools::by_name(n).unwrap().risk, Risk::Read, "{n}");
+    }
+}

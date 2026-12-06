@@ -174,6 +174,28 @@ pub struct AudioState {
     pub device: Option<AudioDevice>,
     /// active render endpoints (names only), for the output-device list
     pub outputs: Vec<AudioDevice>,
+    /// Phase 14: active capture endpoints and the default one — names and state only. No capture stream is ever
+    /// opened (the microphone is never used, nothing is recorded).
+    #[serde(default)]
+    pub inputs: Vec<AudioDevice>,
+    #[serde(default)]
+    pub input: Option<AudioDevice>,
+}
+
+/// Phase 14: one per-application audio session on the default output (Core Audio session API).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct AppSession {
+    /// short hash of Windows' session instance identifier (stable while the session lives)
+    pub id: String,
+    /// executable file name (no path), or empty for the system sounds session
+    pub app: String,
+    pub pid: u32,
+    pub system: bool,
+    pub active: bool,
+    /// 0–100
+    pub volume: u32,
+    pub muted: bool,
 }
 
 impl AudioState {
@@ -184,6 +206,8 @@ impl AudioState {
             muted: None,
             device: None,
             outputs: Vec::new(),
+            inputs: Vec::new(),
+            input: None,
         }
     }
 }

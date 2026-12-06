@@ -85,10 +85,16 @@ pub enum QuickCard {
     Automation,
     Assistant,
     Notifications,
+    // Phase 14 — Windows Control Engine quick controls (state read on demand, changes through typed actions)
+    Brightness,
+    Wifi,
+    Bluetooth,
+    AudioDevice,
+    Screenshot,
 }
 
 impl QuickCard {
-    pub const ALL: [QuickCard; 10] = [
+    pub const ALL: [QuickCard; 15] = [
         QuickCard::Media,
         QuickCard::Volume,
         QuickCard::Focus,
@@ -99,6 +105,11 @@ impl QuickCard {
         QuickCard::Automation,
         QuickCard::Assistant,
         QuickCard::Notifications,
+        QuickCard::Brightness,
+        QuickCard::Wifi,
+        QuickCard::Bluetooth,
+        QuickCard::AudioDevice,
+        QuickCard::Screenshot,
     ];
 }
 
@@ -214,9 +225,12 @@ impl Default for IslandSettings {
             quick: vec![
                 QuickCard::Media,
                 QuickCard::Volume,
+                QuickCard::Brightness,
+                QuickCard::Wifi,
                 QuickCard::Focus,
                 QuickCard::System,
                 QuickCard::Battery,
+                QuickCard::Screenshot,
                 QuickCard::Ai,
                 QuickCard::Automation,
                 QuickCard::Assistant,
@@ -412,6 +426,8 @@ pub struct NotifySettings {
     pub battery: bool,
     pub devices: bool,
     pub volume_hud: bool,
+    /// Phase 14: Windows Control live activities (screenshot saved, power pending, network, display revert)
+    pub control: bool,
     pub quiet: bool,
     /// minutes after midnight (0–1439); the range may cross midnight
     pub quiet_start: u32,
@@ -432,6 +448,7 @@ impl Default for NotifySettings {
             battery: true,
             devices: true,
             volume_hud: true,
+            control: true,
             quiet: false,
             quiet_start: 22 * 60,
             quiet_end: 7 * 60,

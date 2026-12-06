@@ -6,6 +6,8 @@ mod assistant_cmd;
 mod atlas_cmd;
 mod automation_cmd;
 mod commands;
+mod control_assistant;
+mod control_cmd;
 mod datadir;
 mod desktop_cmd;
 mod geometry;
@@ -243,11 +245,40 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             desktop_cmd::desktop_focus,
             desktop_cmd::desktop_automation_cancel,
             desktop_cmd::desktop_dock_launch,
+            control_cmd::control_get_capabilities,
+            control_cmd::control_get_audio,
+            control_cmd::control_get_displays,
+            control_cmd::control_get_network,
+            control_cmd::control_get_devices,
+            control_cmd::control_get_status,
+            control_cmd::control_list_windows,
+            control_cmd::control_list_roots,
+            control_cmd::control_list_items,
+            control_cmd::control_search_files,
+            control_cmd::control_clipboard_read,
+            control_cmd::control_direct,
+            control_cmd::control_plan,
+            control_cmd::control_execute,
+            control_cmd::control_reject,
+            control_cmd::control_get_prefs,
+            control_cmd::control_set_prefs,
+            control_cmd::control_get_history,
+            control_cmd::control_clear_history,
+            control_cmd::control_list_snippets,
+            control_cmd::control_save_snippet,
+            control_cmd::control_remove_snippet,
+            control_cmd::control_copy_snippet,
+            control_cmd::control_list_profiles,
+            control_cmd::control_save_profile,
+            control_cmd::control_remove_profile,
+            control_cmd::control_plan_profile,
+            control_cmd::control_apply_profile,
         ])
         // payload of `assistant://event` (not returned by a command, exported for the frontend)
         .typ::<s_assistant::model::AssistantEvent>()
         // payloads of `desktop://island`, `desktop://dock`, `desktop://viz` (Phase 13)
         .typ::<desktop_cmd::IslandView>()
+        .typ::<s_control::Event>()
         .typ::<desktop_cmd::DockView>()
         .typ::<s_desk::VizFrame>()
 }
@@ -383,6 +414,7 @@ fn setup(app: &mut tauri::App, started: Instant) -> Result<(), Box<dyn std::erro
     let desktop = desktop_cmd::build(app.handle(), db.as_deref());
     app.manage(AppState {
         desktop,
+        control: control_cmd::build(app.handle(), test_mode),
         assistant,
         atlas,
         automation: automation.clone(),
@@ -526,6 +558,8 @@ pub fn run() {
             app.state::<AppState>().automation.shutdown();
             // an open Focus work block ends as interrupted; S's coverage row is closed
             app.state::<AppState>().activity.shutdown();
+            // a display change not yet kept is reverted; S's own sleep countdown is cancelled
+            app.state::<AppState>().control.engine.shutdown();
         }
         // closing/destroying the last window keeps S in the tray; only an explicit quit (code set) exits
         if let RunEvent::ExitRequested {

@@ -33,8 +33,13 @@ test("every key the backend emits is translated", () => {
   for (const m of tools.matchAll(/name: "((?:open|prepare|start|pause|resume|stop)_[a-z_]+)"/g)) used.add(`asl.plan.${m[1]}`);
   for (const m of tools.matchAll(/\("([a-z]+)", Screen::/g)) used.add(`asl.l.${m[1]}`);
   for (const e of ["project", "workspace", "workflow"]) used.add(`asl.a.need.${e}`);
+  for (const f of [join(root, "apps/desktop/src-tauri/src/control_assistant.rs")]) for (const m of readFileSync(f, "utf8").matchAll(/"(asl\.[A-Za-z0-9_.]+)"/g)) if (!m[1].endsWith(".")) used.add(m[1]);
   assert.ok(used.size > 120, `${used.size}`);
-  assert.deepEqual([...used].filter((k) => !TR.has(k)).sort(), []);
+  // Phase 14 Windows-control strings live in the shared control dictionary (registered with the Assistant screen)
+  const ctl = readFileSync(join(root, "apps/desktop/src/core/i18n-ctl-data.ts"), "utf8");
+  const CTL = new Set([...ctl.slice(0, ctl.indexOf("const EN")).matchAll(/"([A-Za-z0-9_.]+)":/g)].map((m) => m[1]));
+  used.add("asl.a.need.app");
+  assert.deepEqual([...used].filter((k) => !TR.has(k) && !CTL.has(k)).sort(), []);
 });
 
 test("the dictionary has no HTML (strings are rendered as text)", () => {

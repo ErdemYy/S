@@ -9,7 +9,7 @@ import { listen } from "@tauri-apps/api/event";
 import { commands } from "../ipc/bindings";
 import type {
   DeskView_Serialize as View, ActivityKind, MediaSession_Serialize as Session, VizFrame,
-  AsstPlanView_Serialize as Plan, AsstRow, AssistantEvent_Serialize as AssistantEvent, IslandSize, IslandStyle, Input, MediaAction, DeskFocusAction, DeskRoute, QuickCard,
+  AsstPlanView_Serialize as Plan, AsstRow, AssistantEvent_Serialize as AssistantEvent, IslandSize, IslandStyle, Input, MediaAction, DeskFocusAction, DeskRoute, QuickCard, CtlAction, CtlDisplays_Serialize, CtlNetwork_Serialize, CtlPlan,
 } from "../ipc/bindings";
 import { esc } from "../core/dom";
 import { t, setLang, has } from "./i18n";
@@ -37,6 +37,20 @@ let lastShape = "";
 let draft = "";
 /** Panel scroll position per tab, so live updates (media position, volume, Focus) never jump back to the top. */
 const scrollByTab = new Map<string, number>();
+/** Phase 14 quick controls: Windows Control state, read only while the Controls tab is shown (≤ every 10 s). */
+let ctl: { displays: CtlDisplays_Serialize | null; network: CtlNetwork_Serialize | null; at: number; loading: boolean } = { displays: null, network: null, at: 0, loading: false };
+/** A Wi-Fi / Bluetooth change waiting for the user's approval inside the Island (single-use plan token). */
+let ctlPlan: CtlPlan | null = null;
+const usesCtl = () => !!v?.settings.island.quick.some((q) => q === "brightness" || q === "wifi" || q === "bluetooth" || q === "audioDevice");
+async function ensureCtl() {
+  if (ctl.loading || Date.now() - ctl.at < 10_000 || tab !== "quick" || !usesCtl()) return;
+  ctl.loading = true;
+  const [displays, network] = await Promise.all([commands.controlGetDisplays().catch(() => null), commands.controlGetNetwork().catch(() => null)]);
+  ctl = { displays, network, at: Date.now(), loading: false };
+  render();
+}
+async function ctlDirect(a: CtlAction) { try { await commands.controlDirect(a); } catch (e) { fail(e); } ctl.at = 0; void ensureCtl(); }
+
 /** A range slider is being dragged: re-rendering would replace it mid-drag, so updates wait until release. */
 let dragging = false; let pendingRender = false;
 
@@ -58,6 +72,7 @@ holder.querySelector("svg")!.insertAdjacentHTML("beforeend", `
   <symbol id="i-eq" viewBox="0 0 20 20"><path d="M5 14V9M10 14V5M15 14v-3"/></symbol>
   <symbol id="i-music" viewBox="0 0 20 20"><path d="M8 14.5V4.5l8-1.5v10"/><circle cx="6" cy="14.5" r="2"/><circle cx="14" cy="13" r="2"/></symbol>
   <symbol id="i-chev-up" viewBox="0 0 20 20"><path d="m5 12.5 5-5 5 5"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 20 20"><circle cx="10" cy="10" r="3.2"/><path d="M10 2.5v2M10 15.5v2M2.5 10h2M15.5 10h2M4.7 4.7l1.4 1.4M13.9 13.9l1.4 1.4M4.7 15.3l1.4-1.4M13.9 6.1l1.4-1.4"/></symbol>
   <symbol id="i-send" viewBox="0 0 20 20"><path d="M3.5 10 16.5 4l-4 12-2.5-5Z"/></symbol>`);
 const ic = (n: string) => `<svg class="i" aria-hidden="true" focusable="false"><use href="#i-${n}"/></svg>`;
 
@@ -262,8 +277,13 @@ function alertPanel(): string {
 
 function quickPanel(): string {
   if (!v) return "";
+  void ensureCtl();
   const cards = v.settings.island.quick.map((q: QuickCard) => quickCard(q)).filter(Boolean);
-  return `<div class="qc">${cards.join("")}</div>`;
+  const p = ctlPlan;
+  const plan = p ? `<div class="plan" role="group" aria-label="${esc(t("nisl.ctl.approve"))}"><p><b>${esc(t(p.risk === "highRisk" ? "nisl.ctl.highRisk" : "nisl.ctl.needs"))}</b></p>
+    ${p.warnings.map((w) => `<p class="muted small">${esc(has(w) ? t(w) : w)}</p>`).join("")}
+    <div class="acts"><button type="button" class="btn btn--primary" data-act="ctlApprove">${esc(t("nisl.asst.approve"))}</button><button type="button" class="btn" data-act="ctlReject">${esc(t("nisl.asst.reject"))}</button></div></div>` : "";
+  return `${plan}<div class="qc">${cards.join("")}</div>`;
 }
 function quickCard(q: QuickCard): string {
   if (!v) return "";
@@ -284,6 +304,22 @@ function quickCard(q: QuickCard): string {
     case "automation": return card("nisl.k.automation", v.automation ? `<p class="ell">${esc(v.automation.workflow)}</p>` : `<p class="muted">—</p>`, "automations");
     case "assistant": return card("nisl.asst.label", `<button type="button" class="btn btn--ghost" data-tab-go="assistant">${esc(t("nisl.asst.ph"))}</button>`);
     case "notifications": return card("nisl.notif.label", `<p class="muted small">${esc(t("nisl.notif.note"))}</p>`);
+    case "brightness": {
+      const d = ctl.displays?.list.find((x) => x.internal && x.brightness.avail === "available") ?? ctl.displays?.list.find((x) => x.brightness.avail === "available");
+      if (!ctl.displays) return card("nisl.ctl.brightness", `<p class="muted small">${esc(t("nisl.ctl.reading"))}</p>`);
+      return card("nisl.ctl.brightness", d && d.brightness.percent != null
+        ? `<div class="vol"><span class="ib" aria-hidden="true">${ic("sun")}</span><input type="range" class="rng" data-act="brightness" data-display="${esc(d.key)}" min="0" max="100" value="${d.brightness.percent}" aria-label="${esc(t("nisl.ctl.brightness"))}"><span class="mono vol__v">${d.brightness.percent}%</span></div>`
+        : `<p class="muted small">${esc(t("nisl.ctl.noBrightness"))}</p>`, "control");
+    }
+    case "wifi": case "bluetooth": {
+      const r = ctl.network?.radios.find((x) => x.kind === q);
+      if (!ctl.network) return card(`nisl.ctl.${q}`, `<p class="muted small">${esc(t("nisl.ctl.reading"))}</p>`);
+      const state = r?.on == null ? t("nisl.sys.unknown") : t(r.on ? "nisl.ctl.on" : "nisl.ctl.off");
+      const name = q === "wifi" && ctl.network.wifi.connected ? ` · ${esc(ctl.network.wifi.connected)}` : "";
+      return card(`nisl.ctl.${q}`, `<p>${esc(state)}${name}</p>${r?.controllable && r.on != null ? `<button type="button" class="btn btn--ghost" data-radio="${q}" data-on="${!r.on}">${esc(t(r.on ? "nisl.ctl.turnOff" : "nisl.ctl.turnOn"))}</button>` : ""}`, "control");
+    }
+    case "audioDevice": return card("nisl.vol.device", `<p class="ell">${esc(v.audio.device?.name ?? t("nisl.sys.unknown"))}</p>`, "control");
+    case "screenshot": return card("nisl.ctl.screenshot", `<button type="button" class="btn btn--ghost" data-act="shot">${esc(t("nisl.ctl.toClipboard"))}</button>`);
   }
   return "";
 }
@@ -376,7 +412,8 @@ function tick() {
 async function mediaAct(a: MediaAction) { const m = media(); if (!m) return; try { await commands.desktopMediaControl(m.token, a); } catch (e) { fail(e); } }
 
 root.addEventListener("click", async (e) => {
-  const el = (e.target as Element).closest<HTMLElement>("[data-act],[data-route],[data-tab],[data-focus],[data-tab-go]"); if (!el || !v) return;
+  const el = (e.target as Element).closest<HTMLElement>("[data-act],[data-route],[data-tab],[data-focus],[data-tab-go],[data-radio]"); if (!el || !v) return;
+  if (el.dataset.radio) { try { ctlPlan = await commands.controlPlan({ kind: "setRadio", radio: el.dataset.radio as "wifi" | "bluetooth", on: el.dataset.on === "true" }); } catch (x) { fail(x); } render(); return; }
   if (el.dataset.route) { void open(el.dataset.route as DeskRoute); return; }
   if (el.dataset.tab) { tab = el.dataset.tab as typeof tab; render(); return; }
   if (el.dataset.tabGo) { tab = "assistant"; render(); root.querySelector<HTMLElement>(".aq__in")?.focus(); return; }
@@ -395,12 +432,16 @@ root.addEventListener("click", async (e) => {
     case "mute": void commands.desktopSetMute(!v.audio.muted).catch(fail); break;
     case "autoCancel": if (el.dataset.run) void commands.desktopAutomationCancel(el.dataset.run).catch(fail); break;
     case "approve": if (asst.plan?.token) { const tok = asst.plan.token; asst.plan = { ...asst.plan, token: null, status: "running" }; render(); try { asst.plan = await commands.assistantApprove(tok); } catch (x) { fail(x); } render(); } break;
+    case "shot": { const d = ctl.displays?.list.find((x) => x.primary) ?? ctl.displays?.list[0]; if (d) void ctlDirect({ kind: "screenshot", target: { kind: "display", display: d.key }, to: "clipboard" }); break; }
+    case "ctlApprove": if (ctlPlan) { const tok = ctlPlan.token; ctlPlan = null; render(); try { await commands.controlExecute(tok); } catch (x) { fail(x); } ctl.at = 0; void ensureCtl(); } break;
+    case "ctlReject": if (ctlPlan) { void commands.controlReject(ctlPlan.token).catch(() => {}); ctlPlan = null; render(); } break;
     case "reject": if (asst.plan?.token) { const tok = asst.plan.token; void commands.assistantReject(tok).catch(() => {}); asst.plan = null; render(); } break;
   }
 });
 root.addEventListener("change", (e) => {
   const el = e.target as HTMLInputElement | HTMLSelectElement;
   if (el.dataset.act === "volume") void commands.desktopSetVolume(Number(el.value)).catch(fail);
+  if (el.dataset.act === "brightness" && el.dataset.display) void ctlDirect({ kind: "setBrightness", display: el.dataset.display, percent: Number(el.value) });
   if (el.dataset.act === "seek") void mediaAct({ kind: "seek", positionMs: Number(el.value) * 1000 });
   if (el.dataset.act === "session") void commands.desktopMediaSelect(el.value).catch(fail);
 });

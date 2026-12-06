@@ -356,6 +356,37 @@ export const commands = {
 	desktopAutomationCancel: (runId: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("desktop_automation_cancel", { runId }, options),
 	/**  Dock item: a module route, a favourite app (only keys the user put in the Dock) or a favourite project's folder. */
 	desktopDockLaunch: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("desktop_dock_launch", { id }, options),
+	controlGetCapabilities: (options?: InvokeOptions) => __TAURI_INVOKE<CtlCapability_Serialize[]>("control_get_capabilities", undefined, options),
+	controlGetAudio: (options?: InvokeOptions) => __TAURI_INVOKE<ControlAudio_Serialize>("control_get_audio", undefined, options),
+	controlGetDisplays: (options?: InvokeOptions) => __TAURI_INVOKE<CtlDisplays_Serialize>("control_get_displays", undefined, options),
+	controlGetNetwork: (options?: InvokeOptions) => __TAURI_INVOKE<CtlNetwork_Serialize>("control_get_network", undefined, options),
+	controlGetDevices: (options?: InvokeOptions) => __TAURI_INVOKE<CtlDevices_Serialize>("control_get_devices", undefined, options),
+	controlGetStatus: (options?: InvokeOptions) => __TAURI_INVOKE<ControlStatus_Serialize>("control_get_status", undefined, options),
+	controlListWindows: (options?: InvokeOptions) => __TAURI_INVOKE<CtlWindow_Serialize[]>("control_list_windows", undefined, options),
+	controlListRoots: (options?: InvokeOptions) => __TAURI_INVOKE<CtlItem_Serialize[]>("control_list_roots", undefined, options),
+	controlListItems: (folder: string, options?: InvokeOptions) => __TAURI_INVOKE<CtlItem_Serialize[]>("control_list_items", { folder }, options),
+	controlSearchFiles: (query: string, ext: string | null, options?: InvokeOptions) => __TAURI_INVOKE<CtlItem_Serialize[]>("control_search_files", { query, ext }, options),
+	/**  Explicit user request only; the text goes back to the caller and is never stored, logged or sent anywhere. */
+	controlClipboardRead: (options?: InvokeOptions) => __TAURI_INVOKE<string | null>("control_clipboard_read", undefined, options),
+	controlDirect: (action: CtlAction, options?: InvokeOptions) => __TAURI_INVOKE<CtlOutcome_Serialize>("control_direct", { action }, options),
+	controlPlan: (action: CtlAction, options?: InvokeOptions) => __TAURI_INVOKE<CtlPlan>("control_plan", { action }, options),
+	/**  Redeem a plan token (single use) — the user's own click on the plan preview. */
+	controlExecute: (token: string, options?: InvokeOptions) => __TAURI_INVOKE<CtlOutcome_Serialize>("control_execute", { token }, options),
+	controlReject: (token: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("control_reject", { token }, options),
+	controlGetPrefs: (options?: InvokeOptions) => __TAURI_INVOKE<CtlPrefs_Serialize>("control_get_prefs", undefined, options),
+	controlSetPrefs: (prefs: CtlPrefs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<CtlPrefs_Serialize>("control_set_prefs", { prefs }, options),
+	controlGetHistory: (options?: InvokeOptions) => __TAURI_INVOKE<CtlHistoryRow[]>("control_get_history", undefined, options),
+	controlClearHistory: (options?: InvokeOptions) => __TAURI_INVOKE<null>("control_clear_history", undefined, options),
+	controlListSnippets: (options?: InvokeOptions) => __TAURI_INVOKE<CtlSnippet[]>("control_list_snippets", undefined, options),
+	controlSaveSnippet: (id: string | null, title: string, text: string, options?: InvokeOptions) => __TAURI_INVOKE<CtlSnippet[]>("control_save_snippet", { id, title, text }, options),
+	controlRemoveSnippet: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<CtlSnippet[]>("control_remove_snippet", { id }, options),
+	/**  Copy a saved snippet to the clipboard (Direct: the user's own click). */
+	controlCopySnippet: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<CtlOutcome_Serialize>("control_copy_snippet", { id }, options),
+	controlListProfiles: (options?: InvokeOptions) => __TAURI_INVOKE<CtlProfile_Serialize[]>("control_list_profiles", undefined, options),
+	controlSaveProfile: (profile: CtlProfile_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<CtlProfile_Serialize>("control_save_profile", { profile }, options),
+	controlRemoveProfile: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("control_remove_profile", { id }, options),
+	controlPlanProfile: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<CtlProfilePlan_Serialize>("control_plan_profile", { id }, options),
+	controlApplyProfile: (token: string, options?: InvokeOptions) => __TAURI_INVOKE<CtlStepResult[]>("control_apply_profile", { token }, options),
 };
 
 /* Types */
@@ -721,6 +752,20 @@ export type AppInfo_Serialize = {
 
 /**  An application reference: a known app (closed set) or a user-selected executable registered by S (`c` + 16 hex). */
 export type AppRef = { kind: "known"; id: KnownApp } | { kind: "custom"; id: string };
+
+/**  Phase 14: one per-application audio session on the default output (Core Audio session API). */
+export type AppSession = {
+	/**  short hash of Windows' session instance identifier (stable while the session lives) */
+	id: string,
+	/**  executable file name (no path), or empty for the system sounds session */
+	app: string,
+	pid: number,
+	system: boolean,
+	active: boolean,
+	/**  0–100 */
+	volume: number,
+	muted: boolean,
+};
 
 export type AppSource = 
 /**  fixed per-product install location */
@@ -1503,6 +1548,15 @@ export type AtlasView_Serialize = {
 	queryMs: number | null,
 };
 
+/**  Phase 14: desktop events Windows reports to S's own services (Phase 13 power / audio / display listeners). */
+export type AuDesktopEvent = 
+/**  the battery went below Windows' own low-battery level (as S's battery service reports it) */
+"batteryLow" | "acConnected" | "acDisconnected" | 
+/**  the default audio output device changed */
+"audioDeviceChanged" | 
+/**  a monitor was connected / disconnected or the display layout changed */
+"displayChanged";
+
 export type AuNodeKind = "trigger" | "condition" | "action" | "delay" | "approval" | "success" | "failure" | "end";
 
 /**  Risk of one node, shown as text + glyph. `Confirm` = needs a single-use approval for every run. */
@@ -1529,6 +1583,12 @@ export type AudioState_Deserialize = {
 	device?: AudioDevice | null,
 	/**  active render endpoints (names only), for the output-device list */
 	outputs: AudioDevice[],
+	/**
+	 *  Phase 14: active capture endpoints and the default one — names and state only. No capture stream is ever
+	 *  opened (the microphone is never used, nothing is recorded).
+	 */
+	inputs?: AudioDevice[],
+	input?: AudioDevice | null,
 };
 
 export type AudioState_Serialize = {
@@ -1539,6 +1599,12 @@ export type AudioState_Serialize = {
 	device: AudioDevice | null,
 	/**  active render endpoints (names only), for the output-device list */
 	outputs: AudioDevice[],
+	/**
+	 *  Phase 14: active capture endpoints and the default one — names and state only. No capture stream is ever
+	 *  opened (the microphone is never used, nothing is recorded).
+	 */
+	inputs: AudioDevice[],
+	input: AudioDevice | null,
 };
 
 export type AuditEntry = {
@@ -2000,6 +2066,40 @@ export type Container_Serialize = {
 	composeDir: string | null,
 };
 
+export type ControlAudio = ControlAudio_Serialize | ControlAudio_Deserialize;
+
+export type ControlAudio_Deserialize = {
+	state: AudioState_Deserialize,
+	sessions: AppSession[],
+	/**  i18n key when the session list could not be read */
+	sessionsReason?: string | null,
+};
+
+export type ControlAudio_Serialize = {
+	state: AudioState_Serialize,
+	sessions: AppSession[],
+	/**  i18n key when the session list could not be read */
+	sessionsReason: string | null,
+};
+
+export type ControlStatus = ControlStatus_Serialize | ControlStatus_Deserialize;
+
+export type ControlStatus_Deserialize = {
+	testMode: boolean,
+	/**  test mode only: what the synthetic adapter was asked to do (kinds, no personal data) */
+	synthetic: string[],
+	power: CtlPower_Deserialize,
+	displayPending?: CtlPendingDisplay | null,
+};
+
+export type ControlStatus_Serialize = {
+	testMode: boolean,
+	/**  test mode only: what the synthetic adapter was asked to do (kinds, no personal data) */
+	synthetic: string[],
+	power: CtlPower_Serialize,
+	displayPending: CtlPendingDisplay | null,
+};
+
 export type Counts = {
 	events: number,
 	focusSessions: number,
@@ -2068,6 +2168,595 @@ export type CpuInfo_Serialize = {
 export type Crumb = {
 	id: number,
 	name: string,
+};
+
+export type CtlAction = { kind: "setMasterVolume"; percent: number } | { kind: "stepMasterVolume"; delta: number } | { kind: "setMasterMute"; muted: boolean } | { kind: "setAppVolume"; session: string; percent: number } | { kind: "setAppMute"; session: string; muted: boolean } | { kind: "setBrightness"; display: string; percent: number } | { kind: "stepBrightness"; display: string; delta: number } | { kind: "setDisplayMode"; display: string; width: number; height: number; hz: number } | { kind: "setOrientation"; display: string; orientation: CtlOrientation } | { kind: "setTopology"; topology: CtlTopology } | 
+/**  keep a display change before the revert timer fires */
+{ kind: "keepDisplay" } | 
+/**  revert the pending display change now */
+{ kind: "revertDisplay" } | { kind: "setRadio"; radio: CtlRadioKind; on: boolean } | { kind: "wifiConnect"; ssid: string } | { kind: "wifiDisconnect" } | { kind: "setPowerPlan"; plan: string } | { kind: "lock" } | { kind: "sleep" } | { kind: "hibernate" } | 
+/**  `delay_s` 0 = Windows' shortest grace period (S uses 30 s); at most 24 h */
+{ kind: "shutdown"; delayS: number } | { kind: "restart"; delayS: number } | { kind: "cancelPower" } | { kind: "launchApp"; app: string } | { kind: "window"; window: string; op: CtlWinOp } | { kind: "closeWindow"; window: string } | { kind: "openItem"; item: string } | { kind: "revealItem"; item: string } | { kind: "copyItem"; item: string; dest: string } | { kind: "moveItem"; item: string; dest: string } | { kind: "renameItem"; item: string; name: string } | { kind: "newFolder"; parent: string; name: string } | { kind: "clipboardWrite"; text: string } | { kind: "screenshot"; target: CtlCaptureTarget; to: CtlCaptureTo } | { kind: "openSettings"; page: CtlSettingsPage };
+
+export type CtlAdapter = CtlAdapter_Serialize | CtlAdapter_Deserialize;
+
+export type CtlAdapterKind = "wifi" | "ethernet" | "cellular" | "vpn" | "other";
+
+export type CtlAdapter_Deserialize = {
+	/**  interface LUID as text (identity) */
+	id: string,
+	name: string,
+	kind: CtlAdapterKind,
+	up: boolean,
+	/**  local IPv4 addresses (shown, never logged) */
+	ipv4: string[],
+	/**  link speed, bit/s, as reported */
+	speed?: number | null,
+};
+
+export type CtlAdapter_Serialize = {
+	/**  interface LUID as text (identity) */
+	id: string,
+	name: string,
+	kind: CtlAdapterKind,
+	up: boolean,
+	/**  local IPv4 addresses (shown, never logged) */
+	ipv4: string[],
+	/**  link speed, bit/s, as reported */
+	speed: number | null,
+};
+
+export type CtlAppVolume = {
+	/**  executable file name, e.g. `spotify.exe` */
+	app: string,
+	percent: number,
+};
+
+/**  Availability of a capability or a value, as observed (ADR-0007). */
+export type CtlAvail = "available" | 
+/**  the hardware / driver / Windows edition does not offer it (reason says which) */
+"unsupported" | 
+/**  Windows needs the user's permission first (e.g. precise location for Wi-Fi names) */
+"permissionRequired" | 
+/**  it exists but cannot be read right now (device busy, service stopped) */
+"unavailable" | 
+/**  turned off in S's own settings */
+"disabled";
+
+export type CtlBrightness = CtlBrightness_Serialize | CtlBrightness_Deserialize;
+
+export type CtlBrightnessVia = 
+/**  built-in panel, WMI `WmiMonitorBrightnessMethods` */
+"wmi" | 
+/**  external monitor, DDC/CI (Monitor Configuration API) */
+"ddc";
+
+export type CtlBrightness_Deserialize = {
+	avail: CtlAvail,
+	percent?: number | null,
+	via?: CtlBrightnessVia | null,
+	reason?: string | null,
+};
+
+export type CtlBrightness_Serialize = {
+	avail: CtlAvail,
+	percent: number | null,
+	via: CtlBrightnessVia | null,
+	reason: string | null,
+};
+
+export type CtlBus = "bluetooth" | "usb" | "other";
+
+/**  Every control S knows about. Unknown ids cannot be sent from the frontend (closed enum). */
+export type CtlCapId = "masterVolume" | "appVolume" | "audioDevices" | "defaultAudioDevice" | "displayInfo" | "internalBrightness" | "externalBrightness" | "displayMode" | "displayTopology" | "nightLight" | "networkStatus" | "wifiInfo" | "wifiConnect" | "wifiRadio" | "bluetoothRadio" | "bluetoothDevices" | "deviceList" | "deviceBattery" | "battery" | "powerPlan" | "lock" | "sleep" | "hibernate" | "shutdown" | "restart" | "scheduledPower" | "appLaunch" | "windowControl" | "windowClose" | "fileActions" | "clipboard" | "snippets" | "screenshot" | "regionCapture" | "settingsLinks";
+
+/**  One entry of the capability registry. */
+export type CtlCapability = CtlCapability_Serialize | CtlCapability_Deserialize;
+
+/**  One entry of the capability registry. */
+export type CtlCapability_Deserialize = {
+	id: CtlCapId,
+	domain: CtlDomain,
+	avail: CtlAvail,
+	/**  operation names (i18n keys `ctl.op.*`) this capability offers here */
+	ops: string[],
+	risk: CtlRisk,
+	approval: boolean,
+	/**  Unix ms of the last real check */
+	verifiedAt: number | null,
+	/**  i18n key explaining `avail` when it is not `available` */
+	reason?: string | null,
+	/**  Windows Settings fallback, when the capability is not (fully) controllable */
+	settings?: CtlSettingsPage | null,
+	/**  `true` when S only opens Windows Settings for it (no real control) */
+	redirectOnly: boolean,
+};
+
+/**  One entry of the capability registry. */
+export type CtlCapability_Serialize = {
+	id: CtlCapId,
+	domain: CtlDomain,
+	avail: CtlAvail,
+	/**  operation names (i18n keys `ctl.op.*`) this capability offers here */
+	ops: string[],
+	risk: CtlRisk,
+	approval: boolean,
+	/**  Unix ms of the last real check */
+	verifiedAt: number | null,
+	/**  i18n key explaining `avail` when it is not `available` */
+	reason: string | null,
+	/**  Windows Settings fallback, when the capability is not (fully) controllable */
+	settings: CtlSettingsPage | null,
+	/**  `true` when S only opens Windows Settings for it (no real control) */
+	redirectOnly: boolean,
+};
+
+export type CtlCaptureTarget = { kind: "display"; display: string } | { kind: "window"; window: string };
+
+export type CtlCaptureTo = "clipboard" | 
+/**  the user picks the file in Windows' own save dialog */
+"file";
+
+export type CtlConnectivity = "internet" | "local" | "none" | "unknown";
+
+export type CtlDevice = CtlDevice_Serialize | CtlDevice_Deserialize;
+
+export type CtlDeviceKind = "headset" | "speaker" | "microphone" | "keyboard" | "mouse" | "phone" | "controller" | "storage" | "other";
+
+export type CtlDevice_Deserialize = {
+	/**  short hash of the Windows device id (the raw id is never sent or stored) */
+	id: string,
+	name: string,
+	kind: CtlDeviceKind,
+	bus: CtlBus,
+	paired: boolean,
+	connected?: boolean | null,
+	/**  only when Windows exposes it through a documented API; otherwise None (never estimated) */
+	battery?: number | null,
+};
+
+export type CtlDevice_Serialize = {
+	/**  short hash of the Windows device id (the raw id is never sent or stored) */
+	id: string,
+	name: string,
+	kind: CtlDeviceKind,
+	bus: CtlBus,
+	paired: boolean,
+	connected: boolean | null,
+	/**  only when Windows exposes it through a documented API; otherwise None (never estimated) */
+	battery: number | null,
+};
+
+export type CtlDevices = CtlDevices_Serialize | CtlDevices_Deserialize;
+
+export type CtlDevices_Deserialize = {
+	avail: CtlAvail,
+	list: CtlDevice_Deserialize[],
+};
+
+export type CtlDevices_Serialize = {
+	avail: CtlAvail,
+	list: CtlDevice_Serialize[],
+};
+
+export type CtlDisplay = CtlDisplay_Serialize | CtlDisplay_Deserialize;
+
+export type CtlDisplayMode = {
+	width: number,
+	height: number,
+	hz: number,
+};
+
+export type CtlDisplay_Deserialize = {
+	/**  GDI device name (`\\.\DISPLAY1`) — the identity used by every display action */
+	key: string,
+	/**  monitor friendly name from the display configuration, or None */
+	name?: string | null,
+	internal: boolean,
+	primary: boolean,
+	mode: CtlDisplayMode,
+	dpi: number,
+	orientation: CtlOrientation,
+	brightness: CtlBrightness_Deserialize,
+	/**  supported modes (bounded, highest first) */
+	modes: CtlDisplayMode[],
+};
+
+export type CtlDisplay_Serialize = {
+	/**  GDI device name (`\\.\DISPLAY1`) — the identity used by every display action */
+	key: string,
+	/**  monitor friendly name from the display configuration, or None */
+	name: string | null,
+	internal: boolean,
+	primary: boolean,
+	mode: CtlDisplayMode,
+	dpi: number,
+	orientation: CtlOrientation,
+	brightness: CtlBrightness_Serialize,
+	/**  supported modes (bounded, highest first) */
+	modes: CtlDisplayMode[],
+};
+
+export type CtlDisplays = CtlDisplays_Serialize | CtlDisplays_Deserialize;
+
+export type CtlDisplays_Deserialize = {
+	avail: CtlAvail,
+	list: CtlDisplay_Deserialize[],
+	pending?: CtlPendingDisplay | null,
+};
+
+export type CtlDisplays_Serialize = {
+	avail: CtlAvail,
+	list: CtlDisplay_Serialize[],
+	pending: CtlPendingDisplay | null,
+};
+
+export type CtlDomain = "audio" | "display" | "network" | "devices" | "power" | "apps" | "windows" | "files" | "clipboard" | "capture" | "settings";
+
+/**  Events the engine reports (Island live activities, Timeline when the user opted in, audit). */
+export type CtlEvent = { type: "done"; kind: string; origin: CtlOrigin; result: string } | { type: "refused"; kind: string; origin: CtlOrigin; reason: string } | { type: "displayPending"; what: string; revertAt: number | null } | { type: "displayReverted" } | { type: "powerPending"; pending: CtlPendingPower } | { type: "powerCancelled" };
+
+export type CtlHistoryRow = {
+	at: number | null,
+	kind: string,
+	origin: CtlOrigin,
+	/**  i18n key of the result or refusal */
+	result: string,
+	ok: boolean,
+};
+
+export type CtlItem = CtlItem_Serialize | CtlItem_Deserialize;
+
+export type CtlItem_Deserialize = {
+	id: string,
+	name: string,
+	dir: boolean,
+	size?: number | null,
+	modified?: number | null,
+	/**  the authorised root it belongs to (label only) */
+	root: string,
+	/**  path below the root, `/`-separated, for display (never accepted back) */
+	rel: string,
+	/**  opening would run code: reveal only */
+	openBlocked: boolean,
+};
+
+export type CtlItem_Serialize = {
+	id: string,
+	name: string,
+	dir: boolean,
+	size: number | null,
+	modified: number | null,
+	/**  the authorised root it belongs to (label only) */
+	root: string,
+	/**  path below the root, `/`-separated, for display (never accepted back) */
+	rel: string,
+	/**  opening would run code: reveal only */
+	openBlocked: boolean,
+};
+
+/**  A line of the plan preview (i18n key + plain value; values never contain paths or text the user did not type). */
+export type CtlLine = {
+	k: string,
+	v: string,
+};
+
+export type CtlNetwork = CtlNetwork_Serialize | CtlNetwork_Deserialize;
+
+export type CtlNetwork_Deserialize = {
+	connectivity: CtlConnectivity,
+	adapters: CtlAdapter_Deserialize[],
+	wifi: CtlWifi_Deserialize,
+	radios: CtlRadio_Deserialize[],
+};
+
+export type CtlNetwork_Serialize = {
+	connectivity: CtlConnectivity,
+	adapters: CtlAdapter_Serialize[],
+	wifi: CtlWifi_Serialize,
+	radios: CtlRadio_Serialize[],
+};
+
+export type CtlOrientation = "landscape" | "portrait" | "landscapeFlipped" | "portraitFlipped";
+
+export type CtlOrigin = "user" | "assistant" | "automation";
+
+export type CtlOutcome = CtlOutcome_Serialize | CtlOutcome_Deserialize;
+
+export type CtlOutcome_Deserialize = {
+	kind: string,
+	/**  i18n key of the real result */
+	result: string,
+	/**  value read back from Windows after the change (e.g. "50%"), when it could be read */
+	verified?: string | null,
+	/**  a pending state the user may still cancel / keep */
+	pending?: string | null,
+};
+
+export type CtlOutcome_Serialize = {
+	kind: string,
+	/**  i18n key of the real result */
+	result: string,
+	/**  value read back from Windows after the change (e.g. "50%"), when it could be read */
+	verified: string | null,
+	/**  a pending state the user may still cancel / keep */
+	pending: string | null,
+};
+
+export type CtlPendingDisplay = {
+	/**  what was applied (summary) */
+	what: string,
+	/**  Unix ms when S reverts unless the user keeps it */
+	revertAt: number | null,
+};
+
+export type CtlPendingPower = {
+	kind: CtlPowerKind,
+	at: number | null,
+	mechanism: CtlPowerMechanism,
+};
+
+export type CtlPlan = {
+	token: string,
+	action: CtlAction,
+	kind: string,
+	risk: CtlRisk,
+	origin: CtlOrigin,
+	/**  i18n key of the title */
+	title: string,
+	lines: CtlLine[],
+	/**  i18n keys: what may happen (remote sessions, unsaved work, revert timer, Windows' own timer…) */
+	warnings: string[],
+	expiresAt: number | null,
+};
+
+export type CtlPower = CtlPower_Serialize | CtlPower_Deserialize;
+
+export type CtlPowerKind = "lock" | "sleep" | "hibernate" | "shutdown" | "restart";
+
+export type CtlPowerMechanism = 
+/**  Windows' own shutdown timer (InitiateShutdownW grace period): runs even if S closes */
+"windowsTimer" | 
+/**  S's own countdown: only while S runs */
+"sCountdown";
+
+export type CtlPowerPlan = {
+	/**  scheme GUID (identity) */
+	id: string,
+	name: string,
+	active: boolean,
+};
+
+export type CtlPower_Deserialize = {
+	plans: CtlPowerPlan[],
+	plansAvail: CtlAvail,
+	canSleep: boolean,
+	canHibernate: boolean,
+	pending?: CtlPendingPower | null,
+};
+
+export type CtlPower_Serialize = {
+	plans: CtlPowerPlan[],
+	plansAvail: CtlAvail,
+	canSleep: boolean,
+	canHibernate: boolean,
+	pending: CtlPendingPower | null,
+};
+
+export type CtlPrefs = CtlPrefs_Serialize | CtlPrefs_Deserialize;
+
+export type CtlPrefs_Deserialize = {
+	/**  Quick Controls in the user's order (Control Center and the Island's Controls tab) */
+	quick?: CtlQuickCard[],
+	/**  keep a bounded history of control actions (kind / result only) */
+	history?: boolean,
+	/**  add S-made control events to the Timeline (off by default) */
+	timeline?: boolean,
+};
+
+export type CtlPrefs_Serialize = {
+	/**  Quick Controls in the user's order (Control Center and the Island's Controls tab) */
+	quick: CtlQuickCard[],
+	/**  keep a bounded history of control actions (kind / result only) */
+	history: boolean,
+	/**  add S-made control events to the Timeline (off by default) */
+	timeline: boolean,
+};
+
+export type CtlProfile = CtlProfile_Serialize | CtlProfile_Deserialize;
+
+export type CtlProfileKind = "development" | "gaming" | "study" | "creative" | "night" | "meeting" | "batterySaver" | "custom";
+
+export type CtlProfilePlan = CtlProfilePlan_Serialize | CtlProfilePlan_Deserialize;
+
+export type CtlProfilePlan_Deserialize = {
+	token: string,
+	profileId: string,
+	name: string,
+	steps: CtlProfileStep_Deserialize[],
+	warnings: string[],
+	expiresAt: number | null,
+};
+
+export type CtlProfilePlan_Serialize = {
+	token: string,
+	profileId: string,
+	name: string,
+	steps: CtlProfileStep_Serialize[],
+	warnings: string[],
+	expiresAt: number | null,
+};
+
+/**  What a profile step does here, with its real support. */
+export type CtlProfileStep = CtlProfileStep_Serialize | CtlProfileStep_Deserialize;
+
+/**  What a profile step does here, with its real support. */
+export type CtlProfileStep_Deserialize = {
+	/**  i18n key */
+	k: string,
+	v: string,
+	supported: boolean,
+	/**  i18n key when not supported */
+	reason?: string | null,
+};
+
+/**  What a profile step does here, with its real support. */
+export type CtlProfileStep_Serialize = {
+	/**  i18n key */
+	k: string,
+	v: string,
+	supported: boolean,
+	/**  i18n key when not supported */
+	reason: string | null,
+};
+
+export type CtlProfile_Deserialize = {
+	/**  `pf` + 12 hex (assigned by S on first save) */
+	id: string,
+	name: string,
+	kind: CtlProfileKind,
+	volume?: number | null,
+	appVolumes?: CtlAppVolume[],
+	/**  applied to every display whose brightness S can control */
+	brightness?: number | null,
+	/**  power scheme GUID */
+	powerPlan?: string | null,
+	pauseMedia?: boolean,
+	/**  start a Focus session of this many minutes (5–180) */
+	focusMinutes?: number | null,
+	/**  Island notification quiet mode on / off */
+	islandQuiet?: boolean | null,
+	/**  linked Phase 05 workspace (offered after applying; never activated here) */
+	workspaceId?: string | null,
+};
+
+export type CtlProfile_Serialize = {
+	/**  `pf` + 12 hex (assigned by S on first save) */
+	id: string,
+	name: string,
+	kind: CtlProfileKind,
+	volume: number | null,
+	appVolumes: CtlAppVolume[],
+	/**  applied to every display whose brightness S can control */
+	brightness: number | null,
+	/**  power scheme GUID */
+	powerPlan: string | null,
+	pauseMedia: boolean,
+	/**  start a Focus session of this many minutes (5–180) */
+	focusMinutes: number | null,
+	/**  Island notification quiet mode on / off */
+	islandQuiet: boolean | null,
+	/**  linked Phase 05 workspace (offered after applying; never activated here) */
+	workspaceId: string | null,
+};
+
+export type CtlQuickCard = "volume" | "mute" | "brightness" | "wifi" | "bluetooth" | "audioDevice" | "battery" | "powerPlan" | "media" | "screenshot" | "focus" | "assistant" | "lock";
+
+export type CtlRadio = CtlRadio_Serialize | CtlRadio_Deserialize;
+
+export type CtlRadioKind = "wifi" | "bluetooth";
+
+export type CtlRadio_Deserialize = {
+	kind: CtlRadioKind,
+	avail: CtlAvail,
+	on?: boolean | null,
+	/**  S may switch it (Windows granted radio access) */
+	controllable: boolean,
+	reason?: string | null,
+};
+
+export type CtlRadio_Serialize = {
+	kind: CtlRadioKind,
+	avail: CtlAvail,
+	on: boolean | null,
+	/**  S may switch it (Windows granted radio access) */
+	controllable: boolean,
+	reason: string | null,
+};
+
+/**  Risk is decided by the backend only; the frontend's opinion is never trusted. */
+export type CtlRisk = 
+/**  reads state only */
+"readOnly" | 
+/**  the user's own direct, reversible gesture (slider, mute, media button) */
+"direct" | 
+/**  side effect: plan → single-use approval → execute */
+"confirm" | 
+/**  may interrupt the session or lose work (power, disconnect): plan → approval → countdown / cancel */
+"highRisk";
+
+/**  Server-side allowlist of Windows Settings pages (`ms-settings:` URIs). Nothing else can be opened. */
+export type CtlSettingsPage = "display" | "nightLight" | "sound" | "bluetooth" | "wifi" | "networkStatus" | "vpn" | "battery" | "power" | "storage" | "notifications" | "apps" | "defaultApps" | "windowsUpdate" | "accessibility" | "personalization" | "privacy" | "location" | "windowsSecurity" | "snip";
+
+export type CtlSnippet = {
+	id: string,
+	title: string,
+	text: string,
+	updated: number | null,
+};
+
+export type CtlStepResult = {
+	k: string,
+	v: string,
+	/**  i18n key of the real result or refusal */
+	result: string,
+	ok: boolean,
+};
+
+export type CtlTopology = "extend" | "clone" | "internal" | "external";
+
+export type CtlWifi = CtlWifi_Serialize | CtlWifi_Deserialize;
+
+export type CtlWifiNet = {
+	ssid: string,
+	/**  0..100 as Windows reports the link quality */
+	signal: number,
+	secured: boolean,
+	/**  a saved Windows profile exists (S can connect without a password) */
+	known: boolean,
+	connected: boolean,
+};
+
+export type CtlWifi_Deserialize = {
+	avail: CtlAvail,
+	reason?: string | null,
+	connected?: string | null,
+	signal?: number | null,
+	networks: CtlWifiNet[],
+};
+
+export type CtlWifi_Serialize = {
+	avail: CtlAvail,
+	reason: string | null,
+	connected: string | null,
+	signal: number | null,
+	networks: CtlWifiNet[],
+};
+
+export type CtlWinOp = "focus" | "minimize" | "maximize" | "restore" | "snapLeft" | "snapRight" | "snapTop" | "snapBottom" | "center" | 
+/**  move to the next monitor (keeps the relative position) */
+"nextMonitor";
+
+export type CtlWindow = CtlWindow_Serialize | CtlWindow_Deserialize;
+
+export type CtlWindow_Deserialize = {
+	/**  `hwnd-pid-started` in hex (`win_key_text`): the 64-bit start time does not fit a JS number */
+	key: string,
+	/**  executable file name only (no path, no title) */
+	app: string,
+	monitor?: string | null,
+	state: WinState,
+	manage: Manage,
+};
+
+export type CtlWindow_Serialize = {
+	/**  `hwnd-pid-started` in hex (`win_key_text`): the 64-bit start time does not fit a JS number */
+	key: string,
+	/**  executable file name only (no path, no title) */
+	app: string,
+	monitor: string | null,
+	state: WinState,
+	manage: Manage,
 };
 
 export type DataSource = 
@@ -2344,6 +3033,8 @@ export type DeskNotifySettings_Deserialize = {
 	battery?: boolean,
 	devices?: boolean,
 	volumeHud?: boolean,
+	/**  Phase 14: Windows Control live activities (screenshot saved, power pending, network, display revert) */
+	control?: boolean,
 	quiet?: boolean,
 	/**  minutes after midnight (0–1439); the range may cross midnight */
 	quietStart?: number,
@@ -2362,6 +3053,8 @@ export type DeskNotifySettings_Serialize = {
 	battery: boolean,
 	devices: boolean,
 	volumeHud: boolean,
+	/**  Phase 14: Windows Control live activities (screenshot saved, power pending, network, display revert) */
+	control: boolean,
 	quiet: boolean,
 	/**  minutes after midnight (0–1439); the range may cross midnight */
 	quietStart: number,
@@ -2371,7 +3064,9 @@ export type DeskNotifySettings_Serialize = {
 	perMinute: number,
 };
 
-export type DeskRoute = "home" | "projects" | "workspaces" | "system" | "storage" | "ai" | "knowledge" | "automations" | "timeline" | "focus" | "assistant" | "settings" | "settingsDesktop" | "command";
+export type DeskRoute = "home" | "projects" | "workspaces" | "system" | "storage" | "ai" | "knowledge" | "automations" | "timeline" | "focus" | "assistant" | "settings" | "settingsDesktop" | "command" | 
+/**  Phase 14: Control Center */
+"control";
 
 export type DeskSettings = DeskSettings_Serialize | DeskSettings_Deserialize;
 
@@ -4252,7 +4947,7 @@ export type NoteSummary_Serialize = {
 
 export type Notice = Notice_Serialize | Notice_Deserialize;
 
-export type NoticeKind = "focusDone" | "breakDone" | "automationDone" | "automationFailed" | "approval" | "aiDone" | "aiFailed" | "aiWaiting" | "systemAlert" | "batteryCharging" | "batteryUnplugged" | "batteryFull" | "batteryLow" | "deviceConnected" | "deviceRemoved" | "defaultDevice" | "volume";
+export type NoticeKind = "focusDone" | "breakDone" | "automationDone" | "automationFailed" | "approval" | "aiDone" | "aiFailed" | "aiWaiting" | "systemAlert" | "batteryCharging" | "batteryUnplugged" | "batteryFull" | "batteryLow" | "deviceConnected" | "deviceRemoved" | "defaultDevice" | "volume" | "brightness" | "screenshot" | "powerPending" | "networkChanged" | "displayPending" | "controlDone";
 
 export type Notice_Deserialize = {
 	id: number,
@@ -4957,7 +5652,7 @@ export type Quality =
 /**  approximation (documented in the detail panel) */
 "estimated" | "none";
 
-export type QuickCard = "media" | "volume" | "focus" | "system" | "battery" | "workspace" | "ai" | "automation" | "assistant" | "notifications";
+export type QuickCard = "media" | "volume" | "focus" | "system" | "battery" | "workspace" | "ai" | "automation" | "assistant" | "notifications" | "brightness" | "wifi" | "bluetooth" | "audioDevice" | "screenshot";
 
 /**  How fresh a subscriber needs its data (the engine maps it to intervals; see `sampler::interval_ms`). */
 export type Rate = 
@@ -5812,11 +6507,18 @@ date?: string | null } | { type: "interval";
 /**  15…1440 */
 minutes: number; 
 /**  1…24 runs per local day */
-maxPerDay: number } | { type: "cpuHigh"; pct: number; minutes: number } | { type: "memoryHigh"; pct: number; minutes: number } | { type: "diskLow"; freePct: number } | { type: "systemAlert"; rule: AlertRule } | { type: "projectOpened"; projectId?: string | null } | { type: "workspaceActivated"; workspaceId?: string | null; outcome: WsOutcome } | { type: "aiEvent"; event: AiEventKind; provider?: AiProvider | null } | { type: "focusEvent"; event: FocusEventKind } | { type: "condition"; expr: Expr_Deserialize; 
+maxPerDay: number } | { type: "cpuHigh"; pct: number; minutes: number } | { type: "memoryHigh"; pct: number; minutes: number } | { type: "diskLow"; freePct: number } | { type: "systemAlert"; rule: AlertRule } | { type: "projectOpened"; projectId?: string | null } | { type: "workspaceActivated"; workspaceId?: string | null; outcome: WsOutcome } | { type: "aiEvent"; event: AiEventKind; provider?: AiProvider | null } | { type: "focusEvent"; event: FocusEventKind } | 
+/**  Phase 14 */
+{ type: "desktopEvent"; event: AuDesktopEvent } | { type: "condition"; expr: Expr_Deserialize; 
 /**  0 = decide now; otherwise re-check every 5 s until true or this many seconds passed (≤ 600) */
 waitS: number; onUnknown: OnUnknown } | { type: "delay"; seconds: number } | { type: "approval" } | { type: "success" } | { type: "failure" } | { type: "end" } | { type: "notify"; text: string } | { type: "activityLog"; text: string } | { type: "openScreen"; screen: Screen } | { type: "openProject"; projectId: string } | { type: "openProjectFolder"; projectId: string } | { type: "openIde"; projectId: string; tool: Ide } | { type: "openApp"; 
 /**  registered application key: `k:<known app>` or `c` + 16 hex */
-appKey: string } | { type: "workspacePrepare"; workspaceId: string } | { type: "workspaceApply"; workspaceId: string } | { type: "focusStart"; preset: FocusPreset } | { type: "focusStop" } | { type: "openKnowledgeDoc"; docId: number } | { type: "storageScan"; rootId: number } | { type: "systemSummary" } | { type: "storageSummary" };
+appKey: string } | { type: "workspacePrepare"; workspaceId: string } | { type: "workspaceApply"; workspaceId: string } | { type: "focusStart"; preset: FocusPreset } | { type: "focusStop" } | { type: "openKnowledgeDoc"; docId: number } | { type: "storageScan"; rootId: number } | { type: "systemSummary" } | { type: "storageSummary" } | { type: "setVolume"; percent: number } | { type: "pauseMedia" } | { type: "setBrightness"; percent: number } | 
+/**
+ *  locks the session. All four Windows-control actions change something outside S and need the run's own
+ *  approval every time (ADR-0019).
+ */
+{ type: "lockComputer" };
 
 /**
  *  Every node type S knows. Unknown types, unknown fields or wrongly typed parameters fail deserialisation;
@@ -5830,11 +6532,18 @@ date: string | null } | { type: "interval";
 /**  15…1440 */
 minutes: number; 
 /**  1…24 runs per local day */
-maxPerDay: number } | { type: "cpuHigh"; pct: number; minutes: number } | { type: "memoryHigh"; pct: number; minutes: number } | { type: "diskLow"; freePct: number } | { type: "systemAlert"; rule: AlertRule } | { type: "projectOpened"; projectId: string | null } | { type: "workspaceActivated"; workspaceId: string | null; outcome: WsOutcome } | { type: "aiEvent"; event: AiEventKind; provider: AiProvider | null } | { type: "focusEvent"; event: FocusEventKind } | { type: "condition"; expr: Expr_Serialize; 
+maxPerDay: number } | { type: "cpuHigh"; pct: number; minutes: number } | { type: "memoryHigh"; pct: number; minutes: number } | { type: "diskLow"; freePct: number } | { type: "systemAlert"; rule: AlertRule } | { type: "projectOpened"; projectId: string | null } | { type: "workspaceActivated"; workspaceId: string | null; outcome: WsOutcome } | { type: "aiEvent"; event: AiEventKind; provider: AiProvider | null } | { type: "focusEvent"; event: FocusEventKind } | 
+/**  Phase 14 */
+{ type: "desktopEvent"; event: AuDesktopEvent } | { type: "condition"; expr: Expr_Serialize; 
 /**  0 = decide now; otherwise re-check every 5 s until true or this many seconds passed (≤ 600) */
 waitS: number; onUnknown: OnUnknown } | { type: "delay"; seconds: number } | { type: "approval" } | { type: "success" } | { type: "failure" } | { type: "end" } | { type: "notify"; text: string } | { type: "activityLog"; text: string } | { type: "openScreen"; screen: Screen } | { type: "openProject"; projectId: string } | { type: "openProjectFolder"; projectId: string } | { type: "openIde"; projectId: string; tool: Ide } | { type: "openApp"; 
 /**  registered application key: `k:<known app>` or `c` + 16 hex */
-appKey: string } | { type: "workspacePrepare"; workspaceId: string } | { type: "workspaceApply"; workspaceId: string } | { type: "focusStart"; preset: FocusPreset } | { type: "focusStop" } | { type: "openKnowledgeDoc"; docId: number } | { type: "storageScan"; rootId: number } | { type: "systemSummary" } | { type: "storageSummary" };
+appKey: string } | { type: "workspacePrepare"; workspaceId: string } | { type: "workspaceApply"; workspaceId: string } | { type: "focusStart"; preset: FocusPreset } | { type: "focusStop" } | { type: "openKnowledgeDoc"; docId: number } | { type: "storageScan"; rootId: number } | { type: "systemSummary" } | { type: "storageSummary" } | { type: "setVolume"; percent: number } | { type: "pauseMedia" } | { type: "setBrightness"; percent: number } | 
+/**
+ *  locks the session. All four Windows-control actions change something outside S and need the run's own
+ *  approval every time (ADR-0019).
+ */
+{ type: "lockComputer" };
 
 export type StartInput = StartInput_Serialize | StartInput_Deserialize;
 

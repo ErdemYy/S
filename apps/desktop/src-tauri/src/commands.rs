@@ -252,6 +252,36 @@ pub const COMMAND_RISK: &[(&str, Risk)] = &[
     ("desktop_focus", Risk::LowRisk),
     ("desktop_automation_cancel", Risk::LowRisk),
     ("desktop_dock_launch", Risk::LowRisk),
+    // Phase 14: Windows Control Engine (ADR-0024). The engine classifies every action itself; these labels are
+    // the IPC surface: reads, direct reversible gestures, and token redemption (plan → single-use token → execute).
+    ("control_get_capabilities", Risk::ReadOnly),
+    ("control_get_audio", Risk::ReadOnly),
+    ("control_get_displays", Risk::ReadOnly),
+    ("control_get_network", Risk::ReadOnly),
+    ("control_get_devices", Risk::ReadOnly),
+    ("control_get_status", Risk::ReadOnly),
+    ("control_list_windows", Risk::ReadOnly),
+    ("control_list_roots", Risk::ReadOnly),
+    ("control_list_items", Risk::ReadOnly),
+    ("control_search_files", Risk::ReadOnly),
+    ("control_clipboard_read", Risk::ReadOnly),
+    ("control_direct", Risk::LowRisk),
+    ("control_plan", Risk::LowRisk),
+    ("control_execute", Risk::ConfirmationRequired),
+    ("control_reject", Risk::LowRisk),
+    ("control_get_prefs", Risk::ReadOnly),
+    ("control_set_prefs", Risk::LowRisk),
+    ("control_get_history", Risk::ReadOnly),
+    ("control_clear_history", Risk::LowRisk),
+    ("control_list_snippets", Risk::ReadOnly),
+    ("control_save_snippet", Risk::LowRisk),
+    ("control_remove_snippet", Risk::LowRisk),
+    ("control_copy_snippet", Risk::LowRisk),
+    ("control_list_profiles", Risk::ReadOnly),
+    ("control_save_profile", Risk::LowRisk),
+    ("control_remove_profile", Risk::LowRisk),
+    ("control_plan_profile", Risk::LowRisk),
+    ("control_apply_profile", Risk::ConfirmationRequired),
 ];
 
 // ── types ──
@@ -731,6 +761,7 @@ mod tests {
             ),
             atlas: std::sync::Arc::new(s_atlas::Atlas::new(std::sync::Arc::new(NoAtlas))),
             desktop: crate::desktop_cmd::Hub::inert(),
+            control: crate::control_cmd::Control::inert(),
             projects,
             system: s_system::sampler::Engine::start(sp, db.clone(), audit.clone()),
             audit,
@@ -825,14 +856,42 @@ mod tests {
             "allow-assistant-send",
             "allow-assistant-reject",
             "allow-assistant-approve",
+            // Phase 14 (ADR-0024): quick controls — state reads and typed actions only
+            "allow-control-get-audio",
+            "allow-control-get-displays",
+            "allow-control-get-network",
+            "allow-control-get-status",
+            "allow-control-direct",
+            "allow-control-plan",
+            "allow-control-execute",
+            "allow-control-reject",
+            "allow-control-get-prefs",
         ];
         let mut got: Vec<&str> = p.iter().map(String::as_str).collect();
         got.sort();
         expect.sort();
         assert_eq!(
             got, expect,
-            "island capability changed: review ADR-0023 first"
+            "island capability changed: review ADR-0023 / ADR-0024 first"
         );
+        // never on the Island: files, clipboard read, window list, profiles, snippets, history, capability registry
+        for c in [
+            "allow-control-list-items",
+            "allow-control-list-roots",
+            "allow-control-search-files",
+            "allow-control-clipboard-read",
+            "allow-control-list-windows",
+            "allow-control-save-profile",
+            "allow-control-apply-profile",
+            "allow-control-save-snippet",
+            "allow-control-set-prefs",
+            "allow-control-get-capabilities",
+        ] {
+            assert!(
+                !p.iter().any(|x| x == c),
+                "{c} must not be granted to the Island"
+            );
+        }
         let (w, p) = load(include_str!("../capabilities/dock.json"));
         assert_eq!(w, vec!["dock"]);
         let mut got: Vec<&str> = p.iter().map(String::as_str).collect();

@@ -122,7 +122,7 @@ button, input, select { font: inherit; color: inherit; }
 .qc { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .qc__c { min-width: 0; padding: 8px 10px; border-radius: var(--s-radius-md); background: var(--s-surface-raised); box-shadow: inset 0 0 0 1px var(--s-border-subtle); }
 .qc__c h3 { margin: 0 0 4px; font: 600 10.5px/1.2 var(--s-font-ui); letter-spacing: .04em; text-transform: uppercase; color: var(--s-text-muted); }
-.qc__c[data-q="volume"], .qc__c[data-q="media"], .qc__c[data-q="assistant"] { grid-column: span 2; }
+.qc__c[data-q="volume"], .qc__c[data-q="media"], .qc__c[data-q="assistant"], .qc__c[data-q="brightness"] { grid-column: span 2; }
 .qc__c .vol { margin-top: 0; }
 .bat { display: inline-grid; vertical-align: middle; --i: 14px; color: var(--s-text-secondary); }
 
@@ -136,3 +136,4 @@ button, input, select { font: inherit; color: inherit; }
 .rows li { display: flex; justify-content: space-between; gap: 10px; color: var(--s-text-secondary); }
 .rows b { color: var(--s-text-primary); font-weight: 500; text-align: right; }
 .aq__q { margin: 8px 0 0; font-size: 12px; overflow-wrap: anywhere; }
+.qc__c .btn { height: 26px; padding: 0 10px; font-size: 12px; margin-top: 4px; }

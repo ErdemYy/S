@@ -165,6 +165,7 @@ pub fn timeline(
                 IngestKind::ProjectOpened => ("projectOpened", project_route(&r.project_id)),
                 IngestKind::KnowledgeIndexed => ("knowledgeIndexed", Some("#/knowledge".into())),
                 IngestKind::SystemWarning => ("systemWarning", Some("#/system".into())),
+                IngestKind::ControlAction => ("controlAction", Some("#/control/history".into())),
             };
             out.push(ev(
                 format!("ev:{}", r.id),

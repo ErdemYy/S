@@ -22,6 +22,17 @@ impl Desk {
         Err(DeskError::Unavailable)
     }
     pub fn set_audio(&self, _on: bool) {}
+    pub fn sessions(&self) -> Result<Vec<AppSession>, DeskError> {
+        Err(DeskError::Unavailable)
+    }
+    pub fn set_session(
+        &self,
+        _id: &str,
+        _v: Option<u32>,
+        _m: Option<bool>,
+    ) -> Result<AppSession, DeskError> {
+        Err(DeskError::Unavailable)
+    }
     pub fn audio(&self) -> AudioState {
         AudioState::off(Avail::Unavailable)
     }

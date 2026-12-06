@@ -221,7 +221,7 @@ export function mountHome(view: HTMLElement) {
       <div class="home__left">
         <p class="home__greet">${esc(t(`home.greet.${greetKey(d.getHours())}`))} · <span class="home__date">${esc(date)}</span></p>
         <p class="clock" id="clock" aria-label="${esc(d.toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" }))}">${clock()}</p>
-        <p class="home__ctx">${isNative ? esc(nativeCtx(state)) : `${state !== "neutral" ? '<span class="live-dot" aria-hidden="true"></span>' : ""}${esc(t(`home.ctx.${state}`, { project: heroP?.name ?? "" }))}`}</p>${focusChip()}${isNative ? `<div class="hws" id="home-ws" aria-label="${esc(t("wh.title"))}">${wsLine()}</div><div class="hws" id="home-st" aria-label="${esc(t("sl.home.title"))}">${stLine()}</div><div class="hws" id="home-ai" aria-label="${esc(t("ail.home.title"))}">${aiLine()}</div><div class="hws" id="home-kn" aria-label="${esc(t("kl.home.title"))}">${knLine()}</div><div class="hws" id="home-au" aria-label="${esc(t("au.home.title"))}">${auLine()}</div>` : ""}
+        <p class="home__ctx">${isNative ? esc(nativeCtx(state)) : `${state !== "neutral" ? '<span class="live-dot" aria-hidden="true"></span>' : ""}${esc(t(`home.ctx.${state}`, { project: heroP?.name ?? "" }))}`}</p>${focusChip()}${isNative ? `<div class="hws" id="home-ws" aria-label="${esc(t("wh.title"))}">${wsLine()}</div><div class="hws" id="home-st" aria-label="${esc(t("sl.home.title"))}">${stLine()}</div><div class="hws" id="home-ai" aria-label="${esc(t("ail.home.title"))}">${aiLine()}</div><div class="hws" id="home-kn" aria-label="${esc(t("kl.home.title"))}">${knLine()}</div><div class="hws" id="home-au" aria-label="${esc(t("au.home.title"))}">${auLine()}</div><div class="hws" id="home-ctl" aria-label="${esc(t("nav.control"))}"></div>` : ""}
         <button type="button" class="home__quick" data-quick><svg class="i" aria-hidden="true"><use href="#i-search"/></svg><span>${esc(t("home.quick").replace(" Ctrl K", ""))}</span><kbd>Ctrl</kbd><kbd>K</kbd></button>${isNative ? `<a class="home__quick home__ask" href="#/assistant" data-tip="${esc(t("ask.assistantTip"))}"><svg class="i" aria-hidden="true"><use href="#i-assistant"/></svg><span>${esc(t("ask.assistant"))}</span></a>` : ""}
         <section class="today" aria-labelledby="today-h"><p class="overline" id="today-h">${esc(t("home.today"))}</p>
           ${isNative ? `<ol id="home-today" class="today__live">${todayHtml()}</ol>` : `<ol>${TODAY[state].map((x, i) => `<li><input type="checkbox" id="td-${i}"><label for="td-${i}">${esc(x[s.lang])}</label><span class="meta">${esc(x.meta)}</span></li>`).join("")}</ol>`}</section>
@@ -241,6 +241,16 @@ export function mountHome(view: HTMLElement) {
   const offAi = isNative ? onAi(() => { const h = $("#home-ai", view); if (h) h.innerHTML = aiLine(); }) : () => {};
   const offKn = isNative ? onKnowledge(() => { const h = $("#home-kn", view); if (h) h.innerHTML = knLine(); }) : () => {};
   const offAu = isNative ? onAuto(() => { const h = $("#home-au", view); if (h) h.innerHTML = auLine(); }) : () => {};
+  // Phase 14: one read when Home opens (no polling): output device and active power plan, with a Control Center link
+  if (isNative) void Promise.all([commands.controlGetAudio().catch(() => null), commands.controlGetStatus().catch(() => null)]).then(([a, c]) => {
+    const h = $("#home-ctl", view); if (dead || !h) return;
+    const parts = [`<span>${esc(t("nav.control"))}</span>`];
+    if (a?.state.device) parts.push(`<span>${esc(t("home.ctl.out"))}: <b>${esc(a.state.device.name)}</b></span>`);
+    const plan = c?.power.plans.find((p) => p.active); if (plan) parts.push(`<span>${esc(t("home.ctl.plan"))}: <b>${esc(plan.name)}</b></span>`);
+    if (c?.power.pending) parts.push(`<a class="linkbtn" href="#/control/power">${esc(t("home.ctl.pending"))}</a>`);
+    parts.push(`<a class="linkbtn" href="#/control">${esc(t("home.ctl.open"))}</a>`);
+    h.innerHTML = parts.join("");
+  });
   // clock: update on minute boundaries only (no per-frame work)
   const schedule = () => { clockTimer = window.setTimeout(() => { const c = $("#clock", view); if (c) c.innerHTML = clock(); schedule(); }, 60000 - (Date.now() % 60000) + 20); };
   schedule();

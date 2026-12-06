@@ -1,11 +1,11 @@
 [workspace]
 resolver = "3"
-members = ["apps/desktop/src-tauri", "crates/s-core", "crates/s-persistence", "crates/s-security", "crates/s-system", "crates/s-projects", "crates/s-window", "crates/s-workspaces", "crates/s-storage", "crates/s-ai", "crates/s-knowledge", "crates/s-knowledge-parse", "crates/s-automation", "crates/s-activity", "crates/s-assistant", "crates/s-atlas", "crates/s-island", "crates/s-desk"]
+members = ["apps/desktop/src-tauri", "crates/s-core", "crates/s-persistence", "crates/s-security", "crates/s-system", "crates/s-projects", "crates/s-window", "crates/s-workspaces", "crates/s-storage", "crates/s-ai", "crates/s-knowledge", "crates/s-knowledge-parse", "crates/s-automation", "crates/s-activity", "crates/s-assistant", "crates/s-atlas", "crates/s-island", "crates/s-desk", "crates/s-control"]
 
 [workspace.package]
 # Single source of truth for the S version; apps/desktop/package.json must match
 # (tauri.conf.json reads package.json; checked by scripts/check-version.mjs in CI).
-version = "0.9.0-beta.1"
+version = "0.9.0-beta.2"
 edition = "2024"
 publish = false
 license = "Apache-2.0"
@@ -34,6 +34,7 @@ s-assistant = { path = "crates/s-assistant" }
 s-atlas = { path = "crates/s-atlas" }
 s-island = { path = "crates/s-island" }
 s-desk = { path = "crates/s-desk" }
+s-control = { path = "crates/s-control" }
 # Read-only registry access (Microsoft windows-rs family, MIT/Apache-2.0); already used by the shell.
 windows-registry = "0.6"
 # Microsoft windows-rs (MIT/Apache-2.0). Same version Tauri already pulls in; features are opted in per crate.

@@ -1,0 +1,42 @@
+[package]
+name = "s-control"
+description = "S Windows Control Engine (MODULE_CATALOG layer 5, Phase 14): typed control actions, backend risk classification, the capability registry, single-use plan-bound approvals and the Windows adapters for display / brightness, network / Wi-Fi / radios, devices, power, windows, clipboard, quick capture and Windows Settings links. Documented APIs only: no shell, no registry editing, no elevation, no hooks, no force-kill."
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+specta.workspace = true
+s-window.workspace = true
+s-security.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows-core = "0.62"
+windows-future = "0.3"
+windows-collections = "0.3"
+windows = { workspace = true, features = [
+    "Foundation",
+    "Foundation_Collections",
+    "Devices_Radios",
+    "Devices_Enumeration",
+    "Win32_Devices_Display",
+    "Win32_System_Wmi",
+    "Win32_System_Variant",
+    "Win32_System_Ole",
+    "Win32_System_Power",
+    "Win32_System_Registry",
+    "Win32_System_Rpc",
+    "Win32_System_Shutdown",
+    "Win32_System_DataExchange",
+    "Win32_System_Memory",
+    "Win32_Storage_Xps",
+    "Win32_Graphics_Imaging",
+    "Win32_NetworkManagement_WiFi",
+    "Win32_Networking_NetworkListManager",
+    "Win32_System_Com_StructuredStorage",
+] }

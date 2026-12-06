@@ -14,10 +14,10 @@ import { confirmDialog } from "../components/intel";
 import { toast } from "../components/ui";
 
 const ORDERABLE: ActivityKind[] = ["focus", "automation", "ai", "media"];
-const QUICK: QuickCard[] = ["media", "volume", "focus", "system", "battery", "workspace", "ai", "automation", "assistant", "notifications"];
+const QUICK: QuickCard[] = ["media", "volume", "brightness", "wifi", "bluetooth", "audioDevice", "screenshot", "focus", "system", "battery", "workspace", "ai", "automation", "assistant", "notifications"];
 const ACTIONS: ShortcutAction[] = ["command", "assistant", "island", "main"];
 const MODULES: DockModule[] = ["home", "projects", "workspaces", "system", "ai", "assistant", "focus", "settings"];
-const NOTIFY = ["focus", "automation", "approval", "ai", "system", "battery", "devices", "volumeHud"] as const;
+const NOTIFY = ["focus", "automation", "approval", "ai", "system", "battery", "devices", "volumeHud", "control"] as const;
 const appKey = (a: App) => (a.app.kind === "known" ? `k:${a.app.id}` : a.app.id);
 const hm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
 const parseHm = (v: string) => { const m = /^(\d{1,2}):(\d{2})$/.exec(v); return m ? Math.min(23, +m[1]) * 60 + Math.min(59, +m[2]) : null; };

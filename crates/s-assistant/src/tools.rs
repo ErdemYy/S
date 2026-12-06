@@ -37,6 +37,83 @@ pub enum ToolId {
     LaunchApplication,
     ControlMedia,
     SetSystemVolume,
+    // Phase 14 — Windows Control Engine (s-control plans; the approval card redeems the engine's own token)
+    GetWindowsStatus,
+    FindAuthorizedFile,
+    SetBrightness,
+    SetAppVolume,
+    ArrangeWindow,
+    PowerAction,
+    SetRadio,
+    OpenWindowsSettings,
+    CopyToClipboard,
+    TakeScreenshot,
+}
+
+/// Phase 14 closed value sets (the shell maps them to s-control's typed actions).
+pub const WIN_TOPICS: [&str; 7] = [
+    "audio",
+    "display",
+    "network",
+    "bluetooth",
+    "battery",
+    "power",
+    "devices",
+];
+pub const WIN_OPS: [&str; 10] = [
+    "focus",
+    "minimize",
+    "maximize",
+    "restore",
+    "snapLeft",
+    "snapRight",
+    "snapTop",
+    "snapBottom",
+    "center",
+    "nextMonitor",
+];
+pub const POWER_OPS: [&str; 6] = [
+    "lock",
+    "sleep",
+    "hibernate",
+    "shutdown",
+    "restart",
+    "cancel",
+];
+pub const RADIOS: [&str; 2] = ["wifi", "bluetooth"];
+pub const SHOT_TO: [&str; 2] = ["clipboard", "file"];
+pub const SETTINGS_PAGES: [&str; 20] = [
+    "display",
+    "nightLight",
+    "sound",
+    "bluetooth",
+    "wifi",
+    "networkStatus",
+    "vpn",
+    "battery",
+    "power",
+    "storage",
+    "notifications",
+    "apps",
+    "defaultApps",
+    "windowsUpdate",
+    "accessibility",
+    "personalization",
+    "privacy",
+    "location",
+    "windowsSecurity",
+    "snip",
+];
+
+/// An application / process name as the user says it ("spotify", "VS Code"): matched by the shell against audio
+/// sessions or open windows; never a path or a command.
+pub fn valid_app_name(s: &str) -> bool {
+    let t = s.trim();
+    !t.is_empty()
+        && t.chars().count() <= 40
+        && !t.chars().any(|c| {
+            c.is_control() || matches!(c, '\\' | '/' | ':' | '"' | '|' | '<' | '>' | '*' | '?')
+        })
 }
 
 pub struct ToolSpec {
@@ -486,6 +563,146 @@ pub static TOOLS: &[ToolSpec] = &[
         "approval card"
     ),
     spec!(
+        GetWindowsStatus,
+        "get_windows_status",
+        "Read the real state of one Windows area of this computer: audio (volume, output / input devices, app sessions), display (monitors, brightness), network (connection, Wi-Fi), bluetooth (radio, paired devices), battery, power (plans, pending power action) or devices.",
+        Read,
+        true,
+        false,
+        "control.read",
+        System,
+        3000,
+        NONE,
+        ERR_READ,
+        "facts of that area"
+    ),
+    spec!(
+        FindAuthorizedFile,
+        "find_authorized_file",
+        "Find files by name and/or extension inside the folders the user authorised (registered project folders). Returns names and locations relative to those folders only; contents are never read.",
+        Read,
+        true,
+        false,
+        "files.search",
+        Projects,
+        4000,
+        NONE,
+        ERR_READ,
+        "matching file names"
+    ),
+    spec!(
+        SetBrightness,
+        "set_brightness",
+        "Propose setting the brightness (0-100) of the displays whose brightness Windows lets S control. Needs the user's approval.",
+        Low,
+        true,
+        true,
+        "control.display",
+        System,
+        4000,
+        "changes display brightness",
+        ERR_ACT,
+        "approval card"
+    ),
+    spec!(
+        SetAppVolume,
+        "set_app_volume",
+        "Propose setting one application's own volume (0-100) in the Windows mixer, by application name (e.g. spotify). Needs the user's approval.",
+        Low,
+        true,
+        true,
+        "control.audio",
+        System,
+        3000,
+        "changes an application's volume",
+        ERR_ACT,
+        "approval card"
+    ),
+    spec!(
+        ArrangeWindow,
+        "arrange_window",
+        "Propose bringing an open application window to the front, minimising / maximising / restoring it, snapping it to a half of the screen, centring it or moving it to the other display (by application name). Never closes anything. Needs the user's approval.",
+        Low,
+        true,
+        true,
+        "control.windows",
+        Workspaces,
+        3000,
+        "moves / shows one window",
+        ERR_ACT,
+        "approval card"
+    ),
+    spec!(
+        PowerAction,
+        "power_action",
+        "Propose locking, sleep, hibernate, shutdown or restart (optionally after N minutes, through Windows' own timer) or cancelling a pending one. Applications are never force-closed. Needs the user's approval.",
+        Confirm,
+        true,
+        true,
+        "control.power",
+        System,
+        3000,
+        "locks / suspends / shuts down or restarts the computer",
+        ERR_ACT,
+        "approval card"
+    ),
+    spec!(
+        SetRadio,
+        "set_radio",
+        "Propose turning the Wi-Fi or Bluetooth radio on or off (only when Windows grants S radio access). Needs the user's approval.",
+        Confirm,
+        true,
+        true,
+        "control.network",
+        System,
+        4000,
+        "switches a radio (connections may drop)",
+        ERR_ACT,
+        "approval card"
+    ),
+    spec!(
+        OpenWindowsSettings,
+        "open_windows_settings",
+        "Propose opening one Windows Settings page from a fixed list (S does not change those settings). Needs the user's approval.",
+        Low,
+        true,
+        true,
+        "control.settings",
+        System,
+        3000,
+        "opens Windows Settings",
+        ERR_ACT,
+        "approval card"
+    ),
+    spec!(
+        CopyToClipboard,
+        "copy_to_clipboard",
+        "Propose putting the given text on the clipboard. The clipboard is never read by this tool. Needs the user's approval.",
+        Low,
+        true,
+        true,
+        "control.clipboard",
+        System,
+        2000,
+        "replaces the clipboard text",
+        ERR_ACT,
+        "approval card"
+    ),
+    spec!(
+        TakeScreenshot,
+        "take_screenshot",
+        "Propose a screenshot of the primary display to the clipboard or to a file the user picks. The image is never sent to a model. Needs the user's approval.",
+        Low,
+        true,
+        true,
+        "control.capture",
+        System,
+        5000,
+        "captures the screen once",
+        ERR_ACT,
+        "approval card"
+    ),
+    spec!(
         SetSystemVolume,
         "set_system_volume",
         "Propose setting the default output device volume (0-100) and/or mute. Needs the user's approval.",
@@ -639,6 +856,48 @@ pub enum ToolCall {
         percent: Option<u32>,
         muted: Option<bool>,
     },
+    GetWindowsStatus {
+        topic: &'static str,
+    },
+    FindAuthorizedFile {
+        query: Option<String>,
+        ext: Option<String>,
+    },
+    SetBrightness {
+        percent: Option<u32>,
+        /// relative change (−100…100) when no absolute value was asked
+        delta: Option<i32>,
+    },
+    SetAppVolume {
+        app: String,
+        percent: Option<u32>,
+        delta: Option<i32>,
+    },
+    ArrangeWindow {
+        app: String,
+        op: &'static str,
+    },
+    PowerAction {
+        op: &'static str,
+        delay_minutes: Option<u32>,
+    },
+    SetRadio {
+        radio: &'static str,
+        on: bool,
+    },
+    OpenWindowsSettings {
+        page: &'static str,
+    },
+    CopyToClipboard {
+        text: String,
+    },
+    TakeScreenshot {
+        to: &'static str,
+    },
+}
+
+fn pick(list: &[&'static str], v: &str) -> Option<&'static str> {
+    list.iter().copied().find(|x| *x == v)
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -730,6 +989,16 @@ impl ToolCall {
             C::LaunchApplication { .. } => ToolId::LaunchApplication,
             C::ControlMedia { .. } => ToolId::ControlMedia,
             C::SetSystemVolume { .. } => ToolId::SetSystemVolume,
+            C::GetWindowsStatus { .. } => ToolId::GetWindowsStatus,
+            C::FindAuthorizedFile { .. } => ToolId::FindAuthorizedFile,
+            C::SetBrightness { .. } => ToolId::SetBrightness,
+            C::SetAppVolume { .. } => ToolId::SetAppVolume,
+            C::ArrangeWindow { .. } => ToolId::ArrangeWindow,
+            C::PowerAction { .. } => ToolId::PowerAction,
+            C::SetRadio { .. } => ToolId::SetRadio,
+            C::OpenWindowsSettings { .. } => ToolId::OpenWindowsSettings,
+            C::CopyToClipboard { .. } => ToolId::CopyToClipboard,
+            C::TakeScreenshot { .. } => ToolId::TakeScreenshot,
         }
     }
     pub fn spec(&self) -> &'static ToolSpec {
@@ -848,6 +1117,89 @@ impl ToolCall {
                 }
                 ToolCall::SetSystemVolume { percent, muted }
             }
+            T::GetWindowsStatus => ToolCall::GetWindowsStatus {
+                topic: pick(&WIN_TOPICS, &a.text("topic", 12)?)
+                    .ok_or(ToolError::Invalid("topic"))?,
+            },
+            T::FindAuthorizedFile => {
+                let query = a.opt_text("query", 80)?;
+                let ext = match a.opt_text("ext", 10)? {
+                    Some(e) => {
+                        let e = e.trim_start_matches('.').to_ascii_lowercase();
+                        if e.is_empty() || !e.bytes().all(|b| b.is_ascii_alphanumeric()) {
+                            return Err(ToolError::Invalid("ext"));
+                        }
+                        Some(e)
+                    }
+                    None => None,
+                };
+                if query.is_none() && ext.is_none() {
+                    return Err(ToolError::Invalid("query"));
+                }
+                ToolCall::FindAuthorizedFile { query, ext }
+            }
+            T::SetBrightness => {
+                let percent = a.opt_num("percent", 0, 100)?.map(|v| v as u32);
+                let delta = a.opt_delta("delta")?;
+                if percent.is_none() == delta.is_none() {
+                    return Err(ToolError::Invalid("percent"));
+                }
+                ToolCall::SetBrightness { percent, delta }
+            }
+            T::SetAppVolume => {
+                let app = a.text("app", 40)?;
+                if !valid_app_name(&app) {
+                    return Err(ToolError::Invalid("app"));
+                }
+                let percent = a.opt_num("percent", 0, 100)?.map(|v| v as u32);
+                let delta = a.opt_delta("delta")?;
+                if percent.is_none() == delta.is_none() {
+                    return Err(ToolError::Invalid("percent"));
+                }
+                ToolCall::SetAppVolume {
+                    app,
+                    percent,
+                    delta,
+                }
+            }
+            T::ArrangeWindow => {
+                let app = a.text("app", 40)?;
+                if !valid_app_name(&app) {
+                    return Err(ToolError::Invalid("app"));
+                }
+                ToolCall::ArrangeWindow {
+                    app,
+                    op: pick(&WIN_OPS, &a.text("op", 12)?).ok_or(ToolError::Invalid("op"))?,
+                }
+            }
+            T::PowerAction => ToolCall::PowerAction {
+                op: pick(&POWER_OPS, &a.text("op", 10)?).ok_or(ToolError::Invalid("op"))?,
+                delay_minutes: a.opt_num("delay_minutes", 0, 1440)?.map(|v| v as u32),
+            },
+            T::SetRadio => ToolCall::SetRadio {
+                radio: pick(&RADIOS, &a.text("radio", 10)?).ok_or(ToolError::Invalid("radio"))?,
+                on: match a.0.get("on") {
+                    Some(Value::Bool(b)) => *b,
+                    _ => return Err(ToolError::Invalid("on")),
+                },
+            },
+            T::OpenWindowsSettings => ToolCall::OpenWindowsSettings {
+                page: pick(&SETTINGS_PAGES, &a.text("page", 20)?)
+                    .ok_or(ToolError::Invalid("page"))?,
+            },
+            T::CopyToClipboard => {
+                let text = match a.0.get("text") {
+                    Some(Value::String(s)) if !s.trim().is_empty() && s.len() <= 4000 => s.clone(),
+                    _ => return Err(ToolError::Invalid("text")),
+                };
+                ToolCall::CopyToClipboard { text }
+            }
+            T::TakeScreenshot => ToolCall::TakeScreenshot {
+                to: match a.opt_text("to", 10)? {
+                    None => "clipboard",
+                    Some(t) => pick(&SHOT_TO, &t).ok_or(ToolError::Invalid("to"))?,
+                },
+            },
             T::ApplyApprovedWorkspacePlan | T::ExecuteApprovedAutomation => {
                 return Err(ToolError::NotCallable);
             }
@@ -873,6 +1225,16 @@ fn allowed_fields(id: ToolId) -> &'static [&'static str] {
         T::LaunchApplication => &["app", "project_id"],
         T::ControlMedia => &["action"],
         T::SetSystemVolume => &["percent", "muted"],
+        T::GetWindowsStatus => &["topic"],
+        T::FindAuthorizedFile => &["query", "ext"],
+        T::SetBrightness => &["percent", "delta"],
+        T::SetAppVolume => &["app", "percent", "delta"],
+        T::ArrangeWindow => &["app", "op"],
+        T::PowerAction => &["op", "delay_minutes"],
+        T::SetRadio => &["radio", "on"],
+        T::OpenWindowsSettings => &["page"],
+        T::CopyToClipboard => &["text"],
+        T::TakeScreenshot => &["to"],
         _ => &[],
     }
 }
@@ -924,6 +1286,16 @@ impl Args<'_> {
             _ => Err(ToolError::Invalid(k)),
         }
     }
+    fn opt_delta(&self, k: &'static str) -> Result<Option<i32>, ToolError> {
+        match self.0.get(k) {
+            None | Some(Value::Null) => Ok(None),
+            Some(Value::Number(n)) => match n.as_i64() {
+                Some(v) if v != 0 && (-100..=100).contains(&v) => Ok(Some(v as i32)),
+                _ => Err(ToolError::Invalid(k)),
+            },
+            _ => Err(ToolError::Invalid(k)),
+        }
+    }
     fn num(&self, k: &'static str, min: u64, max: u64) -> Result<u64, ToolError> {
         self.opt_num(k, min, max)?.ok_or(ToolError::Invalid(k))
     }
@@ -952,6 +1324,9 @@ pub fn input_schema(id: ToolId) -> Value {
                     "workflow_id" => idp("id from get_automation_summary"),
                     "doc_id" | "root_id" => json!({"type": "integer", "minimum": 1}),
                     "minutes" => json!({"type": "integer", "minimum": 5, "maximum": 180}),
+                    "app" if id == ToolId::SetAppVolume || id == ToolId::ArrangeWindow => {
+                        json!({"type": "string", "description": "application name as the user said it (e.g. spotify, code)", "maxLength": 40})
+                    }
                     "app" => {
                         json!({"type": "string", "description": "app key from the S app registry (k:<name> or custom id)", "maxLength": 40})
                     }
@@ -959,7 +1334,21 @@ pub fn input_schema(id: ToolId) -> Value {
                         json!({"type": "string", "enum": ["play", "pause", "next", "previous"]})
                     }
                     "percent" => json!({"type": "integer", "minimum": 0, "maximum": 100}),
-                    "muted" => json!({"type": "boolean"}),
+                    "muted" | "on" => json!({"type": "boolean"}),
+                    "topic" => json!({"type": "string", "enum": WIN_TOPICS}),
+                    "op" if id == ToolId::PowerAction => {
+                        json!({"type": "string", "enum": POWER_OPS})
+                    }
+                    "op" => json!({"type": "string", "enum": WIN_OPS}),
+                    "radio" => json!({"type": "string", "enum": RADIOS}),
+                    "page" => json!({"type": "string", "enum": SETTINGS_PAGES}),
+                    "to" => json!({"type": "string", "enum": SHOT_TO}),
+                    "delta" => json!({"type": "integer", "minimum": -100, "maximum": 100}),
+                    "delay_minutes" => json!({"type": "integer", "minimum": 0, "maximum": 1440}),
+                    "ext" => {
+                        json!({"type": "string", "maxLength": 10, "description": "file extension without the dot, e.g. pdf"})
+                    }
+                    "text" => json!({"type": "string", "maxLength": 4000}),
                     "range" => json!({"type": "string", "enum": ["today", "week"]}),
                     "screen" => {
                         json!({"type": "string", "enum": Screen::ALL.iter().map(|x| x.0).collect::<Vec<_>>()})
@@ -984,6 +1373,12 @@ pub fn input_schema(id: ToolId) -> Value {
         ToolId::PrepareStorageScan => vec!["root_id"],
         ToolId::LaunchApplication => vec!["app"],
         ToolId::ControlMedia => vec!["action"],
+        ToolId::GetWindowsStatus => vec!["topic"],
+        ToolId::SetAppVolume | ToolId::ArrangeWindow => vec!["app"],
+        ToolId::PowerAction => vec!["op"],
+        ToolId::SetRadio => vec!["radio", "on"],
+        ToolId::OpenWindowsSettings => vec!["page"],
+        ToolId::CopyToClipboard => vec!["text"],
         _ => vec![],
     };
     json!({"type": "object", "properties": props, "required": required, "additionalProperties": false})

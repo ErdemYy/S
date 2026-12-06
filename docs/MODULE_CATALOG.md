@@ -28,6 +28,7 @@ Kural: **Bir yüzey hiçbir zaman başka bir yüzeyin iç durumunu okumaz; ortak
 | **Atlas** (`s-atlas`) | Phase 12 (ADR-0022): saf birleşik grafik çekirdeği — kanonik kimlikler, tekilleştirme, kanıt/güven/dayanak, bayatlık, sınırlı sorgu (katman, arama, komşuluk, proje görev görünümü, sayılı gruplar) | Kendi collector'ı **asla**; dosya/shell/SQL/ağ/Windows API yok; yol, belge gövdesi, istem veya sohbet metni tutmaz | `serde`, `specta`; S verisi kabuğun uyguladığı `AtlasSource` trait'inden (engine okuyucuları) | 12 |
 | **Island** (`s-island`) | Phase 13 (ADR-0023): saf masaüstü kuralları — doğrulanmış masaüstü ayarları, deterministik etkinlik hakemi (öncelik, sabitleme, geçici bildirim), bildirim politikası (tür, sessiz saat, tam ekran, tekilleştirme, oran sınırı, redaksiyon), monitör/DPI yerleşimi + geri dönüş, kısayol tanımları, tam ekran sınıflandırıcı | I/O, Windows API, SQL, ağ — **asla**; bildirim saklamaz | `serde`, `serde_json`, `specta`, `s-window` (monitör tipleri) | 13 |
 | **Desktop** (`s-desk`) | Phase 13 (ADR-0023): Windows masaüstü hizmetleri — GSMTC medya oturumları + taşıma kontrolleri, Core Audio ses/sessiz/aygıt olayları, isteğe bağlı bellek içi loopback görselleştirici, pil, `RegisterHotKey`, süreç dışı WinEvent ön plan gözlemi, S'nin kendi HKCU Run değeri, S yüzeylerini etkinleştirmeden yerleştirme | Klavye kancası, mikrofon, ses kaydı, başka sürece kanca/enjeksiyon, oyun belleği, hizmet, yönetici yetkisi, ağdan görsel — **asla** | `windows`, `windows-core`, `windows-future`, `windows-registry`, `s-island`, `s-window` | 13 |
+| **Control** (`s-control`) | Phase 14 (ADR-0024): Windows Control Engine — yetenek kaydı, kapalı tipli eylemler + arka uç risk sınıflandırması, tek kullanımlık plana bağlı onaylar, eski hedef reddi, ekran geri alma, güç geri sayımı / Windows zamanlayıcısı, izinli köklerde güvenli dosya işlemleri, Akıllı Profiller, Windows adaptörleri (ekran/parlaklık, ağ/Wi-Fi/radyo, aygıtlar, güç, pencere, pano, ekran görüntüsü, Ayarlar URI allowlist'i), test modu sentetik adaptörü | Serbest shell/PowerShell, yol/URI/argüman girdisi, kayıt defteri düzenleme, yönetici yetkisi, zorla kapatma/süreç sonlandırma, kalıcı silme, pano geçmişi, gizli kayıt, güvenlik ayarı değişikliği — **asla** | `s-window`, `s-security`, `windows`; ses/uygulama/kök etkileri kabuğun `Host` trait'inden | 14 |
 
 Assistant Phase 11'de kendi crate'idir (`s-assistant`, ADR-0021). Eski not ("s-ai + tool registry") geçersizdir. `s-ai` yerel AI araçlarını gözlemlemeye devam eder; model istemcisi `s-assistant`'tadır.
 
@@ -39,7 +40,7 @@ Katman 1  s-persistence
 Katman 2  s-security
 Katman 3  s-system · s-process · s-window
 Katman 4  s-projects · s-storage · s-knowledge · s-ai · s-activity · s-island
-Katman 5  s-workspaces · s-automation · s-assistant · s-atlas · s-desk
+Katman 5  s-workspaces · s-automation · s-assistant · s-atlas · s-desk · s-control
 Katman 6  apps/desktop/src-tauri  (IPC kabuğu: komut kaydı, state, pencereler)
 ```
 

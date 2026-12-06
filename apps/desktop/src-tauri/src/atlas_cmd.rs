@@ -73,6 +73,62 @@ impl AtlasSource for ShellAtlasSource {
         automation(&st, b);
         focus(&st, b, now);
         assistant(&st, b);
+        control(&st, b);
+    }
+}
+
+/// Phase 14: what the Windows Control Engine observes — monitors, audio outputs (only while the audio service
+/// already runs; the Atlas never starts it) and paired / attached devices. Names are display text only; raw
+/// device ids never enter the graph.
+fn control(st: &AppState, b: &mut Builder) {
+    use Module::System as M;
+    for m in s_window::monitors() {
+        let id = ids::monitor(&m.key);
+        b.node(
+            NodeIn::new(
+                &id,
+                NodeKind::Monitor,
+                &format!("Monitor {}", m.index + 1),
+                M,
+            )
+            .href("#/control/display")
+            .fact("atl.f.resolution", format!("{}×{}", m.bounds.w, m.bounds.h)),
+        );
+        b.edge(EdgeIn::new(
+            Rel::Has,
+            ids::PC,
+            &id,
+            Evidence::Observed,
+            M,
+            "atl.b.displayConfig",
+        ));
+    }
+    let a = st.desktop.desk.audio();
+    if a.availability == s_desk::Avail::Available {
+        for o in &a.outputs {
+            let id = format!("aud:{}", ids::part(&o.name));
+            b.node(NodeIn::new(&id, NodeKind::Hardware, &o.name, M).href("#/control/audio"));
+            b.edge(EdgeIn::new(
+                Rel::Has,
+                ids::PC,
+                &id,
+                Evidence::Observed,
+                M,
+                "atl.b.audioEndpoint",
+            ));
+        }
+    }
+    for d in st.control.engine.os().devices().list.iter().take(24) {
+        let id = format!("dev:{}", ids::part(&d.id));
+        b.node(NodeIn::new(&id, NodeKind::Hardware, &d.name, M).href("#/control/devices"));
+        b.edge(EdgeIn::new(
+            Rel::Has,
+            ids::PC,
+            &id,
+            Evidence::Observed,
+            M,
+            "atl.b.deviceNode",
+        ));
     }
 }
 

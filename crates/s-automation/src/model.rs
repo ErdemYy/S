@@ -158,6 +158,21 @@ pub enum FocusEventKind {
     Cancelled,
 }
 
+/// Phase 14: desktop events Windows reports to S's own services (Phase 13 power / audio / display listeners).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+#[serde(rename = "AuDesktopEvent")]
+pub enum DesktopEventKind {
+    /// the battery went below Windows' own low-battery level (as S's battery service reports it)
+    BatteryLow,
+    AcConnected,
+    AcDisconnected,
+    /// the default audio output device changed
+    AudioDeviceChanged,
+    /// a monitor was connected / disconnected or the display layout changed
+    DisplayChanged,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub enum FocusPreset {
@@ -262,6 +277,11 @@ pub enum Spec {
     FocusEvent {
         event: FocusEventKind,
     },
+    /// Phase 14
+    #[serde(rename_all = "camelCase")]
+    DesktopEvent {
+        event: DesktopEventKind,
+    },
     // condition
     #[serde(rename_all = "camelCase")]
     Condition {
@@ -333,6 +353,19 @@ pub enum Spec {
     },
     SystemSummary,
     StorageSummary,
+    // Phase 14 — Windows Control Engine actions (typed; Origin::Automation in s-control)
+    #[serde(rename_all = "camelCase")]
+    SetVolume {
+        percent: u32,
+    },
+    PauseMedia,
+    #[serde(rename_all = "camelCase")]
+    SetBrightness {
+        percent: u32,
+    },
+    /// locks the session. All four Windows-control actions change something outside S and need the run's own
+    /// approval every time (ADR-0019).
+    LockComputer,
 }
 
 // ── conditions ──
@@ -953,6 +986,10 @@ pub enum Event {
     Focus {
         event: FocusEventKind,
     },
+    /// Phase 14
+    Desktop {
+        event: DesktopEventKind,
+    },
 }
 
 impl Event {
@@ -963,6 +1000,7 @@ impl Event {
             Event::WorkspaceActivated { .. } => "workspace",
             Event::Ai { .. } => "ai",
             Event::Focus { .. } => "focus",
+            Event::Desktop { .. } => "desktop",
         }
     }
     pub fn evidence(&self) -> &'static str {
@@ -971,6 +1009,7 @@ impl Event {
             Event::WorkspaceActivated { .. } => "workspaces",
             Event::Ai { .. } => "hook",
             Event::Focus { .. } => "focus",
+            Event::Desktop { .. } => "desktop",
         }
     }
     /// duplicate-suppression key
@@ -988,6 +1027,7 @@ impl Event {
                 project_id.as_deref().unwrap_or("")
             ),
             Event::Focus { event } => format!("f:{event:?}"),
+            Event::Desktop { event } => format!("d:{event:?}"),
         }
     }
     pub fn project(&self) -> Option<&str> {
@@ -1027,6 +1067,7 @@ impl Event {
                 },
             ) => event == want && p.is_none_or(|p| p == *provider),
             (Event::Focus { event }, Spec::FocusEvent { event: want }) => event == want,
+            (Event::Desktop { event }, Spec::DesktopEvent { event: want }) => event == want,
             _ => false,
         }
     }

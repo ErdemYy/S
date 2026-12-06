@@ -106,7 +106,22 @@ function commands(): Cmd[] {
       : { id: "a.cleanup", group: "cmd.group.actions", icon: "storage", label: t("cmd.a.cleanup"), risky: true, hint: t("cmd.proto") },
   ];
   const wss: Cmd[] = isNative ? liveWorkspaceCmds() : [];
-  return [...nav, ...prod, ...wss, ...rooms, ...projs, ...intel, ...files, ...actions];
+  // Phase 14: Windows control (desktop app only). Views open the Control Center; Settings links and a clipboard
+  // screenshot are direct, reversible user actions; anything with side effects is approved inside the Control Center.
+  const ctl: Cmd[] = !isNative ? [] : [
+    ...(["audio", "display", "network", "devices", "power", "apps", "files", "capture", "profiles"] as const).map((v) => ({
+      id: `ctl.v.${v}`, group: "cmd.group.control", icon: "control", label: `${t("nav.control")} · ${t(`cmd.ctl.${v}`)}`,
+      keywords: `windows kontrol control ${t(`cmd.ctl.${v}`)} ses volume parlaklik brightness wifi bluetooth guc power pencere window dosya file pano clipboard profil`,
+      run: () => router.go(`#/control/${v}`),
+    })),
+    { id: "ctl.shot", group: "cmd.group.control", icon: "control", label: t("cmd.ctl.shot"), keywords: "screenshot ekran goruntusu capture",
+      run: () => void import("../ipc/bindings").then(async (m) => { const d = (await m.commands.controlGetDisplays()).list; const k = d.find((x) => x.primary)?.key ?? d[0]?.key; if (k) await m.commands.controlDirect({ kind: "screenshot", target: { kind: "display", display: k }, to: "clipboard" }); }).catch(() => {}) },
+    ...(["sound", "display", "bluetooth", "wifi", "power", "notifications", "windowsUpdate", "privacy"] as const).map((p) => ({
+      id: `ctl.sp.${p}`, group: "cmd.group.control", icon: "settings", label: `${t("cmd.ctl.settings")} · ${t(`cmd.ctl.sp.${p}`)}`, keywords: "windows ayarlar settings",
+      run: () => void import("../ipc/bindings").then((m) => m.commands.controlDirect({ kind: "openSettings", page: p })).catch(() => {}),
+    })),
+  ];
+  return [...nav, ...prod, ...wss, ...rooms, ...projs, ...intel, ...ctl, ...files, ...actions];
 }
 
 /** Phase 08: knowledge navigation. Search results are added by render() from a local FTS query (debounced). */

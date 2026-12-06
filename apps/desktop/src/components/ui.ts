@@ -32,7 +32,8 @@ export function installSprite() {
     <symbol id="i-trash" viewBox="0 0 20 20"><path d="M4 5.5h12M8 5.5V4h4v1.5M5.5 5.5l.8 10.5h7.4l.8-10.5M8.5 8.5v5M11.5 8.5v5"/></symbol>
     <symbol id="i-assistant" viewBox="0 0 20 20"><path d="M3.5 4.5h13v9h-7l-3.5 3v-3h-2.5Z"/><path d="M7 8.2h6M7 10.8h3.5"/></symbol>
     <symbol id="i-calendar" viewBox="0 0 20 20"><rect x="3.5" y="4.5" width="13" height="12" rx="1.5"/><path d="M3.5 8.5h13M7 3v3M13 3v3"/></symbol>
-    <symbol id="i-sparkline" viewBox="0 0 20 20"><path d="M3 13.5 7 9l3 3 7-7"/></symbol>`);
+    <symbol id="i-sparkline" viewBox="0 0 20 20"><path d="M3 13.5 7 9l3 3 7-7"/></symbol>
+    <symbol id="i-control" viewBox="0 0 20 20"><path d="M4 5.5h7M14.5 5.5H16M4 10h2M9.5 10H16M4 14.5h5M12.5 14.5H16"/><circle cx="12.8" cy="5.5" r="1.7"/><circle cx="7.8" cy="10" r="1.7"/><circle cx="10.8" cy="14.5" r="1.7"/></symbol>`);
   document.body.prepend(holder);
 }
 

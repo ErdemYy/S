@@ -2043,7 +2043,11 @@ fn perform(
         | Spec::OpenIde { .. }
         | Spec::OpenApp { .. }
         | Spec::OpenKnowledgeDoc { .. }
-        | Spec::StorageScan { .. } => h.perform(spec).map(|ev| (ev, None)),
+        | Spec::StorageScan { .. }
+        | Spec::SetVolume { .. }
+        | Spec::PauseMedia
+        | Spec::SetBrightness { .. }
+        | Spec::LockComputer => h.perform(spec).map(|ev| (ev, None)),
         _ => Err(ActError::Internal),
     }
 }

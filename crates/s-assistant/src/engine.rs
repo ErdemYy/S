@@ -1496,6 +1496,81 @@ impl Assistant {
                         });
                         ("volume", "asl.a.volumePlan")
                     }
+                    // ── Phase 14: Windows control ──
+                    Intent::WinStatus { topic } => {
+                        reads.push(ToolCall::GetWindowsStatus { topic });
+                        link = Some((
+                            "asl.l.control",
+                            format!(
+                                "#/control/{}",
+                                match *topic {
+                                    "bluetooth" => "devices",
+                                    "battery" => "power",
+                                    t => t,
+                                }
+                            ),
+                        ));
+                        ("winStatus", "asl.a.winStatus")
+                    }
+                    Intent::FindFile { query, ext } => {
+                        reads.push(ToolCall::FindAuthorizedFile {
+                            query: query.clone(),
+                            ext: ext.clone(),
+                        });
+                        link = Some(("asl.l.control", "#/control/files".into()));
+                        ("findFile", "asl.a.findFile")
+                    }
+                    Intent::Brightness { percent, delta } => {
+                        action = Some(ToolCall::SetBrightness {
+                            percent: *percent,
+                            delta: *delta,
+                        });
+                        ("brightness", "asl.a.controlPlan")
+                    }
+                    Intent::AppVolume {
+                        app,
+                        percent,
+                        delta,
+                    } => {
+                        answer.params.insert("app".into(), app.clone());
+                        action = Some(ToolCall::SetAppVolume {
+                            app: app.clone(),
+                            percent: *percent,
+                            delta: *delta,
+                        });
+                        ("appVolume", "asl.a.controlPlan")
+                    }
+                    Intent::Window { app, op } => {
+                        answer.params.insert("app".into(), app.clone());
+                        action = Some(ToolCall::ArrangeWindow {
+                            app: app.clone(),
+                            op,
+                        });
+                        ("window", "asl.a.controlPlan")
+                    }
+                    Intent::Power { op, delay_minutes } => {
+                        action = Some(ToolCall::PowerAction {
+                            op,
+                            delay_minutes: *delay_minutes,
+                        });
+                        ("power", "asl.a.powerPlan")
+                    }
+                    Intent::Radio { radio, on } => {
+                        action = Some(ToolCall::SetRadio { radio, on: *on });
+                        ("radio", "asl.a.controlPlan")
+                    }
+                    Intent::Settings { page } => {
+                        action = Some(ToolCall::OpenWindowsSettings { page });
+                        ("settings", "asl.a.controlPlan")
+                    }
+                    Intent::Clipboard { text } => {
+                        action = Some(ToolCall::CopyToClipboard { text: text.clone() });
+                        ("clipboard", "asl.a.controlPlan")
+                    }
+                    Intent::Screenshot { to } => {
+                        action = Some(ToolCall::TakeScreenshot { to });
+                        ("screenshot", "asl.a.controlPlan")
+                    }
                 };
                 if answer.key.is_empty() {
                     answer.intent = name.into();

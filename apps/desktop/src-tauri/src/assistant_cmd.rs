@@ -835,10 +835,25 @@ impl ShellAssistantHost {
 
 impl AssistantHost for ShellAssistantHost {
     fn read(&self, call: &ToolCall) -> Result<ToolData, HostError> {
+        if let Some(r) = crate::control_assistant::read(&self.app, call) {
+            return r;
+        }
         self.read_inner(call)
     }
 
     fn prepare(&self, call: &ToolCall) -> Result<Prepared, HostError> {
+        // Phase 14: Windows control → the Windows Control Engine's own plan (its token stays server-side)
+        if crate::control_assistant::is_control(call) {
+            let (title, rows, warnings, token) =
+                crate::control_assistant::prepare(&self.app, call)?;
+            return Ok(Prepared {
+                call: call.clone(),
+                title,
+                rows,
+                warnings,
+                engine_token: Some(token),
+            });
+        }
         let st = self.st()?;
         let mk =
             |title: String, rows: Vec<Row>, warnings: Vec<String>, tok: Option<String>| Prepared {
@@ -1076,6 +1091,21 @@ impl AssistantHost for ShellAssistantHost {
 
     fn apply(&self, p: &Prepared) -> Result<Vec<Row>, HostError> {
         use s_automation::model::Spec;
+        if crate::control_assistant::is_control(&p.call) {
+            let r = p
+                .engine_token
+                .as_deref()
+                .ok_or(HostError::Changed)
+                .and_then(|t| crate::control_assistant::apply(&self.app, t));
+            if let Ok(st) = self.st() {
+                st.audit.record(
+                    "assistant.action",
+                    &format!("control:{}", p.call.spec().name),
+                    if r.is_ok() { "ok" } else { "refused" },
+                );
+            }
+            return r;
+        }
         let st = self.st()?;
         let done = |k: &str| Ok(vec![row("asl.r.done", k)]);
         match &p.call {
@@ -1246,6 +1276,11 @@ impl AssistantHost for ShellAssistantHost {
     }
 
     fn discard(&self, p: &Prepared) {
+        if crate::control_assistant::is_control(&p.call)
+            && let Some(t) = &p.engine_token
+        {
+            crate::control_assistant::discard(&self.app, t);
+        }
         if let (ToolCall::PrepareWorkspacePlan { .. }, Some(t)) = (&p.call, &p.engine_token) {
             self.actions.workspace_discard(t);
         }

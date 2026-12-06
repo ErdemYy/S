@@ -107,6 +107,8 @@ pub enum IngestKind {
     KnowledgeIndexed,
     /// a verified system health warning became active (sampler rule with hold time)
     SystemWarning,
+    /// Phase 14: a Windows control action S itself performed (kind + result only; only when the user opted in)
+    ControlAction,
 }
 impl IngestKind {
     pub fn as_str(self) -> &'static str {
@@ -114,6 +116,7 @@ impl IngestKind {
             IngestKind::ProjectOpened => "project.opened",
             IngestKind::KnowledgeIndexed => "knowledge.indexed",
             IngestKind::SystemWarning => "system.warning",
+            IngestKind::ControlAction => "control.action",
         }
     }
     pub fn parse(s: &str) -> Option<Self> {
@@ -121,6 +124,7 @@ impl IngestKind {
             "project.opened" => Some(IngestKind::ProjectOpened),
             "knowledge.indexed" => Some(IngestKind::KnowledgeIndexed),
             "system.warning" => Some(IngestKind::SystemWarning),
+            "control.action" => Some(IngestKind::ControlAction),
             _ => None,
         }
     }
@@ -128,14 +132,14 @@ impl IngestKind {
         match self {
             IngestKind::ProjectOpened => ActSource::Projects,
             IngestKind::KnowledgeIndexed => ActSource::Knowledge,
-            IngestKind::SystemWarning => ActSource::System,
+            IngestKind::SystemWarning | IngestKind::ControlAction => ActSource::System,
         }
     }
     pub fn lane(self) -> TlKind {
         match self {
             IngestKind::ProjectOpened => TlKind::Project,
             IngestKind::KnowledgeIndexed => TlKind::Knowledge,
-            IngestKind::SystemWarning => TlKind::System,
+            IngestKind::SystemWarning | IngestKind::ControlAction => TlKind::System,
         }
     }
     pub fn evidence(self) -> &'static str {
@@ -143,11 +147,14 @@ impl IngestKind {
             IngestKind::ProjectOpened => "s-launch",
             IngestKind::KnowledgeIndexed => "s-index",
             IngestKind::SystemWarning => "s-sampler",
+            IngestKind::ControlAction => "s-control",
         }
     }
     pub fn confidence(self) -> ActConfidence {
         match self {
-            IngestKind::ProjectOpened | IngestKind::KnowledgeIndexed => ActConfidence::Verified,
+            IngestKind::ProjectOpened
+            | IngestKind::KnowledgeIndexed
+            | IngestKind::ControlAction => ActConfidence::Verified,
             IngestKind::SystemWarning => ActConfidence::Observed,
         }
     }

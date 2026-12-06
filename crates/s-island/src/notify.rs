@@ -26,6 +26,13 @@ pub enum NoticeKind {
     DeviceRemoved,
     DefaultDevice,
     Volume,
+    // Phase 14 — Windows Control Engine live activities
+    Brightness,
+    Screenshot,
+    PowerPending,
+    NetworkChanged,
+    DisplayPending,
+    ControlDone,
 }
 
 impl NoticeKind {
@@ -39,16 +46,27 @@ impl NoticeKind {
             K::SystemAlert => s.system,
             K::BatteryCharging | K::BatteryUnplugged | K::BatteryFull | K::BatteryLow => s.battery,
             K::DeviceConnected | K::DeviceRemoved | K::DefaultDevice => s.devices,
-            K::Volume => s.volume_hud,
+            K::Volume | K::Brightness => s.volume_hud,
+            K::Screenshot
+            | K::PowerPending
+            | K::NetworkChanged
+            | K::DisplayPending
+            | K::ControlDone => s.control,
         }
     }
     /// Always shown even in quiet hours (the user must act).
     fn urgent(self) -> bool {
-        matches!(self, NoticeKind::Approval | NoticeKind::BatteryLow)
+        matches!(
+            self,
+            NoticeKind::Approval
+                | NoticeKind::BatteryLow
+                | NoticeKind::PowerPending
+                | NoticeKind::DisplayPending
+        )
     }
     /// HUD-like: replaces itself, not rate limited (direct feedback to a user action).
     pub fn hud(self) -> bool {
-        matches!(self, NoticeKind::Volume)
+        matches!(self, NoticeKind::Volume | NoticeKind::Brightness)
     }
 }
 

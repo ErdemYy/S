@@ -343,6 +343,7 @@ fn params(s: &Spec, id: &str, pol: &Policy, o: &mut Out) {
             range(o, (50..=100).contains(pct) && (1..=60).contains(minutes))
         }
         Spec::DiskLow { free_pct } => range(o, (1..=50).contains(free_pct)),
+        Spec::SetVolume { percent } | Spec::SetBrightness { percent } => range(o, *percent <= 100),
         Spec::ProjectOpened {
             project_id: Some(p),
         } if !valid_project_id(p) => o.err("badRef", n, None),

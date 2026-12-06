@@ -308,3 +308,33 @@ Her komut önce çağıran pencerenin etiketini denetler (`only()`), ayrıca cap
 - Ana pencere navigasyonu: mevcut `app://navigate`; `#/command` bir ekran değildir, S Command paletini açar.
 - Asistan: üç yeni tipli araç `launch_application` (Confirm), `control_media` (Low), `set_system_volume` (Low). Yalnız onay kartıyla uygulanır. Denetim konuları `launchApp:<kimlik>`, `media`, `volume`. Toplam araç sayısı 30.
 - Hata anahtarları: `errors.desk.window`, `errors.desk.islandOff`, `errors.desk.save`, `errors.desk.startup`, `errors.desk.notRunning`, `desk.err.unavailable`, `desk.err.stale`, `desk.err.unsupported`, `desk.err.refused`, `desk.err.invalid` (Island bunları kendi `nisl.err.*` metinlerine eşler), `launch.r.*` (6).
+
+## 21. Phase 14 — Windows Control Engine komutları (gerçek durum, 2026-12-06)
+Risk her zaman Rust'ta belirlenir (`Action::risk`); ön yüzün gönderdiği risk alanı tanınmaz (`deny_unknown_fields`). Her komut pencere etiketini denetler (`only()`); izinler pencereye bağlıdır.
+
+| Komut | Risk | Pencere | Not |
+|---|---|---|---|
+| `control_get_capabilities()` | READ_ONLY | main | 35 yetenek: kullanılabilirlik, işlemler, risk, onay, son doğrulama, neden, Ayarlar yönlendirmesi, `redirectOnly` |
+| `control_get_audio()` | READ_ONLY | main, island | Ana ses durumu + uygulama oturumları (kimlik `as`+16 hex) + giriş aygıtı adları (yakalama yok) |
+| `control_get_displays()` | READ_ONLY | main, island | Monitörler (`\\.\DISPLAYn`), kip, DPI, yön, parlaklık (WMI/DDC), desteklenen kipler, bekleyen geri alma |
+| `control_get_network()` | READ_ONLY | main, island | Bağlantı, bağdaştırıcılar, Wi-Fi (konum izni yoksa `permissionRequired`), radyolar |
+| `control_get_devices()` | READ_ONLY | main | Eşleştirilmiş Bluetooth + klavye/fare; kimlikler özetlenmiş, pil yalnız Windows verirse |
+| `control_get_status()` | READ_ONLY | main, island | Güç (planlar, bekleyen işlem + mekanizma), bekleyen ekran değişikliği; test modunda sentetik kayıt |
+| `control_list_windows()` | READ_ONLY | main | Yönetilebilir pencereler: kimlik metni `hwnd-pid-start` (hex), yalnız exe adı (başlık yok) |
+| `control_list_roots()` / `control_list_items(folder)` / `control_search_files(query, ext)` | READ_ONLY | main | İzinli kökler (kayıtlı proje klasörleri); opak öğe kimlikleri `it`+16 hex; sınırlı derinlik/ziyaret/sonuç; reparse izlenmez |
+| `control_clipboard_read()` | READ_ONLY | main | Yalnız açık kullanıcı isteği; içerik saklanmaz, loglanmaz |
+| `control_direct(action)` | LOW_RISK | main, island | Yalnız `direct` sınıfı (ses, parlaklık, sessize alma, Ayarlar sayfası, pano yazma, ekran görüntüsü, pencere düzenleme, açma/gösterme, koru/geri al/iptal). Riskli eylem → `ctl.err.needsApproval` |
+| `control_plan(action)` | LOW_RISK | main, island | Hedef parmak izi + önizleme satırları + uyarılar + tek kullanımlık jeton (confirm 120 sn, highRisk 60 sn) |
+| `control_execute(token)` | CONFIRM / HIGH | main, island | Jeton bir kez; hedef yeniden doğrulanır (`ctl.err.stale`); süresi dolmuş/bilinmeyen jeton reddedilir |
+| `control_reject(token)` | LOW_RISK | main, island | Plan (eylem veya profil) düşürülür |
+| `control_get_prefs` / `control_set_prefs(prefs)` | LOW_RISK | main (+ island okuma) | Hızlı kart sırası, geçmiş tut, Timeline'a ekle (varsayılan kapalı) |
+| `control_get_history` / `control_clear_history` | READ_ONLY / LOW_RISK | main | En fazla 200 satır: zaman, tür, kaynak, sonuç anahtarı |
+| `control_list_snippets` / `control_save_snippet` / `control_remove_snippet` / `control_copy_snippet` | LOW_RISK | main | Kullanıcının açıkça kaydettiği metinler (≤ 100, ≤ 4000 karakter) |
+| `control_list_profiles` / `control_save_profile` / `control_remove_profile` | LOW_RISK | main | ≤ 24 profil; yalnız desteklenen alanlar; bilinmeyen alan reddedilir |
+| `control_plan_profile(id)` / `control_apply_profile(token)` | LOW_RISK / CONFIRM | main | Adım adım destek önizlemesi; tek kullanımlık; her adımın gerçek sonucu |
+
+- `CtlAction` (34 tür) yol, komut satırı, URI, kayıt defteri yolu veya betik alanı içermez. Ayarlar sayfaları kapalı `CtlSettingsPage` kümesidir; ham `ms-settings:` dizesi reddedilir.
+- Olay: `control://event` (`CtlEvent`: done / refused / displayPending / displayReverted / powerPending / powerCancelled) → main ve island.
+- Asistan araçları (+10): `get_windows_status`, `find_authorized_file` (okuma); `set_brightness`, `set_app_volume`, `arrange_window`, `power_action`, `set_radio`, `open_windows_settings`, `copy_to_clipboard`, `take_screenshot` (onay kartı → `s-control` jetonu). Toplam araç 40.
+- Otomasyon düğümleri (+5): `desktopEvent` tetikleyicisi; `setVolume`, `pauseMedia`, `setBrightness`, `lockComputer` (dördü de Confirm, her çalıştırmada onay — ADR-0019).
+- Hata anahtarları: `ctl.err.*` (invalid, stale, notAllowed, needsApproval, token, expired, notFound), `ctl.r.*` (nedenler ve sonuçlar), `errors.ctl.invalid`, `errors.ctl.save`.

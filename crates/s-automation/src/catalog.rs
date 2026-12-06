@@ -21,6 +21,11 @@ impl Spec {
             WorkspaceActivated { .. } => "workspaceActivated",
             AiEvent { .. } => "aiEvent",
             FocusEvent { .. } => "focusEvent",
+            DesktopEvent { .. } => "desktopEvent",
+            SetVolume { .. } => "setVolume",
+            PauseMedia => "pauseMedia",
+            SetBrightness { .. } => "setBrightness",
+            LockComputer => "lockComputer",
             Condition { .. } => "condition",
             Delay { .. } => "delay",
             Approval => "approval",
@@ -58,7 +63,8 @@ impl Spec {
             | ProjectOpened { .. }
             | WorkspaceActivated { .. }
             | AiEvent { .. }
-            | FocusEvent { .. } => NodeKind::Trigger,
+            | FocusEvent { .. }
+            | DesktopEvent { .. } => NodeKind::Trigger,
             Condition { .. } => NodeKind::Condition,
             Delay { .. } => NodeKind::Delay,
             Approval => NodeKind::Approval,
@@ -79,7 +85,12 @@ impl Spec {
             | OpenApp { .. }
             | WorkspaceApply { .. }
             | OpenKnowledgeDoc { .. }
-            | StorageScan { .. } => Risk::Confirm,
+            | StorageScan { .. }
+            // Phase 14: Windows volume / brightness / media / session change something outside S (ADR-0019 rule)
+            | SetVolume { .. }
+            | PauseMedia
+            | SetBrightness { .. }
+            | LockComputer => Risk::Confirm,
             Notify { .. }
             | ActivityLog { .. }
             | OpenScreen { .. }
@@ -118,6 +129,8 @@ impl Spec {
             OpenKnowledgeDoc { .. } => "au.fx.document",
             StorageScan { .. } => "au.fx.scan",
             SystemSummary | StorageSummary => "au.fx.summary",
+            SetVolume { .. } | PauseMedia | SetBrightness { .. } => "au.fx.control",
+            LockComputer => "au.fx.lock",
             Approval => "au.fx.approval",
             _ => "none",
         }
@@ -152,6 +165,8 @@ impl Spec {
             OpenKnowledgeDoc { .. } => "knowledge",
             StorageScan { .. } | StorageSummary => "storage",
             SystemSummary => "system",
+            DesktopEvent { .. } => "desktop",
+            SetVolume { .. } | PauseMedia | SetBrightness { .. } | LockComputer => "control",
             _ => "s",
         }
     }
@@ -224,6 +239,9 @@ pub fn examples() -> Vec<Spec> {
         FocusEvent {
             event: FocusEventKind::Completed,
         },
+        DesktopEvent {
+            event: DesktopEventKind::AcDisconnected,
+        },
         Condition {
             expr,
             wait_s: 0,
@@ -270,6 +288,10 @@ pub fn examples() -> Vec<Spec> {
         StorageScan { root_id: 0 },
         SystemSummary,
         StorageSummary,
+        SetVolume { percent: 30 },
+        PauseMedia,
+        SetBrightness { percent: 50 },
+        LockComputer,
     ]
 }
 

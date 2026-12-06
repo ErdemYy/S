@@ -66,6 +66,7 @@ registerModules([
   { id: "timeline", icon: "timeline", label: () => t("nav.timeline"), route: "#/timeline", kbd: "G L" },
   { id: "focus", icon: "focus", label: () => t("nav.focus"), route: "#/focus", kbd: "G F" },
   { id: "assistant", icon: "assistant", label: () => t("nav.assistant"), route: "#/assistant", kbd: "G I" },
+  ...(isNative ? [{ id: "control", icon: "control", label: () => t("nav.control"), route: "#/control", kbd: "G C" }] : []),
   { id: "command", icon: "command", label: () => t("nav.command"), run: () => openCommand(), kbd: "Ctrl K" },
   { id: "island", icon: "island", label: () => t("nav.island"), run: () => (isNative ? void import("./ipc/bindings").then((m) => m.commands.desktopIslandInput("toggle")).catch(() => {}) : toggleIsland()) },
 ]);
@@ -75,7 +76,7 @@ store.subscribe((s, ch) => { if (ch.some((k) => k === "theme" || k === "motion" 
 // ── screens ──
 type Handle = { update?: (r: Route) => void; destroy: () => void };
 let handle: Handle | null = null; let firstShow = true; let mounted: Route["name"] | null = null;
-const TITLES: Record<Route["name"], string> = { home: "nav.home", projects: "nav.projects", project: "nav.projects", workspaces: "nav.workspaces", system: "nav.system", storage: "nav.storage", ai: "nav.ai", knowledge: "nav.knowledge", atlas: "nav.atlas", automations: "nav.automations", timeline: "nav.timeline", focus: "nav.focus", assistant: "nav.assistant", settings: "nav.settings" };
+const TITLES: Record<Route["name"], string> = { home: "nav.home", projects: "nav.projects", project: "nav.projects", workspaces: "nav.workspaces", system: "nav.system", storage: "nav.storage", ai: "nav.ai", knowledge: "nav.knowledge", atlas: "nav.atlas", automations: "nav.automations", timeline: "nav.timeline", focus: "nav.focus", assistant: "nav.assistant", settings: "nav.settings", control: "nav.control" };
 // Productivity screens are lazy chunks (loaded on first visit; prefetched when the pointer reaches the Dock item).
 type Mount = (v: HTMLElement, r: Route) => Handle;
 const LAZY: Record<ProdName, () => Promise<Mount>> = {
@@ -86,6 +87,8 @@ const LAZY: Record<ProdName, () => Promise<Mount>> = {
   focus: () => import("./screens/focus").then((m) => m.mountFocus),
   assistant: () => (isNative ? import("./screens/assistant-live/index").then((m) => m.mountAssistantLive) : import("./screens/assistant").then((m) => m.mountAssistant)),
   settings: () => import("./screens/settings").then((m) => m.mountSettings),
+  // Phase 14: Windows Control Center exists only in the desktop app (the browser prototype has nothing to control)
+  control: () => import("./screens/control-live").then((m) => m.mountControlLive as unknown as Mount),
 };
 const LIVE_SYSTEM = () => import("./screens/system/index").then((m) => m.mountSystemLive);
 // Phase 04: real projects (native only); the browser prototype keeps the labelled demo gallery
@@ -97,7 +100,7 @@ const LIVE_STORAGE = () => import("./screens/storage-live/index").then((m) => m.
 // Phase 08: real knowledge (native only); the browser prototype keeps the labelled demo Knowledge Universe
 const LIVE_KNOWLEDGE = () => import("./screens/knowledge-live/index").then((m) => m.mountKnowledgeLive);
 const LIVE_AI = () => import("./screens/ai-live/index").then((m) => m.mountAiLive);
-const SCREEN_DATA: Record<Route["name"], "live" | "mixed" | "demo"> = { home: "live", projects: "live", project: "live", workspaces: "live", system: "live", storage: "live", ai: "live", knowledge: "live", atlas: "live", automations: "live", timeline: "live", focus: "live", assistant: "live", settings: "live" };
+const SCREEN_DATA: Record<Route["name"], "live" | "mixed" | "demo"> = { home: "live", projects: "live", project: "live", workspaces: "live", system: "live", storage: "live", ai: "live", knowledge: "live", atlas: "live", automations: "live", timeline: "live", focus: "live", assistant: "live", settings: "live", control: "live" };
 const LIVE_ATLAS = () => import("./screens/atlas-live/index").then((m) => m.mountAtlasLive);
 let navToken = 0;
 function mountLazy(name: ProdName, r: Route, load: () => Promise<Mount> = LAZY[name as keyof typeof LAZY]): Handle {

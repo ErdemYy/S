@@ -1,6 +1,8 @@
 //! Core Audio (documented MMDevice API): the default render endpoint's master volume / mute, its friendly name and
 //! form factor, the list of active outputs, and endpoint add / remove / default-change events. Changing the default
 //! output device has no documented API, so S only shows it (and opens Windows' own sound settings on request).
+//! Phase 14: per-application sessions of the default output (volume / mute, re-enumerated per request) and the
+//! names of capture endpoints — no capture stream is ever opened.
 use crate::model::*;
 use std::collections::HashMap;
 use std::sync::mpsc::{Receiver, Sender, channel};
@@ -11,16 +13,17 @@ use windows::Win32::Media::Audio::Endpoints::{
     IAudioEndpointVolume, IAudioEndpointVolumeCallback, IAudioEndpointVolumeCallback_Impl,
 };
 use windows::Win32::Media::Audio::{
-    AUDIO_VOLUME_NOTIFICATION_DATA, DEVICE_STATE, DEVICE_STATE_ACTIVE, DEVICE_STATEMASK_ALL,
-    EDataFlow, ERole, IMMDevice, IMMDeviceEnumerator, IMMNotificationClient,
-    IMMNotificationClient_Impl, MMDeviceEnumerator, PKEY_AudioEndpoint_FormFactor, eConsole,
-    eRender,
+    AUDIO_VOLUME_NOTIFICATION_DATA, AudioSessionStateActive, AudioSessionStateExpired,
+    DEVICE_STATE, DEVICE_STATE_ACTIVE, DEVICE_STATEMASK_ALL, EDataFlow, ERole,
+    IAudioSessionControl2, IAudioSessionManager2, IMMDevice, IMMDeviceEnumerator,
+    IMMNotificationClient, IMMNotificationClient_Impl, ISimpleAudioVolume, MMDeviceEnumerator,
+    PKEY_AudioEndpoint_FormFactor, eCapture, eConsole, eRender,
 };
 use windows::Win32::System::Com::StructuredStorage::{
     PropVariantToStringAlloc, PropVariantToUInt32,
 };
 use windows::Win32::System::Com::{CLSCTX_ALL, CoCreateInstance, CoTaskMemFree, STGM_READ};
-use windows_core::{GUID, PCWSTR, implement};
+use windows_core::{GUID, Interface, PCWSTR, implement};
 
 /// Marks volume changes S itself made (the HUD is not shown for the user's own drag in the Island).
 pub const OWN_CONTEXT: GUID = GUID::from_u128(0x5f1d9a3e_2b7c_4e11_9d0a_532d7a6c1100);
@@ -34,9 +37,18 @@ pub enum Cmd {
     Refresh,
     Rebind,
     Device(DeviceChange, String),
-    Volume { own: bool },
+    Volume {
+        own: bool,
+    },
     SetVolume(u32, Sender<Result<(), DeskError>>),
     SetMute(bool, Sender<Result<(), DeskError>>),
+    Sessions(Sender<Result<Vec<AppSession>, DeskError>>),
+    SetSession {
+        id: String,
+        volume: Option<u32>,
+        mute: Option<bool>,
+        reply: Sender<Result<AppSession, DeskError>>,
+    },
     Stop,
 }
 
@@ -237,6 +249,117 @@ fn render_endpoints(en: &IMMDeviceEnumerator) -> (HashMap<String, AudioDevice>, 
     (all, active)
 }
 
+/// Active capture endpoints + the default one: names only (property store), no stream is opened.
+fn capture_endpoints(en: &IMMDeviceEnumerator) -> (Vec<AudioDevice>, Option<AudioDevice>) {
+    let mut v = Vec::new();
+    unsafe {
+        if let Ok(c) = en.EnumAudioEndpoints(eCapture, DEVICE_STATE_ACTIVE) {
+            let n = c.GetCount().unwrap_or(0).min(32);
+            for i in 0..n {
+                if let Ok(d) = c.Item(i) {
+                    v.push(describe(&d));
+                }
+            }
+        }
+        let def = en
+            .GetDefaultAudioEndpoint(eCapture, eConsole)
+            .ok()
+            .map(|d| describe(&d));
+        (v, def)
+    }
+}
+
+fn exe_of(pid: u32) -> String {
+    use windows::Win32::Foundation::CloseHandle;
+    use windows::Win32::System::Threading::{
+        OpenProcess, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION,
+        QueryFullProcessImageNameW,
+    };
+    unsafe {
+        let Ok(h) = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid) else {
+            return String::new();
+        };
+        let mut buf = [0u16; 1024];
+        let mut n = buf.len() as u32;
+        let ok = QueryFullProcessImageNameW(
+            h,
+            PROCESS_NAME_WIN32,
+            windows_core::PWSTR(buf.as_mut_ptr()),
+            &mut n,
+        )
+        .is_ok();
+        let _ = CloseHandle(h);
+        if !ok {
+            return String::new();
+        }
+        let full = String::from_utf16_lossy(&buf[..n as usize]);
+        full.rsplit(['\\', '/']).next().unwrap_or("").to_string()
+    }
+}
+
+fn session_hash(s: &str) -> String {
+    let mut h: u64 = 0xcbf29ce484222325;
+    for b in s.bytes() {
+        h ^= b as u64;
+        h = h.wrapping_mul(0x100000001b3);
+    }
+    format!("as{h:016x}")
+}
+
+/// Sessions of the default output with their volume objects (re-enumerated on every request: a closed or replaced
+/// session can never be addressed by a stale id).
+fn sessions(en: &IMMDeviceEnumerator) -> Result<Vec<(AppSession, ISimpleAudioVolume)>, DeskError> {
+    unsafe {
+        let dev = en
+            .GetDefaultAudioEndpoint(eRender, eConsole)
+            .map_err(|_| DeskError::Unavailable)?;
+        let mgr: IAudioSessionManager2 = dev
+            .Activate(CLSCTX_ALL, None)
+            .map_err(|_| DeskError::Unavailable)?;
+        let list = mgr
+            .GetSessionEnumerator()
+            .map_err(|_| DeskError::Unavailable)?;
+        let n = list.GetCount().unwrap_or(0).min(64);
+        let mut out = Vec::new();
+        for i in 0..n {
+            let Ok(c) = list.GetSession(i) else { continue };
+            let Ok(c2) = c.cast::<IAudioSessionControl2>() else {
+                continue;
+            };
+            let state = c2.GetState().unwrap_or(AudioSessionStateExpired);
+            if state == AudioSessionStateExpired {
+                continue;
+            }
+            let Ok(inst) = c2.GetSessionInstanceIdentifier() else {
+                continue;
+            };
+            let inst_s = inst.to_string().unwrap_or_default();
+            CoTaskMemFree(Some(inst.0 as *const _));
+            let Ok(vol) = c2.cast::<ISimpleAudioVolume>() else {
+                continue;
+            };
+            let system = c2.IsSystemSoundsSession() == windows_core::HRESULT(0);
+            let pid = c2.GetProcessId().unwrap_or(0);
+            out.push((
+                AppSession {
+                    id: session_hash(&inst_s),
+                    app: if system { String::new() } else { exe_of(pid) },
+                    pid,
+                    system,
+                    active: state == AudioSessionStateActive,
+                    volume: vol
+                        .GetMasterVolume()
+                        .map(|v| (v.clamp(0.0, 1.0) * 100.0).round() as u32)
+                        .unwrap_or(0),
+                    muted: vol.GetMute().map(|m| m.as_bool()).unwrap_or(false),
+                },
+                vol,
+            ));
+        }
+        Ok(out)
+    }
+}
+
 fn read(b: &Option<Bound>, outputs: Vec<AudioDevice>) -> AudioState {
     let Some(b) = b else {
         // no default output (all devices disabled / unplugged)
@@ -254,6 +377,8 @@ fn read(b: &Option<Bound>, outputs: Vec<AudioDevice>) -> AudioState {
             muted: m,
             device: b.device.clone(),
             outputs,
+            inputs: Vec::new(),
+            input: None,
         }
     }
 }
@@ -272,6 +397,12 @@ fn worker(rx: Receiver<Cmd>, tx: Sender<Cmd>, state: Arc<Mutex<AudioState>>, sin
                         Cmd::SetVolume(_, r) | Cmd::SetMute(_, r) => {
                             let _ = r.send(Err(DeskError::Unavailable));
                         }
+                        Cmd::Sessions(r) => {
+                            let _ = r.send(Err(DeskError::Unavailable));
+                        }
+                        Cmd::SetSession { reply, .. } => {
+                            let _ = reply.send(Err(DeskError::Unavailable));
+                        }
                         _ => {}
                     }
                 }
@@ -283,7 +414,8 @@ fn worker(rx: Receiver<Cmd>, tx: Sender<Cmd>, state: Arc<Mutex<AudioState>>, sin
     let mut bound = bind(&en, &tx);
     let (mut names, outputs) = render_endpoints(&en);
     let publish = |b: &Option<Bound>, outputs: Vec<AudioDevice>, own: bool| {
-        let next = read(b, outputs);
+        let mut next = read(b, outputs);
+        (next.inputs, next.input) = capture_endpoints(&en);
         let changed = {
             let mut g = super::lock(&state);
             let c = *g != next;
@@ -342,6 +474,41 @@ fn worker(rx: Receiver<Cmd>, tx: Sender<Cmd>, state: Arc<Mutex<AudioState>>, sin
                     },
                     Some(_) => Err(DeskError::Invalid),
                 };
+                let _ = reply.send(r);
+            }
+            Cmd::Sessions(reply) => {
+                let _ = reply.send(sessions(&en).map(|v| v.into_iter().map(|(s, _)| s).collect()));
+            }
+            Cmd::SetSession {
+                id,
+                volume,
+                mute,
+                reply,
+            } => {
+                let r = sessions(&en).and_then(|v| {
+                    let (s, vol) = v
+                        .into_iter()
+                        .find(|(s, _)| s.id == id)
+                        .ok_or(DeskError::StaleSession)?;
+                    unsafe {
+                        if let Some(p) = volume {
+                            vol.SetMasterVolume(p.min(100) as f32 / 100.0, &OWN_CONTEXT)
+                                .map_err(|_| DeskError::Refused)?;
+                        }
+                        if let Some(m) = mute {
+                            vol.SetMute(m, &OWN_CONTEXT)
+                                .map_err(|_| DeskError::Refused)?;
+                        }
+                        Ok(AppSession {
+                            volume: vol
+                                .GetMasterVolume()
+                                .map(|v| (v.clamp(0.0, 1.0) * 100.0).round() as u32)
+                                .unwrap_or(s.volume),
+                            muted: vol.GetMute().map(|m| m.as_bool()).unwrap_or(s.muted),
+                            ..s
+                        })
+                    }
+                });
                 let _ = reply.send(r);
             }
             Cmd::SetMute(on, reply) => {

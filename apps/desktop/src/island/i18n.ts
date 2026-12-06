@@ -1,6 +1,8 @@
 // Phase 13 — native S Island / Dock strings (tr + en together). The Island page is a separate, lightweight entry:
 // it does not load the main window's dictionaries. Keys produced by Rust notices (`isl.n.*`) and the Phase 13
 // Assistant plan keys the Island can show are here too; a key missing in one language fails tests/unit.
+import { CTL_TR, CTL_EN } from "../core/i18n-ctl-data";
+
 const TR: Record<string, string> = {
   "nisl.label": "S Island", "nisl.expand": "Island'ı genişlet", "nisl.collapse": "Daralt", "nisl.pin": "Bu etkinliği sabitle", "nisl.unpin": "Sabitlemeyi kaldır",
   "nisl.hide": "Island'ı gizle", "nisl.openS": "S'de aç", "nisl.idle": "S", "nisl.quick": "Kontroller", "nisl.dismiss": "Kapat",
@@ -31,7 +33,7 @@ const TR: Record<string, string> = {
   "isl.n.focusDone": "Focus tamamlandı", "isl.n.breakDone": "Mola bitti", "isl.n.autoDone": "Otomasyon tamamlandı", "isl.n.autoFailed": "Otomasyon başarısız",
   "isl.n.approval": "Onay bekleyen işlem var", "isl.n.aiDone": "AI oturumu tamamlandı", "isl.n.aiFailed": "AI oturumu hata bildirdi", "isl.n.aiWaiting": "AI senin yanıtını bekliyor",
   "isl.n.alert": "Sistem uyarısı", "isl.n.charging": "Şarj başladı", "isl.n.unplugged": "Şarj kablosu çıkarıldı", "isl.n.batteryFull": "Pil doldu", "isl.n.batteryLow": "Pil azaldı",
-  "isl.n.devConnected": "Ses aygıtı bağlandı", "isl.n.devRemoved": "Ses aygıtı ayrıldı", "isl.n.devDefault": "Varsayılan ses aygıtı değişti", "isl.n.volume": "Ses", "isl.n.muted": "Ses kapalı",
+  "isl.n.devConnected": "Ses aygıtı bağlandı", "isl.n.devRemoved": "Ses aygıtı ayrıldı", "isl.n.devDefault": "Varsayılan ses aygıtı değişti", "isl.n.volume": "Ses", "isl.n.brightness": "Parlaklık", "isl.n.screenshot": "Ekran görüntüsü panoda", "isl.n.powerPending": "Bekleyen güç işlemi", "isl.n.network": "Ağ değişti", "isl.n.displayPending": "Ekran ayarı 15 sn içinde geri alınacak", "isl.n.controlDone": "Tamamlandı", "nisl.ctl.brightness": "Parlaklık", "nisl.ctl.wifi": "Wi-Fi", "nisl.ctl.bluetooth": "Bluetooth", "nisl.ctl.screenshot": "Ekran görüntüsü", "nisl.ctl.toClipboard": "Panoya al", "nisl.ctl.on": "Açık", "nisl.ctl.off": "Kapalı", "nisl.ctl.turnOn": "Aç…", "nisl.ctl.turnOff": "Kapat…", "nisl.ctl.reading": "Okunuyor…", "nisl.ctl.noBrightness": "Bu ekranda parlaklık değiştirilemiyor", "nisl.ctl.approve": "Onay", "nisl.ctl.needs": "Bu değişiklik onay istiyor", "nisl.ctl.highRisk": "Yüksek riskli: bağlantılar kesilebilir", "ctl.w.remote": "Etkin uzak bağlantılar ve indirmeler kesilebilir.", "isl.n.muted": "Ses kapalı",
   // health rules (System alerts)
   "nisl.rule.ram": "Bellek kullanımı yüksek", "nisl.rule.cpu": "CPU kullanımı yüksek", "nisl.rule.disk": "Disk alanı azaldı", "nisl.rule.other": "Sistem uyarısı",
   // Dock
@@ -76,7 +78,7 @@ const EN: Record<string, string> = {
   "isl.n.focusDone": "Focus complete", "isl.n.breakDone": "Break over", "isl.n.autoDone": "Automation completed", "isl.n.autoFailed": "Automation failed",
   "isl.n.approval": "Something is waiting for approval", "isl.n.aiDone": "AI session completed", "isl.n.aiFailed": "AI session reported a failure", "isl.n.aiWaiting": "AI is waiting for you",
   "isl.n.alert": "System alert", "isl.n.charging": "Charging started", "isl.n.unplugged": "Charger unplugged", "isl.n.batteryFull": "Battery full", "isl.n.batteryLow": "Battery low",
-  "isl.n.devConnected": "Audio device connected", "isl.n.devRemoved": "Audio device removed", "isl.n.devDefault": "Default audio device changed", "isl.n.volume": "Volume", "isl.n.muted": "Muted",
+  "isl.n.devConnected": "Audio device connected", "isl.n.devRemoved": "Audio device removed", "isl.n.devDefault": "Default audio device changed", "isl.n.volume": "Volume", "isl.n.brightness": "Brightness", "isl.n.screenshot": "Screenshot on the clipboard", "isl.n.powerPending": "Power action pending", "isl.n.network": "Network changed", "isl.n.displayPending": "Display setting reverts in 15 s", "isl.n.controlDone": "Done", "nisl.ctl.brightness": "Brightness", "nisl.ctl.wifi": "Wi-Fi", "nisl.ctl.bluetooth": "Bluetooth", "nisl.ctl.screenshot": "Screenshot", "nisl.ctl.toClipboard": "To clipboard", "nisl.ctl.on": "On", "nisl.ctl.off": "Off", "nisl.ctl.turnOn": "Turn on…", "nisl.ctl.turnOff": "Turn off…", "nisl.ctl.reading": "Reading…", "nisl.ctl.noBrightness": "Brightness cannot be changed on this display", "nisl.ctl.approve": "Approval", "nisl.ctl.needs": "This change needs approval", "nisl.ctl.highRisk": "High risk: connections may drop", "ctl.w.remote": "Active remote connections and downloads may be interrupted.", "isl.n.muted": "Muted",
   "nisl.rule.ram": "High memory use", "nisl.rule.cpu": "High CPU use", "nisl.rule.disk": "Low disk space", "nisl.rule.other": "System alert",
   "dock.label": "S Dock", "dock.m.home": "Home", "dock.m.projects": "Projects", "dock.m.workspaces": "Workspaces", "dock.m.system": "System", "dock.m.ai": "AI Center",
   "dock.m.assistant": "Assistant", "dock.m.focus": "Focus", "dock.m.settings": "Settings", "dock.launchFailed": "Could not start",
@@ -91,9 +93,11 @@ const EN: Record<string, string> = {
 
 let lang: "tr" | "en" = "tr";
 export const setLang = (l: string) => { lang = l === "en" ? "en" : "tr"; document.documentElement.lang = lang; };
-export const has = (k: string) => k in TR;
+// Phase 14: Windows-control results / reasons / plan rows the Island can show (data only, no main-bundle code)
+const ALL = { tr: { ...CTL_TR, ...TR }, en: { ...CTL_EN, ...EN } };
+export const has = (k: string) => k in ALL.tr;
 export function t(k: string, p: Record<string, string | number> = {}): string {
-  const s = (lang === "en" ? EN : TR)[k] ?? TR[k] ?? k;
+  const s = (lang === "en" ? ALL.en : ALL.tr)[k] ?? ALL.tr[k] ?? k;
   return s.replace(/\{(\w+)\}/g, (_, n: string) => String(p[n] ?? ""));
 }
 export const ISLAND_KEYS = { tr: Object.keys(TR), en: Object.keys(EN) };

@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "main",
-  "description": "Main window only. Typed S commands (Phase 03 system commands: READ_ONLY, except clearing S's own history; Phase 04 project commands: reads inside user-granted roots, LOW_RISK audited open/launch — no paths, executables or URLs accepted from the frontend) + the minimum window/event permissions the custom title bar needs. Phase 05 workspace commands: reads, plans and S-record edits; launching / arranging only with a server-side single-use confirmation token — no executables, command lines or window handles accepted from the frontend. Phase 06 storage commands: metadata-only scans of roots chosen in the native folder dialog, an explicitly chosen local drive or a registered project — no paths accepted from the frontend; cleanup is a verified dry run behind a single-use confirmation token. Phase 07 AI commands: provider detection, S-record edits, Ollama on loopback only (fixed endpoints, user-connected); hook file changes only through a preview and a single-use confirmation token; events arrive only through the accept-only local bridge — no paths, commands, prompts or URLs accepted from the frontend. Phase 13 desktop commands: Desktop Integration settings and status (validated, start-up only as S's own HKCU Run value) — the Island and Dock have their own window-bound capability files and never inherit this one. No shell, fs, sql, http or opener plugin.",
+  "description": "Main window only. Typed S commands (Phase 03 system commands: READ_ONLY, except clearing S's own history; Phase 04 project commands: reads inside user-granted roots, LOW_RISK audited open/launch — no paths, executables or URLs accepted from the frontend) + the minimum window/event permissions the custom title bar needs. Phase 05 workspace commands: reads, plans and S-record edits; launching / arranging only with a server-side single-use confirmation token — no executables, command lines or window handles accepted from the frontend. Phase 06 storage commands: metadata-only scans of roots chosen in the native folder dialog, an explicitly chosen local drive or a registered project — no paths accepted from the frontend; cleanup is a verified dry run behind a single-use confirmation token. Phase 07 AI commands: provider detection, S-record edits, Ollama on loopback only (fixed endpoints, user-connected); hook file changes only through a preview and a single-use confirmation token; events arrive only through the accept-only local bridge — no paths, commands, prompts or URLs accepted from the frontend. Phase 13 desktop commands: Desktop Integration settings and status (validated, start-up only as S's own HKCU Run value) — the Island and Dock have their own window-bound capability files and never inherit this one. Phase 14 control commands: typed Windows Control Engine actions (risk decided in Rust; Confirm / HighRisk only through a single-use plan token), opaque file item ids inside registered project folders, explicit clipboard read. No shell, fs, sql, http or opener plugin.",
   "windows": [
     "main"
   ],
@@ -214,6 +214,34 @@
     "allow-desktop-get-view",
     "allow-desktop-set-settings",
     "allow-desktop-reset-settings",
-    "allow-desktop-island-input"
+    "allow-desktop-island-input",
+    "allow-control-get-capabilities",
+    "allow-control-get-audio",
+    "allow-control-get-displays",
+    "allow-control-get-network",
+    "allow-control-get-devices",
+    "allow-control-get-status",
+    "allow-control-list-windows",
+    "allow-control-list-roots",
+    "allow-control-list-items",
+    "allow-control-search-files",
+    "allow-control-clipboard-read",
+    "allow-control-direct",
+    "allow-control-plan",
+    "allow-control-execute",
+    "allow-control-reject",
+    "allow-control-get-prefs",
+    "allow-control-set-prefs",
+    "allow-control-get-history",
+    "allow-control-clear-history",
+    "allow-control-list-snippets",
+    "allow-control-save-snippet",
+    "allow-control-remove-snippet",
+    "allow-control-copy-snippet",
+    "allow-control-list-profiles",
+    "allow-control-save-profile",
+    "allow-control-remove-profile",
+    "allow-control-plan-profile",
+    "allow-control-apply-profile"
   ]
 }

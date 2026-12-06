@@ -1092,3 +1092,85 @@ fn node_specs_reject_unknown_fields_at_every_depth() {
         parse(&ok.replace(r#""op":"isAvailable""#, r#""op":"isAvailable","shell":"x""#)).is_err()
     );
 }
+
+#[test]
+fn phase14_desktop_triggers_and_control_actions() {
+    // closed trigger: a desktop event starts only workflows waiting for that exact kind
+    let ev = Event::Desktop {
+        event: DesktopEventKind::AcDisconnected,
+    };
+    assert!(ev.matches(&Spec::DesktopEvent {
+        event: DesktopEventKind::AcDisconnected
+    }));
+    assert!(!ev.matches(&Spec::DesktopEvent {
+        event: DesktopEventKind::AcConnected
+    }));
+    assert!(!ev.matches(&Spec::FocusEvent {
+        event: FocusEventKind::Completed
+    }));
+    assert_eq!(ev.domain(), "desktop");
+    assert_ne!(
+        ev.key(),
+        Event::Desktop {
+            event: DesktopEventKind::DisplayChanged
+        }
+        .key(),
+        "duplicate keys per kind"
+    );
+    // risk classes: every Windows-control action changes something outside S → approval on every run (ADR-0019)
+    for s in [
+        Spec::SetVolume { percent: 20 },
+        Spec::SetBrightness { percent: 20 },
+        Spec::PauseMedia,
+        Spec::LockComputer,
+    ] {
+        assert_eq!(s.risk(), Risk::Confirm, "{s:?}");
+        assert!(s.needs_approval(), "{s:?}");
+        assert!(!s.idempotent(), "never retried");
+    }
+    assert_eq!(
+        Spec::DesktopEvent {
+            event: DesktopEventKind::BatteryLow
+        }
+        .kind(),
+        NodeKind::Trigger
+    );
+    // there is no workflow node that powers off, restarts, sleeps, disconnects or kills anything
+    for t in crate::catalog::catalog().iter().map(|s| s.id.clone()) {
+        for bad in [
+            "shutdown",
+            "restart",
+            "sleep",
+            "kill",
+            "disconnect",
+            "registry",
+            "format",
+        ] {
+            assert!(!t.to_lowercase().contains(bad), "{t}");
+        }
+    }
+    // unknown fields / out-of-range values are refused
+    assert!(
+        serde_json::from_str::<Spec>(r#"{"type":"setVolume","percent":20,"force":true}"#).is_err()
+    );
+    let p = Policy {
+        cooldown_s: 0,
+        timeout_s: 60,
+    };
+    let ok = chain(vec![
+        Spec::DesktopEvent {
+            event: DesktopEventKind::AcDisconnected,
+        },
+        Spec::SetBrightness { percent: 40 },
+        Spec::End,
+    ]);
+    assert!(validate(&ok, &p).is_empty(), "{:?}", validate(&ok, &p));
+    let bad = chain(vec![
+        Spec::DesktopEvent {
+            event: DesktopEventKind::AcDisconnected,
+        },
+        Spec::SetBrightness { percent: 150 },
+        Spec::End,
+    ]);
+    assert!(!validate(&bad, &p).is_empty(), "percent > 100 refused");
+}

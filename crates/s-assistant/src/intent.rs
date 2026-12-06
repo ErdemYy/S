@@ -57,6 +57,44 @@ pub enum Intent {
         percent: Option<u32>,
         mute: Option<bool>,
     },
+    // ── Phase 14: Windows Control Engine (values from closed sets, see tools::WIN_* lists) ──
+    WinStatus {
+        topic: &'static str,
+    },
+    FindFile {
+        query: Option<String>,
+        ext: Option<String>,
+    },
+    Brightness {
+        percent: Option<u32>,
+        delta: Option<i32>,
+    },
+    AppVolume {
+        app: String,
+        percent: Option<u32>,
+        delta: Option<i32>,
+    },
+    Window {
+        app: String,
+        op: &'static str,
+    },
+    Power {
+        op: &'static str,
+        delay_minutes: Option<u32>,
+    },
+    Radio {
+        radio: &'static str,
+        on: bool,
+    },
+    Settings {
+        page: &'static str,
+    },
+    Clipboard {
+        text: String,
+    },
+    Screenshot {
+        to: &'static str,
+    },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -183,6 +221,377 @@ pub struct Catalog<'a> {
     pub context_project: Option<&'a str>,
 }
 
+/// Spoken application names the Windows-control intents recognise (the shell matches them to open audio sessions
+/// or windows by executable name; nothing is started).
+const APP_NAMES: [&str; 12] = [
+    "vs code",
+    "vscode",
+    "visual studio code",
+    "chrome",
+    "edge",
+    "firefox",
+    "discord",
+    "spotify",
+    "unity",
+    "teams",
+    "terminal",
+    "dosya gezgini",
+];
+
+fn app_named(f: &str, cat: &Catalog<'_>) -> Option<String> {
+    let padded = format!(" {f} ");
+    if let Some(n) = APP_NAMES
+        .iter()
+        .filter(|n| padded.contains(&format!(" {n}")))
+        .max_by_key(|n| n.len())
+    {
+        return Some((*n).to_string());
+    }
+    // a registered application's name ("Claude", "Unity Hub") — by name only
+    cat.apps
+        .iter()
+        .map(|a| fold(&a.name))
+        .filter(|n| n.chars().count() >= 3 && padded.contains(&format!(" {n}")))
+        .max_by_key(|n| n.len())
+}
+
+fn pct_of(ws: &[&str]) -> Option<u32> {
+    ws.iter()
+        .filter_map(|w| w.parse::<u32>().ok())
+        .find(|n| *n <= 100)
+}
+
+fn direction(ws: &[&str]) -> Option<i32> {
+    if has(
+        ws,
+        &[
+            "artir", "arttir", "yukselt", "ac", "increase", "raise", "up", "louder", "brighter",
+            "acik",
+        ],
+    ) {
+        Some(20)
+    } else if has(
+        ws,
+        &[
+            "azalt", "dusur", "kis", "decrease", "lower", "down", "quieter", "dimmer", "karart",
+        ],
+    ) {
+        Some(-20)
+    } else {
+        None
+    }
+}
+
+/// "bir saat sonra", "1 saat sonra", "30 dakika sonra", "in an hour", "in 30 minutes"
+fn delay(f: &str, ws: &[&str]) -> Option<u32> {
+    if phrase(
+        f,
+        &[
+            "bir saat sonra",
+            "in an hour",
+            "in one hour",
+            "1 saat sonra",
+        ],
+    ) {
+        return Some(60);
+    }
+    for (i, w) in ws.iter().enumerate() {
+        if let Ok(n) = w.parse::<u32>() {
+            let unit = ws.get(i + 1).copied().unwrap_or("");
+            if (1..=24).contains(&n) && (unit.starts_with("saat") || unit.starts_with("hour")) {
+                return Some(n * 60);
+            }
+            if (1..=1440).contains(&n)
+                && ["dk", "dakika", "min", "minute"]
+                    .iter()
+                    .any(|u| unit.starts_with(u))
+            {
+                return Some(n);
+            }
+        }
+    }
+    None
+}
+
+/// The text after a colon or inside quotes, as the user typed it ("Bu metni panoya kopyala: merhaba").
+fn quoted(text: &str) -> Option<String> {
+    for (a, b) in [('"', '"'), ('“', '”'), ('\'', '\''), ('«', '»')] {
+        if let (Some(i), Some(j)) = (text.find(a), text.rfind(b))
+            && j > i + a.len_utf8()
+        {
+            return Some(text[i + a.len_utf8()..j].to_string());
+        }
+    }
+    text.split_once(':')
+        .map(|(_, t)| t.trim().to_string())
+        .filter(|t| !t.is_empty())
+}
+
+fn control(text: &str, f: &str, ws: &[&str], cat: &Catalog<'_>) -> Option<Resolution> {
+    let it = |i: Intent| Some(Resolution::Intent(i));
+    let open = has(ws, &["ac", "goster", "open", "show"]);
+    // Windows Settings pages (fixed list)
+    if has(ws, &["ayar", "settings"]) {
+        const PAGES: [(&[&str], &str); 19] = [
+            (&["gece", "night"], "nightLight"),
+            (&["ses", "sound", "audio"], "sound"),
+            (&["ekran", "display", "monitor"], "display"),
+            (&["bluetooth"], "bluetooth"),
+            (&["wifi", "kablosuz", "wireless"], "wifi"),
+            (&["vpn"], "vpn"),
+            (&["ag", "network", "internet"], "networkStatus"),
+            (&["pil", "batarya", "battery"], "battery"),
+            (&["guc", "power", "uyku", "sleep"], "power"),
+            (&["depolama", "storage", "disk"], "storage"),
+            (&["bildirim", "notification"], "notifications"),
+            (&["varsayilan", "default"], "defaultApps"),
+            (&["uygulama", "apps"], "apps"),
+            (&["guncelle", "update"], "windowsUpdate"),
+            (&["erisilebilir", "accessibility"], "accessibility"),
+            (
+                &["kisisellestir", "personaliz", "tema", "theme"],
+                "personalization",
+            ),
+            (&["konum", "location"], "location"),
+            (&["gizlilik", "privacy"], "privacy"),
+            (&["guvenlik", "security", "defender"], "windowsSecurity"),
+        ];
+        if let Some((_, page)) = PAGES.iter().find(|(stems, _)| has(ws, stems)) {
+            return it(Intent::Settings { page });
+        }
+    }
+    // screenshot (once, user-triggered)
+    if phrase(f, &["ekran goruntusu", "ekran resmi", "screen shot"]) || has(ws, &["screenshot"]) {
+        let to = if has(ws, &["kaydet", "save", "dosya", "file"]) {
+            "file"
+        } else {
+            "clipboard"
+        };
+        return it(Intent::Screenshot { to });
+    }
+    // clipboard write (the text the user typed; the clipboard is never read here)
+    if has(ws, &["pano", "clipboard"])
+        && has(ws, &["kopyala", "copy", "yaz", "put"])
+        && let Some(t) = quoted(text)
+    {
+        return it(Intent::Clipboard {
+            text: t.chars().take(4000).collect(),
+        });
+    }
+    // power (an explicit verb; shutdown / restart also need a computer word or a time)
+    let computer = has(ws, &["bilgisayar", "pc", "computer", "makine", "sistem"]);
+    let d = delay(f, ws);
+    if has(ws, &["iptal", "cancel", "vazgec"])
+        && has(
+            ws,
+            &[
+                "kapatma", "kapanma", "shutdown", "restart", "yeniden", "guc", "power",
+            ],
+        )
+    {
+        return it(Intent::Power {
+            op: "cancel",
+            delay_minutes: None,
+        });
+    }
+    if phrase(f, &["yeniden baslat", "restart", "reboot"])
+        && (computer || d.is_some() || ws.len() <= 4)
+    {
+        return it(Intent::Power {
+            op: "restart",
+            delay_minutes: d,
+        });
+    }
+    if (has(ws, &["kilitle", "lock"])) && !has(ws, &["kilidini", "unlock"]) {
+        return it(Intent::Power {
+            op: "lock",
+            delay_minutes: None,
+        });
+    }
+    if phrase(f, &["hazirda beklet", "hibernate"]) {
+        return it(Intent::Power {
+            op: "hibernate",
+            delay_minutes: None,
+        });
+    }
+    if (has(ws, &["uyut", "uyku"]) || phrase(f, &["sleep"]))
+        && (computer || ws.len() <= 4)
+        && !has(ws, &["ayar"])
+    {
+        return it(Intent::Power {
+            op: "sleep",
+            delay_minutes: None,
+        });
+    }
+    if (has(ws, &["kapat", "shut"]) || phrase(f, &["power off", "turn off the computer"]))
+        && computer
+    {
+        return it(Intent::Power {
+            op: "shutdown",
+            delay_minutes: d,
+        });
+    }
+    // radios
+    let wifi = has(ws, &["wifi"]) || phrase(f, &["wi fi", "kablosuz"]);
+    let bt = has(ws, &["bluetooth"]);
+    if wifi || bt {
+        let radio = if bt && !wifi { "bluetooth" } else { "wifi" };
+        if has(ws, &["kapat", "off", "disable", "devre"]) {
+            return it(Intent::Radio { radio, on: false });
+        }
+        if ws
+            .iter()
+            .any(|w| ["ac", "acin", "on", "enable", "etkinlestir"].contains(w))
+        {
+            return it(Intent::Radio { radio, on: true });
+        }
+        return it(Intent::WinStatus {
+            topic: if radio == "bluetooth" {
+                "bluetooth"
+            } else {
+                "network"
+            },
+        });
+    }
+    if phrase(
+        f,
+        &[
+            "hangi aga bagliyim",
+            "which network",
+            "what network",
+            "ag durumu",
+            "network status",
+        ],
+    ) {
+        return it(Intent::WinStatus { topic: "network" });
+    }
+    if has(ws, &["kulaklig", "kulakli", "headset", "headphone"]) && has(ws, &["bagli", "connected"])
+    {
+        return it(Intent::WinStatus { topic: "bluetooth" });
+    }
+    // brightness
+    if has(ws, &["parlakl", "brightness"]) {
+        let p = pct_of(ws);
+        let dl = if p.is_none() { direction(ws) } else { None };
+        if p.is_some() || dl.is_some() {
+            return it(Intent::Brightness {
+                percent: p,
+                delta: dl,
+            });
+        }
+        return it(Intent::WinStatus { topic: "display" });
+    }
+    // per-app volume ("Spotify'ın sesini azalt", "Chrome sesini 25 yap")
+    let vol = ws
+        .iter()
+        .any(|w| w.starts_with("ses") || ["volume", "sound"].contains(w));
+    if vol && let Some(app) = app_named(f, cat) {
+        let p = pct_of(ws);
+        let dl = if p.is_none() { direction(ws) } else { None };
+        if p.is_some() || dl.is_some() {
+            return it(Intent::AppVolume {
+                app,
+                percent: p,
+                delta: dl,
+            });
+        }
+    }
+    // window arrangement (needs an application name; "bu pencere" alone is ambiguous → ask)
+    let op = if phrase(f, &["one getir", "on plana", "bring to front"])
+        || has(ws, &["focus"]) && has(ws, &["pencere", "window"])
+    {
+        Some("focus")
+    } else if has(ws, &["kucult", "minimize", "minimise"]) {
+        Some("minimize")
+    } else if has(ws, &["buyut", "maximize", "maximise", "tam ekran"]) {
+        Some("maximize")
+    } else if has(ws, &["soluna", "sola", "left"])
+        && has(ws, &["yerlestir", "tasi", "snap", "move", "put", "yasla"])
+    {
+        Some("snapLeft")
+    } else if has(ws, &["sagina", "saga", "right"])
+        && has(ws, &["yerlestir", "tasi", "snap", "move", "put", "yasla"])
+    {
+        Some("snapRight")
+    } else if has(ws, &["ortala", "center", "centre"]) {
+        Some("center")
+    } else if phrase(
+        f,
+        &[
+            "ikinci ekrana",
+            "diger ekrana",
+            "other monitor",
+            "next monitor",
+            "second screen",
+            "other screen",
+            "second monitor",
+        ],
+    ) {
+        Some("nextMonitor")
+    } else {
+        None
+    };
+    if let Some(op) = op {
+        return match app_named(f, cat) {
+            Some(app) => it(Intent::Window { app, op }),
+            None => Some(Resolution::NeedsEntity {
+                intent: "window",
+                entity: "app",
+                candidates: Vec::new(),
+            }),
+        };
+    }
+    // status questions
+    if phrase(
+        f,
+        &[
+            "monitorlerimi goster",
+            "show my monitors",
+            "ekranlarimi goster",
+            "monitorler",
+        ],
+    ) {
+        return it(Intent::WinStatus { topic: "display" });
+    }
+    if (has(ws, &["ses"]) && has(ws, &["cihaz", "aygit"]))
+        || phrase(f, &["audio device", "output device"])
+    {
+        return it(Intent::WinStatus { topic: "audio" });
+    }
+    if has(ws, &["pil", "batarya", "battery"])
+        && (has(
+            ws,
+            &["ne", "kac", "kaldi", "how", "much", "durum", "status"],
+        ) || open)
+    {
+        return it(Intent::WinStatus { topic: "battery" });
+    }
+    if phrase(f, &["guc planini goster", "guc plani", "power plan"]) {
+        return it(Intent::WinStatus { topic: "power" });
+    }
+    // file search in authorised folders ("yetkilendirdiğim PDF dosyasını bul")
+    if has(ws, &["bul", "find", "ara", "search"])
+        && has(
+            ws,
+            &["dosya", "file", "pdf", "docx", "xlsx", "pptx", "belge"],
+        )
+    {
+        const EXTS: [&str; 10] = [
+            "pdf", "docx", "xlsx", "pptx", "txt", "md", "png", "jpg", "zip", "csv",
+        ];
+        let ext = ws.iter().find_map(|w| {
+            EXTS.iter()
+                .find(|e| w.starts_with(*e))
+                .map(|e| e.to_string())
+        });
+        let query = quoted(text).map(|q| q.chars().take(80).collect());
+        if ext.is_some() || query.is_some() {
+            return it(Intent::FindFile { query, ext });
+        }
+    }
+    None
+}
+
 fn minutes(ws: &[&str]) -> Option<u32> {
     // "25 dk", "50 dakika", "90 min", "45 minutes"
     for (i, w) in ws.iter().enumerate() {
@@ -254,6 +663,10 @@ pub fn resolve(text: &str, cat: &Catalog<'_>) -> Resolution {
                 minutes: minutes(&ws),
             });
         }
+    }
+    // ── Phase 14: Windows control (before volume / launch: "ses ayarlarını aç" opens Settings, not unmute) ──
+    if let Some(r) = control(text, &f, &ws, cat) {
+        return r;
     }
     // ── Phase 13: volume / media (before app launch: "sesi aç" is unmute, not "open") ──
     let vol = ws

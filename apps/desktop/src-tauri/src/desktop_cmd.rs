@@ -13,7 +13,7 @@ use crate::lifecycle;
 use crate::state::{AppState, lock};
 use s_activity::model::{FocusState, FocusStatus, Mode};
 use s_ai::model::{AiSessionState, ProviderId};
-use s_automation::model::RunStatus;
+use s_automation::model::{DesktopEventKind, RunStatus};
 use s_core::{ErrorCode, SError};
 use s_desk::{
     AudioState, Battery, DeskError, DeskEvent, DeviceChange, HotkeyState, MediaAction, MediaState,
@@ -232,6 +232,8 @@ pub enum Route {
     Settings,
     SettingsDesktop,
     Command,
+    /// Phase 14: Control Center
+    Control,
 }
 
 impl Route {
@@ -251,6 +253,7 @@ impl Route {
             Route::Settings => "#/settings",
             Route::SettingsDesktop => "#/settings/island",
             Route::Command => "#/command",
+            Route::Control => "#/control",
         }
     }
 }
@@ -276,6 +279,13 @@ enum Msg {
     Pin(Option<ActivityKind>),
     Dismiss(u32),
     Placement,
+    /// Phase 14: a live activity from the Windows Control Engine (already redacted: i18n keys + short values)
+    Control {
+        kind: NoticeKind,
+        key: String,
+        detail: String,
+        value: Option<u32>,
+    },
     Stop,
 }
 
@@ -321,6 +331,15 @@ impl Hub {
     }
     pub fn settings(&self) -> DesktopSettings {
         lock(&self.shared).settings.clone()
+    }
+    /// Phase 14: show a Windows Control live activity on the Island (subject to the notification policy).
+    pub fn control_notice(&self, kind: NoticeKind, key: &str, detail: &str, value: Option<u32>) {
+        self.send(Msg::Control {
+            kind,
+            key: key.into(),
+            detail: detail.chars().take(80).collect(),
+            value,
+        });
     }
     pub fn refresh(&self) {
         self.send(Msg::Refresh);
@@ -538,6 +557,35 @@ fn run_worker(app: AppHandle, hub: Arc<Hub>, rx: Receiver<Msg>) {
                     layout = true;
                 }
                 Msg::Placement => layout = true,
+                Msg::Control {
+                    kind,
+                    key,
+                    detail,
+                    value,
+                } => {
+                    let ms = if kind.hud() {
+                        1500
+                    } else {
+                        w.s.island.notify_ms
+                    };
+                    let now = now_ms();
+                    let at = Moment {
+                        now_ms: now,
+                        minute: minute_of_day(now),
+                        fullscreen: w.verdict.fullscreen,
+                    };
+                    let _ = w.queue.offer(
+                        &w.s.notify,
+                        ms,
+                        at,
+                        kind,
+                        &key,
+                        notice_key(kind),
+                        &detail,
+                        value,
+                    );
+                    layout = true;
+                }
             }
         }
         if stop {
@@ -589,6 +637,14 @@ impl Worker {
         self.sync_dock(true);
     }
 
+    /// Phase 14: hand an observed desktop transition to the Automation engine (its own duplicate suppression,
+    /// rate limits and recursion protection apply; test-mode runs never start real workflows there).
+    fn desktop_event(&self, event: DesktopEventKind) {
+        self.st()
+            .automation
+            .event(s_automation::model::Event::Desktop { event });
+    }
+
     fn on_desk(&mut self, e: DeskEvent) -> bool {
         let now = now_ms();
         let at = Moment {
@@ -605,6 +661,7 @@ impl Worker {
             DeskEvent::Display => {
                 // monitor added/removed, resolution, DPI or work area changed: re-place (fallback if gone)
                 self.size = None;
+                self.desktop_event(DesktopEventKind::DisplayChanged);
                 true
             }
             DeskEvent::Foreground(f) => {
@@ -633,6 +690,9 @@ impl Worker {
                 changed || before != self.surface
             }
             DeskEvent::Device { change, name } => {
+                if change == DeviceChange::Default {
+                    self.desktop_event(DesktopEventKind::AudioDeviceChanged);
+                }
                 let kind = match change {
                     DeviceChange::Connected => NoticeKind::DeviceConnected,
                     DeviceChange::Removed => NoticeKind::DeviceRemoved,
@@ -975,6 +1035,12 @@ impl Worker {
                 } else {
                     NoticeKind::BatteryUnplugged
                 };
+                // Phase 14: the same observed transition may start a user's workflow
+                self.desktop_event(if n {
+                    DesktopEventKind::AcConnected
+                } else {
+                    DesktopEventKind::AcDisconnected
+                });
                 offer(
                     &mut self.queue,
                     k,
@@ -996,6 +1062,7 @@ impl Worker {
                     );
                 }
                 if battery.ac == Some(false) && p > 15 && n <= 15 {
+                    self.desktop_event(DesktopEventKind::BatteryLow);
                     offer(
                         &mut self.queue,
                         NoticeKind::BatteryLow,
@@ -1345,6 +1412,12 @@ fn notice_key(k: NoticeKind) -> &'static str {
         K::DeviceRemoved => "isl.n.devRemoved",
         K::DefaultDevice => "isl.n.devDefault",
         K::Volume => "isl.n.volume",
+        K::Brightness => "isl.n.brightness",
+        K::Screenshot => "isl.n.screenshot",
+        K::PowerPending => "isl.n.powerPending",
+        K::NetworkChanged => "isl.n.network",
+        K::DisplayPending => "isl.n.displayPending",
+        K::ControlDone => "isl.n.controlDone",
     }
 }
 
@@ -1484,7 +1557,7 @@ pub fn on_window_event(w: &tauri::Window, ev: &WindowEvent) {
 
 // ── commands ──
 
-fn only(w: &tauri::Window, allowed: &[&str]) -> Result<(), SError> {
+pub(crate) fn only(w: &tauri::Window, allowed: &[&str]) -> Result<(), SError> {
     if allowed.contains(&w.label()) {
         Ok(())
     } else {

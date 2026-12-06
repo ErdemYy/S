@@ -528,6 +528,12 @@ impl Host for ShellHost {
                     })?;
                 Ok("storage")
             }
+            // Phase 14: Windows control through the engine (Origin::Automation: it refuses power-off, restart,
+            // sleep, disconnects, file moves and display changes for workflows outright)
+            Spec::SetVolume { .. }
+            | Spec::PauseMedia
+            | Spec::SetBrightness { .. }
+            | Spec::LockComputer => crate::control_cmd::automation_step(&self.app, spec, self.test),
             _ => Err(ActError::Internal),
         })();
         st.audit.record(
