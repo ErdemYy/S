@@ -1,0 +1,27 @@
+[package]
+name = "s-orchestrator"
+description = "AI task orchestration engine (MODULE_CATALOG layer 5, ADR-0025): task / agent / team registry, a finite dependency graph, plan-bound single-use approvals, a bounded queue with concurrency / daily / time limits, provider adapters for officially supported CLIs (Claude Code, Codex) with typed argv and prompt on stdin, structured event parsing, graceful cancellation of S's own task processes, isolated Git worktrees through s-security's typed git gate, verified result collection. No shell, no bypass flags, no merge / push."
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+specta.workspace = true
+s-core.workspace = true
+s-persistence.workspace = true
+s-security.workspace = true
+s-ai.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows.workspace = true
+
+[[bin]]
+# synthetic AI CLI for automated tests only (emulates Claude Code stream-json / Codex exec JSONL); S uses it only
+# in test mode (`S_TEST_DATA_DIR` + `S_TEST_AI_FIXTURE`)
+name = "s-ai-fixture"
+path = "src/bin/s-ai-fixture.rs"

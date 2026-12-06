@@ -716,8 +716,8 @@ fn tool_schema_validation_and_allowlist() {
     }
     assert_eq!(
         crate::tools::model_tools().count(),
-        crate::tools::TOOLS.len() - 2,
-        "apply/execute are user-only"
+        crate::tools::TOOLS.len() - 3,
+        "apply/execute and the AI task cancel are user-only"
     );
 }
 
@@ -2540,4 +2540,108 @@ fn phase14_control_tools_parse_strictly() {
     for n in ["get_windows_status", "find_authorized_file"] {
         assert_eq!(crate::tools::by_name(n).unwrap().risk, Risk::Read, "{n}");
     }
+}
+
+/// Phase 15: AI task commands. Creating a draft and running it are separate permissions; "Claude'u başlat" stays
+/// an application launch; a model can propose a draft (approval card) but never cancel or run a task.
+#[test]
+fn ai_task_intents_and_tools() {
+    let apps = vec![Named {
+        id: "k:claudeCli".into(),
+        name: "Claude".into(),
+    }];
+    let projects = vec![Named {
+        id: "p9".into(),
+        name: "Atlas".into(),
+    }];
+    let cat = Catalog {
+        projects: &projects,
+        workspaces: &[],
+        workflows: &[],
+        apps: &apps,
+        context_project: None,
+    };
+    let res = |t: &str| intent::resolve(t, &cat);
+    let i = |x: Intent| Resolution::Intent(x);
+    assert_eq!(res("Çalışan AI görevlerini göster"), i(Intent::AiTasks));
+    assert_eq!(res("show running AI tasks"), i(Intent::AiTasks));
+    assert_eq!(res("Bu görevi iptal et"), i(Intent::AiTaskCancel));
+    assert_eq!(res("cancel this task"), i(Intent::AiTaskCancel));
+    assert_eq!(
+        res("Claude'a görev ver: README dosyasını gözden geçir"),
+        i(Intent::AiTaskDraft {
+            provider: "claude",
+            project: None,
+            task_type: "documentation",
+            instructions: "README dosyasını gözden geçir".into(),
+        })
+    );
+    assert_eq!(
+        res("Codex ile Atlas projesini incele"),
+        i(Intent::AiTaskDraft {
+            provider: "codex",
+            project: Some("p9".into()),
+            task_type: "codeReview",
+            instructions: "Codex ile Atlas projesini incele".into(),
+        })
+    );
+    assert_eq!(
+        res("review the security of Atlas with Claude"),
+        i(Intent::AiTaskDraft {
+            provider: "claude",
+            project: Some("p9".into()),
+            task_type: "securityReview",
+            instructions: "review the security of Atlas with Claude".into(),
+        })
+    );
+    assert!(matches!(
+        res("Bu projeyi Claude ve Codex ile incele"),
+        Resolution::NeedsEntity {
+            entity: "provider",
+            ..
+        }
+    ));
+    // starting the application is not a task
+    assert!(matches!(
+        res("Claude'u başlat"),
+        Resolution::Intent(Intent::LaunchApp { .. })
+    ));
+
+    // tool parsing: closed provider / type sets, bounded text, cancel is user-only
+    let ok = ToolCall::parse(
+        "draft_ai_task",
+        &json!({"provider": "codex", "title": "Review", "instructions": "Look at src/"}),
+    )
+    .unwrap();
+    assert_eq!(
+        ok,
+        ToolCall::DraftAiTask {
+            provider: "codex",
+            project_id: None,
+            task_type: "codeReview",
+            title: "Review".into(),
+            instructions: "Look at src/".into(),
+        }
+    );
+    assert!(ok.spec().approval && !ok.is_read());
+    for bad in [
+        json!({"provider": "gemini", "title": "x", "instructions": "y"}),
+        json!({"provider": "claude", "title": "x", "instructions": ""}),
+        json!({"provider": "claude", "title": "x", "instructions": "y", "scope": "workspaceWrite"}),
+        json!({"provider": "claude", "title": "x", "instructions": "y", "task_type": "shell"}),
+        json!({"provider": "claude", "title": "x", "instructions": "y".repeat(4001)}),
+    ] {
+        assert!(ToolCall::parse("draft_ai_task", &bad).is_err(), "{bad}");
+    }
+    assert_eq!(
+        ToolCall::parse("cancel_ai_task", &json!({})),
+        Err(ToolError::NotCallable)
+    );
+    assert!(
+        ToolCall::parse("get_ai_tasks", &json!({}))
+            .unwrap()
+            .is_read()
+    );
+    assert!(crate::tools::valid_task_id("tk0123456789abcdef"));
+    assert!(!crate::tools::valid_task_id("tk0123456789abcdeg"));
 }

@@ -15,6 +15,8 @@ mod keys;
 mod knowledge_cmd;
 mod lifecycle;
 mod navguard;
+mod orch_assistant;
+mod orchestrator_cmd;
 mod picker;
 mod projects_cmd;
 mod state;
@@ -273,12 +275,43 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             control_cmd::control_remove_profile,
             control_cmd::control_plan_profile,
             control_cmd::control_apply_profile,
+            orchestrator_cmd::orch_get_overview,
+            orchestrator_cmd::orch_get_briefs,
+            orchestrator_cmd::orch_get_task,
+            orchestrator_cmd::orch_get_review,
+            orchestrator_cmd::orch_get_diff,
+            orchestrator_cmd::orch_list_registry,
+            orchestrator_cmd::orch_set_draft,
+            orchestrator_cmd::orch_delete_task,
+            orchestrator_cmd::orch_create_copy,
+            orchestrator_cmd::orch_set_agent,
+            orchestrator_cmd::orch_delete_agent,
+            orchestrator_cmd::orch_set_team,
+            orchestrator_cmd::orch_delete_team,
+            orchestrator_cmd::orch_create_team_drafts,
+            orchestrator_cmd::orch_set_review,
+            orchestrator_cmd::orch_start_gated,
+            orchestrator_cmd::orch_set_settings,
+            orchestrator_cmd::orch_resume_provider,
+            orchestrator_cmd::orch_cancel_task,
+            orchestrator_cmd::orch_open_file,
+            orchestrator_cmd::orch_plan_tasks,
+            orchestrator_cmd::orch_execute_tasks,
+            orchestrator_cmd::orch_reject_plan,
+            orchestrator_cmd::orch_plan_workspace,
+            orchestrator_cmd::orch_execute_workspace,
+            orchestrator_cmd::orch_plan_stop,
+            orchestrator_cmd::orch_execute_stop,
+            orchestrator_cmd::orch_plan_clear,
+            orchestrator_cmd::orch_execute_clear,
         ])
         // payload of `assistant://event` (not returned by a command, exported for the frontend)
         .typ::<s_assistant::model::AssistantEvent>()
         // payloads of `desktop://island`, `desktop://dock`, `desktop://viz` (Phase 13)
         .typ::<desktop_cmd::IslandView>()
         .typ::<s_control::Event>()
+        // payload of `orch://event` (Phase 15)
+        .typ::<s_orchestrator::engine::Event>()
         .typ::<desktop_cmd::DockView>()
         .typ::<s_desk::VizFrame>()
 }
@@ -415,6 +448,8 @@ fn setup(app: &mut tauri::App, started: Instant) -> Result<(), Box<dyn std::erro
     app.manage(AppState {
         desktop,
         control: control_cmd::build(app.handle(), test_mode),
+        // Phase 15: nothing is started or checked at startup; unfinished tasks of a previous run are marked
+        orch: orchestrator_cmd::build(app.handle(), db.clone(), &dir, test_mode),
         assistant,
         atlas,
         automation: automation.clone(),
@@ -550,6 +585,10 @@ pub fn run() {
         .expect("S could not start");
     app.run(|app, ev| {
         if let RunEvent::Exit = ev {
+            // every exit path (tray, session end, app_quit): background threads stop delivering to the UI
+            app.state::<AppState>()
+                .quitting
+                .store(true, Ordering::SeqCst);
             // Island / Dock windows, shortcuts, WinEvent hooks, media / audio / visualizer threads end here
             app.state::<AppState>().desktop.shutdown();
             // stop sampler threads and flush the open history buckets
@@ -560,6 +599,8 @@ pub fn run() {
             app.state::<AppState>().activity.shutdown();
             // a display change not yet kept is reverted; S's own sleep countdown is cancelled
             app.state::<AppState>().control.engine.shutdown();
+            // S-started AI task processes end with S (their Job Objects close); records become Interrupted
+            app.state::<AppState>().orch.shutdown();
         }
         // closing/destroying the last window keeps S in the tray; only an explicit quit (code set) exits
         if let RunEvent::ExitRequested {

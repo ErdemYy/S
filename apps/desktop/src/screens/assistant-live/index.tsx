@@ -4,6 +4,7 @@ import { createRoot } from "react-dom/client";
 import "../../core/i18n-as";
 import "../../core/i18n-asl";
 import "../../core/i18n-ctl";
+import "../../core/i18n-orch";
 import "../../styles/assistant.css";
 import "../../styles/assistant-live.css";
 import type { Route } from "../../core/router";

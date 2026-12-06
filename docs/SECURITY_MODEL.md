@@ -266,3 +266,13 @@ Her engine işlemi derleme zamanında bir risk seviyesiyle etiketlenir (`#[s_com
 - **Test modu:** sentetik adaptör kullanılır (gerçek okuma, benzetilmiş değişiklik). Kabuk etkileri de benzetilir: ses, uygulama başlatma, medya duraklatma. Pencere eylemleri yalnız S'nin `testwin.exe` test penceresinde gerçektir.
 - **Capability:** main penceresine `control_*` izinleri eklendi. Island yalnız okuma ve tipli eylem komutlarını alır; dosya, pano okuma, pencere listesi, profil ve kayıt komutları kapalıdır. CSP gevşetilmedi.
 - **Yeni doğrudan bağımlılık:** `windows-collections` 0.3 (Microsoft `windows` ailesi, MIT/Apache-2.0; zaten `Cargo.lock`'ta transitif).
+
+## 27. Phase 15 uygulaması — AI Task Orchestration (2026-12-06, ADR-0025)
+- **Yalnız resmî headless arayüzler:** Claude Code `-p` (stream-json, `--restricted`, `--strict-mcp-config`, `dontAsk`/`acceptEdits`) ve Codex `exec --json --sandbox`. `--dangerously-*`, `bypass`, `danger-full-access` ve `--add-dir` argv üreticisinde yoktur ve testle reddedilir. İstem yalnız stdin'den gider, argv'de yer almaz.
+- **Kimlik bilgisi yok:** CLI kimlik/oturum dosyaları, ChatGPT/Claude token'ları ve kullanıcının Claude ayarları, MCP ayarları ve hook'ları okunmaz, değiştirilmez. CLI kurulmaz. Özel API veya UI otomasyonu kullanılmaz.
+- **Onay:** oluşturma ve çalıştırma ayrıdır. Plan tam istemi ve argv'yi gösterir. Jeton tek kullanımlıktır ve süresi 10 dk'dır. Düzenleme veya çalıştırılabilir dosyanın değişmesi onayı geçersiz kılar. Asistan ve Otomasyon çalıştırma onayı üretemez.
+- **Fail-closed erişim doğrulaması (ORC-03):** bir görev, ancak sağlayıcı istemcisinin kendi bildirdiği etkin erişim (araçlar, izin kipi, cwd, MCP) onaylananla birebir eşleşirse çalışmaya devam eder. Eşleşmezse S yalnız o görevin süreç ağacını durdurur (`PolicyViolation`). Etkin erişimini bildirmeyen sağlayıcıya (Codex) otomatik görev verilmez.
+- **Yazma izolasyonu:** yalnız S'nin `data_dir/ai-tasks/worktrees` altındaki, ayrı onayla oluşturulan `s-task/*` worktree'sinde yazılır. `vet_repo` kapısı uygulanır. Kullanıcının ağacına dokunulmaz. Merge, push, checkout ve stash yoktur. Worktree bir sandbox değildir; bu uyarıyla gösterilir.
+- **Süreç:** Job Object kullanılır. Test ortam değişkenleri çocuk sürece geçmez. Önce Ctrl+C gönderilir. Zorla sonlandırma yalnız ayrı plan ve jetonla ve yalnız o görevin süreç ağacında yapılır.
+- **Çıktı veridir:** sağlayıcı metni sanitize edilir (kontrol karakterleri ve sınır uygulanır) ve React metni olarak gösterilir. Çıktı yeni görev, komut veya dosya açma tetikleyemez. Dosya açma yalnız git'ten okunan değişen dosya dizinine göre, worktree kapsamında yapılır.
+- **Island:** yalnız `orch_get_briefs` (durum) ve `orch_cancel_task`. CSP gevşetilmedi. Capability'ler minimumda.

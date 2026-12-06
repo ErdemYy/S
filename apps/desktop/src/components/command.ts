@@ -12,6 +12,7 @@ import { workspacesState, reload as reloadWorkspaces, activate as activateWs } f
 import { commands as ipc } from "../ipc/bindings";
 import "../core/i18n-knowledge-core";
 import { aiState, reload as reloadAi } from "../ai/live";
+import "../core/i18n-orch";
 import { autoState, reload as reloadAuto, runWorkflow } from "../automation/live";
 import { toast } from "./ui";
 import * as focus from "../core/focus";
@@ -156,6 +157,11 @@ function aiCmds(): Cmd[] {
     { id: "i.aiActivity", group: "cmd.group.intel", icon: "ai", label: t("ail.cmd.activity"), keywords: "ai etkinlik activity olay event", run: go("activity") },
     { id: "i.aiProviders", group: "cmd.group.intel", icon: "ai", label: t("ail.cmd.providers"), keywords: "ai hook saglayici provider ollama claude codex", run: go("providers") },
     { id: "i.aiPrivacy", group: "cmd.group.intel", icon: "ai", label: t("ail.cmd.privacy"), keywords: "ai gizlilik privacy izin permission", run: go("privacy") },
+    // Phase 15: AI Task Studio (opening a view or a new draft form never runs anything)
+    { id: "i.aiTasks", group: "cmd.group.intel", icon: "ai", label: `${t("nav.ai")} · ${t("ail.v.tasks")}`, keywords: "ai gorev task gorevler tasks studio claude codex", run: go("tasks") },
+    { id: "i.aiTaskNew", group: "cmd.group.intel", icon: "ai", label: `${t("nav.ai")} · ${t("ot.new")}`, keywords: "ai gorev ver yeni task new draft taslak claude codex", run: go("tasks/new") },
+    { id: "i.aiReview", group: "cmd.group.intel", icon: "ai", label: `${t("nav.ai")} · ${t("ail.v.review")}`, keywords: "ai inceleme review sonuc result kabul accept", run: go("review") },
+    { id: "i.aiTeams", group: "cmd.group.intel", icon: "ai", label: `${t("nav.ai")} · ${t("ail.v.teams")}`, keywords: "ai ekip team ajan agent profil", run: go("teams") },
   ];
   if (waiting) out.unshift({ id: "i.aiWaiting", group: "cmd.group.intel", icon: "ai", label: t("ail.cmd.waiting", { n: waiting }), run: go("sessions") });
   return out;

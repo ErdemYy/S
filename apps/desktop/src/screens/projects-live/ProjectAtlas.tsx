@@ -7,7 +7,7 @@ import { commands, type AtlasView_Serialize as V, type AtlasNodeKind, type Atlas
 import { t } from "../../core/i18n";
 import { ICON, label, nodeHref, off, when } from "../atlas-live/shared";
 
-const KINDS: AtlasNodeKind[] = ["workspace", "application", "process", "port", "container", "service", "aiSession", "document", "note", "storageSummary", "workflow", "execution", "focus", "volume"];
+const KINDS: AtlasNodeKind[] = ["workspace", "application", "process", "port", "container", "service", "aiSession", "aiTask", "document", "note", "storageSummary", "workflow", "execution", "focus", "volume"];
 const PER = 8;
 
 export function ProjectAtlas({ id }: { id: string }) {

@@ -24,6 +24,8 @@ pub enum NodeKind {
     Monitor,
     AiProvider,
     AiSession,
+    /// Phase 15: an AI task S's orchestrator holds (title only; never the prompt or result)
+    AiTask,
     Department,
     Document,
     Note,
@@ -74,7 +76,7 @@ impl NodeKind {
             Process | Service | Port | Container | Wsl => Layer::Runtime,
             Project | StorageSummary => Layer::Projects,
             Workspace | Application | Monitor => Layer::Workspace,
-            AiProvider | AiSession | Department | AssistantContext => Layer::Ai,
+            AiProvider | AiSession | AiTask | Department | AssistantContext => Layer::Ai,
             Document | Note => Layer::Knowledge,
             Workflow | Trigger | Action | Execution => Layer::Automation,
             Focus => Layer::Focus,
@@ -86,7 +88,16 @@ impl NodeKind {
         use NodeKind::*;
         matches!(
             self,
-            Process | Service | Port | Document | Note | Execution | AiSession | Focus | Container
+            Process
+                | Service
+                | Port
+                | Document
+                | Note
+                | Execution
+                | AiSession
+                | AiTask
+                | Focus
+                | Container
         )
     }
     /// Shared nodes many others point to; neighbourhood expansion does not walk *through* them (otherwise every
@@ -116,6 +127,7 @@ impl NodeKind {
             Monitor => "monitor",
             AiProvider => "aiProvider",
             AiSession => "aiSession",
+            AiTask => "aiTask",
             Department => "department",
             Document => "document",
             Note => "note",
@@ -222,6 +234,10 @@ pub enum Rel {
     Links,
     /// document → document (verified Markdown link)
     References,
+    /// Phase 15: AI task → task it waits for (approved dependency)
+    DependsOn,
+    /// Phase 15: AI task → worktree branch S prepared for it / AI provider that runs it
+    RunsOn,
 }
 
 impl Rel {
@@ -250,6 +266,8 @@ impl Rel {
             Executed => "executed",
             Links => "links",
             References => "references",
+            DependsOn => "dependsOn",
+            RunsOn => "runsOn",
         }
     }
 }

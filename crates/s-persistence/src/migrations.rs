@@ -459,9 +459,61 @@ const MIGRATIONS: &[(i64, &str)] = &[
         value TEXT NOT NULL CHECK (length(value) <= 400)
      );",
     ),
+    (
+        11,
+        // v11 (Phase 15): AI task orchestration. Records are typed JSON documents validated by `s-orchestrator` on
+        // every read (bounded sizes here). Approval tokens are never stored — only the digest of what was approved,
+        // so a restart cannot resume an approval. No credentials, transcripts or raw tool input/output (an opt-in
+        // bounded event log may sit inside `orch_results.json` when the user turns it on).
+        "CREATE TABLE orch_agents (
+        id         TEXT    PRIMARY KEY CHECK (length(id) = 18 AND id LIKE 'ag%'),
+        json       TEXT    NOT NULL CHECK (length(json) <= 8000),
+        updated_at INTEGER NOT NULL
+     );
+     CREATE TABLE orch_teams (
+        id         TEXT    PRIMARY KEY CHECK (length(id) = 18 AND id LIKE 'tm%'),
+        json       TEXT    NOT NULL CHECK (length(json) <= 8000),
+        updated_at INTEGER NOT NULL
+     );
+     CREATE TABLE orch_tasks (
+        id         TEXT    PRIMARY KEY CHECK (length(id) = 18 AND id LIKE 'tk%'),
+        project_id TEXT    CHECK (project_id IS NULL OR length(project_id) <= 24),
+        provider   TEXT    NOT NULL CHECK (length(provider) BETWEEN 1 AND 24),
+        state      TEXT    NOT NULL CHECK (length(state) BETWEEN 1 AND 24),
+        created_at INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL,
+        started_at INTEGER,
+        json       TEXT    NOT NULL CHECK (length(json) <= 64000)
+     );
+     CREATE INDEX orch_tasks_updated ON orch_tasks(updated_at);
+     CREATE INDEX orch_tasks_started ON orch_tasks(started_at);
+     CREATE TABLE orch_task_deps (
+        task_id TEXT NOT NULL REFERENCES orch_tasks(id) ON DELETE CASCADE,
+        dep_id  TEXT NOT NULL CHECK (length(dep_id) = 18 AND dep_id LIKE 'tk%'),
+        kind    TEXT NOT NULL CHECK (kind IN ('afterSuccess', 'afterFailure')),
+        PRIMARY KEY (task_id, dep_id)
+     );
+     CREATE TABLE orch_results (
+        task_id TEXT    PRIMARY KEY REFERENCES orch_tasks(id) ON DELETE CASCADE,
+        json    TEXT    NOT NULL CHECK (length(json) <= 300000),
+        at      INTEGER NOT NULL
+     );
+     CREATE TABLE orch_workspaces (
+        task_id    TEXT    PRIMARY KEY REFERENCES orch_tasks(id) ON DELETE CASCADE,
+        project_id TEXT    NOT NULL CHECK (length(project_id) <= 24),
+        dir        TEXT    NOT NULL CHECK (length(dir) BETWEEN 1 AND 400),
+        branch     TEXT    NOT NULL CHECK (branch LIKE 's-task/%' AND length(branch) <= 80),
+        base       TEXT    NOT NULL CHECK (length(base) IN (40, 64)),
+        created_at INTEGER NOT NULL
+     );
+     CREATE TABLE orch_settings (
+        key   TEXT PRIMARY KEY CHECK (length(key) BETWEEN 1 AND 32),
+        value TEXT NOT NULL CHECK (length(value) <= 400)
+     );",
+    ),
 ];
 
-pub const LATEST_VERSION: i64 = 10;
+pub const LATEST_VERSION: i64 = 11;
 #[cfg(test)]
 pub(crate) const MIGRATIONS_FOR_TEST: &[(i64, &str)] = MIGRATIONS;
 

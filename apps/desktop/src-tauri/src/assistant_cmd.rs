@@ -838,10 +838,24 @@ impl AssistantHost for ShellAssistantHost {
         if let Some(r) = crate::control_assistant::read(&self.app, call) {
             return r;
         }
+        if let Some(r) = crate::orch_assistant::read(&self.app, call) {
+            return r;
+        }
         self.read_inner(call)
     }
 
     fn prepare(&self, call: &ToolCall) -> Result<Prepared, HostError> {
+        // Phase 15: AI tasks — a draft (creation only) or a graceful cancel; no engine token is involved
+        if crate::orch_assistant::is_orch(call) {
+            let (title, rows, warnings) = crate::orch_assistant::prepare(&self.app, call)?;
+            return Ok(Prepared {
+                call: call.clone(),
+                title,
+                rows,
+                warnings,
+                engine_token: None,
+            });
+        }
         // Phase 14: Windows control → the Windows Control Engine's own plan (its token stays server-side)
         if crate::control_assistant::is_control(call) {
             let (title, rows, warnings, token) =
@@ -1091,6 +1105,9 @@ impl AssistantHost for ShellAssistantHost {
 
     fn apply(&self, p: &Prepared) -> Result<Vec<Row>, HostError> {
         use s_automation::model::Spec;
+        if crate::orch_assistant::is_orch(&p.call) {
+            return crate::orch_assistant::apply(&self.app, &p.call);
+        }
         if crate::control_assistant::is_control(&p.call) {
             let r = p
                 .engine_token

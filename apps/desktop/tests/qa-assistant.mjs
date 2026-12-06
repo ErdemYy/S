@@ -94,7 +94,7 @@ try {
   let { pid, page } = await start();
 
   group = "schema & defaults";
-  check("schema v10 with assistant tables", dbRows("PRAGMA user_version")[0].user_version === 10 && dbRows("SELECT name FROM sqlite_master WHERE type='table' AND name LIKE 'assistant_%'").length === 3);
+  check("schema v11 with assistant tables", dbRows("PRAGMA user_version")[0].user_version === 11 && dbRows("SELECT name FROM sqlite_master WHERE type='table' AND name LIKE 'assistant_%'").length === 3);
   const s0 = await invoke(page, "assistant_get_settings");
   check("default provider = Local Intelligence, history on, 30 days", s0.provider === "local" && s0.saveHistory && s0.retentionDays === 30);
   check("default sharing policy: nothing goes to an external provider", Object.values(s0.share).every((v) => v === false));
@@ -102,7 +102,7 @@ try {
   check("external providers marked paid; capability matrix honest", s0.providers.filter((p) => p.external).every((p) => p.paid) && s0.providers.find((p) => p.id === "openai").caps.streaming === "synthetic" && s0.providers.find((p) => p.id === "openaiCompatible").caps.tools === "unverified");
   check("startup contacted no provider", hits.length === 0, `${hits.length} requests`);
   const tools = await invoke(page, "assistant_list_tools");
-  check("tool registry: 40 typed tools (Phase 13: +3; Phase 14: +10 Windows-control tools); apply/execute are user-only", tools.length === 40 && tools.filter((x) => !x.modelCallable).map((x) => x.name).sort().join() === "apply_approved_workspace_plan,execute_approved_automation");
+  check("tool registry: 43 typed tools (Phase 13: +3; Phase 14: +10 Windows-control; Phase 15: +3 AI task tools); apply/execute/cancel-AI-task are user-only", tools.length === 43 && tools.filter((x) => !x.modelCallable).map((x) => x.name).sort().join() === "apply_approved_workspace_plan,cancel_ai_task,execute_approved_automation");
   check("every non-read tool requires approval", tools.filter((x) => x.risk !== "read" && x.name !== "navigate_to_screen").every((x) => x.approval));
 
   group = "local intelligence (real engines, no model)";

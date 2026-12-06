@@ -153,7 +153,8 @@ pub fn timeline(
     let mut out: Vec<TimelineEvent> = vec![];
 
     // hub events
-    if want(TlKind::Project) || want(TlKind::Knowledge) || want(TlKind::System) {
+    if want(TlKind::Project) || want(TlKind::Knowledge) || want(TlKind::System) || want(TlKind::Ai)
+    {
         for r in db.act_events_range(from, to, ROWS)? {
             let Some(k) = IngestKind::parse(&r.kind) else {
                 continue;
@@ -166,6 +167,7 @@ pub fn timeline(
                 IngestKind::KnowledgeIndexed => ("knowledgeIndexed", Some("#/knowledge".into())),
                 IngestKind::SystemWarning => ("systemWarning", Some("#/system".into())),
                 IngestKind::ControlAction => ("controlAction", Some("#/control/history".into())),
+                IngestKind::AiTask => ("aiTask", Some("#/ai".into())),
             };
             out.push(ev(
                 format!("ev:{}", r.id),

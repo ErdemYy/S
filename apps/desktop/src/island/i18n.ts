@@ -2,10 +2,13 @@
 // it does not load the main window's dictionaries. Keys produced by Rust notices (`isl.n.*`) and the Phase 13
 // Assistant plan keys the Island can show are here too; a key missing in one language fails tests/unit.
 import { CTL_TR, CTL_EN } from "../core/i18n-ctl-data";
+import { ORCH_ASL_TR, ORCH_ASL_EN } from "../core/i18n-orch-asl";
 
 const TR: Record<string, string> = {
   "nisl.label": "S Island", "nisl.expand": "Island'ı genişlet", "nisl.collapse": "Daralt", "nisl.pin": "Bu etkinliği sabitle", "nisl.unpin": "Sabitlemeyi kaldır",
   "nisl.hide": "Island'ı gizle", "nisl.openS": "S'de aç", "nisl.idle": "S", "nisl.quick": "Kontroller", "nisl.dismiss": "Kapat",
+  "nisl.task.n": "{n} AI görevi", "nisl.task.running": "çalışıyor", "nisl.task.starting": "başlıyor", "nisl.task.preparingWorkspace": "hazırlanıyor", "nisl.task.waitingForUser": "seni bekliyor", "nisl.task.queued": "kuyrukta", "nisl.task.waitingForDependency": "bağımlılık bekliyor", "nisl.task.awaitingApproval": "onay bekliyor",
+  "nisl.task.cancel": "İptal et", "nisl.task.cancelling": "iptal ediliyor", "nisl.task.title": "S'nin başlattığı AI görevleri", "nisl.task.note": "Başlık, istem ve sonuçlar burada gösterilmez.",
   "nisl.k.approval": "Onay", "nisl.k.alert": "Uyarı", "nisl.k.focus": "Focus", "nisl.k.automation": "Otomasyon", "nisl.k.ai": "AI", "nisl.k.media": "Medya",
   "nisl.approval.v": "{n} onay bekliyor", "nisl.approval.auto": "Otomasyon onayı: {n}", "nisl.approval.asst": "Asistan onay kartı: {n}",
   "nisl.approval.note": "Onaylar S'nin ilgili ekranında, aynı güvenlik kontrolleriyle verilir.",
@@ -52,6 +55,8 @@ const TR: Record<string, string> = {
 const EN: Record<string, string> = {
   "nisl.label": "S Island", "nisl.expand": "Expand Island", "nisl.collapse": "Collapse", "nisl.pin": "Pin this activity", "nisl.unpin": "Unpin",
   "nisl.hide": "Hide Island", "nisl.openS": "Open in S", "nisl.idle": "S", "nisl.quick": "Controls", "nisl.dismiss": "Dismiss",
+  "nisl.task.n": "{n} AI tasks", "nisl.task.running": "running", "nisl.task.starting": "starting", "nisl.task.preparingWorkspace": "preparing", "nisl.task.waitingForUser": "waiting for you", "nisl.task.queued": "queued", "nisl.task.waitingForDependency": "waiting for dependency", "nisl.task.awaitingApproval": "awaiting approval",
+  "nisl.task.cancel": "Cancel", "nisl.task.cancelling": "cancelling", "nisl.task.title": "AI tasks S started", "nisl.task.note": "Titles, prompts and results are not shown here.",
   "nisl.k.approval": "Approval", "nisl.k.alert": "Alert", "nisl.k.focus": "Focus", "nisl.k.automation": "Automation", "nisl.k.ai": "AI", "nisl.k.media": "Media",
   "nisl.approval.v": "{n} waiting for approval", "nisl.approval.auto": "Automation approvals: {n}", "nisl.approval.asst": "Assistant approval cards: {n}",
   "nisl.approval.note": "Approvals are given in the matching S screen, with the same safety checks.",
@@ -94,7 +99,7 @@ const EN: Record<string, string> = {
 let lang: "tr" | "en" = "tr";
 export const setLang = (l: string) => { lang = l === "en" ? "en" : "tr"; document.documentElement.lang = lang; };
 // Phase 14: Windows-control results / reasons / plan rows the Island can show (data only, no main-bundle code)
-const ALL = { tr: { ...CTL_TR, ...TR }, en: { ...CTL_EN, ...EN } };
+const ALL = { tr: { ...CTL_TR, ...ORCH_ASL_TR, ...TR }, en: { ...CTL_EN, ...ORCH_ASL_EN, ...EN } };
 export const has = (k: string) => k in ALL.tr;
 export function t(k: string, p: Record<string, string | number> = {}): string {
   const s = (lang === "en" ? ALL.en : ALL.tr)[k] ?? ALL.tr[k] ?? k;

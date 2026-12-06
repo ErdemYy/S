@@ -291,7 +291,7 @@ pub fn validate(g: &Graph, p: &Policy) -> Vec<Issue> {
     // an AI event can never be what leads to a native side effect (even with an approval step)
     if triggers
         .first()
-        .is_some_and(|t| matches!(t.spec, Spec::AiEvent { .. }))
+        .is_some_and(|t| matches!(t.spec, Spec::AiEvent { .. } | Spec::AiTaskEvent { .. }))
     {
         for n in &g.nodes {
             if n.spec.risk() == Risk::Confirm || matches!(n.spec, Spec::Approval) {

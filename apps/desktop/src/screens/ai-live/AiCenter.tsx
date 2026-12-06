@@ -19,8 +19,10 @@ import type { RuntimeApi } from "../../three/runtime";
 import type { OfficeBuild, OState, ZoneKind } from "../../three/office";
 import { SessionsView, ActivityView, ProvidersView, PrivacyView, Bridge } from "./Views";
 import { DEPTS, STATES, StateTag, fmtTime, projectName } from "./shared";
+import { TasksView, ReviewView, TeamsView } from "./Tasks";
+import { onTasks, tasksState } from "../../ai/tasks";
 
-export const VIEWS = ["office", "sessions", "activity", "providers", "privacy"] as const;
+export const VIEWS = ["office", "tasks", "review", "teams", "sessions", "activity", "providers", "privacy"] as const;
 export type View = (typeof VIEWS)[number];
 const KIND: Record<AiDept, ZoneKind> = { design: "design", frontend: "frontend", backend: "backend", game3d: "game", qa: "qa", security: "infra", research: "research", devops: "planning" };
 const LOBBY = 6;
@@ -69,6 +71,9 @@ export function AiCenter({ route }: { route: Route }) {
     {!s.loaded ? <p className="muted" role="status">{t("ail.loading")}</p>
       : s.error || !ov ? <div className="empty" role="alert">{t(s.error ?? "errors.ai.db")}</div>
       : view === "office" ? <Office sessions={ov.sessions} sel0={route.params.sel ?? ""} connected={ov.providers.some((p) => p.connection === "connected")} />
+      : view === "tasks" ? <TasksView sel={route.params.sel ?? ""} />
+      : view === "review" ? <ReviewView />
+      : view === "teams" ? <TeamsView />
       : view === "sessions" ? <SessionsView sessions={ov.sessions} />
       : view === "activity" ? <ActivityView session={route.params.sel ?? ""} />
       : view === "providers" ? <ProvidersView ov={ov} />
@@ -191,10 +196,21 @@ function Office2d({ alloc, sel, pick, webgl }: { alloc: Alloc; sel: string; pick
 
 function Panel({ s, sel, onFocus }: { s?: Session; sel: string; onFocus?: () => void }) {
   const [busy, setBusy] = useState(false);
+  const [, setSeq] = useState(0);
+  useEffect(() => onTasks(() => setSeq((x) => x + 1)), []);
   if (sel.startsWith("dept:")) {
     const d = sel.slice(5);
+    // Phase 15: S-orchestrated tasks of this department (engine state only; "working" needs a recent provider event)
+    const ds = tasksState().overview?.depts.find((x) => x.dept === d);
     return <aside className="sheet ai-panel" aria-labelledby="aip-h"><p className="overline">{t("ail.dept")}</p><h2 id="aip-h">{d === "lobby" ? t("ail.lobby") : t(`ail.d.${d}`)}</h2>
       <p className="sheet__spec">{d === "lobby" ? t("ail.deptHelp") : t(`ail.dept.d.${d}`)}</p>
+      {ds && <dl className="sheet__dl">
+        <div><dt>{t("ot.sum.active")}</dt><dd className="num">{ds.active.length}</dd></div>
+        <div><dt>{t("ot.col.queue")}</dt><dd className="num">{ds.pending}</dd></div>
+        <div><dt>{t("ot.sum.approval")}</dt><dd className="num">{ds.awaitingApproval}</dd></div>
+        <div><dt>{t("ot.st.completed")} / {t("ot.st.failed")}</dt><dd className="num">{ds.completed} / {ds.failed}</dd></div>
+      </dl>}
+      {ds && <a className="btn btn--sm btn--ghost" href="#/ai/tasks">{t("ail.v.tasks")}</a>}
       {onFocus && <div className="sheet__acts"><button type="button" className="btn btn--sm" onClick={onFocus}>{t("ail.focus")}</button></div>}</aside>;
   }
   if (!s) return <aside className="sheet ai-panel"><p className="overline">{t("ail.session")}</p><h2>{t("ail.pickTitle")}</h2><p className="sheet__spec">{t("ail.pickD")}</p>

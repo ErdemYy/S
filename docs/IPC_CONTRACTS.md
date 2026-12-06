@@ -338,3 +338,26 @@ Risk her zaman Rust'ta belirlenir (`Action::risk`); ön yüzün gönderdiği ris
 - Asistan araçları (+10): `get_windows_status`, `find_authorized_file` (okuma); `set_brightness`, `set_app_volume`, `arrange_window`, `power_action`, `set_radio`, `open_windows_settings`, `copy_to_clipboard`, `take_screenshot` (onay kartı → `s-control` jetonu). Toplam araç 40.
 - Otomasyon düğümleri (+5): `desktopEvent` tetikleyicisi; `setVolume`, `pauseMedia`, `setBrightness`, `lockComputer` (dördü de Confirm, her çalıştırmada onay — ADR-0019).
 - Hata anahtarları: `ctl.err.*` (invalid, stale, notAllowed, needsApproval, token, expired, notFound), `ctl.r.*` (nedenler ve sonuçlar), `errors.ctl.invalid`, `errors.ctl.save`.
+
+## 22. Phase 15 — AI Task Orchestration komutları (gerçek durum, 2026-12-06)
+Risk etiketi `commands.rs` `COMMAND_RISK` içinde tutulur. Girdiler Rust'ta doğrulanır: `deny_unknown_fields`, kimlik `tk|ag|tm` + 16 hex, model adı bayrak olamaz, sınırlar uygulanır. Hatalar `orch.e.*` / `orch.err.*` / `orch.dag.*` anahtarlarıyla döner.
+
+| Komut | Risk | Pencere | Not |
+|---|---|---|---|
+| `orch_get_overview` / `orch_get_task(id)` / `orch_get_review` / `orch_get_diff(id)` / `orch_list_registry` | READ_ONLY | main | Görevler, sağlayıcı yetenekleri, departman durumları, ayarlar; diff sınırlı ve yalnız S worktree'sinde |
+| `orch_get_briefs` | READ_ONLY | main, island | En fazla 8 kısa durum (başlık, istem ve sonuç yok) |
+| `orch_set_draft(draft)` / `orch_delete_task(id)` / `orch_create_copy(id)` | LOW_RISK | main | Taslak; düzenleme onayı geçersiz kılar |
+| `orch_set_agent` / `orch_delete_agent` / `orch_set_team` / `orch_delete_team` / `orch_create_team_drafts` | LOW_RISK | main | Profiller izinleri hiçbir zaman genişletmez |
+| `orch_set_review(id, review)` / `orch_start_gated(id)` / `orch_resume_provider(provider)` | LOW_RISK | main | Kabul ≠ merge; manuel kapı; duraklatılan sağlayıcıyı kullanıcı açar |
+| `orch_set_settings(settings, timeline)` | LOW_RISK | main | Limitler, gizlilik, Timeline (varsayılan kapalı) |
+| `orch_cancel_task(id)` | LOW_RISK | main, island | Kuyruktaki görev hiç başlamaz; çalışan göreve Ctrl+C gönderilir |
+| `orch_open_file(id, index)` | LOW_RISK | main | Git'ten okunan değişen dosya dizini; worktree kapsamında gösterilir |
+| `orch_plan_tasks(ids)` / `orch_execute_tasks(token)` | LOW_RISK / CONFIRM | main | Tam istem + argv + erişim önizlemesi; tek kullanımlık jeton (10 dk) |
+| `orch_plan_workspace(id)` / `orch_execute_workspace(token)` | LOW_RISK / CONFIRM | main | `s-task/*` worktree'si (5 dk) |
+| `orch_plan_stop(id)` / `orch_execute_stop(token)` | LOW_RISK / CONFIRM | main | Yalnız iptal isteği ve bekleme süresinden sonra (60 sn) |
+| `orch_plan_clear` / `orch_execute_clear(token)` | LOW_RISK / CONFIRM | main | Yalnız bitmiş kayıtlar silinir |
+| `orch_reject_plan(token)` | LOW_RISK | main | Plan veya Durdur planı düşürülür |
+
+- Olay: `orch://event` (main + island): tür, görev, başlık, sağlayıcı, departman, proje, durum, kaynak.
+- Asistan araçları (+3): `get_ai_tasks` (okuma), `draft_ai_task` (onay kartı → yalnız salt okunur taslak), `cancel_ai_task` (model çağıramaz).
+- Otomasyon: `aiTaskEvent` tetikleyicisi (created, started, completed, failed, awaitingApproval, cancelled). AI olayıyla tetiklenen akış Confirm riskli eyleme ulaşamaz.

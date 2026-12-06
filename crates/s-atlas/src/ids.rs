@@ -96,6 +96,9 @@ pub fn ai_provider(p: &str) -> String {
 pub fn ai_session(id: &str) -> String {
     format!("ais:{}", part(id))
 }
+pub fn ai_task(id: &str) -> String {
+    format!("ait:{}", part(id))
+}
 pub fn department(d: &str) -> String {
     format!("dept:{}", part(d))
 }

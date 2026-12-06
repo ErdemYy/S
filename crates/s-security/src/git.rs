@@ -255,11 +255,15 @@ pub fn check_config(text: &str) -> Result<(), Unvetted> {
 
 /// Run `op` in `repo` (vetted). Errors map to Unknown/Unavailable in the UI, never to guessed values.
 pub fn run(op: GitOp, repo: &ScopedPath, _vetted: &VettedRepo) -> Result<CmdOutput, CmdError> {
+    let mut cmd = base_cmd(repo.as_path())?;
+    cmd.args(op.args());
+    run_captured(cmd, Duration::from_secs(6), 512 * 1024)
+}
+
+fn base_cmd(dir: &std::path::Path) -> Result<Command, CmdError> {
     let exe = resolve_git().ok_or(CmdError::NotFound)?;
     let mut cmd = Command::new(exe);
-    cmd.args(SAFE_OPTS)
-        .args(op.args())
-        .current_dir(repo.as_path());
+    cmd.args(SAFE_OPTS).current_dir(dir);
     // the repository is the working directory: never an inherited GIT_DIR/GIT_WORK_TREE, never an interactive prompt
     for k in [
         "GIT_DIR",
@@ -285,7 +289,128 @@ pub fn run(op: GitOp, repo: &ScopedPath, _vetted: &VettedRepo) -> Result<CmdOutp
         .env("GIT_OPTIONAL_LOCKS", "0")
         .env("GCM_INTERACTIVE", "never")
         .env("LC_ALL", "C");
-    run_captured(cmd, Duration::from_secs(6), 512 * 1024)
+    Ok(cmd)
+}
+
+// ── Phase 15 (ADR-0025): isolated task workspaces ──
+//
+// The only git write S can express is `worktree add` of a *new* branch at a known commit into a new folder that S
+// chose (outside the project). There is no checkout / switch / reset / stash / clean / merge / rebase / push /
+// branch delete / worktree remove: the user's own working tree, its uncommitted changes and its branches are never
+// touched. Hooks stay off (`core.hooksPath=NUL`), so a repository cannot run code on `post-checkout`; the
+// repository's config was vetted (no filter / fsmonitor / include / driver). Diffs never run external diff or
+// textconv programs.
+
+/// A full commit id (SHA-1 or SHA-256 hex), as `git rev-parse` prints it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CommitId(String);
+
+impl CommitId {
+    pub fn parse(s: &str) -> Option<Self> {
+        let s = s.trim();
+        ((s.len() == 40 || s.len() == 64) && s.bytes().all(|b| b.is_ascii_hexdigit()))
+            .then(|| CommitId(s.to_ascii_lowercase()))
+    }
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+/// A task branch name S generates: `s-task/<a-z0-9->{1,60}` (never an existing user branch name pattern).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TaskBranch(String);
+
+impl TaskBranch {
+    pub fn parse(s: &str) -> Option<Self> {
+        let rest = s.strip_prefix("s-task/")?;
+        let ok = (1..=60).contains(&rest.len())
+            && rest
+                .bytes()
+                .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
+            && !rest.starts_with('-')
+            && !rest.ends_with('-')
+            && !rest.contains("--");
+        ok.then(|| TaskBranch(s.to_owned()))
+    }
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TaskGitRead {
+    /// `rev-parse --verify --end-of-options HEAD^{commit}`
+    Head,
+    /// `diff --name-status -z` against the task's base commit (working tree included)
+    NameStatus,
+    /// `diff --numstat -z` against the base commit
+    NumStat,
+    /// `diff` (unified, no colour, no external programs) against the base commit — bounded
+    Patch,
+    /// `status --porcelain=v1 -z --untracked-files=all` (new files the diff cannot show)
+    Untracked,
+}
+
+/// Read-only git calls for task workspaces (vetted repository or task worktree).
+pub fn task_read(
+    op: TaskGitRead,
+    repo: &ScopedPath,
+    base: Option<&CommitId>,
+    _vetted: &VettedRepo,
+) -> Result<CmdOutput, CmdError> {
+    let mut cmd = base_cmd(repo.as_path())?;
+    let diff: &[&str] = &[
+        "diff",
+        "--no-ext-diff",
+        "--no-textconv",
+        "--no-color",
+        "--ignore-submodules=all",
+    ];
+    match op {
+        TaskGitRead::Head => {
+            cmd.args(["rev-parse", "--verify", "--end-of-options", "HEAD^{commit}"]);
+        }
+        TaskGitRead::Untracked => {
+            cmd.args([
+                "status",
+                "--porcelain=v1",
+                "-z",
+                "--untracked-files=all",
+                "--ignore-submodules=all",
+            ]);
+        }
+        TaskGitRead::NameStatus | TaskGitRead::NumStat | TaskGitRead::Patch => {
+            let b = base.ok_or(CmdError::Spawn)?;
+            cmd.args(diff);
+            match op {
+                TaskGitRead::NameStatus => cmd.args(["--name-status", "-z"]),
+                TaskGitRead::NumStat => cmd.args(["--numstat", "-z"]),
+                _ => cmd.args(["--unified=3"]),
+            };
+            cmd.args(["--end-of-options", b.as_str(), "--"]);
+        }
+    }
+    run_captured(cmd, Duration::from_secs(20), 1024 * 1024)
+}
+
+/// `worktree add -b <s-task/..> <new folder> <base commit>` in the vetted repository. `dir` must not exist yet
+/// (git refuses an existing non-empty folder; the caller also checks). Nothing else in the repository changes.
+pub fn task_worktree_add(
+    repo: &ScopedPath,
+    dir: &std::path::Path,
+    branch: &TaskBranch,
+    base: &CommitId,
+    _vetted: &VettedRepo,
+) -> Result<CmdOutput, CmdError> {
+    if !dir.is_absolute() || dir.exists() || dir.to_string_lossy().starts_with('-') {
+        return Err(CmdError::Spawn);
+    }
+    let mut cmd = base_cmd(repo.as_path())?;
+    cmd.args(["worktree", "add", "--no-track", "--quiet", "-b"])
+        .arg(branch.as_str())
+        .arg(dir)
+        .arg(base.as_str());
+    run_captured(cmd, Duration::from_secs(120), 64 * 1024)
 }
 
 #[cfg(test)]
@@ -329,6 +454,21 @@ mod tests {
             for a in op.args() {
                 assert!(!WRITE.contains(a), "{a} is a write operation");
             }
+        }
+        assert!(CommitId::parse(&"a".repeat(40)).is_some() && CommitId::parse("HEAD").is_none());
+        assert!(CommitId::parse(&format!("{}--x", "a".repeat(37))).is_none());
+        assert!(TaskBranch::parse("s-task/backend-01ab").is_some());
+        for bad in [
+            "main",
+            "s-task/",
+            "s-task/-x",
+            "s-task/a..b",
+            "s-task/A",
+            "s-task/a b",
+            "s-task/a--b",
+            "s-task/x/../../main",
+        ] {
+            assert!(TaskBranch::parse(bad).is_none(), "{bad}");
         }
         // hooks, fsmonitor and pagers are disabled for every call
         assert!(

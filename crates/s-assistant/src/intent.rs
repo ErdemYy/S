@@ -23,6 +23,17 @@ pub enum Intent {
         query: String,
     },
     AiSessions,
+    /// Phase 15: S-orchestrated AI tasks (states only)
+    AiTasks,
+    /// Phase 15: a read-only task DRAFT for one dispatchable provider (the approval card only creates the draft)
+    AiTaskDraft {
+        provider: &'static str,
+        project: Option<String>,
+        task_type: &'static str,
+        instructions: String,
+    },
+    /// Phase 15: graceful cancel of the only live / queued S task
+    AiTaskCancel,
     FocusToday,
     WorkSummary {
         range: Range,
@@ -664,6 +675,10 @@ pub fn resolve(text: &str, cat: &Catalog<'_>) -> Resolution {
             });
         }
     }
+    // ── Phase 15: AI tasks (before Windows control / launch: "Claude'a görev ver" is not "start Claude") ──
+    if let Some(r) = ai_task(text, &f, &ws, cat) {
+        return r;
+    }
     // ── Phase 14: Windows control (before volume / launch: "ses ayarlarını aç" opens Settings, not unmute) ──
     if let Some(r) = control(text, &f, &ws, cat) {
         return r;
@@ -1115,3 +1130,95 @@ pub const SUGGESTIONS: &[&str] = &[
     "asl.sg.launch",
     "asl.sg.volume",
 ];
+
+/// Phase 15: AI task commands (TR / EN). A task word or a provider + review verb is required; "Claude'u başlat"
+/// stays an application launch. The instructions are the user's own words (after a colon when given), shown on
+/// the approval card exactly as they will be stored in the draft.
+fn ai_task(text: &str, f: &str, ws: &[&str], cat: &Catalog<'_>) -> Option<Resolution> {
+    let task_word = ws
+        .iter()
+        .any(|w| w.starts_with("gorev") || *w == "task" || *w == "tasks");
+    let claude = has(ws, &["claude"]);
+    let codex = has(ws, &["codex"]);
+    let review = has(
+        ws,
+        &["incele", "review", "denetle", "analiz", "analy", "audit"],
+    );
+    if !task_word && !((claude || codex) && review) {
+        return None;
+    }
+    if task_word && has(ws, &["iptal", "cancel", "durdur", "stop", "vazgec"]) {
+        return Some(Resolution::Intent(Intent::AiTaskCancel));
+    }
+    let give = has(
+        ws,
+        &[
+            "ver", "give", "assign", "ata", "olustur", "create", "hazirla", "draft", "yaz",
+        ],
+    );
+    if task_word && !(give && (claude || codex)) && !review {
+        // "çalışan AI görevlerini göster", "show running AI tasks", "görevler ne durumda"
+        return Some(Resolution::Intent(Intent::AiTasks));
+    }
+    let provider = match (claude, codex) {
+        (true, true) => {
+            return Some(Resolution::NeedsEntity {
+                intent: "aiTaskDraft",
+                entity: "provider",
+                candidates: vec![
+                    Named {
+                        id: "claude".into(),
+                        name: "Claude Code".into(),
+                    },
+                    Named {
+                        id: "codex".into(),
+                        name: "Codex".into(),
+                    },
+                ],
+            });
+        }
+        (true, false) => "claude",
+        (false, true) => "codex",
+        (false, false) => return Some(Resolution::Intent(Intent::AiTasks)),
+    };
+    let project = match match_entity(f, cat.projects) {
+        EntityMatch::One(id) => Some(id),
+        EntityMatch::Ambiguous(c) => {
+            return Some(Resolution::NeedsEntity {
+                intent: "aiTaskDraft",
+                entity: "project",
+                candidates: c,
+            });
+        }
+        // "bu projeyi Codex ile incele": the project selected in the UI (none → a task without a project folder)
+        EntityMatch::None => cat.context_project.map(str::to_owned),
+    };
+    let task_type = if has(ws, &["guvenlik", "security"]) {
+        "securityReview"
+    } else if has(ws, &["test"]) {
+        "testing"
+    } else if has(ws, &["dokuman", "belge", "readme", "documentation", "docs"]) {
+        "documentation"
+    } else if has(ws, &["arastir", "research"]) {
+        "research"
+    } else if review {
+        "codeReview"
+    } else {
+        "general"
+    };
+    let instructions = text
+        .split_once(':')
+        .map(|(_, rest)| rest.trim())
+        .filter(|r| !r.is_empty())
+        .unwrap_or(text.trim())
+        .chars()
+        .filter(|c| !c.is_control() || *c == '\n')
+        .take(4000)
+        .collect::<String>();
+    Some(Resolution::Intent(Intent::AiTaskDraft {
+        provider,
+        project,
+        task_type,
+        instructions,
+    }))
+}

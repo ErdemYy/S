@@ -1520,6 +1520,33 @@ impl Assistant {
                         link = Some(("asl.l.control", "#/control/files".into()));
                         ("findFile", "asl.a.findFile")
                     }
+                    // ── Phase 15: AI tasks (the card creates a draft; execution is a separate plan approval) ──
+                    Intent::AiTasks => {
+                        reads.push(ToolCall::GetAiTasks);
+                        link = Some(("asl.l.aiTasks", "#/ai/tasks".into()));
+                        ("aiTasks", "asl.a.aiTasks")
+                    }
+                    Intent::AiTaskDraft {
+                        provider,
+                        project,
+                        task_type,
+                        instructions,
+                    } => {
+                        let title: String = instructions.chars().take(80).collect();
+                        action = Some(ToolCall::DraftAiTask {
+                            provider,
+                            project_id: project.clone(),
+                            task_type,
+                            title,
+                            instructions: instructions.clone(),
+                        });
+                        link = Some(("asl.l.aiTasks", "#/ai/tasks".into()));
+                        ("aiTaskDraft", "asl.a.aiTaskDraft")
+                    }
+                    Intent::AiTaskCancel => {
+                        action = Some(ToolCall::CancelAiTask { task_id: None });
+                        ("aiTaskCancel", "asl.a.aiTaskCancel")
+                    }
                     Intent::Brightness { percent, delta } => {
                         action = Some(ToolCall::SetBrightness {
                             percent: *percent,

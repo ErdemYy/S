@@ -13,6 +13,7 @@ import { openCommand } from "../components/command";
 import { onProjects, projectsState, stackOf, TECH_LABEL } from "../projects/live";
 import { onStorage, storageState, lowDisk, bytes as stBytes, ago as stAgo } from "../storage/live";
 import { onAi, aiState, isOpen } from "../ai/live";
+import { onTasks, tasksState } from "../ai/tasks";
 import { onKnowledge, knowledgeState, fmtDate as knDate } from "../knowledge/live";
 import { onAuto, autoState } from "../automation/live";
 import { onWorkspaces, workspacesState, currentWs, favorites, activate as activateWs, running } from "../workspaces/live";
@@ -157,6 +158,9 @@ function aiLine() {
   const parts = [`<span>${esc(t("ail.home.title"))}</span>`];
   if (open.length) parts.push(`<span>${esc(t("ail.home.line", { n: open.length, w: open.filter((x) => x.state === "working").length, q: open.filter((x) => x.state === "waitingForUser").length }))}</span>`);
   else parts.push(`<span class="muted">${esc(t(connected ? "ail.home.none" : "ail.home.setup"))}</span>`);
+  // Phase 15: S-orchestrated tasks (engine state only)
+  const to = tasksState().overview;
+  if (to && (to.active || to.awaitingApproval || to.waitingUser)) parts.push(`<a href="#/ai/tasks">${esc(t("ot.home", { a: to.active, p: to.awaitingApproval, w: to.waitingUser }))}</a>`);
   return `${parts.join("<span aria-hidden='true'>·</span>")}<a class="btn btn--sm btn--ghost" href="#/ai/office">${esc(t("nav.ai"))}</a>`;
 }
 
@@ -239,6 +243,7 @@ export function mountHome(view: HTMLElement) {
   const offWs = isNative ? onWorkspaces(() => { const h = $("#home-ws", view); if (h) h.innerHTML = wsLine(); }) : () => {};
   const offSt = isNative ? onStorage(() => { const h = $("#home-st", view); if (h) h.innerHTML = stLine(); }) : () => {};
   const offAi = isNative ? onAi(() => { const h = $("#home-ai", view); if (h) h.innerHTML = aiLine(); }) : () => {};
+  const offTasks = isNative ? onTasks(() => { const h = $("#home-ai", view); if (h) h.innerHTML = aiLine(); }) : () => {};
   const offKn = isNative ? onKnowledge(() => { const h = $("#home-kn", view); if (h) h.innerHTML = knLine(); }) : () => {};
   const offAu = isNative ? onAuto(() => { const h = $("#home-au", view); if (h) h.innerHTML = auLine(); }) : () => {};
   // Phase 14: one read when Home opens (no polling): output device and active power plan, with a Control Center link
@@ -291,5 +296,5 @@ export function mountHome(view: HTMLElement) {
     const ring = $(".focus__ring", view); if (ring) { ring.setAttribute("aria-valuenow", String(Math.round(f.progress * 100))); (ring.firstElementChild as HTMLElement).style.setProperty("--p", `${f.progress * 100}%`); }
     const tb = $('[data-f="toggle"]', view); if (tb) tb.textContent = t(f.running ? "home.focus.pause" : f.left < f.total ? "home.focus.resume" : "home.focus.start");
   });
-  return () => { dead = true; clearTimeout(clockTimer); view.removeEventListener("click", onClick); view.removeEventListener("keydown", onKey); offStore(); offFocus(); offSys(); offProj(); offWs(); offSt(); offAi(); offKn(); offAu(); delete root.dataset.home; };
+  return () => { dead = true; clearTimeout(clockTimer); view.removeEventListener("click", onClick); view.removeEventListener("keydown", onKey); offStore(); offFocus(); offSys(); offProj(); offWs(); offSt(); offAi(); offTasks(); offKn(); offAu(); delete root.dataset.home; };
 }

@@ -411,6 +411,28 @@ impl Engine {
         ))
     }
 
+    /// Phase 15 (ADR-0025): the project folder (validated now), its display name and — when it is a Git repository
+    /// whose own configuration passes `vet_repo` — the proof S may run typed task git operations there, with the
+    /// repository's common git directory. `Err(reason)` in `git` means "not a repository" or "not vetted".
+    pub fn task_repo(&self, id: &str) -> Result<TaskRepo, EngineError> {
+        let (sp, root, _) = self.scoped(id)?;
+        let name = self
+            .db()?
+            .project_get(id)?
+            .map(|r| r.name)
+            .unwrap_or_default();
+        let git = match git::git_dir(sp.as_path(), &root) {
+            Err(_) => Err("notRepository".to_string()),
+            Ok(gd) => {
+                let common = git::common_dir(&gd);
+                s_security::git::vet_repo(&gd, &common)
+                    .map(|v| (v, common))
+                    .map_err(|u| format!("unvetted:{}", u.0.chars().take(60).collect::<String>()))
+            }
+        };
+        Ok(TaskRepo { dir: sp, name, git })
+    }
+
     // ── Git ──
     pub fn git(&self, id: &str, force: bool) -> Result<GitInfo, EngineError> {
         if !force
@@ -581,6 +603,13 @@ impl Engine {
         let ctx = self.ctx(&sp, &info);
         launch::plan(tool, &sp, &ctx).map_err(EngineError::Launch)
     }
+}
+
+/// See [`Engine::task_repo`].
+pub struct TaskRepo {
+    pub dir: ScopedPath,
+    pub name: String,
+    pub git: Result<(s_security::git::VettedRepo, PathBuf), String>,
 }
 
 #[cfg(test)]

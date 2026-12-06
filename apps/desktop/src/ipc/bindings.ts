@@ -387,6 +387,44 @@ export const commands = {
 	controlRemoveProfile: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("control_remove_profile", { id }, options),
 	controlPlanProfile: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<CtlProfilePlan_Serialize>("control_plan_profile", { id }, options),
 	controlApplyProfile: (token: string, options?: InvokeOptions) => __TAURI_INVOKE<CtlStepResult[]>("control_apply_profile", { token }, options),
+	orchGetOverview: (options?: InvokeOptions) => __TAURI_INVOKE<AiTaskOverview_Serialize>("orch_get_overview", undefined, options),
+	orchGetBriefs: (options?: InvokeOptions) => __TAURI_INVOKE<AiTaskBrief_Serialize[]>("orch_get_briefs", undefined, options),
+	orchGetTask: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<AiTaskDetail_Serialize>("orch_get_task", { id }, options),
+	orchGetReview: (options?: InvokeOptions) => __TAURI_INVOKE<AiReviewCenter_Serialize>("orch_get_review", undefined, options),
+	orchGetDiff: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<AiDiff>("orch_get_diff", { id }, options),
+	orchListRegistry: (options?: InvokeOptions) => __TAURI_INVOKE<AiRegistry_Serialize>("orch_list_registry", undefined, options),
+	orchSetDraft: (draft: AiTaskDraft_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<AiTask_Serialize>("orch_set_draft", { draft }, options),
+	orchDeleteTask: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("orch_delete_task", { id }, options),
+	orchCreateCopy: (id: string, resume: boolean, options?: InvokeOptions) => __TAURI_INVOKE<AiTask_Serialize>("orch_create_copy", { id, resume }, options),
+	orchSetAgent: (agent: AiAgentProfile_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<AiAgentProfile_Serialize>("orch_set_agent", { agent }, options),
+	orchDeleteAgent: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("orch_delete_agent", { id }, options),
+	orchSetTeam: (team: AiTeam_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<AiTeam_Serialize>("orch_set_team", { team }, options),
+	orchDeleteTeam: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("orch_delete_team", { id }, options),
+	/**  Drafts for a team's roles (read-only, nothing runs until a plan is approved). */
+	orchCreateTeamDrafts: (team: string, objective: string, project: string | null, sequential: boolean, options?: InvokeOptions) => __TAURI_INVOKE<AiTask_Serialize[]>("orch_create_team_drafts", { team, objective, project, sequential }, options),
+	orchSetReview: (id: string, review: AiReviewState, options?: InvokeOptions) => __TAURI_INVOKE<AiTask_Serialize>("orch_set_review", { id, review }, options),
+	/**  The user's Start on a manual gate (the task was already approved inside its plan). */
+	orchStartGated: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<AiTask_Serialize>("orch_start_gated", { id }, options),
+	orchSetSettings: (settings: AiTaskSettings, timeline: boolean, options?: InvokeOptions) => __TAURI_INVOKE<AiTaskSettings>("orch_set_settings", { settings, timeline }, options),
+	/**  Resume dispatching to a provider that was paused after a real rate-limit / sign-in error. */
+	orchResumeProvider: (provider: ProviderId, options?: InvokeOptions) => __TAURI_INVOKE<null>("orch_resume_provider", { provider }, options),
+	/**  Graceful cancel (safe direction): a queued task never starts; a running one gets Ctrl+C. */
+	orchCancelTask: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<AiTask_Serialize>("orch_cancel_task", { id }, options),
+	/**
+	 *  Select a changed file of a finished task in File Explorer (index into S's verified list; the path is resolved
+	 *  and scoped to the task worktree by the engine, then opened with the existing safe `reveal`).
+	 */
+	orchOpenFile: (id: string, index: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("orch_open_file", { id, index }, options),
+	orchPlanTasks: (ids: string[], options?: InvokeOptions) => __TAURI_INVOKE<AiExecPlan_Serialize>("orch_plan_tasks", { ids }, options),
+	/**  Redeem a plan token (single use) — the user's own click on the plan preview. */
+	orchExecuteTasks: (token: string, options?: InvokeOptions) => __TAURI_INVOKE<AiTask_Serialize[]>("orch_execute_tasks", { token }, options),
+	orchRejectPlan: (token: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("orch_reject_plan", { token }, options),
+	orchPlanWorkspace: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<AiWorkspacePlan>("orch_plan_workspace", { id }, options),
+	orchExecuteWorkspace: (token: string, options?: InvokeOptions) => __TAURI_INVOKE<AiTask_Serialize>("orch_execute_workspace", { token }, options),
+	orchPlanStop: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<AiStopPlan>("orch_plan_stop", { id }, options),
+	orchExecuteStop: (token: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("orch_execute_stop", { token }, options),
+	orchPlanClear: (options?: InvokeOptions) => __TAURI_INVOKE<AiClearPlan>("orch_plan_clear", undefined, options),
+	orchExecuteClear: (token: string, options?: InvokeOptions) => __TAURI_INVOKE<number>("orch_execute_clear", { token }, options),
 };
 
 /* Types */
@@ -510,6 +548,38 @@ export type AdapterLive_Serialize = {
 	txTotal: Metric_Serialize,
 };
 
+export type AiAgentProfile = AiAgentProfile_Serialize | AiAgentProfile_Deserialize;
+
+export type AiAgentProfile_Deserialize = {
+	id: string,
+	name: string,
+	provider: ProviderId,
+	dept: AiDept,
+	preferredTypes: AiTaskType[],
+	/**  default for new drafts only â€” never widens an approved task */
+	defaultScope: AiTaskScope,
+	model?: string | null,
+	maxConcurrent: number,
+	enabled: boolean,
+};
+
+export type AiAgentProfile_Serialize = {
+	id: string,
+	name: string,
+	provider: ProviderId,
+	dept: AiDept,
+	preferredTypes: AiTaskType[],
+	/**  default for new drafts only â€” never widens an approved task */
+	defaultScope: AiTaskScope,
+	model: string | null,
+	maxConcurrent: number,
+	enabled: boolean,
+};
+
+export type AiApprovalState = "notRequested" | "pending" | "approved" | "rejected" | "expired" | 
+/**  the task, its prompt, provider, workspace, scope or executable changed after approval */
+"invalidated";
+
 export type AiBridgeState = "listening" | "unavailable";
 
 export type AiBridgeStatus = AiBridgeStatus_Serialize | AiBridgeStatus_Deserialize;
@@ -534,8 +604,38 @@ export type AiBridgeStatus_Serialize = {
 
 export type AiCapability = "detect" | "launch" | "sessionEvents" | "toolEvents" | "approvalEvents" | "processDetect" | "localModels";
 
+export type AiChangedFile = AiChangedFile_Serialize | AiChangedFile_Deserialize;
+
+export type AiChangedFile_Deserialize = {
+	/**  path relative to the task worktree (from git, never from the model) */
+	path: string,
+	/**  `A` added Â· `M` modified Â· `D` deleted Â· `R` renamed Â· `?` new untracked */
+	status: string,
+	added?: number | null,
+	removed?: number | null,
+};
+
+export type AiChangedFile_Serialize = {
+	/**  path relative to the task worktree (from git, never from the model) */
+	path: string,
+	/**  `A` added Â· `M` modified Â· `D` deleted Â· `R` renamed Â· `?` new untracked */
+	status: string,
+	added: number | null,
+	removed: number | null,
+};
+
+export type AiClearPlan = {
+	token: string,
+	count: number,
+};
+
 export type AiClearResult = {
 	sessions: number,
+};
+
+export type AiConflict = {
+	path: string,
+	tasks: string[],
 };
 
 export type AiConnection = 
@@ -552,7 +652,31 @@ export type AiConnection =
 /**  not installed, or the integration cannot work right now (reason given) */
 "unavailable";
 
+export type AiDepKind = 
+/**  run after the dependency completed successfully (default) */
+"afterSuccess" | 
+/**  run only if the dependency failed â€” the user configured this explicitly */
+"afterFailure";
+
 export type AiDept = "design" | "frontend" | "backend" | "game3d" | "qa" | "security" | "research" | "devops";
+
+export type AiDeptState = {
+	dept: AiDept,
+	agents: string[],
+	active: string[],
+	pending: number,
+	awaitingApproval: number,
+	completed: number,
+	failed: number,
+	/**  working = a live task with a recent provider event; idle otherwise (never just "a process exists") */
+	working: boolean,
+};
+
+export type AiDiff = {
+	patch: string,
+	truncated: boolean,
+	untracked: string[],
+};
 
 export type AiEvent = AiEvent_Serialize | AiEvent_Deserialize;
 
@@ -584,6 +708,26 @@ export type AiEvidence =
 /**  events from the provider's official hooks, delivered by S's verified helper */
 "hook";
 
+export type AiExecPlan = AiExecPlan_Serialize | AiExecPlan_Deserialize;
+
+export type AiExecPlan_Deserialize = {
+	token: string,
+	origin: AiTaskOrigin,
+	tasks: AiPlanTask_Deserialize[],
+	/**  i18n keys shown once for the whole plan (sharing, usage, cancel behaviour) */
+	notes: string[],
+	expiresAt: number | null,
+};
+
+export type AiExecPlan_Serialize = {
+	token: string,
+	origin: AiTaskOrigin,
+	tasks: AiPlanTask_Serialize[],
+	/**  i18n keys shown once for the whole plan (sharing, usage, cancel behaviour) */
+	notes: string[],
+	expiresAt: number | null,
+};
+
 export type AiHookState = "installed" | "partial" | "notInstalled" | 
 /**  the configuration file could not be read as JSON (S never overwrites it) */
 "unreadable" | "notApplicable";
@@ -591,6 +735,14 @@ export type AiHookState = "installed" | "partial" | "notInstalled" |
 export type AiInstallState = "installed" | "notInstalled";
 
 export type AiIntegration = "hooks" | "localApi" | "processOnly" | "none";
+
+export type AiLiveEvent = {
+	at: number | null,
+	/**  `init` Â· `text` Â· `tool` Â· `toolResult` Â· `denied` Â· `usage` Â· `result` Â· `error` Â· `retry` Â· `status` */
+	kind: string,
+	/**  sanitised, bounded text (never tool input/output contents) */
+	text: string,
+};
 
 export type AiOverview = AiOverview_Serialize | AiOverview_Deserialize;
 
@@ -608,6 +760,62 @@ export type AiOverview_Serialize = {
 	bridge: AiBridgeStatus_Serialize,
 	privacy: AiPrivacy,
 	at: number | null,
+};
+
+export type AiPlanTask = AiPlanTask_Serialize | AiPlanTask_Deserialize;
+
+export type AiPlanTask_Deserialize = {
+	id: string,
+	title: string,
+	provider: ProviderId,
+	providerName: string,
+	model?: string | null,
+	project?: string | null,
+	dept?: AiDept | null,
+	/**  the exact text sent on stdin */
+	prompt: string,
+	scope: AiTaskScope,
+	enforcedBy: AiScopeEnforcement,
+	workspace: AiTaskWorkspace,
+	/**  i18n keys: what the agent can reach */
+	access: string[],
+	/**  the argument list without paths (for transparency) */
+	argv: string[],
+	executable: string,
+	deps: AiTaskDep[],
+	gate: AiTaskGate,
+	timeoutMin: number,
+	maxTurns: number,
+	resume?: string | null,
+	warnings: string[],
+	synthetic: boolean,
+};
+
+export type AiPlanTask_Serialize = {
+	id: string,
+	title: string,
+	provider: ProviderId,
+	providerName: string,
+	model: string | null,
+	project: string | null,
+	dept: AiDept | null,
+	/**  the exact text sent on stdin */
+	prompt: string,
+	scope: AiTaskScope,
+	enforcedBy: AiScopeEnforcement,
+	workspace: AiTaskWorkspace,
+	/**  i18n keys: what the agent can reach */
+	access: string[],
+	/**  the argument list without paths (for transparency) */
+	argv: string[],
+	executable: string,
+	deps: AiTaskDep[],
+	gate: AiTaskGate,
+	timeoutMin: number,
+	maxTurns: number,
+	resume: string | null,
+	warnings: string[],
+	synthetic: boolean,
 };
 
 export type AiPrivacy = {
@@ -637,6 +845,97 @@ export type AiProcessUse_Serialize = {
 };
 
 export type AiProvider = "claude" | "codex";
+
+export type AiProviderCaps = AiProviderCaps_Serialize | AiProviderCaps_Deserialize;
+
+export type AiProviderCaps_Deserialize = {
+	provider: ProviderId,
+	name: string,
+	level: AiSupportLevel,
+	installed: boolean,
+	/**  the executable S would run (file name + version), when found */
+	executable?: string | null,
+	version?: string | null,
+	/**  `updateRequired`, `notInstalled`, `npmWrapperOnly`, `noOfficialDispatch`, `assistantOnly`… */
+	reason?: string | null,
+	dispatch: boolean,
+	readOnly: AiScopeEnforcement,
+	workspaceWrite: AiScopeEnforcement,
+	structuredEvents: boolean,
+	resume: boolean,
+	cancel: boolean,
+	/**  real token counts from the provider (no cost or quota estimate by S) */
+	usageTokens: boolean,
+	/**  the subscription quota / remaining limit is not exposed by any official interface */
+	quota: boolean,
+	setup: string[],
+	/**  the executable is S's synthetic test fixture (test mode only) */
+	synthetic: boolean,
+};
+
+export type AiProviderCaps_Serialize = {
+	provider: ProviderId,
+	name: string,
+	level: AiSupportLevel,
+	installed: boolean,
+	/**  the executable S would run (file name + version), when found */
+	executable: string | null,
+	version: string | null,
+	/**  `updateRequired`, `notInstalled`, `npmWrapperOnly`, `noOfficialDispatch`, `assistantOnly`… */
+	reason: string | null,
+	dispatch: boolean,
+	readOnly: AiScopeEnforcement,
+	workspaceWrite: AiScopeEnforcement,
+	structuredEvents: boolean,
+	resume: boolean,
+	cancel: boolean,
+	/**  real token counts from the provider (no cost or quota estimate by S) */
+	usageTokens: boolean,
+	/**  the subscription quota / remaining limit is not exposed by any official interface */
+	quota: boolean,
+	setup: string[],
+	/**  the executable is S's synthetic test fixture (test mode only) */
+	synthetic: boolean,
+};
+
+export type AiRegistry = AiRegistry_Serialize | AiRegistry_Deserialize;
+
+export type AiRegistry_Deserialize = {
+	agents: AiAgentProfile_Deserialize[],
+	teams: AiTeam_Deserialize[],
+	templates: AiTeam_Deserialize[],
+	timeline: boolean,
+};
+
+export type AiRegistry_Serialize = {
+	agents: AiAgentProfile_Serialize[],
+	teams: AiTeam_Serialize[],
+	templates: AiTeam_Serialize[],
+	timeline: boolean,
+};
+
+export type AiReviewCenter = AiReviewCenter_Serialize | AiReviewCenter_Deserialize;
+
+export type AiReviewCenter_Deserialize = {
+	tasks: AiTask_Deserialize[],
+	conflicts: AiConflict[],
+};
+
+export type AiReviewCenter_Serialize = {
+	tasks: AiTask_Serialize[],
+	conflicts: AiConflict[],
+};
+
+export type AiReviewState = "pending" | "accepted" | "rejected";
+
+/**  Who enforces a scope. The UI never shows S's own label as a guarantee. */
+export type AiScopeEnforcement = 
+/**  Claude Code's own client permission system (`--restricted`, tool list, `dontAsk`) — not an OS sandbox */
+"providerClient" | 
+/**  Codex's own sandbox (S cannot verify that it is active on this computer) */
+"providerSandbox" | 
+/**  no technical enforcement is available: the scope is not offered */
+"notEnforced";
 
 export type AiSession = AiSession_Serialize | AiSession_Deserialize;
 
@@ -680,6 +979,450 @@ export type AiSession_Serialize = {
 	lastEvent: number | null,
 	endedAt: number | null,
 	events: number,
+};
+
+export type AiStopPlan = {
+	token: string,
+	task: string,
+	title: string,
+	expiresAt: number | null,
+};
+
+export type AiSupportLevel = 
+/**  the provider is not usable from S at all (not installed / assistant-only) */
+"none" | "launchOnly" | "processObservation" | "sessionObservation" | "taskDispatch" | "structuredResult" | "cancellation" | "resume" | "fullOrchestration";
+
+export type AiTask = AiTask_Serialize | AiTask_Deserialize;
+
+/**  The Island's compact view: counts and states only (no titles, prompts or results). */
+export type AiTaskBrief = AiTaskBrief_Serialize | AiTaskBrief_Deserialize;
+
+/**  The Island's compact view: counts and states only (no titles, prompts or results). */
+export type AiTaskBrief_Deserialize = {
+	id: string,
+	provider: ProviderId,
+	state: AiTaskState,
+	dept?: AiDept | null,
+	startedAt?: number | null,
+	waiting?: string | null,
+	cancelRequested: boolean,
+};
+
+/**  The Island's compact view: counts and states only (no titles, prompts or results). */
+export type AiTaskBrief_Serialize = {
+	id: string,
+	provider: ProviderId,
+	state: AiTaskState,
+	dept: AiDept | null,
+	startedAt: number | null,
+	waiting: string | null,
+	cancelRequested: boolean,
+};
+
+export type AiTaskDep = {
+	task: string,
+	kind: AiDepKind,
+};
+
+export type AiTaskDetail = AiTaskDetail_Serialize | AiTaskDetail_Deserialize;
+
+export type AiTaskDetail_Deserialize = {
+	task: AiTask_Deserialize,
+	result?: AiTaskResult_Deserialize | null,
+	events: AiLiveEvent[],
+	project?: string | null,
+	dependents: string[],
+	/**  can the user stop the task process now (graceful cancel already asked) */
+	canStop: boolean,
+	canResume: boolean,
+	/**  copy-only text: how the user can integrate the worktree themselves (S never merges / pushes) */
+	integration: string[],
+};
+
+export type AiTaskDetail_Serialize = {
+	task: AiTask_Serialize,
+	result: AiTaskResult_Serialize | null,
+	events: AiLiveEvent[],
+	project: string | null,
+	dependents: string[],
+	/**  can the user stop the task process now (graceful cancel already asked) */
+	canStop: boolean,
+	canResume: boolean,
+	/**  copy-only text: how the user can integrate the worktree themselves (S never merges / pushes) */
+	integration: string[],
+};
+
+/**  What the user edits in the Task Studio (validated in Rust). */
+export type AiTaskDraft = AiTaskDraft_Serialize | AiTaskDraft_Deserialize;
+
+/**  What the user edits in the Task Studio (validated in Rust). */
+export type AiTaskDraft_Deserialize = {
+	id?: string | null,
+	title: string,
+	objective: string,
+	instructions: string,
+	provider: ProviderId,
+	agentId?: string | null,
+	model?: string | null,
+	projectId?: string | null,
+	dept?: AiDept | null,
+	taskType: AiTaskType,
+	scope: AiTaskScope,
+	deps: AiTaskDep[],
+	gate: AiTaskGate,
+	maxMinutes: number,
+};
+
+/**  What the user edits in the Task Studio (validated in Rust). */
+export type AiTaskDraft_Serialize = {
+	id: string | null,
+	title: string,
+	objective: string,
+	instructions: string,
+	provider: ProviderId,
+	agentId: string | null,
+	model: string | null,
+	projectId: string | null,
+	dept: AiDept | null,
+	taskType: AiTaskType,
+	scope: AiTaskScope,
+	deps: AiTaskDep[],
+	gate: AiTaskGate,
+	maxMinutes: number,
+};
+
+export type AiTaskError = "notInstalled" | "updateRequired" | "authRequired" | "rateLimited" | "permissionDenied" | "timeout" | "providerError" | "exitNonZero" | "spawnFailed" | "executableChanged" | "workspaceUnavailable" | "dependencyNotMet" | "outputInvalid" | "interrupted" | "limitReached" | 
+/**  the provider client reported (or used) access other than the approved one, or could not be verified */
+"policyViolation";
+
+/**  Reported to the shell (UI refresh, Island, Timeline, Automation, audit). Never contains prompts or results. */
+export type AiTaskEvent = AiTaskEvent_Serialize | AiTaskEvent_Deserialize;
+
+/**  Reported to the shell (UI refresh, Island, Timeline, Automation, audit). Never contains prompts or results. */
+export type AiTaskEvent_Deserialize = {
+	/**
+	 *  `created` · `planned` · `queued` · `started` · `running` · `waiting` · `completed` · `failed` · `cancelled`
+	 *  · `interrupted` · `cancelRequested` · `activity` · `rejected` · `invalidated` · `workspace`
+	 */
+	kind: string,
+	task: string,
+	title: string,
+	provider: ProviderId,
+	dept?: AiDept | null,
+	projectId?: string | null,
+	state: AiTaskState,
+	origin: AiTaskOrigin,
+};
+
+/**  Reported to the shell (UI refresh, Island, Timeline, Automation, audit). Never contains prompts or results. */
+export type AiTaskEvent_Serialize = {
+	/**
+	 *  `created` · `planned` · `queued` · `started` · `running` · `waiting` · `completed` · `failed` · `cancelled`
+	 *  · `interrupted` · `cancelRequested` · `activity` · `rejected` · `invalidated` · `workspace`
+	 */
+	kind: string,
+	task: string,
+	title: string,
+	provider: ProviderId,
+	dept: AiDept | null,
+	projectId: string | null,
+	state: AiTaskState,
+	origin: AiTaskOrigin,
+};
+
+/**  What must happen before a task whose dependencies are met may start. */
+export type AiTaskGate = 
+/**  start as soon as the dependencies are met (inside the approved plan) */
+"auto" | 
+/**  the user must accept every dependency's result first (Review Center) */
+"review" | 
+/**  the user must press Start (manual approval gate) */
+"manual";
+
+export type AiTaskLimits = {
+	maxConcurrent: number,
+	perProvider: number,
+	dailyTasks: number,
+	maxMinutes: number,
+	maxChainDepth: number,
+	maxTurns: number,
+};
+
+export type AiTaskOrigin = "user" | "assistant" | "automation";
+
+export type AiTaskOverview = AiTaskOverview_Serialize | AiTaskOverview_Deserialize;
+
+export type AiTaskOverview_Deserialize = {
+	tasks: AiTask_Deserialize[],
+	providers: AiProviderCaps_Deserialize[],
+	depts: AiDeptState[],
+	active: number,
+	awaitingApproval: number,
+	waitingUser: number,
+	started24h: number,
+	paused: ProviderId[],
+	settings: AiTaskSettings,
+	/**  persistence unavailable: tasks live only in memory */
+	memoryOnly: boolean,
+};
+
+export type AiTaskOverview_Serialize = {
+	tasks: AiTask_Serialize[],
+	providers: AiProviderCaps_Serialize[],
+	depts: AiDeptState[],
+	active: number,
+	awaitingApproval: number,
+	waitingUser: number,
+	started24h: number,
+	paused: ProviderId[],
+	settings: AiTaskSettings,
+	/**  persistence unavailable: tasks live only in memory */
+	memoryOnly: boolean,
+};
+
+export type AiTaskPrivacy = {
+	/**  keep task instructions and result text in S's database (off: metadata only) */
+	keepContent: boolean,
+	/**  keep a bounded normalised event log with each result (default off; never raw tool I/O) */
+	keepEvents: boolean,
+	retentionDays: number,
+};
+
+export type AiTaskResult = AiTaskResult_Serialize | AiTaskResult_Deserialize;
+
+export type AiTaskResult_Deserialize = {
+	/**  the provider's final text (AI-generated, not verified by S) */
+	summary: string,
+	summaryTruncated: boolean,
+	/**  the provider's own success flag from its result event */
+	providerSuccess?: boolean | null,
+	/**  process exit code observed by S */
+	exitCode?: number | null,
+	/**  files changed in the task worktree, read by S from git (verified) */
+	changedFiles: AiChangedFile_Deserialize[],
+	/**  files the provider *said* it changed (Codex `file_change` items) â€” a claim */
+	claimedFiles: string[],
+	/**  tool names the provider refused because S did not allow them */
+	permissionDenials: string[],
+	/**
+	 *  tests S itself observed passing â€” always empty in this phase (S runs no test command); a provider saying
+	 *  "all tests passed" is never counted here
+	 */
+	verifiedTests: string[],
+	/**  optional bounded normalised event log (only with the user's opt-in) */
+	events: AiLiveEvent[],
+};
+
+export type AiTaskResult_Serialize = {
+	/**  the provider's final text (AI-generated, not verified by S) */
+	summary: string,
+	summaryTruncated: boolean,
+	/**  the provider's own success flag from its result event */
+	providerSuccess: boolean | null,
+	/**  process exit code observed by S */
+	exitCode: number | null,
+	/**  files changed in the task worktree, read by S from git (verified) */
+	changedFiles: AiChangedFile_Serialize[],
+	/**  files the provider *said* it changed (Codex `file_change` items) â€” a claim */
+	claimedFiles: string[],
+	/**  tool names the provider refused because S did not allow them */
+	permissionDenials: string[],
+	/**
+	 *  tests S itself observed passing â€” always empty in this phase (S runs no test command); a provider saying
+	 *  "all tests passed" is never counted here
+	 */
+	verifiedTests: string[],
+	/**  optional bounded normalised event log (only with the user's opt-in) */
+	events: AiLiveEvent[],
+};
+
+/**  What the agent may do. Only scopes the provider itself enforces are offered (see `provider::caps`). */
+export type AiTaskScope = 
+/**  read authorised project files, analyse, report â€” no file changes */
+"readOnly" | 
+/**  edit inside an isolated task worktree S prepared (separate approval); never the user's own working tree */
+"workspaceWrite";
+
+export type AiTaskSettings = {
+	limits: AiTaskLimits,
+	privacy: AiTaskPrivacy,
+};
+
+export type AiTaskState = "draft" | "awaitingApproval" | "queued" | "preparingWorkspace" | "starting" | "running" | "waitingForUser" | "waitingForDependency" | "completed" | "failed" | "cancelled" | "interrupted" | "unknown";
+
+export type AiTaskType = "codeReview" | "research" | "documentation" | "frontend" | "backend" | "testing" | "securityReview" | "gameDev" | "design" | "general";
+
+/**
+ *  Token counts the provider itself reported (never estimated by S). `costUsd` is Claude Code's own client-side
+ *  estimate and is labelled as such in the UI.
+ */
+export type AiTaskUsage = AiTaskUsage_Serialize | AiTaskUsage_Deserialize;
+
+/**
+ *  Token counts the provider itself reported (never estimated by S). `costUsd` is Claude Code's own client-side
+ *  estimate and is labelled as such in the UI.
+ */
+export type AiTaskUsage_Deserialize = {
+	inputTokens?: number | null,
+	outputTokens?: number | null,
+	cachedInputTokens?: number | null,
+	reasoningTokens?: number | null,
+	providerCostEstimateUsd?: number | null,
+	turns?: number | null,
+};
+
+/**
+ *  Token counts the provider itself reported (never estimated by S). `costUsd` is Claude Code's own client-side
+ *  estimate and is labelled as such in the UI.
+ */
+export type AiTaskUsage_Serialize = {
+	inputTokens: number | null,
+	outputTokens: number | null,
+	cachedInputTokens: number | null,
+	reasoningTokens: number | null,
+	providerCostEstimateUsd: number | null,
+	turns: number | null,
+};
+
+/**
+ *  Where the task runs. Paths are not sent to the UI for project folders (the project name is); the task worktree
+ *  folder name and branch are shown because the user approved creating them.
+ */
+export type AiTaskWorkspace = 
+/**  the registered project folder itself (read-only tasks only) */
+{ kind: "project" } | 
+/**  an isolated worktree on its own branch, created by S with the user's approval */
+{ kind: "worktree"; branch: string; base: string; folder: string };
+
+export type AiTask_Deserialize = {
+	id: string,
+	title: string,
+	/**  what the user wants (shown; part of the prompt) */
+	objective: string,
+	/**  the exact instructions S sends (after approval, never changed without a new approval) */
+	instructions: string,
+	provider: ProviderId,
+	agentId?: string | null,
+	model?: string | null,
+	projectId?: string | null,
+	dept?: AiDept | null,
+	taskType: AiTaskType,
+	scope: AiTaskScope,
+	deps: AiTaskDep[],
+	gate: AiTaskGate,
+	maxMinutes: number,
+	state: AiTaskState,
+	approval: AiApprovalState,
+	/**  increases on every edit; part of the approval digest */
+	version: number,
+	origin: AiTaskOrigin,
+	workspace?: AiTaskWorkspace | null,
+	/**  a provider session to continue (official resume only) */
+	resumeSession?: string | null,
+	createdAt: number | null,
+	updatedAt: number | null,
+	startedAt?: number | null,
+	endedAt?: number | null,
+	sessionId?: string | null,
+	exitCode?: number | null,
+	error?: AiTaskError | null,
+	usage?: AiTaskUsage_Deserialize | null,
+	review?: AiReviewState | null,
+	/**  the user pressed Start on a manual gate */
+	released: boolean,
+	cancelRequested: boolean,
+	/**  i18n key of what the task waits for (dependency, review, manual start, provider limit) */
+	waiting?: string | null,
+	/**  last normalised provider event (bounded, sanitised) */
+	lastEvent?: string | null,
+	lastEventAt?: number | null,
+	/**  the content of the prompt / result was not kept (privacy switch off): only metadata remains */
+	contentDropped: boolean,
+};
+
+export type AiTask_Serialize = {
+	id: string,
+	title: string,
+	/**  what the user wants (shown; part of the prompt) */
+	objective: string,
+	/**  the exact instructions S sends (after approval, never changed without a new approval) */
+	instructions: string,
+	provider: ProviderId,
+	agentId: string | null,
+	model: string | null,
+	projectId: string | null,
+	dept: AiDept | null,
+	taskType: AiTaskType,
+	scope: AiTaskScope,
+	deps: AiTaskDep[],
+	gate: AiTaskGate,
+	maxMinutes: number,
+	state: AiTaskState,
+	approval: AiApprovalState,
+	/**  increases on every edit; part of the approval digest */
+	version: number,
+	origin: AiTaskOrigin,
+	workspace: AiTaskWorkspace | null,
+	/**  a provider session to continue (official resume only) */
+	resumeSession: string | null,
+	createdAt: number | null,
+	updatedAt: number | null,
+	startedAt: number | null,
+	endedAt: number | null,
+	sessionId: string | null,
+	exitCode: number | null,
+	error: AiTaskError | null,
+	usage: AiTaskUsage_Serialize | null,
+	review: AiReviewState | null,
+	/**  the user pressed Start on a manual gate */
+	released: boolean,
+	cancelRequested: boolean,
+	/**  i18n key of what the task waits for (dependency, review, manual start, provider limit) */
+	waiting: string | null,
+	/**  last normalised provider event (bounded, sanitised) */
+	lastEvent: string | null,
+	lastEventAt: number | null,
+	/**  the content of the prompt / result was not kept (privacy switch off): only metadata remains */
+	contentDropped: boolean,
+};
+
+export type AiTeam = AiTeam_Serialize | AiTeam_Deserialize;
+
+export type AiTeamRole = AiTeamRole_Serialize | AiTeamRole_Deserialize;
+
+export type AiTeamRole_Deserialize = {
+	role: string,
+	agentId?: string | null,
+	taskType: AiTaskType,
+};
+
+export type AiTeamRole_Serialize = {
+	role: string,
+	agentId: string | null,
+	taskType: AiTaskType,
+};
+
+export type AiTeam_Deserialize = {
+	id: string,
+	name: string,
+	roles: AiTeamRole_Deserialize[],
+};
+
+export type AiTeam_Serialize = {
+	id: string,
+	name: string,
+	roles: AiTeamRole_Serialize[],
+};
+
+export type AiWorkspacePlan = {
+	token: string,
+	task: string,
+	project: string,
+	branch: string,
+	base: string,
+	folder: string,
+	notes: string[],
+	expiresAt: number | null,
 };
 
 export type Alert = Alert_Serialize | Alert_Deserialize;
@@ -1388,7 +2131,9 @@ export type AtlasNodeDetail_Serialize = {
 	truncated: boolean,
 };
 
-export type AtlasNodeKind = "computer" | "hardware" | "volume" | "adapter" | "process" | "service" | "port" | "container" | "wsl" | "project" | "workspace" | "application" | "monitor" | "aiProvider" | "aiSession" | "department" | "document" | "note" | "workflow" | "trigger" | "action" | "execution" | "focus" | "storageSummary" | "assistantContext" | 
+export type AtlasNodeKind = "computer" | "hardware" | "volume" | "adapter" | "process" | "service" | "port" | "container" | "wsl" | "project" | "workspace" | "application" | "monitor" | "aiProvider" | "aiSession" | 
+/**  Phase 15: an AI task S's orchestrator holds (title only; never the prompt or result) */
+"aiTask" | "department" | "document" | "note" | "workflow" | "trigger" | "action" | "execution" | "focus" | "storageSummary" | "assistantContext" | 
 /**  an aggregate standing for several nodes of one kind that the bounded view did not draw */
 "group";
 
@@ -1510,7 +2255,11 @@ export type AtlasRel =
 /**  note → document / note (user link or wiki link) */
 "links" | 
 /**  document → document (verified Markdown link) */
-"references";
+"references" | 
+/**  Phase 15: AI task → task it waits for (approved dependency) */
+"dependsOn" | 
+/**  Phase 15: AI task → worktree branch S prepared for it / AI provider that runs it */
+"runsOn";
 
 export type AtlasView = AtlasView_Serialize | AtlasView_Deserialize;
 
@@ -1547,6 +2296,9 @@ export type AtlasView_Serialize = {
 	/**  time spent answering this query (ms) */
 	queryMs: number | null,
 };
+
+/**  Phase 15: lifecycle of a task S's orchestrator dispatched (never an observed session; see `AiEventKind`). */
+export type AuAiTaskEvent = "created" | "started" | "completed" | "failed" | "awaitingApproval" | "cancelled";
 
 /**  Phase 14: desktop events Windows reports to S's own services (Phase 13 power / audio / display listeners). */
 export type AuDesktopEvent = 
@@ -3224,6 +3976,8 @@ export type DeskView_Deserialize = {
 	notice?: Notice_Deserialize | null,
 	focus?: DeskFocus_Deserialize | null,
 	ai?: DeskAi_Deserialize | null,
+	/**  Phase 15: S-orchestrated AI tasks that are queued, running, waiting or awaiting approval (states only) */
+	aiTasks: AiTaskBrief_Deserialize[],
 	automation?: DeskAutomation | null,
 	approval?: DeskApproval_Deserialize | null,
 	alert?: DeskAlert | null,
@@ -3249,6 +4003,8 @@ export type DeskView_Serialize = {
 	notice: Notice_Serialize | null,
 	focus: DeskFocus_Serialize | null,
 	ai: DeskAi_Serialize | null,
+	/**  Phase 15: S-orchestrated AI tasks that are queued, running, waiting or awaiting approval (states only) */
+	aiTasks: AiTaskBrief_Serialize[],
 	automation: DeskAutomation | null,
 	approval: DeskApproval_Serialize | null,
 	alert: DeskAlert | null,
@@ -6509,7 +7265,9 @@ minutes: number;
 /**  1…24 runs per local day */
 maxPerDay: number } | { type: "cpuHigh"; pct: number; minutes: number } | { type: "memoryHigh"; pct: number; minutes: number } | { type: "diskLow"; freePct: number } | { type: "systemAlert"; rule: AlertRule } | { type: "projectOpened"; projectId?: string | null } | { type: "workspaceActivated"; workspaceId?: string | null; outcome: WsOutcome } | { type: "aiEvent"; event: AiEventKind; provider?: AiProvider | null } | { type: "focusEvent"; event: FocusEventKind } | 
 /**  Phase 14 */
-{ type: "desktopEvent"; event: AuDesktopEvent } | { type: "condition"; expr: Expr_Deserialize; 
+{ type: "desktopEvent"; event: AuDesktopEvent } | 
+/**  Phase 15: an orchestrated AI task changed state (it can only lead to S-internal actions) */
+{ type: "aiTaskEvent"; event: AuAiTaskEvent; provider?: AiProvider | null } | { type: "condition"; expr: Expr_Deserialize; 
 /**  0 = decide now; otherwise re-check every 5 s until true or this many seconds passed (≤ 600) */
 waitS: number; onUnknown: OnUnknown } | { type: "delay"; seconds: number } | { type: "approval" } | { type: "success" } | { type: "failure" } | { type: "end" } | { type: "notify"; text: string } | { type: "activityLog"; text: string } | { type: "openScreen"; screen: Screen } | { type: "openProject"; projectId: string } | { type: "openProjectFolder"; projectId: string } | { type: "openIde"; projectId: string; tool: Ide } | { type: "openApp"; 
 /**  registered application key: `k:<known app>` or `c` + 16 hex */
@@ -6534,7 +7292,9 @@ minutes: number;
 /**  1…24 runs per local day */
 maxPerDay: number } | { type: "cpuHigh"; pct: number; minutes: number } | { type: "memoryHigh"; pct: number; minutes: number } | { type: "diskLow"; freePct: number } | { type: "systemAlert"; rule: AlertRule } | { type: "projectOpened"; projectId: string | null } | { type: "workspaceActivated"; workspaceId: string | null; outcome: WsOutcome } | { type: "aiEvent"; event: AiEventKind; provider: AiProvider | null } | { type: "focusEvent"; event: FocusEventKind } | 
 /**  Phase 14 */
-{ type: "desktopEvent"; event: AuDesktopEvent } | { type: "condition"; expr: Expr_Serialize; 
+{ type: "desktopEvent"; event: AuDesktopEvent } | 
+/**  Phase 15: an orchestrated AI task changed state (it can only lead to S-internal actions) */
+{ type: "aiTaskEvent"; event: AuAiTaskEvent; provider: AiProvider | null } | { type: "condition"; expr: Expr_Serialize; 
 /**  0 = decide now; otherwise re-check every 5 s until true or this many seconds passed (≤ 600) */
 waitS: number; onUnknown: OnUnknown } | { type: "delay"; seconds: number } | { type: "approval" } | { type: "success" } | { type: "failure" } | { type: "end" } | { type: "notify"; text: string } | { type: "activityLog"; text: string } | { type: "openScreen"; screen: Screen } | { type: "openProject"; projectId: string } | { type: "openProjectFolder"; projectId: string } | { type: "openIde"; projectId: string; tool: Ide } | { type: "openApp"; 
 /**  registered application key: `k:<known app>` or `c` + 16 hex */

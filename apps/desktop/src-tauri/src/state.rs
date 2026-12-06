@@ -54,6 +54,8 @@ pub struct AppState {
     pub desktop: Arc<crate::desktop_cmd::Hub>,
     /// Phase 14: Windows Control Engine (typed actions, approvals, capability registry)
     pub control: crate::control_cmd::Control,
+    /// Phase 15: AI task orchestration (approved plans only; S-started provider processes)
+    pub orch: std::sync::Arc<s_orchestrator::Engine>,
     pub audit: s_security::audit::Audit,
     pub db_info: DbInfo,
     pub prefs: Mutex<Value>,

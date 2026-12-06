@@ -9,6 +9,7 @@ pub mod automation;
 mod error;
 pub mod knowledge;
 mod migrations;
+pub mod orchestrator;
 pub mod projects;
 pub mod storage;
 pub mod workspaces;

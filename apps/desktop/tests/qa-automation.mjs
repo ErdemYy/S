@@ -71,7 +71,7 @@ try {
   group = "catalog";
   const cat = await invoke(page, "automation_get_catalog");
   const ids = cat.map((c) => c.id);
-  check("closed node catalog (37 types incl. 12 triggers, 8 flow kinds; Phase 14: +desktopEvent, setVolume, pauseMedia, setBrightness, lockComputer)", cat.length === 37 && cat.filter((c) => c.kind === "trigger").length === 12, `${cat.length} types`);
+  check("closed node catalog (38 types incl. 13 triggers, 8 flow kinds; Phase 14: +desktopEvent, setVolume, pauseMedia, setBrightness, lockComputer; Phase 15: +aiTaskEvent)", cat.length === 38 && cat.filter((c) => c.kind === "trigger").length === 13, `${cat.length} types`);
   check("no forbidden node type (shell, delete, kill, service, registry, git write, docker, prompt, http)", !ids.some((x) => /shell|cmd|powershell|script|delete|remove|kill|terminate|service|registry|git|docker|prompt|http|url|exec/i.test(x)), ids.join(","));
   const confirm = cat.filter((c) => c.risk === "confirm").map((c) => c.id).sort();
   check("every action with an effect outside S needs approval", JSON.stringify(confirm) === JSON.stringify(["lockComputer", "openApp", "openIde", "openKnowledgeDoc", "openProjectFolder", "pauseMedia", "setBrightness", "setVolume", "storageScan", "workspaceApply"]) && cat.filter((c) => c.risk === "confirm").every((c) => c.approval), confirm.join(","));

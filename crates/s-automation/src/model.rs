@@ -158,6 +158,34 @@ pub enum FocusEventKind {
     Cancelled,
 }
 
+/// Phase 15: lifecycle of a task S's orchestrator dispatched (never an observed session; see `AiEventKind`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+#[serde(rename = "AuAiTaskEvent")]
+pub enum AiTaskEventKind {
+    Created,
+    Started,
+    Completed,
+    Failed,
+    AwaitingApproval,
+    Cancelled,
+}
+
+impl AiTaskEventKind {
+    /// the orchestrator's event names
+    pub fn parse(s: &str) -> Option<Self> {
+        Some(match s {
+            "created" => Self::Created,
+            "started" => Self::Started,
+            "completed" => Self::Completed,
+            "failed" => Self::Failed,
+            "planned" => Self::AwaitingApproval,
+            "cancelled" => Self::Cancelled,
+            _ => return None,
+        })
+    }
+}
+
 /// Phase 14: desktop events Windows reports to S's own services (Phase 13 power / audio / display listeners).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type)]
 #[serde(rename_all = "camelCase")]
@@ -281,6 +309,12 @@ pub enum Spec {
     #[serde(rename_all = "camelCase")]
     DesktopEvent {
         event: DesktopEventKind,
+    },
+    /// Phase 15: an orchestrated AI task changed state (it can only lead to S-internal actions)
+    #[serde(rename_all = "camelCase")]
+    AiTaskEvent {
+        event: AiTaskEventKind,
+        provider: Option<AiProvider>,
     },
     // condition
     #[serde(rename_all = "camelCase")]
@@ -990,6 +1024,11 @@ pub enum Event {
     Desktop {
         event: DesktopEventKind,
     },
+    /// Phase 15
+    AiTask {
+        event: AiTaskEventKind,
+        provider: AiProvider,
+    },
 }
 
 impl Event {
@@ -1001,6 +1040,7 @@ impl Event {
             Event::Ai { .. } => "ai",
             Event::Focus { .. } => "focus",
             Event::Desktop { .. } => "desktop",
+            Event::AiTask { .. } => "aiTask",
         }
     }
     pub fn evidence(&self) -> &'static str {
@@ -1010,6 +1050,7 @@ impl Event {
             Event::Ai { .. } => "hook",
             Event::Focus { .. } => "focus",
             Event::Desktop { .. } => "desktop",
+            Event::AiTask { .. } => "orchestrator",
         }
     }
     /// duplicate-suppression key
@@ -1028,6 +1069,7 @@ impl Event {
             ),
             Event::Focus { event } => format!("f:{event:?}"),
             Event::Desktop { event } => format!("d:{event:?}"),
+            Event::AiTask { event, provider } => format!("t:{event:?}:{provider:?}"),
         }
     }
     pub fn project(&self) -> Option<&str> {
@@ -1068,6 +1110,13 @@ impl Event {
             ) => event == want && p.is_none_or(|p| p == *provider),
             (Event::Focus { event }, Spec::FocusEvent { event: want }) => event == want,
             (Event::Desktop { event }, Spec::DesktopEvent { event: want }) => event == want,
+            (
+                Event::AiTask { event, provider },
+                Spec::AiTaskEvent {
+                    event: want,
+                    provider: p,
+                },
+            ) => event == want && p.is_none_or(|p| p == *provider),
             _ => false,
         }
     }

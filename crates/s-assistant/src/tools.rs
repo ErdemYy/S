@@ -48,6 +48,30 @@ pub enum ToolId {
     OpenWindowsSettings,
     CopyToClipboard,
     TakeScreenshot,
+    // Phase 15 — AI task orchestration (drafts only; running a task needs the Task Studio plan approval)
+    GetAiTasks,
+    DraftAiTask,
+    CancelAiTask,
+}
+
+/// Phase 15 closed value sets: providers that can take a dispatched task, and task types.
+pub const AI_TASK_PROVIDERS: [&str; 2] = ["claude", "codex"];
+pub const AI_TASK_TYPES: [&str; 10] = [
+    "codeReview",
+    "research",
+    "documentation",
+    "frontend",
+    "backend",
+    "testing",
+    "securityReview",
+    "gameDev",
+    "design",
+    "general",
+];
+
+/// An orchestrator task id (`tk` + 16 hex).
+pub fn valid_task_id(s: &str) -> bool {
+    s.len() == 18 && s.starts_with("tk") && s[2..].bytes().all(|b| b.is_ascii_hexdigit())
 }
 
 /// Phase 14 closed value sets (the shell maps them to s-control's typed actions).
@@ -703,6 +727,48 @@ pub static TOOLS: &[ToolSpec] = &[
         "approval card"
     ),
     spec!(
+        GetAiTasks,
+        "get_ai_tasks",
+        "AI tasks S's orchestrator holds: state, provider, project, department and timing of drafts, queued, running and recently finished tasks (no prompt or result text).",
+        Read,
+        true,
+        false,
+        "ai.tasks.read",
+        Ai,
+        1500,
+        NONE,
+        ERR_READ,
+        "{tasks[]: {id, title, provider, state, project, waiting, error}}"
+    ),
+    spec!(
+        DraftAiTask,
+        "draft_ai_task",
+        "Propose a read-only AI task DRAFT for Claude Code or Codex (title + instructions, optional registered project and task type). Approving the card only creates the draft; it never runs until the user approves an execution plan in the AI Task Studio.",
+        Low,
+        true,
+        true,
+        "ai.tasks.draft",
+        Ai,
+        2000,
+        "creates a draft record in S (nothing is sent to any provider)",
+        ERR_ACT,
+        "approval card"
+    ),
+    spec!(
+        CancelAiTask,
+        "cancel_ai_task",
+        "Cancel an S-started AI task gracefully (a queued task never starts; a running one gets Ctrl+C). User-only.",
+        Low,
+        false,
+        true,
+        "ai.tasks.cancel",
+        Ai,
+        2000,
+        "cancels an AI task",
+        ERR_ACT,
+        "approval card"
+    ),
+    spec!(
         SetSystemVolume,
         "set_system_volume",
         "Propose setting the default output device volume (0-100) and/or mute. Needs the user's approval.",
@@ -894,6 +960,18 @@ pub enum ToolCall {
     TakeScreenshot {
         to: &'static str,
     },
+    GetAiTasks,
+    DraftAiTask {
+        provider: &'static str,
+        project_id: Option<String>,
+        task_type: &'static str,
+        title: String,
+        instructions: String,
+    },
+    /// None: the only live / queued task (the shell refuses when there is not exactly one)
+    CancelAiTask {
+        task_id: Option<String>,
+    },
 }
 
 fn pick(list: &[&'static str], v: &str) -> Option<&'static str> {
@@ -999,6 +1077,9 @@ impl ToolCall {
             C::OpenWindowsSettings { .. } => ToolId::OpenWindowsSettings,
             C::CopyToClipboard { .. } => ToolId::CopyToClipboard,
             C::TakeScreenshot { .. } => ToolId::TakeScreenshot,
+            C::GetAiTasks => ToolId::GetAiTasks,
+            C::DraftAiTask { .. } => ToolId::DraftAiTask,
+            C::CancelAiTask { .. } => ToolId::CancelAiTask,
         }
     }
     pub fn spec(&self) -> &'static ToolSpec {
@@ -1200,7 +1281,29 @@ impl ToolCall {
                     Some(t) => pick(&SHOT_TO, &t).ok_or(ToolError::Invalid("to"))?,
                 },
             },
-            T::ApplyApprovedWorkspacePlan | T::ExecuteApprovedAutomation => {
+            T::GetAiTasks => ToolCall::GetAiTasks,
+            T::DraftAiTask => {
+                let instructions = match a.0.get("instructions") {
+                    Some(Value::String(s)) if !s.trim().is_empty() && s.chars().count() <= 4000 => {
+                        s.trim().to_owned()
+                    }
+                    _ => return Err(ToolError::Invalid("instructions")),
+                };
+                ToolCall::DraftAiTask {
+                    provider: pick(&AI_TASK_PROVIDERS, &a.text("provider", 10)?)
+                        .ok_or(ToolError::Invalid("provider"))?,
+                    project_id: a.opt_id("project_id")?,
+                    task_type: match a.opt_text("task_type", 20)? {
+                        None => "codeReview",
+                        Some(t) => {
+                            pick(&AI_TASK_TYPES, &t).ok_or(ToolError::Invalid("task_type"))?
+                        }
+                    },
+                    title: a.text("title", 120)?,
+                    instructions,
+                }
+            }
+            T::ApplyApprovedWorkspacePlan | T::ExecuteApprovedAutomation | T::CancelAiTask => {
                 return Err(ToolError::NotCallable);
             }
         })
@@ -1235,6 +1338,13 @@ fn allowed_fields(id: ToolId) -> &'static [&'static str] {
         T::OpenWindowsSettings => &["page"],
         T::CopyToClipboard => &["text"],
         T::TakeScreenshot => &["to"],
+        T::DraftAiTask => &[
+            "provider",
+            "project_id",
+            "task_type",
+            "title",
+            "instructions",
+        ],
         _ => &[],
     }
 }
@@ -1348,7 +1458,10 @@ pub fn input_schema(id: ToolId) -> Value {
                     "ext" => {
                         json!({"type": "string", "maxLength": 10, "description": "file extension without the dot, e.g. pdf"})
                     }
-                    "text" => json!({"type": "string", "maxLength": 4000}),
+                    "text" | "instructions" => json!({"type": "string", "maxLength": 4000}),
+                    "provider" => json!({"type": "string", "enum": AI_TASK_PROVIDERS}),
+                    "task_type" => json!({"type": "string", "enum": AI_TASK_TYPES}),
+                    "title" => json!({"type": "string", "maxLength": 120}),
                     "range" => json!({"type": "string", "enum": ["today", "week"]}),
                     "screen" => {
                         json!({"type": "string", "enum": Screen::ALL.iter().map(|x| x.0).collect::<Vec<_>>()})
@@ -1379,6 +1492,7 @@ pub fn input_schema(id: ToolId) -> Value {
         ToolId::SetRadio => vec!["radio", "on"],
         ToolId::OpenWindowsSettings => vec!["page"],
         ToolId::CopyToClipboard => vec!["text"],
+        ToolId::DraftAiTask => vec!["provider", "title", "instructions"],
         _ => vec![],
     };
     json!({"type": "object", "properties": props, "required": required, "additionalProperties": false})

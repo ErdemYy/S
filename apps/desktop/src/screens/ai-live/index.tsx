@@ -4,6 +4,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import "../../core/i18n-projects";
 import "../../core/i18n-ai";
+import "../../core/i18n-orch";
 import "../../styles/ai-live.css";
 import type { Route } from "../../core/router";
 import { AiCenter } from "./AiCenter";

@@ -13,7 +13,7 @@ export const isAtlasId = (v: unknown): v is string => typeof v === "string" && (
 export const ICON: Record<AtlasNodeKind, string> = {
   computer: "system", hardware: "cube", volume: "storage", adapter: "atlas", process: "app", service: "settings", port: "branch",
   container: "cube", wsl: "command", project: "projects", workspace: "workspaces", application: "app", monitor: "grid", aiProvider: "ai",
-  aiSession: "ai", department: "star", document: "file", note: "knowledge", workflow: "automations", trigger: "play", action: "redo",
+  aiSession: "ai", aiTask: "ai", department: "star", document: "file", note: "knowledge", workflow: "automations", trigger: "play", action: "redo",
   execution: "timeline", focus: "focus", storageSummary: "storage", assistantContext: "assistant", group: "more",
 };
 

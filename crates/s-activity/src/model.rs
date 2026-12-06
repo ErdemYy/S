@@ -109,6 +109,8 @@ pub enum IngestKind {
     SystemWarning,
     /// Phase 14: a Windows control action S itself performed (kind + result only; only when the user opted in)
     ControlAction,
+    /// Phase 15: an AI task S's orchestrator started / finished (provider + state only; opt-in)
+    AiTask,
 }
 impl IngestKind {
     pub fn as_str(self) -> &'static str {
@@ -117,6 +119,7 @@ impl IngestKind {
             IngestKind::KnowledgeIndexed => "knowledge.indexed",
             IngestKind::SystemWarning => "system.warning",
             IngestKind::ControlAction => "control.action",
+            IngestKind::AiTask => "ai.task",
         }
     }
     pub fn parse(s: &str) -> Option<Self> {
@@ -125,6 +128,7 @@ impl IngestKind {
             "knowledge.indexed" => Some(IngestKind::KnowledgeIndexed),
             "system.warning" => Some(IngestKind::SystemWarning),
             "control.action" => Some(IngestKind::ControlAction),
+            "ai.task" => Some(IngestKind::AiTask),
             _ => None,
         }
     }
@@ -133,6 +137,7 @@ impl IngestKind {
             IngestKind::ProjectOpened => ActSource::Projects,
             IngestKind::KnowledgeIndexed => ActSource::Knowledge,
             IngestKind::SystemWarning | IngestKind::ControlAction => ActSource::System,
+            IngestKind::AiTask => ActSource::Ai,
         }
     }
     pub fn lane(self) -> TlKind {
@@ -140,6 +145,7 @@ impl IngestKind {
             IngestKind::ProjectOpened => TlKind::Project,
             IngestKind::KnowledgeIndexed => TlKind::Knowledge,
             IngestKind::SystemWarning | IngestKind::ControlAction => TlKind::System,
+            IngestKind::AiTask => TlKind::Ai,
         }
     }
     pub fn evidence(self) -> &'static str {
@@ -148,13 +154,15 @@ impl IngestKind {
             IngestKind::KnowledgeIndexed => "s-index",
             IngestKind::SystemWarning => "s-sampler",
             IngestKind::ControlAction => "s-control",
+            IngestKind::AiTask => "s-orchestrator",
         }
     }
     pub fn confidence(self) -> ActConfidence {
         match self {
             IngestKind::ProjectOpened
             | IngestKind::KnowledgeIndexed
-            | IngestKind::ControlAction => ActConfidence::Verified,
+            | IngestKind::ControlAction
+            | IngestKind::AiTask => ActConfidence::Verified,
             IngestKind::SystemWarning => ActConfidence::Observed,
         }
     }

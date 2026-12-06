@@ -69,6 +69,7 @@ impl AtlasSource for ShellAtlasSource {
         workspaces(&st, b, &starts);
         storage(&st, b);
         ai(&st, b, &projects);
+        ai_tasks(&st, b, &projects);
         knowledge(&st, b);
         automation(&st, b);
         focus(&st, b, now);
@@ -932,6 +933,99 @@ fn ai(st: &AppState, b: &mut Builder, projects: &HashMap<String, String>) {
                 M,
                 "atl.b.userDept",
             ));
+        }
+    }
+}
+
+/// Phase 15: S-orchestrated AI tasks (engine state; titles only). Project → Task → Provider / Department, and
+/// approved dependencies. Nothing is read from the provider or the task folders.
+fn ai_tasks(st: &AppState, b: &mut Builder, projects: &HashMap<String, String>) {
+    use Module::Ai as M;
+    use s_orchestrator::TaskState as T;
+    let week = now_ms() - 7.0 * 86_400_000.0;
+    let tasks = st.orch.overview().tasks;
+    let shown: Vec<_> = tasks
+        .iter()
+        .filter(|t| !t.state.finished() || t.updated_at > week)
+        .take(200)
+        .collect();
+    for t in &shown {
+        let id = ids::ai_task(&t.id);
+        let state = match t.state {
+            T::Running
+            | T::Starting
+            | T::PreparingWorkspace
+            | T::WaitingForUser
+            | T::Queued
+            | T::WaitingForDependency
+            | T::AwaitingApproval => NodeState::Live,
+            T::Draft | T::Completed | T::Cancelled => NodeState::Idle,
+            T::Failed | T::Interrupted => NodeState::Stale,
+            T::Unknown => NodeState::Unavailable,
+        };
+        let provider = enum_str(&t.provider);
+        b.node(
+            NodeIn::new(&id, NodeKind::AiTask, &t.title, M)
+                .state(state)
+                .at(Some(t.updated_at))
+                .project(t.project_id.as_deref())
+                .href(format!("#/ai/tasks/{}", t.id))
+                .fact("atl.f.state", t.state.as_str().to_owned())
+                .fact("atl.f.provider", provider.clone()),
+        );
+        b.edge(
+            EdgeIn::new(
+                Rel::RunsOn,
+                &id,
+                ids::ai_provider(&provider),
+                Evidence::Declared,
+                M,
+                "atl.b.taskProvider",
+            )
+            .at(Some(t.updated_at)),
+        );
+        if let Some(p) = t
+            .project_id
+            .as_deref()
+            .filter(|p| projects.contains_key(*p))
+        {
+            b.edge(EdgeIn::new(
+                Rel::WorksOn,
+                &id,
+                ids::project(p),
+                Evidence::Declared,
+                M,
+                "atl.b.taskProject",
+            ));
+        }
+        if let Some(d) = &t.dept {
+            let dn = enum_str(d);
+            let did = ids::department(&dn);
+            b.node(
+                NodeIn::new(&did, NodeKind::Department, &dn, M)
+                    .state(NodeState::Idle)
+                    .href("#/ai/office"),
+            );
+            b.edge(EdgeIn::new(
+                Rel::Assigned,
+                &id,
+                did,
+                Evidence::Declared,
+                M,
+                "atl.b.taskDept",
+            ));
+        }
+        for dep in &t.deps {
+            if shown.iter().any(|o| o.id == dep.task) {
+                b.edge(EdgeIn::new(
+                    Rel::DependsOn,
+                    &id,
+                    ids::ai_task(&dep.task),
+                    Evidence::Declared,
+                    M,
+                    "atl.b.taskDep",
+                ));
+            }
         }
     }
 }

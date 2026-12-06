@@ -22,6 +22,7 @@ impl Spec {
             AiEvent { .. } => "aiEvent",
             FocusEvent { .. } => "focusEvent",
             DesktopEvent { .. } => "desktopEvent",
+            AiTaskEvent { .. } => "aiTaskEvent",
             SetVolume { .. } => "setVolume",
             PauseMedia => "pauseMedia",
             SetBrightness { .. } => "setBrightness",
@@ -64,7 +65,8 @@ impl Spec {
             | WorkspaceActivated { .. }
             | AiEvent { .. }
             | FocusEvent { .. }
-            | DesktopEvent { .. } => NodeKind::Trigger,
+            | DesktopEvent { .. }
+            | AiTaskEvent { .. } => NodeKind::Trigger,
             Condition { .. } => NodeKind::Condition,
             Delay { .. } => NodeKind::Delay,
             Approval => NodeKind::Approval,
@@ -166,6 +168,7 @@ impl Spec {
             StorageScan { .. } | StorageSummary => "storage",
             SystemSummary => "system",
             DesktopEvent { .. } => "desktop",
+            AiTaskEvent { .. } => "orchestrator",
             SetVolume { .. } | PauseMedia | SetBrightness { .. } | LockComputer => "control",
             _ => "s",
         }
@@ -241,6 +244,10 @@ pub fn examples() -> Vec<Spec> {
         },
         DesktopEvent {
             event: DesktopEventKind::AcDisconnected,
+        },
+        AiTaskEvent {
+            event: AiTaskEventKind::Completed,
+            provider: None,
         },
         Condition {
             expr,

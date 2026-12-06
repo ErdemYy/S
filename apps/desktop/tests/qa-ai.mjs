@@ -170,7 +170,7 @@ try {
   check("IPC results contain no prompt, tool input, message, cwd or transcript path", SECRETS.every((x) => !all.includes(x)));
   check("database files contain no prompt, tool input, message or transcript path", SECRETS.filter((x) => x !== "s-test-cwdmark").every((x) => !dbText().includes(x)));
   check("AI tables contain no cwd (only the project id)", !aiTables().includes("cwdmark") && aiTables().includes(proj.id));
-  check("schema v10 (Phase 11) + AI tables", dbRows("PRAGMA user_version")[0].user_version === 10 && dbRows("SELECT name FROM sqlite_master WHERE name LIKE 'ai_%' AND type='table'").length === 4);
+  check("schema v11 (Phase 15) + AI tables", dbRows("PRAGMA user_version")[0].user_version === 11 && dbRows("SELECT name FROM sqlite_master WHERE name LIKE 'ai_%' AND type='table'").length === 4);
 
   // ═════ rejection: untrusted senders and malformed input ═════
   group = "rejection";
@@ -251,9 +251,19 @@ try {
   await go(page, "#/ai/privacy"); check("privacy center lists defaults + 5 providers", await until(page, "document.querySelectorAll('.ail-defaults li').length === 5 && document.querySelectorAll('.dtable tbody tr').length === 5", 5000));
   check("no injected markup anywhere", await page.eval(`!document.querySelector('#${MARK}') && !window.${MARK}`));
   await go(page, "#/home"); check("Home shows the AI line", await until(page, "/AI/.test(document.querySelector('#home-ai')?.textContent ?? '')", 5000));
-  await go(page, "#/timeline"); check("Timeline has the separate AI block", await until(page, "document.querySelectorAll('#tl-ai li').length >= 3", 5000));
+  // Phase 10 replaced the prototype Timeline: AI sessions now form their own swimlane (hook-reported, never Focus time)
+  await go(page, "#/timeline"); check("Timeline has the separate AI lane (hook sessions, not Focus)", await until(page, "document.querySelectorAll('.tl-lane--ai .tl-ev').length >= 3 && !document.querySelector('.tl-lane--focus .tl-ev[data-ev^=\"ai:\"]')", 8000));
   await go(page, `#/projects/${encodeURIComponent(proj.id)}`); check("Project Details lists the project's AI sessions", await until(page, "/Claude/.test(document.querySelector('#pai-h')?.parentElement?.textContent ?? '')", 6000));
-  await go(page, "#/atlas/live"); check("Atlas: AI → project relation (verified only)", await until(page, `[...document.querySelectorAll('.at-live__sec')].some((s) => /AI/.test(s.querySelector('h3')?.textContent ?? '') && s.textContent.includes(${lit(proj.name)}))`, 8000));
+  // Phase 12 replaced the prototype Atlas: the relation is a hook-observed `worksOn` edge AI session → project; the list view
+  // shows the session in the AI layer. Only evidence S observed (hook cwd) links them — nothing inferred.
+  await go(page, "#/atlas");
+  await until(page, "!!document.querySelector('.atl-tools .seg [role=radio]')", 10000);
+  await page.eval("[...document.querySelectorAll('.atl-tools .seg [role=radio]')][1].click()");
+  const atlasUi = await until(page, "/Claude|claude/.test(document.querySelector('#atl-l-ai')?.parentElement?.textContent ?? '')", 8000);
+  const ag = await invoke(page, "atlas_get_graph", { query: { layers: [], search: null, focus: null, depth: null, projectId: null, includeIdle: true, limit: 400 } });
+  const pn = ag.nodes.find((n) => n.kind === "project" && (n.projectId === proj.id || n.name === proj.name));
+  const rel = pn && ag.edges.filter((e) => e.rel === "worksOn" && e.to === pn.id && ag.nodes.find((n) => n.id === e.from)?.kind === "aiSession");
+  check("Atlas: AI session → project relation (hook-observed only)", atlasUi && !!rel?.length && rel.every((e) => e.evidence === "observed"), `${rel?.length ?? 0} edge(s) ${rel?.map((e) => e.evidence).join(",") ?? ""}`);
 
   // ═════ idle cost on the office ═════
   group = "performance";

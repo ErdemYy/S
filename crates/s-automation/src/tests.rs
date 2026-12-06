@@ -279,6 +279,40 @@ fn valid_and_invalid_graphs() {
     };
     assert!(codes(&chain(vec![ai.clone(), app()])).contains(&"aiRisky".into()));
     assert!(codes(&chain(vec![ai, Spec::Approval, notify("x")])).contains(&"aiRisky".into()));
+    // Phase 15: an orchestrated task's event is held to the same rule (task output can never lead to a side effect)
+    let task = Spec::AiTaskEvent {
+        event: AiTaskEventKind::Completed,
+        provider: None,
+    };
+    assert!(codes(&chain(vec![task.clone(), app()])).contains(&"aiRisky".into()));
+    assert!(
+        codes(&chain(vec![task.clone(), Spec::Approval, notify("x")])).contains(&"aiRisky".into())
+    );
+    assert!(!codes(&chain(vec![task, notify("x")])).contains(&"aiRisky".into()));
+    let ev = Event::AiTask {
+        event: AiTaskEventKind::Failed,
+        provider: AiProvider::Codex,
+    };
+    assert!(ev.matches(&Spec::AiTaskEvent {
+        event: AiTaskEventKind::Failed,
+        provider: Some(AiProvider::Codex)
+    }));
+    assert!(!ev.matches(&Spec::AiTaskEvent {
+        event: AiTaskEventKind::Failed,
+        provider: Some(AiProvider::Claude)
+    }));
+    assert!(
+        !ev.matches(&Spec::AiEvent {
+            event: AiEventKind::Failed,
+            provider: None
+        }),
+        "observed-session triggers never fire on orchestrated tasks"
+    );
+    assert_eq!(
+        AiTaskEventKind::parse("planned"),
+        Some(AiTaskEventKind::AwaitingApproval)
+    );
+    assert_eq!(AiTaskEventKind::parse("activity"), None);
 }
 
 #[test]

@@ -280,3 +280,18 @@ Yöntem: release `S.exe`, `tests/qa-system.mjs` (gerçek donanım, Windows araç
 | WC-11 | Island paketi kontrol sözlüğü verisini içeriyor | Performans | MEASURED | Birkaç on KB metin verisi; ana paket yüklenmiyor (birim testi). |
 | WC-12 | Asistan uygulama/pencere ad eşleştirmesi | Asistan | BİLİNÇLİ SINIR | Ad yalnız açık ses oturumları / pencerelerin exe adına göre eşlenir (sık adlar için küçük takma ad tablosu); birden fazla pencerede ilki seçilir ve kartta "1 / N" gösterilir. |
 | WC-13 | Kontrol Merkezi görsel denetimi (açık tema, EN, dar pencere) | Görsel | MANUAL | Ekran görüntüleri koyu tema / TR. |
+
+## Phase 15 — AI Task Orchestration (2026-12-06)
+| No | Konu | Alan | Durum | Not |
+|---|---|---|---|---|
+| ORC-01 | Gerçek Claude Code headless görevi (salt okunur + worktree yazma) | Sağlayıcı | MANUAL | Otomatik testte yalnız sentetik fikstür kullanıldı. Kullanıcının hesabı ve kotası harcanmadı. |
+| ORC-02 | Gerçek Codex `exec` görevi | Sağlayıcı | KAPALI (fail-closed) | ORC-03 gereği Codex otomatik görevi kapatıldı. Adaptör kodu duruyor; yeniden açmak için gerçek bir sandbox doğrulaması gerekir. |
+| ORC-03 | Sağlayıcının gerçek erişim sınırının doğrulanması | Güvenlik | ÇÖZÜLDÜ (fail-closed); gerçek CLI MANUAL | Claude: her görevde `init` raporu (araçlar, izin kipi, cwd, MCP) birebir doğrulanır. Uyuşmazlık ya da izin dışı bir araç çağrısı görevi `PolicyViolation` ile anında durdurur; fikstürle 5 senaryo doğrulandı. Codex: doğrulanamadığı için otomatik görev kapalı. Gerçek Claude'un `init` alanları MANUAL (ORC-01/05). |
+| ORC-04 | Codex `-c mcp_servers={}` ile MCP sunucularının kapanması | Güvenlik | GEÇERSİZ | Codex otomatik görevi kapalı (ORC-03). |
+| ORC-05 | Claude `--permission-prompts none` / `--restricted` davranışı gerçek CLI sürümünde | Güvenlik | MANUAL | Asgari sürüm denetimi var; gerçek davranış MANUAL. |
+| ORC-06 | Antigravity / Gemini görev gönderimi | Sağlayıcı | DESTEKLENMİYOR | Resmî headless görev arayüzü yok veya yazma kapsamı zorlanamıyor. Yalnız başlatma/kopyalama sunulur. |
+| ORC-07 | Abonelik kotası / kalan limit | Kullanım | BİLİNÇLİ SINIR | Resmî arayüz yok. Yalnız sağlayıcının bildirdiği token sayıları gösterilir. |
+| ORC-08 | Task Studio görsel denetimi (açık tema, EN, dar pencere) | Görsel | MANUAL | Ekran görüntüsü alınmadı. Render ve boşta CPU QA'da ölçüldü. |
+| ORC-09 | Worktree'nin kullanıcı tarafından entegrasyonu (merge/cherry-pick) | Git | BİLİNÇLİ SINIR | S hiçbir zaman merge veya push yapmaz; yalnız kopyalanabilir talimat verir. |
+| ORC-10 | Çıkışta / iptalde alt sürecin geç kapanması | Kararlılık | ÇÖZÜLDÜ | **Kök neden:** S, gönderdiği Ctrl+C'den etkilenmemek için "Ctrl+C'yi yok say" özniteliğini (`SetConsoleCtrlHandler(NULL, TRUE)`) ilk iptalde kendine ayarlıyordu. Windows'ta bu öznitelik alt süreçlere miras geçer; bu yüzden sonraki her görev kendi Ctrl+C'sini yok sayıyordu. Sonuç: iptal Durdur'a kalıyor, çıkış 3 sn'lik zaman aşımını bekliyordu (Job kapanışıyla 9–11 sn görüldü). İzlemeli yapıyla doğrulandı: Ctrl+C iletiliyordu (`delivered=true`) ama süreç çıkmıyordu. **Düzeltme:** öznitelik yalnız görev başlatılırken, konsol kilidi altında kısa süreliğine kapatılır; böylece görev normal Ctrl+C işlemesiyle başlar, S ise yok saymaya devam eder. Eşzamansız gelen bir olayın S'yi bulmaması için son gönderimden sonra 500 ms beklenir. Ayrıca çıkışta görev izleyicisi UI'ye olay iletmez. Ölçüm: çalışan görevle çıkış 3,4 sn → yaklaşık 0,5 sn. qa-orchestration, ardışık iptalleri ve kapanış süresini ölçer. |
+| ORC-11 | qa-ai'deki eski UI seçicileri | QA bakımı | ÇÖZÜLDÜ | Beklentiler güncel ekranlara taşındı: Timeline'da AI şeridi (`.tl-lane--ai`), Atlas'ta AI oturumu → proje `worksOn` ilişkisi (yalnız hook kanıtı, `observed`). qa-ai 77/77. |

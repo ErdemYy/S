@@ -131,6 +131,12 @@ function capsule(): string {
   if (k === "ai" && v.ai) {
     return `<span class="cap__lead cap__lead--ai" data-state="${v.ai.state}">${ic("ai")}</span><span class="cap__t">${esc(provider(v.ai.provider))}</span><span class="cap__v">${esc(t(`nisl.ai.${v.ai.state}`))}</span>${right}`;
   }
+  // Phase 15: S-orchestrated tasks — count, provider and real state only (no title / prompt / code)
+  if (k === "ai" && v.aiTasks.length) {
+    const a = v.aiTasks[0];
+    const st = v.aiTasks.length > 1 ? t("nisl.task.n", { n: v.aiTasks.length }) : provider(a.provider);
+    return `<span class="cap__lead cap__lead--ai" data-state="${a.state === "running" ? "working" : "waitingForUser"}">${ic("ai")}</span><span class="cap__t">${esc(st)}</span><span class="cap__v">${esc(t(`nisl.task.${a.state}`))}</span>${right}`;
+  }
   if (k === "media") {
     const m = media();
     if (m) {
@@ -243,9 +249,22 @@ function focusPanel(): string {
     <div class="acts">${acts}<button type="button" class="btn btn--ghost" data-route="focus">${esc(t("nisl.openS"))}</button></div>`;
 }
 
+function taskRows(): string {
+  const list = v?.aiTasks ?? []; if (!list.length) return "";
+  const now = Date.now();
+  const rows = list.map((x) => {
+    const el = x.startedAt ? fmtMs(now - x.startedAt) : "";
+    const live = x.state === "running" || x.state === "starting" || x.state === "queued" || x.state === "waitingForDependency" || x.state === "waitingForUser";
+    return `<li><strong>${esc(provider(x.provider))}</strong><span>${esc(x.cancelRequested ? t("nisl.task.cancelling") : t(`nisl.task.${x.state}`))}</span>${el ? `<span class="mono muted">${esc(el)}</span>` : ""}
+      ${live && !x.cancelRequested ? `<button type="button" class="btn btn--ghost" data-act="taskCancel" data-task="${esc(x.id)}">${esc(t("nisl.task.cancel"))}</button>` : ""}</li>`;
+  }).join("");
+  return `<p class="muted small">${esc(t("nisl.task.title"))}</p><ul class="tasks">${rows}</ul><p class="muted small">${esc(t("nisl.task.note"))}</p>`;
+}
+
 function aiPanel(): string {
-  const a = v?.ai; if (!a) return "";
-  return `<div class="kv"><strong>${esc(provider(a.provider))}</strong><span>${esc(t(`nisl.ai.${a.state}`))}</span>
+  const a = v?.ai;
+  if (!a) return v?.aiTasks.length ? `${taskRows()}<div class="acts"><button type="button" class="btn" data-route="ai">${esc(t("nisl.openS"))}</button></div>` : "";
+  return `${taskRows()}<div class="kv"><strong>${esc(provider(a.provider))}</strong><span>${esc(t(`nisl.ai.${a.state}`))}</span>
     ${a.project ? `<span class="muted">${esc(a.project)}</span>` : ""}${a.others ? `<span class="muted">${esc(t("nisl.ai.others", { n: a.others }))}</span>` : ""}</div>
     <p class="muted small">${esc(t("nisl.ai.observed"))}</p>
     <div class="acts"><button type="button" class="btn" data-route="ai">${esc(t("nisl.openS"))}</button></div>`;
@@ -431,6 +450,8 @@ root.addEventListener("click", async (e) => {
     case "repeat": if (m) void mediaAct({ kind: "setRepeat", mode: m.repeat === "none" || m.repeat == null ? "list" : m.repeat === "list" ? "track" : "none" }); break;
     case "mute": void commands.desktopSetMute(!v.audio.muted).catch(fail); break;
     case "autoCancel": if (el.dataset.run) void commands.desktopAutomationCancel(el.dataset.run).catch(fail); break;
+    // graceful cancel only (Ctrl+C / never starts); stopping a hung process needs the main window's approval
+    case "taskCancel": if (el.dataset.task && /^tk[0-9a-f]{16}$/.test(el.dataset.task)) void commands.orchCancelTask(el.dataset.task).catch(fail); break;
     case "approve": if (asst.plan?.token) { const tok = asst.plan.token; asst.plan = { ...asst.plan, token: null, status: "running" }; render(); try { asst.plan = await commands.assistantApprove(tok); } catch (x) { fail(x); } render(); } break;
     case "shot": { const d = ctl.displays?.list.find((x) => x.primary) ?? ctl.displays?.list[0]; if (d) void ctlDirect({ kind: "screenshot", target: { kind: "display", display: d.key }, to: "clipboard" }); break; }
     case "ctlApprove": if (ctlPlan) { const tok = ctlPlan.token; ctlPlan = null; render(); try { await commands.controlExecute(tok); } catch (x) { fail(x); } ctl.at = 0; void ensureCtl(); } break;

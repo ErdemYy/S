@@ -141,6 +141,8 @@ pub struct IslandView {
     pub notice: Option<Notice>,
     pub focus: Option<FocusBrief>,
     pub ai: Option<AiBrief>,
+    /// Phase 15: S-orchestrated AI tasks that are queued, running, waiting or awaiting approval (states only)
+    pub ai_tasks: Vec<crate::orchestrator_cmd::Brief>,
     pub automation: Option<AutoBrief>,
     pub approval: Option<ApprovalBrief>,
     pub alert: Option<AlertBrief>,
@@ -852,6 +854,13 @@ impl Worker {
             since: x.last_event,
         });
 
+        // Phase 15: orchestrated tasks (no titles, prompts or results reach the Island)
+        let ai_tasks = if s.island.ai {
+            crate::orchestrator_cmd::briefs(&st)
+        } else {
+            Vec::new()
+        };
+
         // System (cached only; the Island subscription keeps CPU / memory / disk warm while visible)
         let v = st.system.cached_vitals();
         let value = |m: &Option<s_core::Metric>| m.as_ref().and_then(|x| x.value);
@@ -1092,7 +1101,7 @@ impl Worker {
         if automation.is_some() {
             live.push(ActivityKind::Automation);
         }
-        if ai.is_some() {
+        if ai.is_some() || !ai_tasks.is_empty() {
             live.push(ActivityKind::Ai);
         }
         if media_live {
@@ -1119,6 +1128,7 @@ impl Worker {
             notice,
             focus,
             ai,
+            ai_tasks,
             automation,
             approval,
             alert,

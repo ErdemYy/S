@@ -282,6 +282,37 @@ pub const COMMAND_RISK: &[(&str, Risk)] = &[
     ("control_remove_profile", Risk::LowRisk),
     ("control_plan_profile", Risk::LowRisk),
     ("control_apply_profile", Risk::ConfirmationRequired),
+    // Phase 15: AI task orchestration (ADR-0025). Drafts, agents and teams are S's own records; a provider process
+    // starts only from a redeemed plan token (exact prompt, provider, folder, scope, executable bound to it).
+    ("orch_get_overview", Risk::ReadOnly),
+    ("orch_get_briefs", Risk::ReadOnly),
+    ("orch_get_task", Risk::ReadOnly),
+    ("orch_get_review", Risk::ReadOnly),
+    ("orch_get_diff", Risk::ReadOnly),
+    ("orch_list_registry", Risk::ReadOnly),
+    ("orch_set_draft", Risk::LowRisk),
+    ("orch_delete_task", Risk::LowRisk),
+    ("orch_create_copy", Risk::LowRisk),
+    ("orch_set_agent", Risk::LowRisk),
+    ("orch_delete_agent", Risk::LowRisk),
+    ("orch_set_team", Risk::LowRisk),
+    ("orch_delete_team", Risk::LowRisk),
+    ("orch_create_team_drafts", Risk::LowRisk),
+    ("orch_set_review", Risk::LowRisk),
+    ("orch_start_gated", Risk::LowRisk),
+    ("orch_set_settings", Risk::LowRisk),
+    ("orch_resume_provider", Risk::LowRisk),
+    ("orch_cancel_task", Risk::LowRisk),
+    ("orch_open_file", Risk::LowRisk),
+    ("orch_plan_tasks", Risk::LowRisk),
+    ("orch_execute_tasks", Risk::ConfirmationRequired),
+    ("orch_reject_plan", Risk::LowRisk),
+    ("orch_plan_workspace", Risk::LowRisk),
+    ("orch_execute_workspace", Risk::ConfirmationRequired),
+    ("orch_plan_stop", Risk::LowRisk),
+    ("orch_execute_stop", Risk::ConfirmationRequired),
+    ("orch_plan_clear", Risk::LowRisk),
+    ("orch_execute_clear", Risk::ConfirmationRequired),
 ];
 
 // ── types ──
@@ -762,6 +793,7 @@ mod tests {
             atlas: std::sync::Arc::new(s_atlas::Atlas::new(std::sync::Arc::new(NoAtlas))),
             desktop: crate::desktop_cmd::Hub::inert(),
             control: crate::control_cmd::Control::inert(),
+            orch: crate::orchestrator_cmd::inert(),
             projects,
             system: s_system::sampler::Engine::start(sp, db.clone(), audit.clone()),
             audit,
@@ -866,6 +898,9 @@ mod tests {
             "allow-control-execute",
             "allow-control-reject",
             "allow-control-get-prefs",
+            // Phase 15 (ADR-0025): AI task states (no titles / prompts / results) and the safe graceful cancel
+            "allow-orch-get-briefs",
+            "allow-orch-cancel-task",
         ];
         let mut got: Vec<&str> = p.iter().map(String::as_str).collect();
         got.sort();
@@ -886,6 +921,11 @@ mod tests {
             "allow-control-save-snippet",
             "allow-control-set-prefs",
             "allow-control-get-capabilities",
+            "allow-orch-execute-tasks",
+            "allow-orch-plan-tasks",
+            "allow-orch-get-task",
+            "allow-orch-execute-stop",
+            "allow-orch-get-diff",
         ] {
             assert!(
                 !p.iter().any(|x| x == c),

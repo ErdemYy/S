@@ -49,7 +49,7 @@ try {
   let { pid, page } = await start();
 
   group = "schema & defaults";
-  check("schema v10 with Phase 10 tables", dbRows("PRAGMA user_version")[0].user_version === 10 && dbRows("SELECT name FROM sqlite_master WHERE type='table' AND (name LIKE 'focus_%' OR name LIKE 'activity_%' OR name = 'app_intervals')").length === 8);
+  check("schema v11 with Phase 10 tables", dbRows("PRAGMA user_version")[0].user_version === 11 && dbRows("SELECT name FROM sqlite_master WHERE type='table' AND (name LIKE 'focus_%' OR name LIKE 'activity_%' OR name = 'app_intervals')").length === 8);
   const s0 = await invoke(page, "activity_get_settings");
   check("app observer OFF by default", s0.appTracking === false, s0.appObserver);
   check("default retention 180 days, daily goal 120 min", s0.retentionDays === 180 && s0.dailyGoalMin === 120);

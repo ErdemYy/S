@@ -45,7 +45,7 @@ pub fn git_dir(project: &Path, scope_root: &Path) -> Result<PathBuf, GitAvailabi
 }
 
 /// Where `refs/` and `packed-refs` live (`commondir` for linked worktrees).
-fn common_dir(gd: &Path) -> PathBuf {
+pub fn common_dir(gd: &Path) -> PathBuf {
     match read(&gd.join("commondir")) {
         Some(c) => {
             let c = c.trim();
