@@ -3140,7 +3140,7 @@ checksum = "cf54715a573b99ac80df0bc206da022bcd442c974952c7b9720069370852e21f"
 
 [[package]]
 name = "s-activity"
-version = "0.9.0-beta.3"
+version = "0.9.0-beta.4"
 dependencies = [
  "rusqlite",
  "s-core",
@@ -3154,7 +3154,7 @@ dependencies = [
 
 [[package]]
 name = "s-ai"
-version = "0.9.0-beta.3"
+version = "0.9.0-beta.4"
 dependencies = [
  "s-core",
  "s-persistence",
@@ -3168,7 +3168,7 @@ dependencies = [
 
 [[package]]
 name = "s-assistant"
-version = "0.9.0-beta.3"
+version = "0.9.0-beta.4"
 dependencies = [
  "rusqlite",
  "s-core",
@@ -3182,7 +3182,7 @@ dependencies = [
 
 [[package]]
 name = "s-atlas"
-version = "0.9.0-beta.3"
+version = "0.9.0-beta.4"
 dependencies = [
  "serde",
  "specta",
@@ -3190,7 +3190,7 @@ dependencies = [
 
 [[package]]
 name = "s-automation"
-version = "0.9.0-beta.3"
+version = "0.9.0-beta.4"
 dependencies = [
  "rusqlite",
  "s-core",
@@ -3204,7 +3204,7 @@ dependencies = [
 
 [[package]]
 name = "s-control"
-version = "0.9.0-beta.3"
+version = "0.9.0-beta.4"
 dependencies = [
  "s-security",
  "s-window",
@@ -3219,7 +3219,7 @@ dependencies = [
 
 [[package]]
 name = "s-core"
-version = "0.9.0-beta.3"
+version = "0.9.0-beta.4"
 dependencies = [
  "serde",
  "serde_json",
@@ -3229,7 +3229,7 @@ dependencies = [
 
 [[package]]
 name = "s-desk"
-version = "0.9.0-beta.3"
+version = "0.9.0-beta.4"
 dependencies = [
  "s-island",
  "s-window",
@@ -3243,7 +3243,7 @@ dependencies = [
 
 [[package]]
 name = "s-desktop"
-version = "0.9.0-beta.3"
+version = "0.9.0-beta.4"
 dependencies = [
  "s-activity",
  "s-ai",
@@ -3279,7 +3279,7 @@ dependencies = [
 
 [[package]]
 name = "s-island"
-version = "0.9.0-beta.3"
+version = "0.9.0-beta.4"
 dependencies = [
  "s-window",
  "serde",
@@ -3289,7 +3289,7 @@ dependencies = [
 
 [[package]]
 name = "s-knowledge"
-version = "0.9.0-beta.3"
+version = "0.9.0-beta.4"
 dependencies = [
  "s-core",
  "s-persistence",
@@ -3302,7 +3302,7 @@ dependencies = [
 
 [[package]]
 name = "s-knowledge-parse"
-version = "0.9.0-beta.3"
+version = "0.9.0-beta.4"
 dependencies = [
  "flate2",
  "pdf-extract",
@@ -3313,7 +3313,7 @@ dependencies = [
 
 [[package]]
 name = "s-orchestrator"
-version = "0.9.0-beta.3"
+version = "0.9.0-beta.4"
 dependencies = [
  "s-ai",
  "s-core",
@@ -3327,7 +3327,7 @@ dependencies = [
 
 [[package]]
 name = "s-persistence"
-version = "0.9.0-beta.3"
+version = "0.9.0-beta.4"
 dependencies = [
  "rusqlite",
  "serde_json",
@@ -3336,7 +3336,7 @@ dependencies = [
 
 [[package]]
 name = "s-projects"
-version = "0.9.0-beta.3"
+version = "0.9.0-beta.4"
 dependencies = [
  "s-core",
  "s-persistence",
@@ -3349,7 +3349,7 @@ dependencies = [
 
 [[package]]
 name = "s-security"
-version = "0.9.0-beta.3"
+version = "0.9.0-beta.4"
 dependencies = [
  "s-core",
  "s-persistence",
@@ -3362,7 +3362,7 @@ dependencies = [
 
 [[package]]
 name = "s-storage"
-version = "0.9.0-beta.3"
+version = "0.9.0-beta.4"
 dependencies = [
  "s-core",
  "s-persistence",
@@ -3375,7 +3375,7 @@ dependencies = [
 
 [[package]]
 name = "s-system"
-version = "0.9.0-beta.3"
+version = "0.9.0-beta.4"
 dependencies = [
  "s-core",
  "s-persistence",
@@ -3389,7 +3389,7 @@ dependencies = [
 
 [[package]]
 name = "s-voice"
-version = "0.9.0-beta.3"
+version = "0.9.0-beta.4"
 dependencies = [
  "bzip2",
  "serde",
@@ -3404,7 +3404,7 @@ dependencies = [
 
 [[package]]
 name = "s-window"
-version = "0.9.0-beta.3"
+version = "0.9.0-beta.4"
 dependencies = [
  "serde",
  "serde_json",
@@ -3414,7 +3414,7 @@ dependencies = [
 
 [[package]]
 name = "s-workspaces"
-version = "0.9.0-beta.3"
+version = "0.9.0-beta.4"
 dependencies = [
  "s-core",
  "s-persistence",

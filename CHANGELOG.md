@@ -5,6 +5,24 @@ versions follow [Semantic Versioning](https://semver.org/) (pre-1.0: anything ma
 
 ## [Unreleased]
 
+## [0.9.0-beta.4] — 2026-12-07
+
+Source-only pre-release for Phase 16 (no binaries; no signed installer yet).
+
+Phase 16 — S Voice Intelligence & Natural Language Control (accepted 2026-12-07 with its current scope).
+
+### Added
+- `s-voice` (ADR-0026): push-to-talk voice commands for the Assistant (off by default), WASAPI capture only on explicit user action, review panel for action words and wake-word sessions, spoken replies through Windows OneCore TTS, limited conversation mode, optional "Hey S" wake word, microphone test, S Island voice capsule and tab, Settings › Voice with a model manager.
+- `s-voice-worker.exe`: isolated helper (Job Object, clean environment) that loads the sherpa-onnx runtime only from S's own runtime folder; it exits when idle.
+- Model and runtime installs only with a separate approval: fixed catalog, HTTPS only, SHA-256 / git-blob verification, two-step removal.
+- Optional Timeline entries for voice sessions (duration and outcome only); global push-to-talk shortcut via RegisterHotKey (unassigned by default).
+
+### Security
+- Raw audio stays in memory; it is never written to SQLite, logs, audit, Timeline or Graphify. No approvals by voice. The voice engine runs no actions itself: transcripts reach the Assistant as text.
+
+### Known limitations
+- Real microphone, Whisper/VAD/KWS models, speaker output and "Hey S" detection are not verified (VOI-01…13). No partial transcripts, ducking or cloud voice providers yet.
+
 ## [0.9.0-beta.3] — 2026-12-06
 
 Source-only pre-release for Phase 15 (no binaries; no signed installer yet).

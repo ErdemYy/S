@@ -163,6 +163,8 @@ Kullanıcı, nihai ürün tamamlama ve stable sürümden **önce** planlanan bü
 - **Amaç:** İsteğe bağlı, yerel öncelikli sesli komut ve yanıt.
 - **Sınırlar:** Mikrofon yalnız açık kullanıcı eylemi/onayıyla; kayıt, saklama ve dış gönderim politikası ayrı ADR'de; varsayılan kapalı.
 - **Bağımlılık:** 11, 13.
+- **Durum (2026-12-07):** **ACCEPTED / CLOSED** (mevcut kapsamıyla; ADR-0026 kabul edildi; `docs/reports/PHASE_16_REPORT.md`; `v0.9.0-beta.4`). Gerçek mikrofon/model/hoparlör MANUAL (VOI-01…13).
+- **Revizyon listesi (Phase 20A/20C):** anlık transkripsiyon (VOI-05), ducking (VOI-08), bulut ses sağlayıcıları (VOI-09), Home/Automation/AI Center ses entegrasyonları (VOI-10), tam ekranda mikrofon göstergesi (VOI-12).
 
 ## Phase 17 — Remote Command Center
 - **Amaç:** Telefondan/uzak cihazdan S'ye güvenli, eşleştirmeli erişim.
@@ -179,5 +181,16 @@ Kullanıcı, nihai ürün tamamlama ve stable sürümden **önce** planlanan bü
 - **Bağımlılık:** 14–18.
 
 ## Phase 20 — Final Product Quality, Security, Performance & Stable Release
-- **Alt fazlar (eski Phase 14 kapsamı):** 20a Güvenlik denetimi (tehdit modeli gözden geçirme, bağımlılık denetimi, sızma testleri) · 20b Performans bütçesinin tam ölçümü + düşük profil cihaz + genel optimizasyon (ATL-07, ISL-10 gibi engelleyici olmayan maddeler) · 20c Kurulum paketi (MSI/NSIS), imzalı güncelleme, kod imzalama kararı, SBOM, Windows bildirim merkezi yeniden değerlendirmesi (ISL-07) · 20d Kullanıcı dokümantasyonu, sürüm notları · 20e açık QA maddelerinin kapanışı.
-- **Kabul:** Bütçe tablosundaki tüm satırlar ölçülmüş (PASS/FAIL gerekçeli); `v1.0.0` stable yalnız bu fazda ve kullanıcı onayıyla.
+Revize edilmiş alt fazlar (2026-12-06). Her alt faz ayrı rapor ve kullanıcı onayıyla kapanır; **hiçbiri başlatılmadı**.
+
+| Alt faz | Ad | Kapsam |
+|---|---|---|
+| **20A** | Detailed Product Inspection | Tüm ekran, akış ve modüllerin uçtan uca envanteri; açık QA maddelerinin (ATL, ISL, WC, ORC, VOI…) sınıflandırılması; tutarsızlık listesi. |
+| **20B** | Visual & UX Revision | Tasarım manifestosuna göre görsel/UX düzeltmeleri; erişilebilirlik, reduced motion, i18n, çözünürlük × tema matrisi (yalnız değişen ekranlar). |
+| **20C** | Functional Revision | İşlevsel hatalar, kenar durumları, kalıcılık/göç doğruluğu, kullanıcı tarafından bildirilen sorunlar. |
+| **20D** | Performance Optimization | Performans bütçesinin tamamının ölçümü, düşük profil cihaz, başlangıç/boşta/bellek; engelleyici olmayan ertelenmiş maddeler (ATL-07, ISL-10). |
+| **20E** | Comprehensive Security Review | Tehdit modeli gözden geçirmesi, bağımlılık ve tedarik zinciri denetimi, IPC/capability denetimi, sızma testleri, gizlilik incelemesi. |
+| **20F** | Final User Acceptance | Kullanıcının bütün uygulama için manuel kabul testi; MANUAL maddelerin kapanışı veya bilinçli kabulü. |
+| **20G** | Installer & Stable Release | MSI/NSIS, kod imzalama kararı, imzalı güncelleme, SBOM, kullanıcı dokümantasyonu, sürüm notları, `v1.0.0`. |
+
+- **Kabul:** bütçe tablosundaki tüm satırlar ölçülmüş (PASS/FAIL gerekçeli). **`v1.0.0` stable yalnız 20G'de ve kullanıcının bütün uygulama için nihai onayıyla** oluşturulur.
