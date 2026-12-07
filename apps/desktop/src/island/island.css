@@ -142,3 +142,10 @@ button, input, select { font: inherit; color: inherit; }
 .tasks { list-style: none; margin: 4px 0; padding: 0; display: grid; gap: 4px; }
 .tasks li { display: flex; gap: 8px; align-items: center; font-size: 12px; }
 .tasks li .btn { margin-left: auto; }
+
+/* Phase 16 — voice slot: bars from the real microphone level (not the music visualizer) */
+.cap__vw { width: 48px; height: 16px; flex: none; }
+.pnl__vw { width: 96px; height: 24px; margin: 6px 0; }
+.cap__vw rect, .pnl__vw rect { fill: var(--s-text-muted); }
+.cap__vw[data-speech="1"] rect, .pnl__vw[data-speech="1"] rect { fill: var(--s-text-primary); }
+@media (forced-colors: active) { .cap__vw rect, .pnl__vw rect { fill: CanvasText; } }

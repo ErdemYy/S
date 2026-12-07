@@ -73,6 +73,7 @@ holder.querySelector("svg")!.insertAdjacentHTML("beforeend", `
   <symbol id="i-music" viewBox="0 0 20 20"><path d="M8 14.5V4.5l8-1.5v10"/><circle cx="6" cy="14.5" r="2"/><circle cx="14" cy="13" r="2"/></symbol>
   <symbol id="i-chev-up" viewBox="0 0 20 20"><path d="m5 12.5 5-5 5 5"/></symbol>
   <symbol id="i-sun" viewBox="0 0 20 20"><circle cx="10" cy="10" r="3.2"/><path d="M10 2.5v2M10 15.5v2M2.5 10h2M15.5 10h2M4.7 4.7l1.4 1.4M13.9 13.9l1.4 1.4M4.7 15.3l1.4-1.4M13.9 6.1l1.4-1.4"/></symbol>
+  <symbol id="i-mic" viewBox="0 0 20 20"><rect x="7.5" y="3" width="5" height="9" rx="2.5"/><path d="M4.8 9.6a5.2 5.2 0 0 0 10.4 0M10 14.8V17M7.4 17h5.2"/></symbol>
   <symbol id="i-send" viewBox="0 0 20 20"><path d="M3.5 10 16.5 4l-4 12-2.5-5Z"/></symbol>`);
 const ic = (n: string) => `<svg class="i" aria-hidden="true" focusable="false"><use href="#i-${n}"/></svg>`;
 
@@ -115,6 +116,13 @@ function capsule(): string {
   const k = v.arbitration.primary;
   const dots = v.arbitration.secondary.slice(0, 3).map((s) => `<i class="dot" data-k="${s}" title="${esc(t(`nisl.k.${s}`))}"></i>`).join("");
   const right = dots ? `<span class="cap__dots" aria-hidden="true">${dots}</span>` : "";
+  // Phase 16: the voice session (its own slot — never the music visualizer; bars come from the open microphone)
+  if (k === "voice" && v.voice?.active) {
+    const vb = v.voice;
+    const lead = vb.micOpen && !vb.wakeListening ? `<span class="live-dot" aria-hidden="true"></span>` : ic(vb.speaking ? "vol" : "mic");
+    const wave = vb.state === "listening" ? `<svg class="cap__vw" data-vw="${vb.session}" viewBox="0 0 48 16" role="img" aria-label="${esc(t("voi.ui.wave"))}">${vbars(12, 16)}</svg>` : "";
+    return `<span class="cap__lead">${lead}</span><span class="cap__t">${esc(t(vb.speaking && vb.state === "speaking" ? "voi.st.speaking" : `voi.st.${vb.state}`))}</span>${vb.synthetic ? `<span class="cap__v mono">${esc(t("voi.ui.syntheticShort"))}</span>` : ""}${wave}${right}`;
+  }
   if (k === "approval" && v.approval) {
     const n = v.approval.automation + v.approval.assistant;
     return `<span class="cap__lead cap__lead--warn">${ic("warning")}</span><span class="cap__t">${esc(t("nisl.approval.v", { n }))}</span>${right}`;
@@ -150,6 +158,7 @@ function capsule(): string {
   const ctx = v.context.workspace ?? v.context.project ?? "";
   return `<span class="cap__lead cap__logo">${ic("island")}</span><span class="cap__t cap__t--muted">${esc(ctx)}</span>${right}`;
 }
+const vbars = (n: number, h: number) => Array.from({ length: n }, (_, i) => `<rect x="${i * 4 + 0.75}" y="${h / 2 - 0.75}" width="2.5" height="1.5" rx="1"/>`).join("");
 const provider = (p: string) => ({ claude: "Claude", codex: "Codex", antigravity: "Antigravity", gemini: "Gemini", ollama: "Ollama" } as Record<string, string>)[p] ?? p;
 
 function notice(): string {
@@ -187,6 +196,7 @@ function panel(): string {
     case "ai": body = aiPanel(); break;
     case "automation": body = autoPanel(); break;
     case "approval": body = approvalPanel(); break;
+    case "voice": body = voicePanel(); break;
     case "alert": body = alertPanel(); break;
     case "assistant": body = asstPanel(); break;
     default: body = quickPanel();
@@ -261,6 +271,18 @@ function taskRows(): string {
   return `<p class="muted small">${esc(t("nisl.task.title"))}</p><ul class="tasks">${rows}</ul><p class="muted small">${esc(t("nisl.task.note"))}</p>`;
 }
 
+// Phase 16: finish / cancel the session, stop a reply. Approval cards are never decided by voice.
+function voicePanel(): string {
+  const vb = v?.voice; if (!vb?.active) return "";
+  const listening = vb.state === "listening";
+  return `<div class="kv"><strong>${esc(t(`voi.st.${vb.state}`))}</strong>${vb.synthetic ? `<span class="muted">${esc(t("voi.ui.synthetic"))}</span>` : ""}</div>
+    ${listening ? `<svg class="pnl__vw" data-vw="${vb.session}" viewBox="0 0 96 24" role="img" aria-label="${esc(t("voi.ui.wave"))}">${vbars(24, 24)}</svg>` : ""}
+    ${vb.state === "awaitingApproval" ? `<p class="muted small">${esc(t("voi.ui.noApproval"))}</p>` : ""}
+    <div class="acts">${listening ? `<button type="button" class="btn" data-act="voiceStop" data-s="${vb.session}">${esc(t("voi.ui.stop"))}</button>` : ""}
+    ${vb.speaking ? `<button type="button" class="btn" data-act="voiceQuiet">${esc(t("voi.ui.stopSpeaking"))}</button>` : ""}
+    <button type="button" class="btn" data-act="voiceCancel">${esc(t("voi.ui.cancel"))}</button>
+    <button type="button" class="btn" data-route="assistant">${esc(t("nisl.openS"))}</button></div>`;
+}
 function aiPanel(): string {
   const a = v?.ai;
   if (!a) return v?.aiTasks.length ? `${taskRows()}<div class="acts"><button type="button" class="btn" data-route="ai">${esc(t("nisl.openS"))}</button></div>` : "";
@@ -456,6 +478,9 @@ root.addEventListener("click", async (e) => {
     case "shot": { const d = ctl.displays?.list.find((x) => x.primary) ?? ctl.displays?.list[0]; if (d) void ctlDirect({ kind: "screenshot", target: { kind: "display", display: d.key }, to: "clipboard" }); break; }
     case "ctlApprove": if (ctlPlan) { const tok = ctlPlan.token; ctlPlan = null; render(); try { await commands.controlExecute(tok); } catch (x) { fail(x); } ctl.at = 0; void ensureCtl(); } break;
     case "ctlReject": if (ctlPlan) { void commands.controlReject(ctlPlan.token).catch(() => {}); ctlPlan = null; render(); } break;
+    case "voiceStop": void commands.voiceStop(Number(el.dataset.s)).catch(fail); break;
+    case "voiceCancel": void commands.voiceCancel().catch(fail); break;
+    case "voiceQuiet": void commands.voiceStopSpeaking().catch(fail); break;
     case "reject": if (asst.plan?.token) { const tok = asst.plan.token; void commands.assistantReject(tok).catch(() => {}); asst.plan = null; render(); } break;
   }
 });
@@ -513,6 +538,15 @@ async function boot() {
   await listen<View>("desktop://island", (e) => { v = e.payload; render(); });
   await listen<VizFrame>("desktop://viz", (e) => { viz?.push(e.payload); vizBig?.push(e.payload); });
   await listen<AssistantEvent>("assistant://event", (e) => onAssistant(e.payload));
+  // Phase 16: real levels of the open microphone → the bars on screen (DOM only, no re-render)
+  await listen<{ session: number; wave: number[]; speech: boolean }>("voice://level", (e) => {
+    if (document.hidden) return;
+    root.querySelectorAll<SVGSVGElement>(`svg[data-vw="${e.payload.session}"]`).forEach((svg) => {
+      const h = svg.viewBox.baseVal.height; const bars = svg.querySelectorAll("rect"); const step = Math.max(1, Math.floor(e.payload.wave.length / bars.length));
+      bars.forEach((b, i) => { const x = Math.max(1.5, Math.min(1, (e.payload.wave[i * step] ?? 0) * 4) * (h - 2)); b.setAttribute("height", x.toFixed(1)); b.setAttribute("y", (h / 2 - x / 2).toFixed(1)); });
+      svg.dataset.speech = e.payload.speech ? "1" : "0";
+    });
+  });
   v = await commands.desktopGetView().catch(() => null);
   render();
 }

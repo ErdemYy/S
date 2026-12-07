@@ -30,6 +30,7 @@ export function installSprite() {
     <symbol id="i-undo" viewBox="0 0 20 20"><path d="M7.5 5.5 4 9l3.5 3.5"/><path d="M4 9h7.5a4.5 4.5 0 0 1 0 9H9"/></symbol>
     <symbol id="i-redo" viewBox="0 0 20 20"><path d="M12.5 5.5 16 9l-3.5 3.5"/><path d="M16 9H8.5a4.5 4.5 0 0 0 0 9H11"/></symbol>
     <symbol id="i-trash" viewBox="0 0 20 20"><path d="M4 5.5h12M8 5.5V4h4v1.5M5.5 5.5l.8 10.5h7.4l.8-10.5M8.5 8.5v5M11.5 8.5v5"/></symbol>
+    <symbol id="i-mic" viewBox="0 0 20 20"><rect x="7.5" y="3" width="5" height="9" rx="2.5"/><path d="M4.8 9.6a5.2 5.2 0 0 0 10.4 0M10 14.8V17M7.4 17h5.2"/></symbol>
     <symbol id="i-assistant" viewBox="0 0 20 20"><path d="M3.5 4.5h13v9h-7l-3.5 3v-3h-2.5Z"/><path d="M7 8.2h6M7 10.8h3.5"/></symbol>
     <symbol id="i-calendar" viewBox="0 0 20 20"><rect x="3.5" y="4.5" width="13" height="12" rx="1.5"/><path d="M3.5 8.5h13M7 3v3M13 3v3"/></symbol>
     <symbol id="i-sparkline" viewBox="0 0 20 20"><path d="M3 13.5 7 9l3 3 7-7"/></symbol>

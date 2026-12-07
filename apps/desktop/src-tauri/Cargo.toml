@@ -50,6 +50,7 @@ s-island.workspace = true
 s-desk.workspace = true
 s-control.workspace = true
 s-orchestrator.workspace = true
+s-voice.workspace = true
 # already in the tree through Tauri (MIT): the 250 ms coalescing delay for `ai://changed`
 tokio = { version = "1", default-features = false, features = ["time"] }
 

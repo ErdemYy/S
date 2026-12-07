@@ -17,6 +17,7 @@ const keysOf = (file: string, name: string) => {
 };
 const diff = (a: Set<string>, b: Set<string>) => [...a].filter((k) => !b.has(k));
 
+const VOI = "apps/desktop/src/core/i18n-voice-data.ts";
 const ISL = "apps/desktop/src/island/i18n.ts", DESK = "apps/desktop/src/core/i18n-desk.ts", ASL = "apps/desktop/src/core/i18n-asl.ts";
 
 test("Island and desktop settings dictionaries have the same keys in tr and en", () => {
@@ -28,15 +29,28 @@ test("Island and desktop settings dictionaries have the same keys in tr and en",
   }
 });
 
+test("Phase 16: voice dictionary has the same keys in tr and en; every voice key the UI renders exists", () => {
+  const tr = keysOf(VOI, "VOICE_TR"), en = keysOf(VOI, "VOICE_EN");
+  assert.deepEqual(diff(tr, en), [], "tr-only"); assert.deepEqual(diff(en, tr), [], "en-only");
+  for (const f of ["apps/desktop/src/screens/settings-voice.ts", "apps/desktop/src/screens/assistant-live/Voice.tsx", "apps/desktop/src/island/main.ts"]) {
+    const used = [...src(f).matchAll(/"(voi\.[A-Za-z0-9_.]+)"/g)].map((m) => m[1]);
+    assert.deepEqual(used.filter((k) => !tr.has(k)), [], f);
+  }
+  // dynamic families: every state / origin the service can report
+  for (const s of ["disabled", "ready", "waitingForWakeWord", "listening", "processingSpeech", "transcriptReview", "thinking", "awaitingApproval", "speaking", "completed", "cancelled", "error"]) assert.ok(tr.has(`voi.st.${s}`), s);
+  for (const o of ["button", "shortcut", "wakeWord", "conversation", "test"]) assert.ok(tr.has(`voi.o.${o}`), o);
+});
+
 test("every literal key the Island, Dock and settings panel render exists", () => {
-  const isl = keysOf(ISL, "TR"), desk = keysOf(DESK, "TR");
+  // the Island merges the voice dictionary (Phase 16, data only)
+  const isl = new Set([...keysOf(ISL, "TR"), ...keysOf(VOI, "VOICE_TR")]), desk = keysOf(DESK, "TR");
   const used = (file: string) => new Set([...src(file).matchAll(/\bt\("([a-zA-Z]+\.[A-Za-z0-9_.]+)"/g)].map((m) => m[1]));
   assert.deepEqual(diff(used("apps/desktop/src/island/main.ts"), isl), []);
   assert.deepEqual(diff(used("apps/desktop/src/island/dock.ts"), isl), []);
   // settings panel: its own dk.* keys (+ a few shared settings keys from i18n-se)
   assert.deepEqual([...used("apps/desktop/src/screens/settings-desktop.ts")].filter((k) => k.startsWith("dk.") && !desk.has(k)), []);
   // dynamic families the Island builds (`nisl.k.${kind}`, `nisl.ai.${state}`, `nisl.media.${status}`)
-  for (const k of ["approval", "alert", "focus", "automation", "ai", "media"]) assert.ok(isl.has(`nisl.k.${k}`), k);
+  for (const k of ["approval", "alert", "focus", "automation", "ai", "media", "voice"]) assert.ok(isl.has(`nisl.k.${k}`), k);
   for (const s of ["working", "waitingForUser"]) // the Island shows only live AI sessions (desktop_cmd)
   assert.ok(isl.has(`nisl.ai.${s}`), s);
   for (const s of ["playing", "paused", "stopped"]) assert.ok(isl.has(`nisl.media.${s}`), s);

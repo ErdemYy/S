@@ -111,6 +111,8 @@ pub enum IngestKind {
     ControlAction,
     /// Phase 15: an AI task S's orchestrator started / finished (provider + state only; opt-in)
     AiTask,
+    /// Phase 16: a voice session ended (outcome + duration only — never audio or words; opt-in)
+    VoiceSession,
 }
 impl IngestKind {
     pub fn as_str(self) -> &'static str {
@@ -120,6 +122,7 @@ impl IngestKind {
             IngestKind::SystemWarning => "system.warning",
             IngestKind::ControlAction => "control.action",
             IngestKind::AiTask => "ai.task",
+            IngestKind::VoiceSession => "voice.session",
         }
     }
     pub fn parse(s: &str) -> Option<Self> {
@@ -129,6 +132,7 @@ impl IngestKind {
             "system.warning" => Some(IngestKind::SystemWarning),
             "control.action" => Some(IngestKind::ControlAction),
             "ai.task" => Some(IngestKind::AiTask),
+            "voice.session" => Some(IngestKind::VoiceSession),
             _ => None,
         }
     }
@@ -137,7 +141,7 @@ impl IngestKind {
             IngestKind::ProjectOpened => ActSource::Projects,
             IngestKind::KnowledgeIndexed => ActSource::Knowledge,
             IngestKind::SystemWarning | IngestKind::ControlAction => ActSource::System,
-            IngestKind::AiTask => ActSource::Ai,
+            IngestKind::AiTask | IngestKind::VoiceSession => ActSource::Ai,
         }
     }
     pub fn lane(self) -> TlKind {
@@ -145,7 +149,7 @@ impl IngestKind {
             IngestKind::ProjectOpened => TlKind::Project,
             IngestKind::KnowledgeIndexed => TlKind::Knowledge,
             IngestKind::SystemWarning | IngestKind::ControlAction => TlKind::System,
-            IngestKind::AiTask => TlKind::Ai,
+            IngestKind::AiTask | IngestKind::VoiceSession => TlKind::Ai,
         }
     }
     pub fn evidence(self) -> &'static str {
@@ -155,6 +159,7 @@ impl IngestKind {
             IngestKind::SystemWarning => "s-sampler",
             IngestKind::ControlAction => "s-control",
             IngestKind::AiTask => "s-orchestrator",
+            IngestKind::VoiceSession => "s-voice",
         }
     }
     pub fn confidence(self) -> ActConfidence {
@@ -162,7 +167,8 @@ impl IngestKind {
             IngestKind::ProjectOpened
             | IngestKind::KnowledgeIndexed
             | IngestKind::ControlAction
-            | IngestKind::AiTask => ActConfidence::Verified,
+            | IngestKind::AiTask
+            | IngestKind::VoiceSession => ActConfidence::Verified,
             IngestKind::SystemWarning => ActConfidence::Observed,
         }
     }

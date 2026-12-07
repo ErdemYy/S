@@ -22,9 +22,9 @@ import "../core/i18n-storage";
 import "../core/i18n-knowledge-core";
 import { commands } from "../ipc/bindings";
 
-const SECTIONS = ["general", "appearance", "dock", "island", "keyboard", "performance", "system", "privacy", "providers", "about"] as const;
+const SECTIONS = ["general", "appearance", "dock", "island", "keyboard", "voice", "performance", "system", "privacy", "providers", "about"] as const;
 type Section = (typeof SECTIONS)[number];
-const ICON: Record<Section, string> = { general: "settings", appearance: "eye", dock: "grid", island: "island", keyboard: "command", performance: "sparkline", system: "system", privacy: "permission", providers: "ai", about: "info" };
+const ICON: Record<Section, string> = { general: "settings", appearance: "eye", dock: "grid", island: "island", keyboard: "command", voice: "mic", performance: "sparkline", system: "system", privacy: "permission", providers: "ai", about: "info" };
 const MODS = ["home", "projects", "workspaces", "system", "storage", "ai", "knowledge", "atlas", "automations", "timeline", "focus", "assistant", "command", "island"];
 const ICONS: Record<string, string> = { home: "home", projects: "projects", workspaces: "workspaces", system: "system", storage: "storage", ai: "ai", knowledge: "knowledge", atlas: "atlas", automations: "automations", timeline: "timeline", focus: "focus", assistant: "assistant", command: "command", island: "island", settings: "settings" };
 const PROVIDERS = [["claude", "Claude"], ["codex", "Codex"], ["chatgpt", "ChatGPT"], ["gemini", "Gemini"], ["deepseek", "DeepSeek"], ["local", "Local AI"]] as const;
@@ -85,6 +85,8 @@ export function mountSettings(view: HTMLElement, route: Route) {
             <button type="button" class="btn btn--ghost btn--sm btn--icon" data-down="${esc(id)}" aria-label="${esc(t("dock.moveDown"))}: ${esc(t(`nav.${id}`))}" ${i === arr.length - 1 ? "disabled" : ""}><svg class="i" aria-hidden="true"><use href="#i-chev-right" transform="rotate(90 10 10)"/></svg></button>
             ${sw(`pin.${id}`, d.pinned.includes(id), `${t("dock.pin")}: ${t(`nav.${id}`)}`)}</li>`).join("")}</ul>`);
       }
+      // Phase 16: S Voice (native only; nothing loads until the user turns voice on)
+      case "voice": return h + (isNative ? `<div id="voi-set" aria-busy="true"></div>` : `<p class="se-note">${esc(t("nat.desktopOnly"))}</p>`);
       case "island": {
         // Phase 13: in the desktop app this section is the real Desktop Integration panel (settings-desktop.ts)
         if (isNative) return h + `<div id="dk-desk" aria-busy="true"></div>`;
@@ -180,6 +182,7 @@ export function mountSettings(view: HTMLElement, route: Route) {
   let fillToken = 0;
   async function fillSystem() {
     if (sec === "island" && isNative) { const el = $("#dk-desk", view); if (el) void import("./settings-desktop").then((m) => m.fillDesktop(el)); return; }
+    if (sec === "voice" && isNative) { const el = $("#voi-set", view); if (el) void import("./settings-voice").then((m) => m.fillVoice(el)); return; }
     if (sec === "privacy" && isNative) { const el = $("#act-priv", view); if (el) void import("./settings-activity").then((m) => m.fillActivity(el)); return; }
     if (sec !== "system" || !isNative) return;
     const my = ++fillToken; const l = lang();

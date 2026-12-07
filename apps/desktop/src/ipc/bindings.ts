@@ -327,6 +327,30 @@ export const commands = {
 	/**  Run an approved card: the plan is re-resolved against live state and refused if it changed. */
 	assistantApprove: (token: string, options?: InvokeOptions) => __TAURI_INVOKE<AsstPlanView_Serialize>("assistant_approve", { token }, options),
 	assistantExecuteClear: (token: string, options?: InvokeOptions) => __TAURI_INVOKE<number>("assistant_execute_clear", { token }, options),
+	voiceGetStatus: (options?: InvokeOptions) => __TAURI_INVOKE<VoiceView_Serialize>("voice_get_status", undefined, options),
+	voiceListDevices: (options?: InvokeOptions) => __TAURI_INVOKE<VoiceDevices>("voice_list_devices", undefined, options),
+	voiceListVoices: (options?: InvokeOptions) => __TAURI_INVOKE<VoiceTtsVoice[]>("voice_list_voices", undefined, options),
+	voiceListModels: (options?: InvokeOptions) => __TAURI_INVOKE<VoiceModel_Serialize[]>("voice_list_models", undefined, options),
+	/**  The transcript of the current session, once (the Assistant takes it; a stale one is dropped). */
+	voiceTakeTranscript: (options?: InvokeOptions) => __TAURI_INVOKE<VoiceTranscript_Serialize | null>("voice_take_transcript", undefined, options),
+	voiceSetSettings: (settings: VoiceSettings_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<VoiceView_Serialize>("voice_set_settings", { settings }, options),
+	voiceStart: (from: VoiceStartFrom, options?: InvokeOptions) => __TAURI_INVOKE<VoiceStatus_Serialize>("voice_start", { from }, options),
+	voiceStop: (session: number, options?: InvokeOptions) => __TAURI_INVOKE<VoiceStatus_Serialize>("voice_stop", { session }, options),
+	voiceCancel: (options?: InvokeOptions) => __TAURI_INVOKE<VoiceStatus_Serialize>("voice_cancel", undefined, options),
+	/**  The (reviewed) transcript was handed to the Assistant by the UI. */
+	voiceSubmitted: (session: number, options?: InvokeOptions) => __TAURI_INVOKE<VoiceStatus_Serialize>("voice_submitted", { session }, options),
+	voiceProgress: (session: number, step: VoiceStep, options?: InvokeOptions) => __TAURI_INVOKE<VoiceStatus_Serialize>("voice_progress", { session, step }, options),
+	/**  Speak an Assistant reply of a voice session (`session` 0 = not part of a session). Plain text only. */
+	voiceSpeak: (session: number, text: string, lang: string, options?: InvokeOptions) => __TAURI_INVOKE<VoiceStatus_Serialize>("voice_speak", { session, text, lang }, options),
+	/**  The voice test in Settings: a fixed sentence in the chosen language. */
+	voiceTestVoice: (lang: string, options?: InvokeOptions) => __TAURI_INVOKE<VoiceStatus_Serialize>("voice_test_voice", { lang }, options),
+	voiceStopSpeaking: (options?: InvokeOptions) => __TAURI_INVOKE<VoiceStatus_Serialize>("voice_stop_speaking", undefined, options),
+	voiceReplay: (options?: InvokeOptions) => __TAURI_INVOKE<VoiceStatus_Serialize>("voice_replay", undefined, options),
+	voiceCancelInstall: (options?: InvokeOptions) => __TAURI_INVOKE<null>("voice_cancel_install", undefined, options),
+	voicePlanInstall: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<VoiceInstallPlan_Serialize>("voice_plan_install", { id }, options),
+	voiceExecuteInstall: (token: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("voice_execute_install", { token }, options),
+	voicePlanRemove: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<VoiceRemovePlan_Serialize>("voice_plan_remove", { id }, options),
+	voiceExecuteRemove: (token: string, options?: InvokeOptions) => __TAURI_INVOKE<number | null>("voice_execute_remove", { token }, options),
 	/**  READ_ONLY — a bounded view of the unified graph (layers, search, neighbourhood, project mission view). */
 	atlasGetGraph: (query: AtlasQuery_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<AtlasView_Serialize>("atlas_get_graph", { query }, options),
 	/**  READ_ONLY — one node with all its relations and their evidence. */
@@ -516,7 +540,12 @@ export type ActivationStatus_Serialize = {
 };
 
 /**  Live activities the Island can show. `Approval` and `Alert` always come first (not user-orderable). */
-export type ActivityKind = "approval" | "alert" | "focus" | "automation" | "ai" | "media";
+export type ActivityKind = "approval" | "alert" | "focus" | "automation" | "ai" | "media" | 
+/**
+ *  Phase 16: a voice session (listening / recognising / speaking). Fixed after Approval and Alert, never
+ *  user-orderable: the open microphone must always be visible.
+ */
+"voice";
 
 export type AdapterKind = "ethernet" | "wifi" | "virtual" | "other";
 
@@ -3855,6 +3884,8 @@ export type DeskShortcutSettings_Deserialize = {
 	assistant?: string,
 	island?: string,
 	main?: string,
+	/**  Phase 16: Voice Push-to-Talk (empty by default — voice is off until the user turns it on) */
+	voice?: string,
 };
 
 /**  Global shortcuts as canonical specs (`Ctrl+Alt+Space`); empty = disabled. */
@@ -3869,6 +3900,8 @@ export type DeskShortcutSettings_Serialize = {
 	assistant: string,
 	island: string,
 	main: string,
+	/**  Phase 16: Voice Push-to-Talk (empty by default — voice is off until the user turns it on) */
+	voice: string,
 };
 
 /**
@@ -3987,6 +4020,8 @@ export type DeskView_Deserialize = {
 	system: DeskSystem_Deserialize,
 	context: DeskContext_Deserialize,
 	assistantRunning: number,
+	/**  Phase 16: the voice session (states only — never audio or words) */
+	voice?: DeskVoiceBrief | null,
 	/**  the visualizer analysis is running right now (system output, opt-in) */
 	viz: boolean,
 	settings: DeskSettings_Deserialize,
@@ -4014,6 +4049,8 @@ export type DeskView_Serialize = {
 	system: DeskSystem_Serialize,
 	context: DeskContext_Serialize,
 	assistantRunning: number,
+	/**  Phase 16: the voice session (states only — never audio or words) */
+	voice: DeskVoiceBrief | null,
 	/**  the visualizer analysis is running right now (system output, opt-in) */
 	viz: boolean,
 	settings: DeskSettings_Serialize,
@@ -4021,6 +4058,19 @@ export type DeskView_Serialize = {
 	dark: boolean,
 	fullscreen: boolean,
 	monitorFallback: boolean,
+};
+
+export type DeskVoiceBrief = {
+	/**  a session is in progress or a reply is playing (takes the Island's voice slot) */
+	active: boolean,
+	state: VoiceState,
+	session: number,
+	micOpen: boolean,
+	/**  only the wake word listener has the microphone (small buffer, nothing recognised) */
+	wakeListening: boolean,
+	/**  test-mode synthetic source */
+	synthetic: boolean,
+	speaking: boolean,
 };
 
 export type DeviceBus = "bluetooth" | "usb" | "internal" | "unknown";
@@ -7058,7 +7108,7 @@ export type Share = {
 	ms: number | null,
 };
 
-export type ShortcutAction = "command" | "assistant" | "island" | "main";
+export type ShortcutAction = "command" | "assistant" | "island" | "main" | "voice";
 
 export type Sizes = Sizes_Serialize | Sizes_Deserialize;
 
@@ -7780,6 +7830,441 @@ export type VizFrame = {
 };
 
 export type VizStyle = "bars" | "wave" | "pulse" | "glow";
+
+export type VoiceConversationSettings = VoiceConversationSettings_Serialize | VoiceConversationSettings_Deserialize;
+
+export type VoiceConversationSettings_Deserialize = {
+	/**  conversation mode: listens again after a spoken reply until silence or the turn limit */
+	enabled?: boolean,
+	maxTurns?: number,
+	/**  silence after a reply that ends the conversation */
+	idleMs?: number,
+};
+
+export type VoiceConversationSettings_Serialize = {
+	/**  conversation mode: listens again after a spoken reply until silence or the turn limit */
+	enabled: boolean,
+	maxTurns: number,
+	/**  silence after a reply that ends the conversation */
+	idleMs: number,
+};
+
+export type VoiceDevices = {
+	mics: VoiceMic[],
+	/**  Windows' microphone privacy setting as S reads it (S never changes it) */
+	permission: string,
+};
+
+export type VoiceDigest = { alg: "sha256"; hex: string } | 
+/**  git blob id (SHA-1 over `blob <len>\0` + content) — used only for small, non-LFS text files */
+{ alg: "gitBlob"; hex: string };
+
+export type VoiceFile = {
+	/**  name inside the item's folder */
+	name: string,
+	url: string,
+	/**  bytes (well below 2^53, so a JS number is exact) */
+	size: number | null,
+	digest: VoiceDigest,
+	/**  `.tar.bz2` archive to unpack into the item's folder (its digest is the archive's) */
+	archive: boolean,
+};
+
+export type VoiceInstallPlan = VoiceInstallPlan_Serialize | VoiceInstallPlan_Deserialize;
+
+export type VoiceInstallPlan_Deserialize = {
+	token: string,
+	item: VoiceItem_Deserialize,
+	size: number | null,
+	/**  the runtime will be needed first (not installed) */
+	needsRuntime: boolean,
+	hosts: string[],
+};
+
+export type VoiceInstallPlan_Serialize = {
+	token: string,
+	item: VoiceItem_Serialize,
+	size: number | null,
+	/**  the runtime will be needed first (not installed) */
+	needsRuntime: boolean,
+	hosts: string[],
+};
+
+export type VoiceItem = VoiceItem_Serialize | VoiceItem_Deserialize;
+
+export type VoiceItem_Deserialize = {
+	id: string,
+	kind: VoiceModelKind,
+	/**  i18n key */
+	title: string,
+	/**  languages it recognises ("multi" = Whisper's multilingual model, incl. Turkish and English) */
+	languages: string[],
+	files: VoiceFile[],
+	/**  licence of the code / weights, as published by the source (with doubts stated in `license_note`) */
+	license: string,
+	licenseNote?: string | null,
+	source: string,
+	/**  rough resident memory while loaded (MB) — an estimate, measured values are reported separately */
+	approxRamMb: number,
+	/**  needs the runtime item */
+	needsRuntime: boolean,
+	/**  shown as the recommended choice */
+	recommended: boolean,
+};
+
+export type VoiceItem_Serialize = {
+	id: string,
+	kind: VoiceModelKind,
+	/**  i18n key */
+	title: string,
+	/**  languages it recognises ("multi" = Whisper's multilingual model, incl. Turkish and English) */
+	languages: string[],
+	files: VoiceFile[],
+	/**  licence of the code / weights, as published by the source (with doubts stated in `license_note`) */
+	license: string,
+	licenseNote: string | null,
+	source: string,
+	/**  rough resident memory while loaded (MB) — an estimate, measured values are reported separately */
+	approxRamMb: number,
+	/**  needs the runtime item */
+	needsRuntime: boolean,
+	/**  shown as the recommended choice */
+	recommended: boolean,
+};
+
+export type VoiceLang = "auto" | "tr" | "en";
+
+export type VoiceMic = {
+	id: string,
+	name: string,
+	default: boolean,
+};
+
+export type VoiceModel = VoiceModel_Serialize | VoiceModel_Deserialize;
+
+export type VoiceModelKind = 
+/**  sherpa-onnx + onnxruntime shared libraries (the worker loads them at run time) */
+"runtime" | "stt" | "vad" | "kws";
+
+export type VoiceModel_Deserialize = {
+	item: VoiceItem_Deserialize,
+	size: number | null,
+	/**  bytes on disk when installed and intact */
+	installed?: number | null,
+	installing?: VoiceProgress | null,
+};
+
+export type VoiceModel_Serialize = {
+	item: VoiceItem_Serialize,
+	size: number | null,
+	/**  bytes on disk when installed and intact */
+	installed: number | null,
+	installing: VoiceProgress | null,
+};
+
+/**  How a session was started (shown honestly in the UI; the wake word is not authentication). */
+export type VoiceOrigin = "button" | "shortcut" | "wakeWord" | "conversation" | "test";
+
+export type VoiceProgress = {
+	item: string,
+	/**  1-based file being fetched */
+	file: number,
+	files: number,
+	done: number | null,
+	total: number | null,
+	/**  "download" | "verify" | "unpack" */
+	stage: string,
+};
+
+export type VoicePttMode = 
+/**  hold the shortcut while speaking */
+"hold" | 
+/**  press once to start, again to stop */
+"toggle";
+
+export type VoiceRemovePlan = VoiceRemovePlan_Serialize | VoiceRemovePlan_Deserialize;
+
+export type VoiceRemovePlan_Deserialize = {
+	token: string,
+	item: VoiceItem_Deserialize,
+	bytes: number | null,
+	/**  removing it stops speech recognition / the wake word until something else is installed */
+	inUse: boolean,
+};
+
+export type VoiceRemovePlan_Serialize = {
+	token: string,
+	item: VoiceItem_Serialize,
+	bytes: number | null,
+	/**  removing it stops speech recognition / the wake word until something else is installed */
+	inUse: boolean,
+};
+
+export type VoiceSettings = VoiceSettings_Serialize | VoiceSettings_Deserialize;
+
+export type VoiceSettings_Deserialize = {
+	/**  master switch (off: nothing voice-related is loaded) */
+	enabled?: boolean,
+	/**  capture endpoint id (`None` = Windows' default communications / console microphone) */
+	micDevice?: string | null,
+	ptt?: VoicePttMode,
+	language?: VoiceLang,
+	/**  longest utterance (seconds) */
+	maxSeconds?: number,
+	/**  silence that ends an utterance (ms) */
+	silenceMs?: number,
+	/**  no speech at all after start → cancel (ms) */
+	noSpeechMs?: number,
+	/**  installed STT model id (catalogue id) */
+	sttModel?: string | null,
+	/**  always show the transcript for checking before it is sent */
+	reviewAlways?: boolean,
+	tts?: VoiceTtsSettings_Deserialize,
+	wake?: VoiceWakeSettings_Deserialize,
+	conversation?: VoiceConversationSettings_Deserialize,
+	/**  lower other apps' volume while listening (needs consent; restores only S's own change) */
+	ducking?: boolean,
+	/**  record voice sessions (time + outcome only, never audio or text) on the Timeline */
+	timeline?: boolean,
+	/**  worker unloads models after this idle time (s) */
+	idleUnloadS?: number,
+	/**  inference threads (1 … 8) */
+	threads?: number,
+};
+
+export type VoiceSettings_Serialize = {
+	/**  master switch (off: nothing voice-related is loaded) */
+	enabled: boolean,
+	/**  capture endpoint id (`None` = Windows' default communications / console microphone) */
+	micDevice: string | null,
+	ptt: VoicePttMode,
+	language: VoiceLang,
+	/**  longest utterance (seconds) */
+	maxSeconds: number,
+	/**  silence that ends an utterance (ms) */
+	silenceMs: number,
+	/**  no speech at all after start → cancel (ms) */
+	noSpeechMs: number,
+	/**  installed STT model id (catalogue id) */
+	sttModel: string | null,
+	/**  always show the transcript for checking before it is sent */
+	reviewAlways: boolean,
+	tts: VoiceTtsSettings_Serialize,
+	wake: VoiceWakeSettings_Serialize,
+	conversation: VoiceConversationSettings_Serialize,
+	/**  lower other apps' volume while listening (needs consent; restores only S's own change) */
+	ducking: boolean,
+	/**  record voice sessions (time + outcome only, never audio or text) on the Timeline */
+	timeline: boolean,
+	/**  worker unloads models after this idle time (s) */
+	idleUnloadS: number,
+	/**  inference threads (1 … 8) */
+	threads: number,
+};
+
+export type VoiceStartFrom = 
+/**  the microphone button (Assistant, Island, S Command) */
+"button" | 
+/**  microphone test in Settings (levels only, nothing recognised) */
+"micTest";
+
+/**  The voice state machine (one microphone session at a time). */
+export type VoiceState = 
+/**  voice is turned off; no device, model or thread is held */
+"disabled" | 
+/**  voice is on; nothing is open until the user starts a session */
+"ready" | 
+/**  the wake word listener runs on a small in-memory buffer */
+"waitingForWakeWord" | 
+/**  the microphone records the user's utterance */
+"listening" | 
+/**  the utterance is being recognised */
+"processingSpeech" | 
+/**  the user checks / corrects the transcript before it is sent */
+"transcriptReview" | 
+/**  the Assistant is working on the request */
+"thinking" | 
+/**  an approval card is open — it can only be decided on screen */
+"awaitingApproval" | 
+/**  a spoken reply is playing */
+"speaking" | "completed" | "cancelled" | "error";
+
+export type VoiceStatus = VoiceStatus_Serialize | VoiceStatus_Deserialize;
+
+export type VoiceStatus_Deserialize = {
+	state: VoiceState,
+	session: number,
+	origin?: VoiceOrigin | null,
+	turn: number,
+	micOpen: boolean,
+	/**  the open stream is the test-mode synthetic source */
+	synthetic: boolean,
+	/**  listening only for the wake word (small buffer, nothing recognised) */
+	wakeListening: boolean,
+	speaking: boolean,
+	/**  i18n key of the last error / notice of this session */
+	error?: string | null,
+	notice?: string | null,
+	/**  a speech-to-text model and the runtime are installed (or test mode) */
+	sttReady: boolean,
+	wakeReady: boolean,
+	worker: VoiceWorkerInfo_Deserialize,
+	canReplay: boolean,
+	testMode: boolean,
+};
+
+export type VoiceStatus_Serialize = {
+	state: VoiceState,
+	session: number,
+	origin: VoiceOrigin | null,
+	turn: number,
+	micOpen: boolean,
+	/**  the open stream is the test-mode synthetic source */
+	synthetic: boolean,
+	/**  listening only for the wake word (small buffer, nothing recognised) */
+	wakeListening: boolean,
+	speaking: boolean,
+	/**  i18n key of the last error / notice of this session */
+	error: string | null,
+	notice: string | null,
+	/**  a speech-to-text model and the runtime are installed (or test mode) */
+	sttReady: boolean,
+	wakeReady: boolean,
+	worker: VoiceWorkerInfo_Serialize,
+	canReplay: boolean,
+	testMode: boolean,
+};
+
+export type VoiceStep = "thinking" | "awaitingApproval" | "completed";
+
+export type VoiceTranscript = VoiceTranscript_Serialize | VoiceTranscript_Deserialize;
+
+export type VoiceTranscript_Deserialize = {
+	session: number,
+	text: string,
+	/**  language the recogniser reported ("tr" / "en" / other), if any */
+	lang?: string | null,
+	/**  must be checked on screen before sending (setting, action words or wake word start) */
+	review: boolean,
+	reasons: string[],
+	ms: number,
+	audioS: number | null,
+	/**  produced by the test-mode fixture engine, not a recogniser */
+	synthetic: boolean,
+	origin: VoiceOrigin,
+};
+
+export type VoiceTranscript_Serialize = {
+	session: number,
+	text: string,
+	/**  language the recogniser reported ("tr" / "en" / other), if any */
+	lang: string | null,
+	/**  must be checked on screen before sending (setting, action words or wake word start) */
+	review: boolean,
+	reasons: string[],
+	ms: number,
+	audioS: number | null,
+	/**  produced by the test-mode fixture engine, not a recogniser */
+	synthetic: boolean,
+	origin: VoiceOrigin,
+};
+
+export type VoiceTtsSettings = VoiceTtsSettings_Serialize | VoiceTtsSettings_Deserialize;
+
+export type VoiceTtsSettings_Deserialize = {
+	/**  speak the Assistant's replies (off: replies stay on screen only) */
+	enabled?: boolean,
+	/**  OneCore voice ids chosen per language (`None` = first installed voice of that language, if any) */
+	voiceTr?: string | null,
+	voiceEn?: string | null,
+	/**  -10 … 10 (0 = the voice's normal rate) */
+	rate?: number,
+	/**  0 … 100 */
+	volume?: number,
+};
+
+export type VoiceTtsSettings_Serialize = {
+	/**  speak the Assistant's replies (off: replies stay on screen only) */
+	enabled: boolean,
+	/**  OneCore voice ids chosen per language (`None` = first installed voice of that language, if any) */
+	voiceTr: string | null,
+	voiceEn: string | null,
+	/**  -10 … 10 (0 = the voice's normal rate) */
+	rate: number,
+	/**  0 … 100 */
+	volume: number,
+};
+
+export type VoiceTtsVoice = {
+	id: string,
+	name: string,
+	language: string,
+	gender: string,
+};
+
+export type VoiceView = VoiceView_Serialize | VoiceView_Deserialize;
+
+export type VoiceView_Deserialize = {
+	status: VoiceStatus_Deserialize,
+	settings: VoiceSettings_Deserialize,
+	/**  the global Push-to-Talk shortcut lives with S's other shortcuts (Settings → Desktop) */
+	shortcut: string,
+	/**  a spoken "yes" never decides an approval (always false; shown in the UI) */
+	spokenApproval: boolean,
+};
+
+export type VoiceView_Serialize = {
+	status: VoiceStatus_Serialize,
+	settings: VoiceSettings_Serialize,
+	/**  the global Push-to-Talk shortcut lives with S's other shortcuts (Settings → Desktop) */
+	shortcut: string,
+	/**  a spoken "yes" never decides an approval (always false; shown in the UI) */
+	spokenApproval: boolean,
+};
+
+export type VoiceWakePhrase = "heyS" | "heyEs";
+
+export type VoiceWakeSettings = VoiceWakeSettings_Serialize | VoiceWakeSettings_Deserialize;
+
+export type VoiceWakeSettings_Deserialize = {
+	/**  experimental; off by default; local only */
+	enabled?: boolean,
+	phrase?: VoiceWakePhrase,
+	/**  1 (fewest false starts) … 5 (most sensitive) */
+	sensitivity?: number,
+};
+
+export type VoiceWakeSettings_Serialize = {
+	/**  experimental; off by default; local only */
+	enabled: boolean,
+	phrase: VoiceWakePhrase,
+	/**  1 (fewest false starts) … 5 (most sensitive) */
+	sensitivity: number,
+};
+
+export type VoiceWorkerInfo = VoiceWorkerInfo_Serialize | VoiceWorkerInfo_Deserialize;
+
+export type VoiceWorkerInfo_Deserialize = {
+	running: boolean,
+	loaded: boolean,
+	fixture: boolean,
+	stt: boolean,
+	vad: boolean,
+	kws: boolean,
+	loadMs?: number | null,
+	pid?: number | null,
+};
+
+export type VoiceWorkerInfo_Serialize = {
+	running: boolean,
+	loaded: boolean,
+	fixture: boolean,
+	stt: boolean,
+	vad: boolean,
+	kws: boolean,
+	loadMs: number | null,
+	pid: number | null,
+};
 
 export type VolumeInfo = VolumeInfo_Serialize | VolumeInfo_Deserialize;
 

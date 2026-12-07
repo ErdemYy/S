@@ -230,7 +230,9 @@ try {
 
   group = "global shortcuts";
   let hs = (await invoke(page, "desktop_get_status")).hotkeys;
-  check("four S shortcuts reported with an honest status", hs.length === 4 && hs.every((h) => ["registered", "conflict", "altGr", "invalid", "disabled", "unavailable"].includes(h.status)), hs.map((h) => `${h.action}:${h.status}`).join(" "));
+  // Phase 16: a fifth action (voice push-to-talk) — unset by default, so it registers nothing until the user sets it
+  check("voice push-to-talk shortcut unset by default (nothing registered)", hs.find((h) => h.action === "voice")?.status === "disabled" && (await invoke(page, "desktop_get_status")).settings.shortcuts.voice === "");
+  check("five S shortcuts reported with an honest status", hs.length === 5 && hs.every((h) => ["registered", "conflict", "altGr", "invalid", "disabled", "unavailable"].includes(h.status)), hs.map((h) => `${h.action}:${h.status}`).join(" "));
   const ks = JSON.parse(JSON.stringify((await invoke(page, "desktop_get_status")).settings));
   ks.shortcuts.command = "A"; ks.shortcuts.assistant = "Win+Alt+K"; ks.shortcuts.island = "Ctrl+Alt+Shift+F23";
   const kst = await invoke(page, "desktop_set_settings", { settings: ks }); hs = kst.hotkeys;

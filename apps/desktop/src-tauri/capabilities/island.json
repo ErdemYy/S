@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "island",
-  "description": "Phase 13 S Island only (ADR-0023). A minimal, explicit set — never a copy of the main window's: read the Island snapshot, change the Island's own surface state, open a fixed S route, act on the user's own media session / output volume through validated tokens, Focus transitions of the native engine, cancel the shown automation run, and the S Assistant quick command with its existing approval cards. Every command re-checks the calling window label in Rust. Phase 14: read audio / display / network state and the Quick Controls through the same typed control actions (no file, clipboard-read or window commands). No window, shell, fs, sql, http, opener or process permission. Phase 15: AI task states (counts / providers / states only) and the graceful cancel of an S-started task.",
+  "description": "Phase 13 S Island only (ADR-0023). A minimal, explicit set — never a copy of the main window's: read the Island snapshot, change the Island's own surface state, open a fixed S route, act on the user's own media session / output volume through validated tokens, Focus transitions of the native engine, cancel the shown automation run, and the S Assistant quick command with its existing approval cards. Every command re-checks the calling window label in Rust. Phase 14: read audio / display / network state and the Quick Controls through the same typed control actions (no file, clipboard-read or window commands). No window, shell, fs, sql, http, opener or process permission. Phase 15: AI task states (counts / providers / states only) and the graceful cancel of an S-started task. Phase 16: start / finish / cancel the user's voice session and stop a spoken reply (no settings, models or transcripts).",
   "windows": [
     "island"
   ],
@@ -33,6 +33,10 @@
     "allow-control-reject",
     "allow-control-get-prefs",
     "allow-orch-get-briefs",
-    "allow-orch-cancel-task"
+    "allow-orch-cancel-task",
+    "allow-voice-start",
+    "allow-voice-stop",
+    "allow-voice-cancel",
+    "allow-voice-stop-speaking"
   ]
 }

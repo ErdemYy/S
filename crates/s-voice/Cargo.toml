@@ -1,0 +1,38 @@
+[package]
+name = "s-voice"
+description = "S Voice Intelligence (MODULE_CATALOG layer 5, Phase 16, ADR-0026): validated voice settings, the single-session voice state machine (stale results never act), PCM helpers (downmix, 16 kHz resample, level, waveform), the pinned model / runtime catalogue with integrity data, spoken-name resolution that asks instead of guessing. Windows parts (WASAPI microphone, OneCore TTS) live in `win`; heavy inference runs in the separate `s-voice-worker` helper."
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[dependencies]
+serde.workspace = true
+specta.workspace = true
+serde_json.workspace = true
+tar = { version = "0.4", default-features = false }
+bzip2 = "0.6"
+
+[target.'cfg(windows)'.dependencies]
+windows-core = "0.62"
+windows-future = "0.3"
+windows-registry.workspace = true
+windows = { workspace = true, features = [
+    "Foundation",
+    "Foundation_Collections",
+    "Media_Core",
+    "Media_SpeechSynthesis",
+    "Storage_Streams",
+    "Win32_Media_Audio",
+    "Win32_Devices_FunctionDiscovery",
+    "Win32_Networking_WinHttp",
+    "Win32_Security_Cryptography",
+    "Win32_System_Com",
+    "Win32_System_JobObjects",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Com_StructuredStorage",
+    "Win32_System_Variant",
+    "Win32_UI_Shell_PropertiesSystem",
+] }

@@ -168,6 +168,7 @@ pub fn timeline(
                 IngestKind::SystemWarning => ("systemWarning", Some("#/system".into())),
                 IngestKind::ControlAction => ("controlAction", Some("#/control/history".into())),
                 IngestKind::AiTask => ("aiTask", Some("#/ai".into())),
+                IngestKind::VoiceSession => ("voiceSession", Some("#/assistant".into())),
             };
             out.push(ev(
                 format!("ev:{}", r.id),

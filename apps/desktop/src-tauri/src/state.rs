@@ -56,6 +56,8 @@ pub struct AppState {
     pub control: crate::control_cmd::Control,
     /// Phase 15: AI task orchestration (approved plans only; S-started provider processes)
     pub orch: std::sync::Arc<s_orchestrator::Engine>,
+    /// Phase 16: S Voice (nothing is opened or loaded until the user turns voice on and starts a session)
+    pub voice: Arc<crate::voice_cmd::Voice>,
     pub audit: s_security::audit::Audit,
     pub db_info: DbInfo,
     pub prefs: Mutex<Value>,

@@ -15,7 +15,7 @@ import { toast } from "../components/ui";
 
 const ORDERABLE: ActivityKind[] = ["focus", "automation", "ai", "media"];
 const QUICK: QuickCard[] = ["media", "volume", "brightness", "wifi", "bluetooth", "audioDevice", "screenshot", "focus", "system", "battery", "workspace", "ai", "automation", "assistant", "notifications"];
-const ACTIONS: ShortcutAction[] = ["command", "assistant", "island", "main"];
+const ACTIONS: ShortcutAction[] = ["command", "assistant", "island", "main", "voice"];
 const MODULES: DockModule[] = ["home", "projects", "workspaces", "system", "ai", "assistant", "focus", "settings"];
 const NOTIFY = ["focus", "automation", "approval", "ai", "system", "battery", "devices", "volumeHud", "control"] as const;
 const appKey = (a: App) => (a.app.kind === "known" ? `k:${a.app.id}` : a.app.id);

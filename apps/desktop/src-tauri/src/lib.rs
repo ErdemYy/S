@@ -24,6 +24,7 @@ mod storage_cmd;
 mod system_cmd;
 mod theme;
 mod tray;
+mod voice_cmd;
 mod workspaces_cmd;
 
 use s_persistence::{Db, PersistError};
@@ -228,6 +229,26 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             assistant_cmd::assistant_confirm_send,
             assistant_cmd::assistant_approve,
             assistant_cmd::assistant_execute_clear,
+            voice_cmd::voice_get_status,
+            voice_cmd::voice_list_devices,
+            voice_cmd::voice_list_voices,
+            voice_cmd::voice_list_models,
+            voice_cmd::voice_take_transcript,
+            voice_cmd::voice_set_settings,
+            voice_cmd::voice_start,
+            voice_cmd::voice_stop,
+            voice_cmd::voice_cancel,
+            voice_cmd::voice_submitted,
+            voice_cmd::voice_progress,
+            voice_cmd::voice_speak,
+            voice_cmd::voice_test_voice,
+            voice_cmd::voice_stop_speaking,
+            voice_cmd::voice_replay,
+            voice_cmd::voice_cancel_install,
+            voice_cmd::voice_plan_install,
+            voice_cmd::voice_execute_install,
+            voice_cmd::voice_plan_remove,
+            voice_cmd::voice_execute_remove,
             atlas_cmd::atlas_get_graph,
             atlas_cmd::atlas_get_node,
             desktop_cmd::desktop_get_status,
@@ -445,8 +466,11 @@ fn setup(app: &mut tauri::App, started: Instant) -> Result<(), Box<dyn std::erro
     let atlas = atlas_cmd::build(app.handle());
     // Phase 13: desktop services start from the stored settings (nothing is shown before `desktop_cmd::start`)
     let desktop = desktop_cmd::build(app.handle(), db.as_deref());
+    // Phase 16: settings only; no microphone, helper or model until the user starts a session
+    let voice = voice_cmd::build(app.handle(), db.as_deref(), &dir, test_dir.as_deref());
     app.manage(AppState {
         desktop,
+        voice,
         control: control_cmd::build(app.handle(), test_mode),
         // Phase 15: nothing is started or checked at startup; unfinished tasks of a previous run are marked
         orch: orchestrator_cmd::build(app.handle(), db.clone(), &dir, test_mode),
@@ -591,6 +615,8 @@ pub fn run() {
                 .store(true, Ordering::SeqCst);
             // Island / Dock windows, shortcuts, WinEvent hooks, media / audio / visualizer threads end here
             app.state::<AppState>().desktop.shutdown();
+            // the microphone stream, the speech helper and any spoken reply end here
+            app.state::<AppState>().voice.svc.shutdown();
             // stop sampler threads and flush the open history buckets
             app.state::<AppState>().system.shutdown();
             // open automation runs are recorded as interrupted (never resumed after a restart)

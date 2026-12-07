@@ -33,16 +33,16 @@ project. They are covered by Apache-2.0 as source files; the name and logo are n
 Build-only tools (TypeScript, Vite, Rolldown, Lightning CSS (MPL-2.0), Tauri CLI, type packages) are not part of the
 shipped application; their licenses are recorded in `apps/desktop/pnpm-lock.yaml` and each package.
 
-## Rust crates (Windows target, 306)
+## Rust crates (Windows target, 310)
 
 License summary:
 
-- MIT OR Apache-2.0: 143
+- MIT OR Apache-2.0: 145
 - MIT: 61
 - Apache-2.0 OR MIT: 28
 - Unicode-3.0: 18
 - Unlicense OR MIT: 13
-- MIT/Apache-2.0: 10
+- MIT/Apache-2.0: 11
 - MPL-2.0: 5
 - (MIT OR Apache-2.0) AND Unicode-3.0: 3
 - BSD-3-Clause: 2
@@ -61,6 +61,7 @@ License summary:
 - (Apache-2.0 OR MIT) AND BSD-3-Clause: 1
 - MIT / Apache-2.0: 1
 - Apache-2.0 / MIT: 1
+- bzip2-1.0.6: 1
 - Apache-2.0/MIT: 1
 - Apache-2.0: 1
 
@@ -92,6 +93,7 @@ available there under MPL-2.0 (file-level copyleft, compatible with distributing
 | byteorder | 1.5.0 | Unlicense OR MIT | https://github.com/BurntSushi/byteorder |
 | byteorder-lite | 0.1.0 | Unlicense OR MIT | https://github.com/image-rs/byteorder-lite |
 | bytes | 1.12.2 | MIT | https://github.com/tokio-rs/bytes |
+| bzip2 | 0.6.1 | MIT OR Apache-2.0 | https://github.com/trifectatechfoundation/bzip2-rs |
 | camino | 1.2.6 | MIT OR Apache-2.0 | https://github.com/camino-rs/camino |
 | cargo-platform | 0.3.3 | MIT OR Apache-2.0 | https://github.com/rust-lang/cargo |
 | cargo_metadata | 0.23.1 | MIT | https://github.com/oli-obk/cargo_metadata |
@@ -144,6 +146,7 @@ available there under MPL-2.0 (file-level copyleft, compatible with distributing
 | fallible-streaming-iterator | 0.1.9 | MIT/Apache-2.0 | https://github.com/sfackler/fallible-streaming-iterator |
 | fastrand | 2.5.0 | Apache-2.0 OR MIT | https://github.com/smol-rs/fastrand |
 | fdeflate | 0.3.7 | MIT OR Apache-2.0 | https://github.com/image-rs/fdeflate |
+| filetime | 0.2.30 | MIT/Apache-2.0 | https://github.com/alexcrichton/filetime |
 | find-msvc-tools | 0.1.16 | MIT OR Apache-2.0 | https://github.com/rust-lang/cc-rs |
 | flate2 | 1.1.11 | MIT OR Apache-2.0 | https://github.com/rust-lang/flate2-rs |
 | fnv | 1.0.7 | Apache-2.0 / MIT | https://github.com/servo/rust-fnv |
@@ -189,6 +192,7 @@ available there under MPL-2.0 (file-level copyleft, compatible with distributing
 | json-patch | 5.0.0 | MIT/Apache-2.0 | https://github.com/idubrov/json-patch |
 | jsonptr | 0.8.2 | MIT OR Apache-2.0 | https://github.com/chanced/jsonptr |
 | keyboard-types | 0.8.3 | MIT OR Apache-2.0 | https://github.com/rust-windowing/keyboard-types |
+| libbz2-rs-sys | 0.2.7 | bzip2-1.0.6 | https://github.com/trifectatechfoundation/libbzip2-rs |
 | libc | 0.2.191 | MIT OR Apache-2.0 | https://github.com/rust-lang/libc |
 | libsqlite3-sys | 0.40.0 | MIT | https://github.com/rusqlite/rusqlite |
 | litemap | 0.8.3 | Unicode-3.0 | https://github.com/unicode-org/icu4x |
@@ -292,6 +296,7 @@ available there under MPL-2.0 (file-level copyleft, compatible with distributing
 | syn | 3.0.10 | MIT OR Apache-2.0 | https://github.com/dtolnay/syn |
 | synstructure | 0.14.0 | MIT | https://github.com/mystor/synstructure |
 | tao | 0.38.0 | Apache-2.0 | https://github.com/tauri-apps/tao |
+| tar | 0.4.46 | MIT OR Apache-2.0 | https://github.com/composefs/tar-rs |
 | tauri | 2.13.0 | Apache-2.0 OR MIT | https://github.com/tauri-apps/tauri |
 | tauri-build | 2.8.0 | Apache-2.0 OR MIT | https://github.com/tauri-apps/tauri |
 | tauri-codegen | 2.8.0 | Apache-2.0 OR MIT | https://github.com/tauri-apps/tauri |

@@ -63,6 +63,8 @@ function label(e: Ev) {
   if (e.kind === "project") return projName(e.projectId) || e.subject || t("tlv.ev.projectOpened");
   if (e.kind === "focus") return `${t("tl.k.focus")}${e.subject ? ` · ${t(`fs.m.${e.subject}`)}` : ""}`;
   if (e.kind === "break") return t("tl.k.break");
+  // Phase 16: a voice session carries only its outcome (never the words spoken)
+  if (e.event === "voiceSession") { const o = /^voice\.(completed|cancelled|error|empty|noSpeech)$/.exec(e.subject ?? "")?.[1]; return `${t("tlv.ev.voiceSession")}${o ? ` · ${t(`tlv.voice.${o}`)}` : ""}`; }
   return e.subject || t(`tlv.ev.${e.event}`);
 }
 

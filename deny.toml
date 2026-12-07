@@ -29,6 +29,9 @@ allow = [
     "CC0-1.0",
     "Unicode-3.0",
     "MPL-2.0",
+    # Phase 16 (s-voice): libbz2-rs-sys (pure-Rust bzip2, via `bzip2`) unpacks the pinned sherpa-onnx model archives
+    # in-process (no external tar.exe). "bzip2-1.0.6" is the permissive BSD-style bzip2 licence (OSI-compatible).
+    "bzip2-1.0.6",
 ]
 
 [licenses.private]

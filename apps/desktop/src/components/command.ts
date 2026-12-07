@@ -52,6 +52,9 @@ function commands(): Cmd[] {
     { id: "p.autoRuns", group: "cmd.group.prod", icon: "automations", label: t("cmd.p.autoRuns"), run: () => router.go("#/automations/runs") },
     { id: "p.tlToday", group: "cmd.group.prod", icon: "timeline", label: t("cmd.p.tlToday"), run: () => router.go("#/timeline/day") },
     { id: "p.tlWeek", group: "cmd.group.prod", icon: "timeline", label: t("cmd.p.tlWeek"), keywords: "haftalik degerlendirme review", run: () => router.go("#/timeline/week") },
+    // Phase 16: opens the Assistant and starts listening (explicit user action; refused while voice is off)
+    ...(isNative ? [{ id: "p.voice", group: "cmd.group.prod", icon: "mic", label: t("cmd.p.voice"), sub: t("nav.assistant"), keywords: "ses mikrofon konus voice speak mic",
+      run: () => { router.go("#/assistant"); void ipc.voiceStart("button").catch(() => router.go("#/settings/voice")); } } as Cmd] : []),
     { id: "p.asRam", group: "cmd.group.prod", icon: "assistant", label: t("cmd.p.asRam"), sub: t("as.noLlm"), run: () => router.go(`#/assistant/ask/${encodeURIComponent(t("cmd.p.asRam"))}`) },
     { id: "p.seKeys", group: "cmd.group.prod", icon: "settings", label: t("se.s.keyboard"), sub: t("nav.settings"), keywords: "kisayol shortcut", run: () => router.go("#/settings/keyboard") },
     { id: "p.seIsland", group: "cmd.group.prod", icon: "island", label: t("cmd.p.seIsland"), sub: t("nav.settings"), run: () => router.go("#/settings/island") },

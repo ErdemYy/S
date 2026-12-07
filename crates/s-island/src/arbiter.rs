@@ -37,6 +37,7 @@ pub fn arbitrate(
     };
     push(ActivityKind::Approval, &mut ranked);
     push(ActivityKind::Alert, &mut ranked);
+    push(ActivityKind::Voice, &mut ranked);
     let pinned = pinned.filter(|p| has(*p) && ActivityKind::ORDERABLE.contains(p));
     if let Some(p) = pinned {
         push(p, &mut ranked);

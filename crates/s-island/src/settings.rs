@@ -61,6 +61,9 @@ pub enum ActivityKind {
     Automation,
     Ai,
     Media,
+    /// Phase 16: a voice session (listening / recognising / speaking). Fixed after Approval and Alert, never
+    /// user-orderable: the open microphone must always be visible.
+    Voice,
 }
 
 impl ActivityKind {
@@ -320,6 +323,9 @@ pub struct ShortcutSettings {
     pub assistant: String,
     pub island: String,
     pub main: String,
+    /// Phase 16: Voice Push-to-Talk (empty by default — voice is off until the user turns it on)
+    #[serde(default)]
+    pub voice: String,
 }
 
 impl Default for ShortcutSettings {
@@ -332,6 +338,7 @@ impl Default for ShortcutSettings {
             assistant: "Ctrl+Alt+Shift+A".into(),
             island: "Ctrl+Alt+Shift+I".into(),
             main: "Ctrl+Alt+Shift+S".into(),
+            voice: String::new(),
         }
     }
 }
@@ -343,14 +350,16 @@ pub enum ShortcutAction {
     Assistant,
     Island,
     Main,
+    Voice,
 }
 
 impl ShortcutAction {
-    pub const ALL: [ShortcutAction; 4] = [
+    pub const ALL: [ShortcutAction; 5] = [
         ShortcutAction::Command,
         ShortcutAction::Assistant,
         ShortcutAction::Island,
         ShortcutAction::Main,
+        ShortcutAction::Voice,
     ];
     pub fn id(self) -> i32 {
         match self {
@@ -358,6 +367,7 @@ impl ShortcutAction {
             ShortcutAction::Assistant => 2,
             ShortcutAction::Island => 3,
             ShortcutAction::Main => 4,
+            ShortcutAction::Voice => 5,
         }
     }
     pub fn from_id(id: i32) -> Option<Self> {
@@ -372,6 +382,7 @@ impl ShortcutSettings {
             ShortcutAction::Assistant => &self.assistant,
             ShortcutAction::Island => &self.island,
             ShortcutAction::Main => &self.main,
+            ShortcutAction::Voice => &self.voice,
         }
     }
     fn spec_mut(&mut self, a: ShortcutAction) -> &mut String {
@@ -380,6 +391,7 @@ impl ShortcutSettings {
             ShortcutAction::Assistant => &mut self.assistant,
             ShortcutAction::Island => &mut self.island,
             ShortcutAction::Main => &mut self.main,
+            ShortcutAction::Voice => &mut self.voice,
         }
     }
 }

@@ -214,6 +214,27 @@ pub const COMMAND_RISK: &[(&str, Risk)] = &[
     ("activity_set_settings", Risk::LowRisk),
     ("activity_execute_app_tracking", Risk::ConfirmationRequired),
     ("activity_execute_clear", Risk::ConfirmationRequired),
+    // Phase 16 (ADR-0026): S Voice — the microphone opens only on an explicit start; downloads / removals two-step
+    ("voice_get_status", Risk::ReadOnly),
+    ("voice_list_devices", Risk::ReadOnly),
+    ("voice_list_voices", Risk::ReadOnly),
+    ("voice_list_models", Risk::ReadOnly),
+    ("voice_take_transcript", Risk::ReadOnly),
+    ("voice_set_settings", Risk::LowRisk),
+    ("voice_start", Risk::LowRisk),
+    ("voice_stop", Risk::LowRisk),
+    ("voice_cancel", Risk::LowRisk),
+    ("voice_submitted", Risk::LowRisk),
+    ("voice_progress", Risk::LowRisk),
+    ("voice_speak", Risk::LowRisk),
+    ("voice_test_voice", Risk::LowRisk),
+    ("voice_stop_speaking", Risk::LowRisk),
+    ("voice_replay", Risk::LowRisk),
+    ("voice_cancel_install", Risk::LowRisk),
+    ("voice_plan_install", Risk::ReadOnly),
+    ("voice_execute_install", Risk::ConfirmationRequired),
+    ("voice_plan_remove", Risk::ReadOnly),
+    ("voice_execute_remove", Risk::ConfirmationRequired),
     ("assistant_get_settings", Risk::ReadOnly),
     ("assistant_list_tools", Risk::ReadOnly),
     ("assistant_list_conversations", Risk::ReadOnly),
@@ -794,6 +815,7 @@ mod tests {
             desktop: crate::desktop_cmd::Hub::inert(),
             control: crate::control_cmd::Control::inert(),
             orch: crate::orchestrator_cmd::inert(),
+            voice: crate::voice_cmd::inert(),
             projects,
             system: s_system::sampler::Engine::start(sp, db.clone(), audit.clone()),
             audit,
@@ -901,6 +923,11 @@ mod tests {
             // Phase 15 (ADR-0025): AI task states (no titles / prompts / results) and the safe graceful cancel
             "allow-orch-get-briefs",
             "allow-orch-cancel-task",
+            // Phase 16 (ADR-0026): start / finish / cancel the user's voice session, stop a spoken reply
+            "allow-voice-start",
+            "allow-voice-stop",
+            "allow-voice-cancel",
+            "allow-voice-stop-speaking",
         ];
         let mut got: Vec<&str> = p.iter().map(String::as_str).collect();
         got.sort();

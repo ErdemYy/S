@@ -24,6 +24,9 @@ import { esc } from "../../core/dom";
 import { projectsState, onProjects } from "../../projects/live";
 import { Md } from "./Md";
 import { pushDelta, resetStream, subscribe, current } from "./stream";
+import { VoiceButton, VoiceStrip, VoiceReview } from "./Voice";
+import { onVoiceStatus, takeTranscripts, speakable, type VoiceTranscript } from "../../voice/live";
+import type { VoiceStatus_Serialize as VStatus } from "../../ipc/bindings";
 
 const PROVIDERS: Pid[] = ["local", "ollama", "openai", "anthropic", "gemini", "openaiCompatible"];
 const KINDS: Kind[] = ["system", "projects", "knowledge", "activity", "ai", "storage", "automation", "workspaces"];
@@ -208,6 +211,11 @@ export function Assistant({ route }: { route: Route }) {
   const [tools, setTools] = useState<ToolInfo[]>([]);
   const [err, setErr] = useState<string | null>(null);
   const [, setTick] = useState(0);
+  // Phase 16: voice — status mirror, the transcript under review, the session waiting for this Assistant's reply
+  const [vs, setVs] = useState<VStatus | null>(null);
+  const [review, setReview] = useState<VoiceTranscript | null>(null);
+  const voiceWait = useRef<{ session: number; conv: string | null } | null>(null);
+  const vsRef = useRef<VStatus | null>(null); vsRef.current = vs;
   const convId = useRef<string | null>(null);
   const logRef = useRef<HTMLOListElement>(null);
   const taRef = useRef<HTMLTextAreaElement>(null);
@@ -232,7 +240,7 @@ export function Assistant({ route }: { route: Route }) {
       if (e.type === "turn") {
         setRunning((r) => ({ ...r, [e.conversationId]: e.state === "running" }));
         if (e.state === "running") resetStream(e.conversationId);
-        else { resetStream(e.conversationId); void loadList(); if (convId.current === e.conversationId) void open(e.conversationId); }
+        else { resetStream(e.conversationId); void loadList(); if (convId.current === e.conversationId) void open(e.conversationId); void voiceTurnEnded(e.conversationId); }
         return;
       }
       if (e.type === "message") {
@@ -267,15 +275,55 @@ export function Assistant({ route }: { route: Route }) {
     if (convId.current !== o.conversationId) void open(o.conversationId);
     void loadList();
   };
-  const send = async (q: string) => {
-    const body = q.trim().slice(0, MAX_TEXT); if (!body) return;
+  const send = async (q: string, voice?: number): Promise<boolean> => {
+    const body = q.trim().slice(0, MAX_TEXT); if (!body) return false;
     try {
       const o = await commands.assistantSend({ conversationId: conv?.summary.id ?? null, text: body, lang: lang(), ephemeral: !conv && ephemeral,
         context: { projectId: ctxProject || null, documents: ctxDocs.map((d) => d.id), kinds: ctxKinds } });
-      setText(""); handle(o);
-    } catch (e) { toast(t(errKey(e))); }
+      if (voice) voiceWait.current = { session: voice, conv: o.kind === "needsConsent" ? null : o.conversationId };
+      else setText("");
+      handle(o); return true;
+    } catch (e) { toast(t(errKey(e))); return false; }
   };
-  const confirmSend = async () => { const c = consent; setConsent(null); if (!c) return; try { handle(await commands.assistantConfirmSend(c.token)); } catch (e) { toast(t(errKey(e))); } };
+  const confirmSend = async () => {
+    const c = consent; setConsent(null); if (!c) return;
+    try { const o = await commands.assistantConfirmSend(c.token); if (voiceWait.current && o.kind !== "needsConsent") voiceWait.current.conv = o.conversationId; handle(o); }
+    catch (e) { toast(t(errKey(e))); voiceDone(); }
+  };
+  const cancelConsent = () => { setConsent(null); voiceDone(); };
+
+  // ── Phase 16: voice. The transcript enters as ordinary text; every action keeps its approval card. ──
+  const voiceDone = () => { const w = voiceWait.current; voiceWait.current = null; if (w) void commands.voiceProgress(w.session, "completed").catch(() => {}); };
+  const sendVoice = async (tr: VoiceTranscript, textIn?: string) => {
+    if (!(await send(textIn ?? tr.text, tr.session))) { voiceDone(); void commands.voiceCancel(); }
+  };
+  useEffect(() => onVoiceStatus(setVs), []);
+  const onTr = useRef<(tr: VoiceTranscript) => void>(() => {});
+  onTr.current = (tr) => { if (tr.review) { setReview(tr); return; } setReview(null); void sendVoice(tr); };
+  useEffect(() => takeTranscripts((tr) => onTr.current(tr)), []);
+  const reviewSend = async (text: string) => {
+    const tr = review; setReview(null); if (!tr) return;
+    try { await commands.voiceSubmitted(tr.session); } catch { toast(t("voi.e.stale")); return; }
+    void sendVoice(tr, text);
+  };
+  const reviewDiscard = () => { setReview(null); void commands.voiceCancel(); };
+  useEffect(() => { if (review && vs && vs.session !== review.session) setReview(null); }, [vs, review]);
+  async function voiceTurnEnded(convIdDone: string) {
+    const w = voiceWait.current; if (!w || w.conv !== convIdDone) return;
+    try {
+      const c = await commands.assistantGetConversation(convIdDone);
+      const m = [...c.messages].reverse().find((x) => x.role === "assistant");
+      if (m?.meta.plan?.status === "proposed") { await commands.voiceProgress(w.session, "awaitingApproval"); return; }
+      const v = await commands.voiceGetStatus();
+      const local = m?.meta.local;
+      const said = local ? tk(local.key, Object.fromEntries(Object.entries(local.params).map(([k, x]) => [k, tk(x)]))) : speakable(m?.text ?? "");
+      if (v.settings.tts.enabled && said && m?.meta.state !== "failed") {
+        voiceWait.current = null;
+        await commands.voiceSpeak(w.session, said, lang()).catch(() => commands.voiceProgress(w.session, "completed"));
+      } else voiceDone();
+    } catch { voiceDone(); }
+  }
+  const planDone = () => { if (vsRef.current?.state === "awaitingApproval") voiceDone(); if (conv) void open(conv.summary.id); };
   const stop = async () => { if (conv) try { await commands.assistantStop(conv.summary.id); } catch (e) { toast(t(errKey(e))); } };
   const retry = async () => { if (conv) try { handle(await commands.assistantRetry(conv.summary.id, lang())); } catch (e) { toast(t(errKey(e))); } };
   const del = async (s: Summary) => {
@@ -303,7 +351,7 @@ export function Assistant({ route }: { route: Route }) {
     <ul className="as-sugg" role="list">{["asl.sg.ram", "asl.sg.system", "asl.sg.storage", "asl.sg.projects", "asl.sg.git", "asl.sg.knowledge", "asl.sg.ai", "asl.sg.focusToday", "asl.sg.summary", "asl.sg.workspace"].map((k) => <li key={k}><button type="button" className="as-q" data-q={t(k)}>{t(k)}</button></li>)}</ul></li>;
   else body = <>{conv.messages.map((m) => m.role === "user"
     ? <li key={m.seq} className="as-msg as-msg--user"><p>{m.text}</p>{m.at ? <span className="as-msg__ctx">{fmtTime(m.at)}</span> : null}</li>
-    : m.role === "assistant" ? <Reply key={m.seq} m={m} onChanged={() => void open(conv.summary.id)} />
+    : m.role === "assistant" ? <Reply key={m.seq} m={m} onChanged={planDone} />
       : <li key={m.seq} className="as-msg as-msg--s asl-notice"><p className="as-note">{tk(m.text)}</p></li>)}
     {isRunning && <li className="as-msg as-msg--s" aria-busy="true"><p className="as-who"><span className="as-mark" aria-hidden="true">S</span>{modeLabel}</p><StreamText conv={conv.summary.id} /></li>}</>;
 
@@ -315,9 +363,12 @@ export function Assistant({ route }: { route: Route }) {
       <ol className="as-log" ref={logRef} aria-live="polite" aria-relevant="additions" onClick={onLogClick}>{body}</ol>
       <form className="as-compose" onSubmit={onSubmit} autoComplete="off"><label className="sr-only" htmlFor="asl-q">{t("as.ask")}</label>
         <textarea id="asl-q" ref={taRef} rows={1} maxLength={MAX_TEXT} placeholder={t("as.placeholder")} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={onKey} />
+        <VoiceButton status={vs} disabled={isRunning || !!review} />
         {isRunning ? <button type="button" className="btn" onClick={() => void stop()}><Icon id="pause" />{t("asl.stop")}</button>
           : <button type="submit" className="btn btn--primary" disabled={!text.trim()}>{t("as.send")}</button>}
       </form>
+      <VoiceStrip status={vs} />
+      {review && <VoiceReview tr={review} onSend={(x) => void reviewSend(x)} onDiscard={reviewDiscard} />}
       <div className="as-hint asl-hint">
         {!conv && <label className="asl-check"><input type="checkbox" checked={ephemeral} onChange={(e) => setEphemeral(e.target.checked)} />{t("asl.ephemeral")}</label>}
         {canRetry && <button type="button" className="btn btn--ghost btn--sm" onClick={() => void retry()}>{t("asl.retry")}</button>}
@@ -339,6 +390,6 @@ export function Assistant({ route }: { route: Route }) {
       {settings && <PrivacyPanel s={settings} onSettings={setSettings} onCleared={() => { setConv(null); void loadList(); }} />}
       <details className="asl-toolsreg"><summary className="h-sec">{t("as.tools")}</summary><ul className="as-tools" role="list">{tools.map((x) => <li key={x.name} title={x.sideEffects}><code>{x.name}</code><RiskTag r={x.risk} /></li>)}</ul><p className="as-note">{t("as.noShell")}</p></details>
     </aside></div>
-    {consent && <Consent preview={consent.preview} onSend={() => void confirmSend()} onCancel={() => setConsent(null)} />}
+    {consent && <Consent preview={consent.preview} onSend={() => void confirmSend()} onCancel={cancelConsent} />}
   </div>;
 }

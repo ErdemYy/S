@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "main",
-  "description": "Main window only. Typed S commands (Phase 03 system commands: READ_ONLY, except clearing S's own history; Phase 04 project commands: reads inside user-granted roots, LOW_RISK audited open/launch — no paths, executables or URLs accepted from the frontend) + the minimum window/event permissions the custom title bar needs. Phase 05 workspace commands: reads, plans and S-record edits; launching / arranging only with a server-side single-use confirmation token — no executables, command lines or window handles accepted from the frontend. Phase 06 storage commands: metadata-only scans of roots chosen in the native folder dialog, an explicitly chosen local drive or a registered project — no paths accepted from the frontend; cleanup is a verified dry run behind a single-use confirmation token. Phase 07 AI commands: provider detection, S-record edits, Ollama on loopback only (fixed endpoints, user-connected); hook file changes only through a preview and a single-use confirmation token; events arrive only through the accept-only local bridge — no paths, commands, prompts or URLs accepted from the frontend. Phase 13 desktop commands: Desktop Integration settings and status (validated, start-up only as S's own HKCU Run value) — the Island and Dock have their own window-bound capability files and never inherit this one. Phase 14 control commands: typed Windows Control Engine actions (risk decided in Rust; Confirm / HighRisk only through a single-use plan token), opaque file item ids inside registered project folders, explicit clipboard read. No shell, fs, sql, http or opener plugin.",
+  "description": "Main window only. Typed S commands (Phase 03 system commands: READ_ONLY, except clearing S's own history; Phase 04 project commands: reads inside user-granted roots, LOW_RISK audited open/launch — no paths, executables or URLs accepted from the frontend) + the minimum window/event permissions the custom title bar needs. Phase 05 workspace commands: reads, plans and S-record edits; launching / arranging only with a server-side single-use confirmation token — no executables, command lines or window handles accepted from the frontend. Phase 06 storage commands: metadata-only scans of roots chosen in the native folder dialog, an explicitly chosen local drive or a registered project — no paths accepted from the frontend; cleanup is a verified dry run behind a single-use confirmation token. Phase 07 AI commands: provider detection, S-record edits, Ollama on loopback only (fixed endpoints, user-connected); hook file changes only through a preview and a single-use confirmation token; events arrive only through the accept-only local bridge — no paths, commands, prompts or URLs accepted from the frontend. Phase 13 desktop commands: Desktop Integration settings and status (validated, start-up only as S's own HKCU Run value) — the Island and Dock have their own window-bound capability files and never inherit this one. Phase 14 control commands: typed Windows Control Engine actions (risk decided in Rust; Confirm / HighRisk only through a single-use plan token), opaque file item ids inside registered project folders, explicit clipboard read. No shell, fs, sql, http or opener plugin. Phase 16 voice commands: S Voice status and settings, the microphone only on explicit start (button / mic test), transcripts handed to the Assistant as text, Windows voices for replies; model downloads and removals only through a single-use confirmation token (pinned catalogue, verified digests).",
   "windows": [
     "main"
   ],
@@ -271,6 +271,26 @@
     "allow-orch-plan-stop",
     "allow-orch-execute-stop",
     "allow-orch-plan-clear",
-    "allow-orch-execute-clear"
+    "allow-orch-execute-clear",
+    "allow-voice-get-status",
+    "allow-voice-list-devices",
+    "allow-voice-list-voices",
+    "allow-voice-list-models",
+    "allow-voice-take-transcript",
+    "allow-voice-set-settings",
+    "allow-voice-start",
+    "allow-voice-stop",
+    "allow-voice-cancel",
+    "allow-voice-submitted",
+    "allow-voice-progress",
+    "allow-voice-speak",
+    "allow-voice-test-voice",
+    "allow-voice-stop-speaking",
+    "allow-voice-replay",
+    "allow-voice-cancel-install",
+    "allow-voice-plan-install",
+    "allow-voice-execute-install",
+    "allow-voice-plan-remove",
+    "allow-voice-execute-remove"
   ]
 }

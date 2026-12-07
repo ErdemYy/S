@@ -4,7 +4,7 @@ addDict({
   
   "se.sub": "Tercihler bu tarayıcıda sürümlü ve doğrulanmış olarak saklanır. “Uygulanıyor” etiketi prototipte gerçekten etkili olan ayarları gösterir; “gelecek” etiketliler native uygulamaya kadar yalnız kaydedilir.",
   "se.sections": "Ayar bölümleri", "se.s.general": "Genel", "se.s.appearance": "Görünüm", "se.s.dock": "S Dock", "se.s.island": "S Island", "se.s.performance": "Performans",
-  "se.s.privacy": "Gizlilik ve izinler", "se.s.providers": "AI sağlayıcıları", "se.s.about": "Hakkında", "se.applied": "uygulanıyor", "se.future": "gelecek · Phase {p}",
+  "se.s.voice": "Ses", "se.s.privacy": "Gizlilik ve izinler", "se.s.providers": "AI sağlayıcıları", "se.s.about": "Hakkında", "se.applied": "uygulanıyor", "se.future": "gelecek · Phase {p}",
   "se.futureTip": "Native S özelliği. Tercih kaydedilir ama bu prototipte uygulanmaz; işletim sistemi ayarı değiştirilmez.", "se.load.fresh": "Varsayılan tercihler",
   "se.load.ok": "Tercihler doğrulandı (şema 2)", "se.load.migrated": "Eski kayıt şema 2'ye taşındı", "se.load.repaired": "Geçersiz alanlar varsayılana döndürüldü: {k}",
   "se.load.corrupt": "Bozuk kayıt bulundu; varsayılanlarla açıldı", "se.resetAll": "Varsayılanlara dön",
@@ -70,7 +70,7 @@ addDict({
 }, {
   "se.sub": "Preferences are stored in this browser, versioned and validated. “Applied” marks settings that really take effect in the prototype; “future” ones are only saved until the native app.",
   "se.sections": "Settings sections", "se.s.general": "General", "se.s.appearance": "Appearance", "se.s.dock": "S Dock", "se.s.island": "S Island", "se.s.performance": "Performance",
-  "se.s.privacy": "Privacy & permissions", "se.s.providers": "AI providers", "se.s.about": "About", "se.applied": "applied", "se.future": "future · Phase {p}",
+  "se.s.voice": "Voice", "se.s.privacy": "Privacy & permissions", "se.s.providers": "AI providers", "se.s.about": "About", "se.applied": "applied", "se.future": "future · Phase {p}",
   "se.futureTip": "Native S feature. The preference is saved but not applied in this prototype; no operating-system setting is changed.", "se.load.fresh": "Default preferences",
   "se.load.ok": "Preferences validated (schema 2)", "se.load.migrated": "Old record migrated to schema 2", "se.load.repaired": "Invalid fields reset to defaults: {k}",
   "se.load.corrupt": "Corrupt record found; opened with defaults", "se.resetAll": "Restore defaults",

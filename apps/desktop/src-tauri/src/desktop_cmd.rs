@@ -152,6 +152,8 @@ pub struct IslandView {
     pub system: SysBrief,
     pub context: CtxBrief,
     pub assistant_running: u32,
+    /// Phase 16: the voice session (states only — never audio or words)
+    pub voice: Option<VoiceBrief>,
     /// the visualizer analysis is running right now (system output, opt-in)
     pub viz: bool,
     pub settings: DesktopSettings,
@@ -159,6 +161,27 @@ pub struct IslandView {
     pub dark: bool,
     pub fullscreen: bool,
     pub monitor_fallback: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+#[serde(rename = "DeskVoiceBrief")]
+pub struct VoiceBrief {
+    /// a session is in progress or a reply is playing (takes the Island's voice slot)
+    pub active: bool,
+    pub state: s_voice::model::VoiceState,
+    pub session: u32,
+    pub mic_open: bool,
+    /// only the wake word listener has the microphone (small buffer, nothing recognised)
+    pub wake_listening: bool,
+    /// test-mode synthetic source
+    pub synthetic: bool,
+    pub speaking: bool,
+}
+
+/// Route hash of the Assistant (voice transcripts are delivered there).
+pub fn assistant_route() -> &'static str {
+    Route::Assistant.hash()
 }
 
 #[derive(Debug, Clone, Serialize, Type)]
@@ -345,6 +368,13 @@ impl Hub {
     }
     pub fn refresh(&self) {
         self.send(Msg::Refresh);
+    }
+    /// A fullscreen app / game is in front on the Island's monitor (last computed view).
+    pub fn fullscreen(&self) -> bool {
+        lock(&self.shared)
+            .view
+            .as_ref()
+            .is_some_and(|v| v.fullscreen)
     }
     pub fn input(&self, i: Input) {
         self.send(Msg::Input(i));
@@ -746,6 +776,8 @@ impl Worker {
                 lifecycle::show_main(&self.app, Some(Route::Assistant.hash()))
             }
             ShortcutAction::Main => lifecycle::show_main(&self.app, None),
+            // Phase 16: Push-to-Talk (the voice service decides; voice off = nothing happens)
+            ShortcutAction::Voice => crate::voice_cmd::on_hotkey(&self.app),
             ShortcutAction::Island => {
                 if self.s.island.enabled {
                     self.surface = match self.surface {
@@ -1087,6 +1119,20 @@ impl Worker {
         }
         self.prev.primed = true;
 
+        // Phase 16: voice (the microphone indicator is never hidden behind another activity)
+        let voice = {
+            let v = st.voice.svc.status();
+            (v.state != s_voice::model::VoiceState::Disabled).then(|| VoiceBrief {
+                active: v.state.busy() || v.speaking,
+                state: v.state,
+                session: v.session,
+                mic_open: v.mic_open,
+                wake_listening: v.wake_listening,
+                synthetic: v.synthetic,
+                speaking: v.speaking,
+            })
+        };
+
         // ── arbitration ──
         let mut live: Vec<ActivityKind> = Vec::new();
         if approval.is_some() {
@@ -1106,6 +1152,9 @@ impl Worker {
         }
         if media_live {
             live.push(ActivityKind::Media);
+        }
+        if voice.as_ref().is_some_and(|v| v.active) {
+            live.push(ActivityKind::Voice);
         }
         let arb = arbiter::arbitrate(&live, &s.island.order, self.pinned);
         self.pinned = arb.pinned;
@@ -1138,6 +1187,7 @@ impl Worker {
             system,
             context,
             assistant_running: asst.running,
+            voice,
             viz: self.viz_on,
             settings: s,
             lang,

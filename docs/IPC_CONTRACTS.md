@@ -361,3 +361,19 @@ Risk etiketi `commands.rs` `COMMAND_RISK` içinde tutulur. Girdiler Rust'ta doğ
 - Olay: `orch://event` (main + island): tür, görev, başlık, sağlayıcı, departman, proje, durum, kaynak.
 - Asistan araçları (+3): `get_ai_tasks` (okuma), `draft_ai_task` (onay kartı → yalnız salt okunur taslak), `cancel_ai_task` (model çağıramaz).
 - Otomasyon: `aiTaskEvent` tetikleyicisi (created, started, completed, failed, awaitingApproval, cancelled). AI olayıyla tetiklenen akış Confirm riskli eyleme ulaşamaz.
+
+## 23. Phase 16 — S Voice komutları (gerçek durum, 2026-12-07)
+Risk etiketi `commands.rs` `COMMAND_RISK` içinde. Her komut çağıran pencereyi Rust'ta denetler (`desktop_cmd::only`). Girdiler Rust'ta doğrulanır: ayar aralıkları, katalogdaki kimlik, oturum kimliği (eski oturum reddedilir), dil `tr|en`, metin sınırı. Hatalar `voi.e.*` anahtarlarıyla döner. Olaylar: `voice://status` (main, island), `voice://level` (main, island; yalnız açık mikrofonun gerçek düzeyi), `voice://transcript` (main; yalnız oturum kimliği — metin `voice_take_transcript` ile bir kez alınır), `voice://install` (main).
+
+| Komut | Risk | Pencere | Not |
+|---|---|---|---|
+| `voice_get_status` / `voice_list_devices` / `voice_list_voices` / `voice_list_models` | READ_ONLY | main | Durum + ayarlar + kısayol; mikrofonlar yalnız listelenir (açılmaz) ve Windows izni; Windows sesleri dil etiketiyle; katalog + kurulu boyut |
+| `voice_take_transcript` | READ_ONLY | main | Geçerli oturumun transkripti, bir kez; iptal edilmiş/eski oturumunki `null` |
+| `voice_set_settings(settings)` | LOW_RISK | main | Doğrulanır; ducking `true` reddedilir; kapatmak oturumu ve yardımcıyı bitirir |
+| `voice_start(from: button\|micTest)` | LOW_RISK | main, island | Ses kapalı / model yok / meşgul / izin yok → ret; `micTest` yalnız düzey gösterir, 5 sn'de biter |
+| `voice_stop(session)` / `voice_cancel` | LOW_RISK | main, island | Bitir (tanı) / iptal (sonuç atılır) |
+| `voice_submitted(session)` / `voice_progress(session, thinking\|awaitingApproval\|completed)` | LOW_RISK | main | İncelenen metin gönderildi / Assistant ilerlemesi; onay **vermez** |
+| `voice_speak(session, text, lang)` / `voice_test_voice(lang)` / `voice_stop_speaking` / `voice_replay` | LOW_RISK | main (`voice_stop_speaking` island da) | Düz metin, 8000 karakter; dilin gerçek Windows sesi yoksa ret |
+| `voice_plan_install(id)` / `voice_execute_install(token)` | READ_ONLY / CONFIRM | main | Plan: boyut, lisans, ana makineler, çalışma zamanı gereksinimi; jeton 5 dk, tek kullanımlık; SHA-256 doğrulaması |
+| `voice_cancel_install` | LOW_RISK | main | Süren indirmeyi durdurur; yarım dosya kalmaz |
+| `voice_plan_remove(id)` / `voice_execute_remove(token)` | READ_ONLY / CONFIRM | main | Kurulu değilse ret; önce yardımcı kapatılır; jeton 2 dk |

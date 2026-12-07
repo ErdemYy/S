@@ -144,5 +144,5 @@ Testlerde gerçek hesap, kota veya ücretli API kullanılmadı. Kullanıcının 
 - Semantik çıkarım çalıştırılmadı. **Token maliyeti: 0.**
 
 ## 9. Git durumu
-- Dal `feature/phase-15-ai-orchestration` mantıksal commit'lerle main'e alındı; `git push origin main`, ardından `v0.9.0-beta.3` etiketi ve kaynak kod pre-release. CI ve CodeQL sonuçları kapanış notunda.
+- Dal `feature/phase-15-ai-orchestration` mantıksal commit'lerle main'e alındı; `git push origin main`, ardından `v0.9.0-beta.3` etiketi ve kaynak kod pre-release. Push sonrası CI (`47693742721`) **success**; CodeQL `1220507` için rust / javascript-typescript / python / actions analizlerini tamamladı, açık uyarı **0**. Pre-release: https://github.com/ErdemYy/S/releases/tag/v0.9.0-beta.3 (varlık yok).
 - İmzasız EXE yayınlanmadı. Force push kullanılmadı.
