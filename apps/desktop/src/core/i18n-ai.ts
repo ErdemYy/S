@@ -4,7 +4,7 @@ import "./i18n-ai-core";
 
 addDict({
   "ail.kicker": "AI Merkezi", "ail.title": "Zekâ Ofisi",
-  "ail.sub": "Bilgisayarındaki AI araçlarının gözlenen oturumları. Yalnız meta veri; S görev, istem veya onay göndermez.",
+  "ail.sub": "Bilgisayarındaki AI araçlarının gözlenen oturumları. Gözlem yalnız meta veridir. S, yalnız senin onayladığın planla görev başlatır; onay istemlerini senin yerine yanıtlamaz.",
   "ail.views": "AI Center görünümleri", "ail.v.office": "Ofis", "ail.v.sessions": "Oturumlar", "ail.v.activity": "Etkinlik", "ail.v.providers": "Sağlayıcılar", "ail.v.privacy": "Gizlilik ve izinler",
   "ail.refresh": "Yeniden denetle", "ail.loading": "AI durumu okunuyor…",
   "ail.bridge.listening": "Yerel olay kanalı açık", "ail.bridge.unavailable": "Yerel olay kanalı kapalı",
@@ -59,7 +59,7 @@ addDict({
   "ai.reason.paused": "Hook'lar kurulu ama gözlem duraklatıldı; olaylar reddediliyor.", "ai.reason.partial": "S hook'larının bir kısmı eksik; yeniden kur.",
   "ai.reason.unreadable": "Ayar dosyası geçerli JSON değil; S dokunmuyor.", "ai.reason.setup": "Olayları görmek için S'nin hook'larını kur.",
   "ai.reason.processOnly": "Yalnız çalışan süreç görülüyor; bu AI etkinliği kanıtı değildir.", "ai.reason.noOfficialEvents": "Doğrulanmış resmî olay entegrasyonu yok; yalnız kurulum ve süreç tespiti.",
-  "ai.reason.laterPhase": "Resmî hook'ları var, ancak bu makinede kurulu olmadığı için entegrasyon doğrulanamadı; sonraki faza bırakıldı.",
+  "ai.reason.laterPhase": "Resmî hook'ları var, ancak bu makinede kurulu olmadığı için entegrasyon doğrulanamadı ve sunulmuyor.",
   "ai.reason.connectOllama": "Bağlanırsan S yalnız 127.0.0.1:11434 üzerindeki sürüm ve model listelerini okur.", "ai.reason.ollamaDown": "Ollama 127.0.0.1:11434 üzerinde yanıt vermiyor.",
   "ai.reason.bridgeStarting": "Yerel olay kanalı başlıyor…", "ai.reason.bridgeAcl": "Kullanıcı kimliği okunamadı; kanal açılmadı.",
   "ai.reason.bridgeTaken": "Kanal adı başka bir süreçte; güvenlik için kanal açılmadı.", "ai.reason.bridgeFailed": "Yerel olay kanalı açılamadı.",
@@ -83,7 +83,7 @@ addDict({
   "ail.pr.cleared": "{n} oturum kaydı silindi", "ail.yes": "Evet", "ail.no": "Hayır",
 }, {
   "ail.kicker": "AI Center", "ail.title": "Intelligence Office",
-  "ail.sub": "Observed sessions of the AI tools on this computer. Metadata only; S never sends tasks, prompts or approvals.",
+  "ail.sub": "Observed sessions of the AI tools on this computer. Observation is metadata only. S starts a task only from a plan you approved and never answers approval prompts for you.",
   "ail.views": "AI Center views", "ail.v.office": "Office", "ail.v.sessions": "Sessions", "ail.v.activity": "Activity", "ail.v.providers": "Providers", "ail.v.privacy": "Privacy & permissions",
   "ail.refresh": "Check again", "ail.loading": "Reading AI status…",
   "ail.bridge.listening": "Local event channel open", "ail.bridge.unavailable": "Local event channel off",
@@ -132,7 +132,7 @@ addDict({
   "ai.reason.paused": "Hooks are installed but observing is paused; events are rejected.", "ai.reason.partial": "Some of S's hooks are missing; install again.",
   "ai.reason.unreadable": "The settings file is not valid JSON; S leaves it alone.", "ai.reason.setup": "Install S's hooks to see events.",
   "ai.reason.processOnly": "Only a running process is seen; that is not evidence of AI activity.", "ai.reason.noOfficialEvents": "No verified official event integration; install and process detection only.",
-  "ai.reason.laterPhase": "It has official hooks, but it is not installed here so the integration could not be verified; deferred to a later phase.",
+  "ai.reason.laterPhase": "It has official hooks, but it is not installed here so the integration could not be verified and is not offered.",
   "ai.reason.connectOllama": "If you connect, S reads only the version and model lists on 127.0.0.1:11434.", "ai.reason.ollamaDown": "Ollama does not answer on 127.0.0.1:11434.",
   "ai.reason.bridgeStarting": "The local event channel is starting…", "ai.reason.bridgeAcl": "The user identity could not be read; the channel was not opened.",
   "ai.reason.bridgeTaken": "Another process holds the channel name; the channel was not opened for safety.", "ai.reason.bridgeFailed": "The local event channel could not be opened.",

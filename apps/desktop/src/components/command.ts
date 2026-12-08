@@ -16,6 +16,8 @@ import "../core/i18n-orch";
 import { autoState, reload as reloadAuto, runWorkflow } from "../automation/live";
 import { toast } from "./ui";
 import * as focus from "../core/focus";
+import "../core/i18n-uni";
+import { context as uniContext } from "../core/context";
 
 interface Cmd { id: string; group: string; icon: string; label: string; sub?: string; hint?: string; proto?: boolean; risky?: boolean; run?: () => void; keywords?: string }
 
@@ -38,6 +40,12 @@ function commands(): Cmd[] {
     { id: "nav.focus", group: "cmd.group.nav", icon: "focus", label: t("nav.focus"), sub: t("fo.kicker"), hint: "G F", keywords: "odak pomodoro deep work", run: () => router.go("#/focus") },
     { id: "nav.assistant", group: "cmd.group.nav", icon: "assistant", label: t("nav.assistant"), sub: t("as.title"), hint: "G I", keywords: "asistan intelligence soru", run: () => router.go("#/assistant") },
     { id: "nav.settings", group: "cmd.group.nav", icon: "settings", label: t("nav.settings"), sub: t("se.kicker"), keywords: "ayarlar tercihler preferences", run: () => router.go("#/settings") },
+    // Phase 19: the desktop-only screens were missing here (Universal Command reaches every module)
+    ...(isNative ? [
+      { id: "nav.control", group: "cmd.group.nav", icon: "control", label: t("nav.control"), hint: "G C", keywords: "windows kontrol control ses parlaklik", run: () => router.go("#/control") },
+      { id: "nav.intelligence", group: "cmd.group.nav", icon: "memory", label: t("nav.intelligence"), hint: "G M", keywords: "kisisel zeka personal intelligence hafiza memory hedef goal", run: () => router.go("#/intelligence") },
+      { id: "nav.center", group: "cmd.group.nav", icon: "list", label: t("nav.center"), hint: "G E", keywords: "merkez center etkinlik activity onay approval gizlilik privacy", run: () => router.go("#/center") },
+    ] as Cmd[] : []),
   ];
   const fs = focus.focusState();
   const prod: Cmd[] = [
@@ -86,7 +94,8 @@ function commands(): Cmd[] {
       { id: "i.office", group: "cmd.group.intel", icon: "ai", label: t("cmd.i.office"), sub: t("ai.demoScenario"), run: () => router.go("#/ai/office") },
       { id: "i.prompts", group: "cmd.group.intel", icon: "ai", label: t("ai.v.prompts"), run: () => router.go("#/ai/prompts") },
     ] as Cmd[]),
-    { id: "i.atlasDocker", group: "cmd.group.intel", icon: "atlas", label: t("cmd.i.atlasPg"), run: () => router.go("#/atlas/map/c:agnobet-postgres") },
+    // the demo container node exists only in the browser prototype's sample Atlas
+    ...(isNative ? [] : [{ id: "i.atlasDocker", group: "cmd.group.intel", icon: "atlas", label: t("cmd.i.atlasPg"), run: () => router.go("#/atlas/map/c:agnobet-postgres") } as Cmd]),
   ];
   const rooms: Cmd[] = ROOMS.map(([id, hs]) => ({
     id: `ws.${id}`, group: "cmd.group.workspaces", icon: "workspaces", label: t(`ws.${id}`), sub: t(`ws.d.${id}`), keywords: id,
@@ -105,7 +114,8 @@ function commands(): Cmd[] {
     { id: "a.lang", group: "cmd.group.actions", icon: "settings", label: t("cmd.a.lang"), run: () => store.set({ lang: s.lang === "tr" ? "en" : "tr" }) },
     { id: "a.motion", group: "cmd.group.actions", icon: "settings", label: t("cmd.a.motion"), run: () => store.set({ motion: s.motion === "reduced" ? "full" : "reduced" }) },
     { id: "a.dock", group: "cmd.group.actions", icon: "settings", label: t("cmd.a.dock"), run: () => store.set({ dock: { ...s.dock, position: s.dock.position === "bottom" ? "left" : "bottom" } }) },
-    { id: "a.island", group: "cmd.group.actions", icon: "island", label: t("cmd.a.island"), run: () => { const order = ["idle", "workspace", "focus", "ai", "background", "warning", "automation"] as const; store.set({ island: order[(order.indexOf(s.island) + 1) % order.length] }); } },
+    // cycling demo Island scenarios is a prototype-only tool; the native Island shows real activity
+    ...(isNative ? [] : [{ id: "a.island", group: "cmd.group.actions", icon: "island", label: t("cmd.a.island"), run: () => { const order = ["idle", "workspace", "focus", "ai", "background", "warning", "automation"] as const; store.set({ island: order[(order.indexOf(s.island) + 1) % order.length] }); } } as Cmd]),
     isNative ? { id: "a.cleanup", group: "cmd.group.actions", icon: "storage", label: t("cmd.a.cleanup"), sub: t("sl.cmd.dryRun"), run: () => router.go("#/storage/clean") }
       : { id: "a.cleanup", group: "cmd.group.actions", icon: "storage", label: t("cmd.a.cleanup"), risky: true, hint: t("cmd.proto") },
   ];
@@ -125,7 +135,40 @@ function commands(): Cmd[] {
       run: () => void import("../ipc/bindings").then((m) => m.commands.controlDirect({ kind: "openSettings", page: p })).catch(() => {}),
     })),
   ];
-  return [...nav, ...prod, ...wss, ...rooms, ...projs, ...intel, ...ctl, ...files, ...actions];
+  return [...nav, ...prod, ...wss, ...rooms, ...projs, ...intel, ...(isNative ? centerCmds() : []), ...ctl, ...(isNative ? [] : files), ...actions];
+}
+
+/** Phase 19: the unified Center, Personal Intelligence entries (PI-09) and work plans. Counts come from the shared
+ *  context when a surface has loaded it; nothing here reads personal content. */
+function centerCmds(): Cmd[] {
+  const c = uniContext();
+  const pending = c?.approvals ?? 0;
+  const pi = c ? c.personal.enabled : true;
+  const piSub = pi ? t("nav.intelligence") : t("uni.cmd.intelOff");
+  return [
+    { id: "c.approvals", group: "cmd.group.center", icon: "list", label: t("uni.cmd.approvals"), sub: pending ? t("uni.cmd.pending", { n: pending }) : undefined, keywords: "onay approval bekleyen pending izin", run: () => router.go("#/center/approvals") },
+    { id: "c.activity", group: "cmd.group.center", icon: "timeline", label: t("uni.cmd.activity"), sub: c?.unread ? t("uni.home.unread", { n: c.unread }) : undefined, keywords: "etkinlik activity bildirim notification olay", run: () => router.go("#/center/activity") },
+    { id: "c.privacy", group: "cmd.group.center", icon: "permission", label: t("uni.cmd.privacy"), keywords: "gizlilik privacy veri data izin permission sil delete", run: () => router.go("#/center/privacy") },
+    { id: "pi.briefing", group: "cmd.group.personal", icon: "memory", label: t("uni.cmd.briefing"), sub: piSub, keywords: "ozet brief gunluk daily oncelik priority", run: () => router.go("#/intelligence/briefing") },
+    { id: "pi.resume", group: "cmd.group.personal", icon: "memory", label: t("uni.cmd.resume"), sub: c?.activeProject ? c.activeProject.name : piSub, keywords: "devam resume continue proje project", run: () => router.go(c?.activeProject ? `#/projects/${encodeURIComponent(c.activeProject.id)}` : "#/intelligence/continuity") },
+    { id: "pi.goals", group: "cmd.group.personal", icon: "memory", label: t("uni.cmd.goals"), sub: c && pi ? t("uni.pl.goals", { n: c.personal.goalsOpen }) : piSub, keywords: "hedef goal ilerleme progress", run: () => router.go("#/intelligence/goals") },
+    { id: "pi.memories", group: "cmd.group.personal", icon: "memory", label: t("uni.cmd.memories"), sub: piSub, keywords: "hafiza memory karar decision tercih preference", run: () => router.go("#/intelligence/memory") },
+    { id: "pi.suggestions", group: "cmd.group.personal", icon: "memory", label: t("uni.cmd.suggestions"), sub: piSub, keywords: "oneri suggestion tavsiye recommendation", run: () => router.go("#/intelligence/suggestions") },
+    { id: "pi.privacy", group: "cmd.group.personal", icon: "permission", label: t("uni.cmd.piPrivacy"), keywords: "kisisel gizlilik personal privacy unut forget", run: () => router.go("#/intelligence/privacy") },
+    ...(["dev", "review", "study", "daily", "gaming"] as const).map((p) => ({ id: `plan.${p}`, group: "cmd.group.plans", icon: "list", label: t("uni.cmd.plan", { p: t(`uni.pl.${p}.t`) }), sub: t("uni.pl.draft"), keywords: "plan sablon template oturum session", run: () => router.go("#/center/plans") })),
+  ];
+}
+// Phase 19: personal search (memory + goals). Local, debounced, engine-gated: off / revoked → no hits.
+let piQ = ""; let piHits: Cmd[] = []; let piTimer = 0;
+function piSearch(q: string) {
+  clearTimeout(piTimer);
+  piTimer = window.setTimeout(async () => {
+    try {
+      const r = await ipc.unifiedSearchPersonal(q, 5);
+      piHits = r.map((h) => ({ id: `pi.${h.kind}.${h.id}`, group: "cmd.group.personal", icon: "memory", label: h.title, sub: t(h.kind === "goal" ? "uni.cmd.goal" : "uni.cmd.memory"), run: () => { if (/^#\/intelligence\/(memory|goals)\/[A-Za-z0-9_-]{1,64}$/.test(h.href)) router.go(h.href); } }));
+    } catch { piHits = []; }
+    piQ = q; if (scrim) render();
+  }, 180);
 }
 
 /** Phase 08: knowledge navigation. Search results are added by render() from a local FTS query (debounced). */
@@ -356,6 +399,8 @@ function render() {
       if (isNative && kq.length >= 2 && kq.length <= 200) {
         if (knQ === kq) items = [...items, ...knHits];
         else knSearch(kq);
+        if (piQ === kq) items = [...items, ...piHits];
+        else piSearch(kq);
         items.push({ id: "kn.search", group: "cmd.group.knowledge", icon: "search", label: t("kl.cmd.search", { q: kq }), sub: t("kl.cmd.sub"), run: () => router.go(`#/knowledge/search/${encodeURIComponent(kq)}`) });
       }
     }

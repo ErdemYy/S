@@ -451,6 +451,19 @@ pub struct PlanStepView {
     pub rows: Vec<Row>,
 }
 
+/// Phase 19: a plan waiting for approval, as an index entry (never the token).
+#[derive(Debug, Clone, PartialEq)]
+pub struct PendingPlan {
+    pub id: String,
+    pub conversation_id: String,
+    pub tool: String,
+    /// record display name (never a path)
+    pub title: String,
+    pub risk: Risk,
+    pub created_at: f64,
+    pub expires_at: f64,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Type)]
 #[serde(rename_all = "camelCase")]
 #[serde(rename = "AsstPlanView")]

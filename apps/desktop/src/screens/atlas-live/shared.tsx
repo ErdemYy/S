@@ -5,7 +5,7 @@ import { t } from "../../core/i18n";
 import { safeHref } from "../../core/safe";
 import type { AtlasNodeKind, AtlasLayer, AtlasNode_Serialize as N, AtlasEdge_Serialize as E, AtlasNodeState } from "../../ipc/bindings";
 
-export const LAYERS: AtlasLayer[] = ["hardware", "projects", "runtime", "ai", "knowledge", "automation", "focus", "workspace"];
+export const LAYERS: AtlasLayer[] = ["hardware", "projects", "runtime", "ai", "knowledge", "automation", "focus", "workspace", "personal"];
 
 /** Mirrors `s_atlas::ids::valid` (prefix 1–6 lowercase letters + ':' + safe tail, or "pc" / "asst"). */
 export const isAtlasId = (v: unknown): v is string => typeof v === "string" && (v === "pc" || v === "asst" || /^[a-z]{1,6}:[A-Za-z0-9._:+-]{1,140}$/.test(v));
@@ -15,6 +15,7 @@ export const ICON: Record<AtlasNodeKind, string> = {
   container: "cube", wsl: "command", project: "projects", workspace: "workspaces", application: "app", monitor: "grid", aiProvider: "ai",
   aiSession: "ai", aiTask: "ai", department: "star", document: "file", note: "knowledge", workflow: "automations", trigger: "play", action: "redo",
   execution: "timeline", focus: "focus", storageSummary: "storage", assistantContext: "assistant", group: "more",
+  profile: "memory", preference: "star", memory: "memory", decision: "branch", goal: "focus", milestone: "list",
 };
 
 export const RADIUS = (k: AtlasNodeKind) => (k === "computer" ? 19 : k === "project" ? 14 : k === "group" ? 13 : k === "workspace" || k === "aiProvider" || k === "assistantContext" ? 11 : 8.5);
@@ -34,7 +35,10 @@ export function when(ms: number | null | undefined): string {
 }
 
 /** Display name; group nodes say how many nodes they stand for. */
-export const label = (n: N) => (n.kind === "group" ? `${n.count ?? 0} × ${t(`atl.k.${n.name}`)}` : n.name);
+/** Personal-layer nodes carry no text of the user's (Phase 19): they are named by their kind (milestones by number). */
+const PERSONAL = new Set<AtlasNodeKind>(["profile", "preference", "memory", "decision", "goal", "milestone"]);
+export const label = (n: N) => (n.kind === "group" ? `${n.count ?? 0} × ${t(`atl.k.${n.name}`)}`
+  : PERSONAL.has(n.kind) ? (n.kind === "milestone" && /^\d{1,2}$/.test(n.name) ? `${t("atl.k.milestone")} ${n.name}` : t(`atl.k.${n.kind}`)) : n.name);
 
 /** A relation in one sentence, from the point of view of `self`. */
 export function relSentence(e: E, self: string, other: N | undefined): string {

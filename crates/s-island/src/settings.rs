@@ -152,6 +152,12 @@ pub enum DockModule {
     Assistant,
     Focus,
     Settings,
+    // Phase 19: the remaining S screens the native Dock can open (opt-in; the default set is unchanged)
+    Control,
+    Intelligence,
+    Knowledge,
+    Atlas,
+    Center,
 }
 
 impl DockModule {
@@ -165,6 +171,11 @@ impl DockModule {
             DockModule::Assistant => "#/assistant",
             DockModule::Focus => "#/focus",
             DockModule::Settings => "#/settings",
+            DockModule::Control => "#/control",
+            DockModule::Intelligence => "#/intelligence",
+            DockModule::Knowledge => "#/knowledge",
+            DockModule::Atlas => "#/atlas",
+            DockModule::Center => "#/center",
         }
     }
 }

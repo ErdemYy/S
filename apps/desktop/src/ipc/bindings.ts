@@ -327,6 +327,67 @@ export const commands = {
 	/**  Run an approved card: the plan is re-resolved against live state and refused if it changed. */
 	assistantApprove: (token: string, options?: InvokeOptions) => __TAURI_INVOKE<AsstPlanView_Serialize>("assistant_approve", { token }, options),
 	assistantExecuteClear: (token: string, options?: InvokeOptions) => __TAURI_INVOKE<number>("assistant_execute_clear", { token }, options),
+	remoteGetStatus: (options?: InvokeOptions) => __TAURI_INVOKE<RmtStatus_Serialize>("remote_get_status", undefined, options),
+	remoteGetPairing: (options?: InvokeOptions) => __TAURI_INVOKE<RmtPairing>("remote_get_pairing", undefined, options),
+	remoteListDevices: (options?: InvokeOptions) => __TAURI_INVOKE<RmtDevice_Serialize[]>("remote_list_devices", undefined, options),
+	remoteListAudit: (options?: InvokeOptions) => __TAURI_INVOKE<RmtAuditRow_Serialize[]>("remote_list_audit", undefined, options),
+	/**  Turning remote access off stops the listener before this returns (no port stays open). */
+	remoteSetSettings: (settings: RmtSettings_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<RmtStatus_Serialize>("remote_set_settings", { settings }, options),
+	remoteCancelPairing: (options?: InvokeOptions) => __TAURI_INVOKE<null>("remote_cancel_pairing", undefined, options),
+	remoteDenyPairing: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("remote_deny_pairing", { id }, options),
+	remoteRenameDevice: (id: string, name: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("remote_rename_device", { id, name }, options),
+	/**  Ends the sessions of one device (or of all devices when `id` is null); credentials stay valid. */
+	remoteEndSessions: (id: string | null, options?: InvokeOptions) => __TAURI_INVOKE<number>("remote_end_sessions", { id }, options),
+	remoteClearAudit: (options?: InvokeOptions) => __TAURI_INVOKE<number>("remote_clear_audit", undefined, options),
+	/**  Shows a one-time QR code (desktop window only). The phone URL uses the private HTTPS name when set. */
+	remoteStartPairing: (options?: InvokeOptions) => __TAURI_INVOKE<RmtPairingStart>("remote_start_pairing", undefined, options),
+	remoteApprovePairing: (id: string, scopes: RmtScope[], name: string | null, options?: InvokeOptions) => __TAURI_INVOKE<string>("remote_approve_pairing", { id, scopes, name }, options),
+	/**  Changing permissions takes effect on the device's next request; removed scopes also drop its pending approvals. */
+	remoteSetScopes: (id: string, scopes: RmtScope[], options?: InvokeOptions) => __TAURI_INVOKE<null>("remote_set_scopes", { id, scopes }, options),
+	remoteRevokeDevice: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<boolean>("remote_revoke_device", { id }, options),
+	intelGetOverview: (options?: InvokeOptions) => __TAURI_INVOKE<IntOverview_Serialize>("intel_get_overview", undefined, options),
+	intelListMemories: (filter: IntMemFilter_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<IntMemoryView_Serialize[]>("intel_list_memories", { filter }, options),
+	intelListHistory: (limit: number, options?: InvokeOptions) => __TAURI_INVOKE<IntHistoryRow[]>("intel_list_history", { limit }, options),
+	intelGetBriefing: (options?: InvokeOptions) => __TAURI_INVOKE<IntBriefing_Serialize>("intel_get_briefing", undefined, options),
+	intelListContinuity: (limit: number, options?: InvokeOptions) => __TAURI_INVOKE<IntContinuity_Serialize[]>("intel_list_continuity", { limit }, options),
+	intelGetContinuity: (projectId: string, options?: InvokeOptions) => __TAURI_INVOKE<IntContinuity_Serialize>("intel_get_continuity", { projectId }, options),
+	intelGetAnalytics: (range: IntRange, options?: InvokeOptions) => __TAURI_INVOKE<IntAnalytics_Serialize>("intel_get_analytics", { range }, options),
+	intelListRecommendations: (options?: InvokeOptions) => __TAURI_INVOKE<IntRecommendation_Serialize[]>("intel_list_recommendations", undefined, options),
+	intelListProposals: (options?: InvokeOptions) => __TAURI_INVOKE<IntAutomationProposal_Serialize[]>("intel_list_proposals", undefined, options),
+	intelListGoals: (options?: InvokeOptions) => __TAURI_INVOKE<IntGoalView_Serialize[]>("intel_list_goals", undefined, options),
+	intelGetPrivacy: (options?: InvokeOptions) => __TAURI_INVOKE<IntPrivacy>("intel_get_privacy", undefined, options),
+	/**  Context transparency: exactly what Personal Intelligence would add for this request (never sent anywhere here). */
+	intelPreviewContext: (query: string, projectId: string | null, options?: InvokeOptions) => __TAURI_INVOKE<IntContext_Serialize>("intel_preview_context", { query, projectId }, options),
+	/**  The user's own local export (the window saves it where the user chooses). */
+	intelExport: (options?: InvokeOptions) => __TAURI_INVOKE<IntExport_Serialize>("intel_export", undefined, options),
+	intelSetSettings: (settings: IntSettings, options?: InvokeOptions) => __TAURI_INVOKE<IntSettings>("intel_set_settings", { settings }, options),
+	intelSetProfile: (profile: IntProfile_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<IntProfile_Serialize>("intel_set_profile", { profile }, options),
+	/**  A memory the user types in Memory Studio. `sensitiveAck` = the user confirmed a sensitive (non-credential) entry. */
+	intelCreateMemory: (input: IntMemoryInput_Deserialize, sensitiveAck: boolean, options?: InvokeOptions) => __TAURI_INVOKE<IntMemory_Serialize>("intel_create_memory", { input, sensitiveAck }, options),
+	intelUpdateMemory: (id: string, patch: IntMemoryPatch_Deserialize, sensitiveAck: boolean, options?: InvokeOptions) => __TAURI_INVOKE<IntMemory_Serialize>("intel_update_memory", { id, patch, sensitiveAck }, options),
+	intelApproveMemory: (id: string, content: string | null, options?: InvokeOptions) => __TAURI_INVOKE<IntMemory_Serialize>("intel_approve_memory", { id, content }, options),
+	intelRejectMemory: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("intel_reject_memory", { id }, options),
+	/**  Removes S's own record only (the project, document or task it points at is never touched). */
+	intelRemoveMemory: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("intel_remove_memory", { id }, options),
+	/**  Opt-in, user-triggered: derive memory suggestions from S's own records (no background job, no AI call). */
+	intelRefreshSuggestions: (options?: InvokeOptions) => __TAURI_INVOKE<number>("intel_refresh_suggestions", undefined, options),
+	intelDismiss: (key: string, days: number | null, options?: InvokeOptions) => __TAURI_INVOKE<null>("intel_dismiss", { key, days }, options),
+	intelCreateGoal: (goal: IntGoalInput_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<IntGoal_Serialize>("intel_create_goal", { goal }, options),
+	intelUpdateGoal: (id: string, goal: IntGoalInput_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<IntGoal_Serialize>("intel_update_goal", { id, goal }, options),
+	intelDeleteGoal: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("intel_delete_goal", { id }, options),
+	intelPlanClear: (input: IntClearInput_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<IntClearPlan>("intel_plan_clear", { input }, options),
+	intelExecuteClear: (token: string, options?: InvokeOptions) => __TAURI_INVOKE<number>("intel_execute_clear", { token }, options),
+	unifiedGetContext: (options?: InvokeOptions) => __TAURI_INVOKE<UniContext_Serialize>("unified_get_context", undefined, options),
+	unifiedListActivity: (category: string | null, days: number, limit: number, options?: InvokeOptions) => __TAURI_INVOKE<UniActivityPage_Serialize>("unified_list_activity", { category, days, limit }, options),
+	unifiedMarkActivitySeen: (until: number | null, options?: InvokeOptions) => __TAURI_INVOKE<number | null>("unified_mark_activity_seen", { until }, options),
+	unifiedListApprovals: (options?: InvokeOptions) => __TAURI_INVOKE<UniApprovals_Serialize>("unified_list_approvals", undefined, options),
+	unifiedGetPrivacy: (options?: InvokeOptions) => __TAURI_INVOKE<UniPrivacy_Serialize[]>("unified_get_privacy", undefined, options),
+	unifiedSearchPersonal: (query: string, limit: number, options?: InvokeOptions) => __TAURI_INVOKE<UniSearchHit_Serialize[]>("unified_search_personal", { query, limit }, options),
+	/**  The Island window's personal summary (Island capability; counts only). */
+	unifiedIslandPersonal: (options?: InvokeOptions) => __TAURI_INVOKE<UniIslandPersonal_Serialize>("unified_island_personal", undefined, options),
+	/**  Phase 19: the Island Assistant session (draft text + conversation id), in memory only. */
+	desktopIslandSessionGet: (options?: InvokeOptions) => __TAURI_INVOKE<DeskIslandSession_Serialize>("desktop_island_session_get", undefined, options),
+	desktopIslandSessionSet: (session: DeskIslandSession_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<null>("desktop_island_session_set", { session }, options),
 	voiceGetStatus: (options?: InvokeOptions) => __TAURI_INVOKE<VoiceView_Serialize>("voice_get_status", undefined, options),
 	voiceListDevices: (options?: InvokeOptions) => __TAURI_INVOKE<VoiceDevices>("voice_list_devices", undefined, options),
 	voiceListVoices: (options?: InvokeOptions) => __TAURI_INVOKE<VoiceTtsVoice[]>("voice_list_voices", undefined, options),
@@ -348,6 +409,9 @@ export const commands = {
 	voiceReplay: (options?: InvokeOptions) => __TAURI_INVOKE<VoiceStatus_Serialize>("voice_replay", undefined, options),
 	voiceCancelInstall: (options?: InvokeOptions) => __TAURI_INVOKE<null>("voice_cancel_install", undefined, options),
 	voicePlanInstall: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<VoiceInstallPlan_Serialize>("voice_plan_install", { id }, options),
+	/**  External recognition: what would be sent where. Changes nothing. */
+	voicePlanCloud: (options?: InvokeOptions) => __TAURI_INVOKE<VoiceCloudPlan>("voice_plan_cloud", undefined, options),
+	voiceExecuteCloud: (token: string, options?: InvokeOptions) => __TAURI_INVOKE<VoiceView_Serialize>("voice_execute_cloud", { token }, options),
 	voiceExecuteInstall: (token: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("voice_execute_install", { token }, options),
 	voicePlanRemove: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<VoiceRemovePlan_Serialize>("voice_plan_remove", { id }, options),
 	voiceExecuteRemove: (token: string, options?: InvokeOptions) => __TAURI_INVOKE<number | null>("voice_execute_remove", { token }, options),
@@ -2108,7 +2172,9 @@ export type AtlasFact = {
 	v: string,
 };
 
-export type AtlasLayer = "hardware" | "projects" | "runtime" | "ai" | "knowledge" | "automation" | "focus" | "workspace";
+export type AtlasLayer = "hardware" | "projects" | "runtime" | "ai" | "knowledge" | "automation" | "focus" | "workspace" | 
+/**  Phase 19: the user's own profile, approved memories, decisions and goals (can be hidden / turned off) */
+"personal";
 
 export type AtlasLayerInfo = AtlasLayerInfo_Serialize | AtlasLayerInfo_Deserialize;
 
@@ -2138,7 +2204,9 @@ export type AtlasLayerState = "live" |
 "notSampled" | "unavailable";
 
 /**  The S module a fact came from. */
-export type AtlasModule = "system" | "projects" | "workspaces" | "storage" | "ai" | "knowledge" | "automation" | "activity" | "assistant";
+export type AtlasModule = "system" | "projects" | "workspaces" | "storage" | "ai" | "knowledge" | "automation" | "activity" | "assistant" | 
+/**  Phase 19: Personal Intelligence */
+"intelligence";
 
 export type AtlasNode = AtlasNode_Serialize | AtlasNode_Deserialize;
 
@@ -2164,7 +2232,9 @@ export type AtlasNodeKind = "computer" | "hardware" | "volume" | "adapter" | "pr
 /**  Phase 15: an AI task S's orchestrator holds (title only; never the prompt or result) */
 "aiTask" | "department" | "document" | "note" | "workflow" | "trigger" | "action" | "execution" | "focus" | "storageSummary" | "assistantContext" | 
 /**  an aggregate standing for several nodes of one kind that the bounded view did not draw */
-"group";
+"group" | 
+/**  Phase 19 personal layer (Personal Intelligence, user-controlled). Labels are categories, never content. */
+"profile" | "preference" | "memory" | "decision" | "goal" | "milestone";
 
 /**
  *  How current a node is. `Stale` = last observed longer ago than the source's refresh interval allows;
@@ -2288,7 +2358,17 @@ export type AtlasRel =
 /**  Phase 15: AI task → task it waits for (approved dependency) */
 "dependsOn" | 
 /**  Phase 15: AI task → worktree branch S prepared for it / AI provider that runs it */
-"runsOn";
+"runsOn" | 
+/**  Phase 19: profile → preference memory */
+"prefers" | 
+/**  Phase 19: project → memory / decision the user approved for it */
+"remembers" | 
+/**  Phase 19: project / profile → goal */
+"pursues" | 
+/**  Phase 19: goal → milestone */
+"step" | 
+/**  Phase 19: memory → the S record it was derived from / refers to (evidence) */
+"evidencedBy";
 
 export type AtlasView = AtlasView_Serialize | AtlasView_Deserialize;
 
@@ -2336,7 +2416,9 @@ export type AuDesktopEvent =
 /**  the default audio output device changed */
 "audioDeviceChanged" | 
 /**  a monitor was connected / disconnected or the display layout changed */
-"displayChanged";
+"displayChanged" | 
+/**  Windows reports internet access again / no internet access any more */
+"networkConnected" | "networkDisconnected";
 
 export type AuNodeKind = "trigger" | "condition" | "action" | "delay" | "approval" | "success" | "failure" | "end";
 
@@ -2739,7 +2821,9 @@ export type Client = "system" | "home" | "command" | "atlas" | "island" | "setti
 /**  Phase 04: Projects / Project Details runtime correlation (processes, ports, Docker) */
 "projects" | 
 /**  Phase 07: AI Center process attribution (processes only, while the AI Center is visible) */
-"ai";
+"ai" | 
+/**  Phase 17: a paired phone's live stream (only while a stream asks for system data) */
+"remote";
 
 export type CloseChoice = "tray" | "quit" | 
 /**  the frontend received the close request and is asking the user (keeps Rust from deciding on its own) */
@@ -3706,6 +3790,18 @@ export type DeskFocus_Serialize = {
 	at: number | null,
 };
 
+export type DeskIslandSession = DeskIslandSession_Serialize | DeskIslandSession_Deserialize;
+
+export type DeskIslandSession_Deserialize = {
+	draft: string,
+	conversationId?: string | null,
+};
+
+export type DeskIslandSession_Serialize = {
+	draft: string,
+	conversationId: string | null,
+};
+
 export type DeskIslandSettings = DeskIslandSettings_Serialize | DeskIslandSettings_Deserialize;
 
 export type DeskIslandSettings_Deserialize = {
@@ -3847,7 +3943,16 @@ export type DeskNotifySettings_Serialize = {
 
 export type DeskRoute = "home" | "projects" | "workspaces" | "system" | "storage" | "ai" | "knowledge" | "automations" | "timeline" | "focus" | "assistant" | "settings" | "settingsDesktop" | "command" | 
 /**  Phase 14: Control Center */
-"control";
+"control" | 
+/**  Phase 19: Personal Intelligence views the Island's personal summary links to */
+"intelBriefing" | "intelContinuity" | "intelGoals" | "intelSuggestions" | 
+/**  Phase 19: the unified Approval Center / Activity Center */
+"approvals" | "activity" | 
+/**
+ *  Phase 19: the Island's current Assistant conversation, continued in the main window (the conversation id is
+ *  taken from the hub's in-memory session, never from the caller)
+ */
+"assistantSession";
 
 export type DeskSettings = DeskSettings_Serialize | DeskSettings_Deserialize;
 
@@ -4022,6 +4127,8 @@ export type DeskView_Deserialize = {
 	assistantRunning: number,
 	/**  Phase 16: the voice session (states only — never audio or words) */
 	voice?: DeskVoiceBrief | null,
+	/**  Phase 19: the user enabled the Island personal layer (no personal data in the view itself) */
+	personal: boolean,
 	/**  the visualizer analysis is running right now (system output, opt-in) */
 	viz: boolean,
 	settings: DeskSettings_Deserialize,
@@ -4051,6 +4158,8 @@ export type DeskView_Serialize = {
 	assistantRunning: number,
 	/**  Phase 16: the voice session (states only — never audio or words) */
 	voice: DeskVoiceBrief | null,
+	/**  Phase 19: the user enabled the Island personal layer (no personal data in the view itself) */
+	personal: boolean,
 	/**  the visualizer analysis is running right now (system output, opt-in) */
 	viz: boolean,
 	settings: DeskSettings_Serialize,
@@ -4309,7 +4418,7 @@ export type DocSummary_Serialize = {
 
 export type DockEdge = "bottom" | "left" | "right";
 
-export type DockModule = "home" | "projects" | "workspaces" | "system" | "ai" | "assistant" | "focus" | "settings";
+export type DockModule = "home" | "projects" | "workspaces" | "system" | "ai" | "assistant" | "focus" | "settings" | "control" | "intelligence" | "knowledge" | "atlas" | "center";
 
 export type DockerFrame = DockerFrame_Serialize | DockerFrame_Deserialize;
 
@@ -5106,6 +5215,796 @@ export type Insight_Serialize = {
 	detail: string | null,
 };
 
+export type IntAiBrief = {
+	id: string,
+	title: string,
+	provider: string,
+	state: string,
+	updatedAt: number | null,
+};
+
+export type IntAnalytics = IntAnalytics_Serialize | IntAnalytics_Deserialize;
+
+export type IntAnalytics_Deserialize = {
+	range: IntRange,
+	from: number | null,
+	to: number | null,
+	/**  hours S was running in the range (outside them nothing could be observed) */
+	observedHours: number | null,
+	/**  too little observation to describe the period */
+	insufficient: boolean,
+	/**  human focus time (measured active minutes of focus sessions) — AI runtime is never added */
+	focusMinutes: number,
+	focusSessions: number,
+	focusCompleted: number,
+	byProject: IntProjectMinutes_Deserialize[],
+	aiCreated: number,
+	aiCompleted: number,
+	aiFailed: number,
+	aiOpen: number,
+	automationRuns: number,
+	workspaceActivations: number,
+	appsLaunched: number,
+	/**  days of the range with any S observation */
+	observedDays: number,
+	goals: IntGoalView_Deserialize[],
+};
+
+export type IntAnalytics_Serialize = {
+	range: IntRange,
+	from: number | null,
+	to: number | null,
+	/**  hours S was running in the range (outside them nothing could be observed) */
+	observedHours: number | null,
+	/**  too little observation to describe the period */
+	insufficient: boolean,
+	/**  human focus time (measured active minutes of focus sessions) — AI runtime is never added */
+	focusMinutes: number,
+	focusSessions: number,
+	focusCompleted: number,
+	byProject: IntProjectMinutes_Serialize[],
+	aiCreated: number,
+	aiCompleted: number,
+	aiFailed: number,
+	aiOpen: number,
+	automationRuns: number,
+	workspaceActivations: number,
+	appsLaunched: number,
+	/**  days of the range with any S observation */
+	observedDays: number,
+	goals: IntGoalView_Serialize[],
+};
+
+export type IntAutomationProposal = IntAutomationProposal_Serialize | IntAutomationProposal_Deserialize;
+
+export type IntAutomationProposal_Deserialize = {
+	key: string,
+	/**  i18n key (int.auto.*) */
+	kind: string,
+	params: { [key in string]: string },
+	evidence: IntEvidence_Deserialize[],
+	/**  trigger + steps described with ids and labels; created only by the user in Automations */
+	trigger: string,
+	steps: string[],
+};
+
+export type IntAutomationProposal_Serialize = {
+	key: string,
+	/**  i18n key (int.auto.*) */
+	kind: string,
+	params: { [key in string]: string },
+	evidence: IntEvidence_Serialize[],
+	/**  trigger + steps described with ids and labels; created only by the user in Automations */
+	trigger: string,
+	steps: string[],
+};
+
+export type IntBriefing = IntBriefing_Serialize | IntBriefing_Deserialize;
+
+export type IntBriefing_Deserialize = {
+	generatedAt: number | null,
+	name?: string | null,
+	/**  today's planned blocks (Focus day plan) — the user's own priorities */
+	priorities: IntPlanItem_Deserialize[],
+	personalGoals: string[],
+	projects: IntContinuity_Deserialize[],
+	aiPending: IntAiBrief[],
+	aiAwaiting: IntAiBrief[],
+	aiDone: IntAiBrief[],
+	focusMinutesToday?: number | null,
+	focusGoalMinutes?: number | null,
+	focusNow?: string | null,
+	openItems: number,
+	alerts: string[],
+	goals: IntGoalView_Deserialize[],
+	next: IntRecommendation_Deserialize[],
+	/**  nothing to report yet (fresh install / everything off) */
+	empty: boolean,
+};
+
+export type IntBriefing_Serialize = {
+	generatedAt: number | null,
+	name: string | null,
+	/**  today's planned blocks (Focus day plan) — the user's own priorities */
+	priorities: IntPlanItem_Serialize[],
+	personalGoals: string[],
+	projects: IntContinuity_Serialize[],
+	aiPending: IntAiBrief[],
+	aiAwaiting: IntAiBrief[],
+	aiDone: IntAiBrief[],
+	focusMinutesToday: number | null,
+	focusGoalMinutes: number | null,
+	focusNow: string | null,
+	openItems: number,
+	alerts: string[],
+	goals: IntGoalView_Serialize[],
+	next: IntRecommendation_Serialize[],
+	/**  nothing to report yet (fresh install / everything off) */
+	empty: boolean,
+};
+
+export type IntCategory = "preference" | "projectDecision" | "convention" | "routine" | "learningGoal" | "fact" | "assistantPreference" | "technology" | "milestone" | "nextStep" | "note";
+
+export type IntClearInput = IntClearInput_Serialize | IntClearInput_Deserialize;
+
+export type IntClearInput_Deserialize = {
+	/**  "all" | "category" | "suggested" | "history" | "profile" */
+	scope: string,
+	category?: IntCategory | null,
+};
+
+export type IntClearInput_Serialize = {
+	/**  "all" | "category" | "suggested" | "history" | "profile" */
+	scope: string,
+	category: IntCategory | null,
+};
+
+export type IntClearPlan = {
+	token: string,
+	/**  what would be removed */
+	memories: number,
+	suggested: number,
+	goals: number,
+	history: number,
+	profile: boolean,
+	scope: string,
+};
+
+export type IntContext = IntContext_Serialize | IntContext_Deserialize;
+
+export type IntContextItem = IntContextItem_Serialize | IntContextItem_Deserialize;
+
+export type IntContextItem_Deserialize = {
+	/**  userPreference | projectMemory | projectDecision | profile | focusHistory | aiTask | liveSystem | knowledge */
+	kind: string,
+	text: string,
+	source?: IntRef | null,
+	memoryId?: string | null,
+	stale: boolean,
+	score: number,
+};
+
+export type IntContextItem_Serialize = {
+	/**  userPreference | projectMemory | projectDecision | profile | focusHistory | aiTask | liveSystem | knowledge */
+	kind: string,
+	text: string,
+	source: IntRef | null,
+	memoryId: string | null,
+	stale: boolean,
+	score: number,
+};
+
+export type IntContext_Deserialize = {
+	items: IntContextItem_Deserialize[],
+	chars: number,
+	budget: number,
+	/**  memories that matched but were left out (budget, instruction-like, disabled for the Assistant) */
+	withheld: number,
+	/**  whether anything here may go to an external model (always false in Phase 18) */
+	externalAllowed: boolean,
+};
+
+export type IntContext_Serialize = {
+	items: IntContextItem_Serialize[],
+	chars: number,
+	budget: number,
+	/**  memories that matched but were left out (budget, instruction-like, disabled for the Assistant) */
+	withheld: number,
+	/**  whether anything here may go to an external model (always false in Phase 18) */
+	externalAllowed: boolean,
+};
+
+export type IntContinuity = IntContinuity_Serialize | IntContinuity_Deserialize;
+
+export type IntContinuity_Deserialize = {
+	projectId: string,
+	projectName: string,
+	/**  "running" | "awaitingApproval" | "openItems" | "idle" | "noData" */
+	status: string,
+	git?: IntGit_Deserialize | null,
+	/**  i18n sub-key of the last S timeline event for the project, with its time */
+	lastEvent?: [string, number | null] | null,
+	lastFocus?: IntFocusBrief | null,
+	aiActive: IntAiBrief[],
+	aiReview: IntAiBrief[],
+	decisions: IntMemory_Deserialize[],
+	nextSteps: IntMemory_Deserialize[],
+	openTasks: IntStep_Deserialize[],
+	related: IntRef[],
+	lastNote?: IntMemory_Deserialize | null,
+	/**  ordered, each step from a real record; empty when there is nothing to continue */
+	plan: IntStep_Deserialize[],
+	/**  the most recent activity time S knows for this project (None = never observed) */
+	lastAt?: number | null,
+};
+
+export type IntContinuity_Serialize = {
+	projectId: string,
+	projectName: string,
+	/**  "running" | "awaitingApproval" | "openItems" | "idle" | "noData" */
+	status: string,
+	git: IntGit_Serialize | null,
+	/**  i18n sub-key of the last S timeline event for the project, with its time */
+	lastEvent: [string, number | null] | null,
+	lastFocus: IntFocusBrief | null,
+	aiActive: IntAiBrief[],
+	aiReview: IntAiBrief[],
+	decisions: IntMemory_Serialize[],
+	nextSteps: IntMemory_Serialize[],
+	openTasks: IntStep_Serialize[],
+	related: IntRef[],
+	lastNote: IntMemory_Serialize | null,
+	/**  ordered, each step from a real record; empty when there is nothing to continue */
+	plan: IntStep_Serialize[],
+	/**  the most recent activity time S knows for this project (None = never observed) */
+	lastAt: number | null,
+};
+
+/**  A fact behind a suggestion or recommendation (counts and dates from S's own records). */
+export type IntEvidence = IntEvidence_Serialize | IntEvidence_Deserialize;
+
+/**  A fact behind a suggestion or recommendation (counts and dates from S's own records). */
+export type IntEvidence_Deserialize = {
+	/**  i18n key of what was observed */
+	key: string,
+	params: { [key in string]: string },
+	count: number,
+	firstAt?: number | null,
+	lastAt?: number | null,
+};
+
+/**  A fact behind a suggestion or recommendation (counts and dates from S's own records). */
+export type IntEvidence_Serialize = {
+	/**  i18n key of what was observed */
+	key: string,
+	params: { [key in string]: string },
+	count: number,
+	firstAt: number | null,
+	lastAt: number | null,
+};
+
+export type IntExport = IntExport_Serialize | IntExport_Deserialize;
+
+export type IntExport_Deserialize = {
+	format: string,
+	exportedAt: number | null,
+	profile: IntProfile_Deserialize,
+	memories: IntMemory_Deserialize[],
+	goals: IntGoal_Deserialize[],
+	settings: IntSettings,
+};
+
+export type IntExport_Serialize = {
+	format: string,
+	exportedAt: number | null,
+	profile: IntProfile_Serialize,
+	memories: IntMemory_Serialize[],
+	goals: IntGoal_Serialize[],
+	settings: IntSettings,
+};
+
+export type IntFocusBrief = {
+	at: number | null,
+	minutes: number,
+	state: string,
+};
+
+export type IntGit = IntGit_Serialize | IntGit_Deserialize;
+
+export type IntGit_Deserialize = {
+	branch?: string | null,
+	changed: number,
+	ahead?: number | null,
+	behind?: number | null,
+	/**  when S read it */
+	at: number | null,
+};
+
+export type IntGit_Serialize = {
+	branch: string | null,
+	changed: number,
+	ahead: number | null,
+	behind: number | null,
+	/**  when S read it */
+	at: number | null,
+};
+
+export type IntGoal = IntGoal_Serialize | IntGoal_Deserialize;
+
+export type IntGoalInput = IntGoalInput_Serialize | IntGoalInput_Deserialize;
+
+export type IntGoalInput_Deserialize = {
+	kind: IntGoalKind,
+	title: string,
+	projectId?: string | null,
+	targetMinutes?: number | null,
+	due?: string | null,
+	milestones: IntMilestone_Deserialize[],
+	done: boolean,
+	archived: boolean,
+};
+
+export type IntGoalInput_Serialize = {
+	kind: IntGoalKind,
+	title: string,
+	projectId: string | null,
+	targetMinutes: number | null,
+	due: string | null,
+	milestones: IntMilestone_Serialize[],
+	done: boolean,
+	archived: boolean,
+};
+
+export type IntGoalKind = "project" | "weeklyFocus" | "learning" | "task";
+
+/**  Progress from real data only: measured focus minutes, or milestones the user ticked. */
+export type IntGoalView = IntGoalView_Serialize | IntGoalView_Deserialize;
+
+/**  Progress from real data only: measured focus minutes, or milestones the user ticked. */
+export type IntGoalView_Deserialize = {
+	goal: IntGoal_Deserialize,
+	/**  0–100 when it can be measured; None = nothing measurable (S does not invent progress) */
+	percent?: number | null,
+	/**  measured value (focus minutes this week) when the goal is a focus goal */
+	measuredMinutes?: number | null,
+	milestonesDone: number,
+	/**  "onTrack" | "due" | "overdue" | "done" | "open" */
+	status: string,
+	projectName?: string | null,
+};
+
+/**  Progress from real data only: measured focus minutes, or milestones the user ticked. */
+export type IntGoalView_Serialize = {
+	goal: IntGoal_Serialize,
+	/**  0–100 when it can be measured; None = nothing measurable (S does not invent progress) */
+	percent: number | null,
+	/**  measured value (focus minutes this week) when the goal is a focus goal */
+	measuredMinutes: number | null,
+	milestonesDone: number,
+	/**  "onTrack" | "due" | "overdue" | "done" | "open" */
+	status: string,
+	projectName: string | null,
+};
+
+export type IntGoal_Deserialize = {
+	id: string,
+	kind: IntGoalKind,
+	title: string,
+	projectId?: string | null,
+	/**  weekly focus target (minutes) */
+	targetMinutes?: number | null,
+	/**  YYYY-MM-DD */
+	due?: string | null,
+	milestones: IntMilestone_Deserialize[],
+	/**  set by the user only */
+	done: boolean,
+	archived: boolean,
+	createdAt: number | null,
+	updatedAt: number | null,
+};
+
+export type IntGoal_Serialize = {
+	id: string,
+	kind: IntGoalKind,
+	title: string,
+	projectId: string | null,
+	/**  weekly focus target (minutes) */
+	targetMinutes: number | null,
+	/**  YYYY-MM-DD */
+	due: string | null,
+	milestones: IntMilestone_Serialize[],
+	/**  set by the user only */
+	done: boolean,
+	archived: boolean,
+	createdAt: number | null,
+	updatedAt: number | null,
+};
+
+export type IntHistoryRow = {
+	memoryId: string,
+	/**  created | edited | approved | rejected | enabled | disabled | pinned | unpinned | removed | expired | suggested */
+	action: string,
+	at: number | null,
+};
+
+export type IntMemFilter = IntMemFilter_Serialize | IntMemFilter_Deserialize;
+
+export type IntMemFilter_Deserialize = {
+	query?: string | null,
+	/**  only records that contain every word of the query (default: any word, ranked) */
+	matchAll?: boolean,
+	category?: IntCategory | null,
+	projectId?: string | null,
+	state?: IntMemState | null,
+	includeDisabled: boolean,
+	limit: number,
+};
+
+export type IntMemFilter_Serialize = {
+	query: string | null,
+	/**  only records that contain every word of the query (default: any word, ranked) */
+	matchAll: boolean,
+	category: IntCategory | null,
+	projectId: string | null,
+	state: IntMemState | null,
+	includeDisabled: boolean,
+	limit: number,
+};
+
+export type IntMemState = "active" | "suggested";
+
+export type IntMemory = IntMemory_Serialize | IntMemory_Deserialize;
+
+/**  New / edited memory from the user (Memory Studio) or an approved Assistant card. */
+export type IntMemoryInput = IntMemoryInput_Serialize | IntMemoryInput_Deserialize;
+
+/**  New / edited memory from the user (Memory Studio) or an approved Assistant card. */
+export type IntMemoryInput_Deserialize = {
+	category: IntCategory,
+	content: string,
+	projectId?: string | null,
+	sourceRef?: IntRef | null,
+	pinned: boolean,
+	assistantUse: boolean,
+	retention: IntRetention,
+};
+
+/**  New / edited memory from the user (Memory Studio) or an approved Assistant card. */
+export type IntMemoryInput_Serialize = {
+	category: IntCategory,
+	content: string,
+	projectId: string | null,
+	sourceRef: IntRef | null,
+	pinned: boolean,
+	assistantUse: boolean,
+	retention: IntRetention,
+};
+
+export type IntMemoryPatch = IntMemoryPatch_Serialize | IntMemoryPatch_Deserialize;
+
+export type IntMemoryPatch_Deserialize = {
+	content?: string | null,
+	category?: IntCategory | null,
+	/**  absent = unchanged; `null` = clear the project (PI-05); a string = move to that project */
+	projectId?: string | null,
+	enabled?: boolean | null,
+	pinned?: boolean | null,
+	assistantUse?: boolean | null,
+	retention?: IntRetention | null,
+};
+
+export type IntMemoryPatch_Serialize = {
+	content: string | null,
+	category: IntCategory | null,
+	/**  absent = unchanged; `null` = clear the project (PI-05); a string = move to that project */
+	projectId: string | null,
+	enabled: boolean | null,
+	pinned: boolean | null,
+	assistantUse: boolean | null,
+	retention: IntRetention | null,
+};
+
+/**  A memory plus whether its reference still resolves (a removed / revoked source is shown, never hidden). */
+export type IntMemoryView = IntMemoryView_Serialize | IntMemoryView_Deserialize;
+
+/**  A memory plus whether its reference still resolves (a removed / revoked source is shown, never hidden). */
+export type IntMemoryView_Deserialize = {
+	memory: IntMemory_Deserialize,
+	/**  None = no reference; Some(true) = resolves; Some(false) = the source is gone or no longer authorised */
+	refOk?: boolean | null,
+	/**  not updated for a long time (may be out of date) */
+	stale: boolean,
+	projectName?: string | null,
+};
+
+/**  A memory plus whether its reference still resolves (a removed / revoked source is shown, never hidden). */
+export type IntMemoryView_Serialize = {
+	memory: IntMemory_Serialize,
+	/**  None = no reference; Some(true) = resolves; Some(false) = the source is gone or no longer authorised */
+	refOk: boolean | null,
+	/**  not updated for a long time (may be out of date) */
+	stale: boolean,
+	projectName: string | null,
+};
+
+export type IntMemory_Deserialize = {
+	id: string,
+	category: IntCategory,
+	content: string,
+	origin: IntOrigin,
+	sourceRef?: IntRef | null,
+	projectId?: string | null,
+	state: IntMemState,
+	/**  "stated" (the user said it) or "evidence" (S observed it; see `evidence`) */
+	basis: string,
+	evidence: IntEvidence_Deserialize[],
+	enabled: boolean,
+	pinned: boolean,
+	/**  the Assistant may use it as context (local answers; never sent to an external model in Phase 18) */
+	assistantUse: boolean,
+	retention: IntRetention,
+	createdAt: number | null,
+	updatedAt: number | null,
+	/**  guard flags: "instructionLike" (looks like an instruction to an AI — kept as data, never used as context) */
+	flags: string[],
+	/**  stable fingerprint of a suggestion (so a rejected one is not proposed again) */
+	fingerprint?: string | null,
+};
+
+export type IntMemory_Serialize = {
+	id: string,
+	category: IntCategory,
+	content: string,
+	origin: IntOrigin,
+	sourceRef: IntRef | null,
+	projectId: string | null,
+	state: IntMemState,
+	/**  "stated" (the user said it) or "evidence" (S observed it; see `evidence`) */
+	basis: string,
+	evidence: IntEvidence_Serialize[],
+	enabled: boolean,
+	pinned: boolean,
+	/**  the Assistant may use it as context (local answers; never sent to an external model in Phase 18) */
+	assistantUse: boolean,
+	retention: IntRetention,
+	createdAt: number | null,
+	updatedAt: number | null,
+	/**  guard flags: "instructionLike" (looks like an instruction to an AI — kept as data, never used as context) */
+	flags: string[],
+	/**  stable fingerprint of a suggestion (so a rejected one is not proposed again) */
+	fingerprint: string | null,
+};
+
+export type IntMilestone = IntMilestone_Serialize | IntMilestone_Deserialize;
+
+export type IntMilestone_Deserialize = {
+	title: string,
+	done: boolean,
+	doneAt?: number | null,
+};
+
+export type IntMilestone_Serialize = {
+	title: string,
+	done: boolean,
+	doneAt: number | null,
+};
+
+/**  How a memory came to exist. */
+export type IntOrigin = 
+/**  typed in Memory Studio */
+"user" | 
+/**  an explicit "remember …" request in the Assistant, approved on its card */
+"assistant" | 
+/**  proposed by S from evidence; inactive until the user approves it */
+"suggestion";
+
+export type IntOverview = IntOverview_Serialize | IntOverview_Deserialize;
+
+export type IntOverview_Deserialize = {
+	settings: IntSettings,
+	profile: IntProfile_Deserialize,
+	memories: number,
+	suggested: number,
+	goals: number,
+	recommendations: number,
+};
+
+export type IntOverview_Serialize = {
+	settings: IntSettings,
+	profile: IntProfile_Serialize,
+	memories: number,
+	suggested: number,
+	goals: number,
+	recommendations: number,
+};
+
+export type IntPlanItem = IntPlanItem_Serialize | IntPlanItem_Deserialize;
+
+export type IntPlanItem_Deserialize = {
+	title: string,
+	plannedMin: number,
+	state: string,
+	projectId?: string | null,
+};
+
+export type IntPlanItem_Serialize = {
+	title: string,
+	plannedMin: number,
+	state: string,
+	projectId: string | null,
+};
+
+export type IntPrivacy = {
+	settings: IntSettings,
+	profileFields: number,
+	memoriesActive: number,
+	memoriesDisabled: number,
+	memoriesSuggested: number,
+	byCategory: ([IntCategory, number])[],
+	goals: number,
+	historyRows: number,
+	bytes: number | null,
+	/**  the data sources Personal Intelligence reads (i18n keys) */
+	sources: string[],
+	/**  SQLite is not encrypted; deleting a record does not guarantee physical erasure on disk */
+	encrypted: boolean,
+	secureErase: boolean,
+};
+
+/**  The user's own profile. Every field is optional; S never fills one in by guessing. */
+export type IntProfile = IntProfile_Serialize | IntProfile_Deserialize;
+
+/**  The user's own profile. Every field is optional; S never fills one in by guessing. */
+export type IntProfile_Deserialize = {
+	name?: string | null,
+	/**  "tr" | "en" */
+	language?: string | null,
+	workAreas: string[],
+	/**  project ids */
+	favoriteProjects: string[],
+	/**  provider ids (claude, codex, ollama, …) */
+	aiProviders: string[],
+	devTools: string[],
+	workHours?: IntWorkHours | null,
+	focusMinutes?: number | null,
+	/**  "all" | "important" | "none" */
+	notifications?: string | null,
+	/**  "short" | "detailed" */
+	answerLength?: string | null,
+	/**  workspace id */
+	defaultWorkspace?: string | null,
+	learningGoals: string[],
+	personalGoals: string[],
+};
+
+/**  The user's own profile. Every field is optional; S never fills one in by guessing. */
+export type IntProfile_Serialize = {
+	name: string | null,
+	/**  "tr" | "en" */
+	language: string | null,
+	workAreas: string[],
+	/**  project ids */
+	favoriteProjects: string[],
+	/**  provider ids (claude, codex, ollama, …) */
+	aiProviders: string[],
+	devTools: string[],
+	workHours: IntWorkHours | null,
+	focusMinutes: number | null,
+	/**  "all" | "important" | "none" */
+	notifications: string | null,
+	/**  "short" | "detailed" */
+	answerLength: string | null,
+	/**  workspace id */
+	defaultWorkspace: string | null,
+	learningGoals: string[],
+	personalGoals: string[],
+};
+
+export type IntProjectMinutes = IntProjectMinutes_Serialize | IntProjectMinutes_Deserialize;
+
+export type IntProjectMinutes_Deserialize = {
+	projectId?: string | null,
+	name?: string | null,
+	minutes: number,
+	sessions: number,
+};
+
+export type IntProjectMinutes_Serialize = {
+	projectId: string | null,
+	name: string | null,
+	minutes: number,
+	sessions: number,
+};
+
+export type IntRange = "day" | "week" | "month";
+
+export type IntRecommendation = IntRecommendation_Serialize | IntRecommendation_Deserialize;
+
+export type IntRecommendation_Deserialize = {
+	/**  stable key (dismiss / mute) */
+	key: string,
+	/**  i18n key (int.rec.*) */
+	kind: string,
+	params: { [key in string]: string },
+	evidence: IntEvidence_Deserialize[],
+	/**  an S route the user may open (never executed by S) */
+	route?: string | null,
+	priority: number,
+};
+
+export type IntRecommendation_Serialize = {
+	/**  stable key (dismiss / mute) */
+	key: string,
+	/**  i18n key (int.rec.*) */
+	kind: string,
+	params: { [key in string]: string },
+	evidence: IntEvidence_Serialize[],
+	/**  an S route the user may open (never executed by S) */
+	route: string | null,
+	priority: number,
+};
+
+/**  What a memory points at (ids and display labels only; never a path or a document body). */
+export type IntRef = {
+	/**  project | knowledge | aiTask | workspace | automation | focus | report */
+	kind: string,
+	id: string,
+	label: string,
+};
+
+export type IntRetention = "keep" | "days30" | "days90" | "days365";
+
+export type IntSettings = {
+	/**  the whole Personal Intelligence layer (off: nothing is read, derived or used; stored records stay) */
+	enabled: boolean,
+	/**  use the profile and approved memories to tailor briefings and Assistant answers */
+	personalization: boolean,
+	/**  propose memories from S's own records (off by default) */
+	suggestions: boolean,
+	/**  the Assistant may use approved memories (local answers) */
+	assistantMemory: boolean,
+	/**  recommendations on Home / the Center */
+	recommendations: boolean,
+	/**  minimal Island activities (no memory content) */
+	island: boolean,
+	/**  personal layer in the System Atlas */
+	atlas: boolean,
+	/**  Home cards in order; hidden ones are absent */
+	homeCards: string[],
+};
+
+export type IntStep = IntStep_Serialize | IntStep_Deserialize;
+
+export type IntStep_Deserialize = {
+	/**  i18n key of the step kind (int.step.*) */
+	key: string,
+	/**  record text shown as data */
+	text: string,
+	/**  where it comes from (never invented) */
+	source: IntRef,
+	/**  an S route to open (closed set) */
+	route?: string | null,
+};
+
+export type IntStep_Serialize = {
+	/**  i18n key of the step kind (int.step.*) */
+	key: string,
+	/**  record text shown as data */
+	text: string,
+	/**  where it comes from (never invented) */
+	source: IntRef,
+	/**  an S route to open (closed set) */
+	route: string | null,
+};
+
+export type IntWorkHours = {
+	/**  minutes from local midnight */
+	start: number,
+	end: number,
+	/**  1 = Monday … 7 = Sunday */
+	days: number[],
+};
+
 export type Inventory = Inventory_Serialize | Inventory_Deserialize;
 
 export type Inventory_Deserialize = {
@@ -5753,7 +6652,7 @@ export type NoteSummary_Serialize = {
 
 export type Notice = Notice_Serialize | Notice_Deserialize;
 
-export type NoticeKind = "focusDone" | "breakDone" | "automationDone" | "automationFailed" | "approval" | "aiDone" | "aiFailed" | "aiWaiting" | "systemAlert" | "batteryCharging" | "batteryUnplugged" | "batteryFull" | "batteryLow" | "deviceConnected" | "deviceRemoved" | "defaultDevice" | "volume" | "brightness" | "screenshot" | "powerPending" | "networkChanged" | "displayPending" | "controlDone";
+export type NoticeKind = "focusDone" | "breakDone" | "automationDone" | "automationFailed" | "approval" | "aiDone" | "aiFailed" | "aiWaiting" | "systemAlert" | "batteryCharging" | "batteryUnplugged" | "batteryFull" | "batteryLow" | "deviceConnected" | "deviceRemoved" | "defaultDevice" | "volume" | "brightness" | "screenshot" | "powerPending" | "networkChanged" | "displayPending" | "controlDone" | "remotePairing" | "remoteConnected" | "remoteApproval" | "remoteDone" | "remoteRevoked";
 
 export type Notice_Deserialize = {
 	id: number,
@@ -6580,6 +7479,178 @@ export type RetrievedPassage_Serialize = {
 };
 
 export type Risk = "low" | "caution" | "high" | "protected" | "unknown";
+
+export type RmtAuditRow = RmtAuditRow_Serialize | RmtAuditRow_Deserialize;
+
+export type RmtAuditRow_Deserialize = {
+	at: number | null,
+	/**  short device id (first 8 characters) or "-" for unauthenticated events */
+	device: string,
+	category: string,
+	approval?: string | null,
+	result: string,
+};
+
+export type RmtAuditRow_Serialize = {
+	at: number | null,
+	/**  short device id (first 8 characters) or "-" for unauthenticated events */
+	device: string,
+	category: string,
+	approval: string | null,
+	result: string,
+};
+
+export type RmtDevice = RmtDevice_Serialize | RmtDevice_Deserialize;
+
+export type RmtDevice_Deserialize = {
+	id: string,
+	name: string,
+	/**  coarse client family from the User-Agent (e.g. "iPhone · Safari"); never the raw string */
+	client: string,
+	createdAt: number | null,
+	lastSeenAt?: number | null,
+	scopes: RmtScope[],
+	sessions: number,
+	streams: number,
+	credentialExpiresAt: number | null,
+};
+
+export type RmtDevice_Serialize = {
+	id: string,
+	name: string,
+	/**  coarse client family from the User-Agent (e.g. "iPhone · Safari"); never the raw string */
+	client: string,
+	createdAt: number | null,
+	lastSeenAt: number | null,
+	scopes: RmtScope[],
+	sessions: number,
+	streams: number,
+	credentialExpiresAt: number | null,
+};
+
+export type RmtNotifyPrefs = RmtNotifyPrefs_Serialize | RmtNotifyPrefs_Deserialize;
+
+export type RmtNotifyPrefs_Deserialize = {
+	ai: boolean,
+	approvals: boolean,
+	automation: boolean,
+	focus: boolean,
+	system: boolean,
+	devices: boolean,
+	/**  show remote events on the S Island (pairing request, device connected, approval requested…) */
+	island: boolean,
+	/**  quiet hours, minutes after local midnight; both set or both None */
+	quietStart?: number | null,
+	quietEnd?: number | null,
+};
+
+export type RmtNotifyPrefs_Serialize = {
+	ai: boolean,
+	approvals: boolean,
+	automation: boolean,
+	focus: boolean,
+	system: boolean,
+	devices: boolean,
+	/**  show remote events on the S Island (pairing request, device connected, approval requested…) */
+	island: boolean,
+	/**  quiet hours, minutes after local midnight; both set or both None */
+	quietStart: number | null,
+	quietEnd: number | null,
+};
+
+export type RmtPairing = { state: "none" } | { state: "open"; id: string; expiresAt: number | null } | { state: "claimed"; id: string; expiresAt: number | null; name: string; client: string; code: string } | { state: "approved"; id: string; deviceId: string } | { state: "denied" } | { state: "expired" };
+
+/**
+ *  Returned once when the user starts pairing. `url` carries the one-time secret in its fragment — it is shown as a
+ *  QR code in the desktop window only and is never stored, logged or audited.
+ */
+export type RmtPairingStart = {
+	id: string,
+	url: string,
+	qrSvg: string,
+	expiresAt: number | null,
+};
+
+/**  Per-device permission groups. The backend decides which scope an endpoint needs (`api::ROUTES`). */
+export type RmtScope = "systemRead" | "aiRead" | "projectRead" | "focusRead" | "notificationsRead" | "media" | "appLaunch" | "workspace" | "assistant" | "aiPlan" | "aiExecute" | "automation" | "focusControl" | "windowsControl" | "knowledge" | 
+/**  listed so the UI can show it locked: power actions always need a local approval */
+"power";
+
+export type RmtServerState = "off" | "starting" | "running" | 
+/**  the port could not be bound (in use / not allowed); nothing is listening */
+"failed";
+
+export type RmtSettings = RmtSettings_Serialize | RmtSettings_Deserialize;
+
+export type RmtSettings_Deserialize = {
+	/**  off by default; while off there is no listener, thread or subscription */
+	enabled: boolean,
+	port: number,
+	/**
+	 *  the one private-network name the phone uses (e.g. `pc.tailnet.ts.net`), reached through the user's own
+	 *  HTTPS reverse proxy (Tailscale Serve). None = this computer only.
+	 */
+	privateHost?: string | null,
+	notify: RmtNotifyPrefs_Deserialize,
+	auditDays: number,
+	/**  Knowledge sources the user opened to remote search (ids of granted sources; empty = none) */
+	knowledgeSources: string[],
+};
+
+export type RmtSettings_Serialize = {
+	/**  off by default; while off there is no listener, thread or subscription */
+	enabled: boolean,
+	port: number,
+	/**
+	 *  the one private-network name the phone uses (e.g. `pc.tailnet.ts.net`), reached through the user's own
+	 *  HTTPS reverse proxy (Tailscale Serve). None = this computer only.
+	 */
+	privateHost: string | null,
+	notify: RmtNotifyPrefs_Serialize,
+	auditDays: number,
+	/**  Knowledge sources the user opened to remote search (ids of granted sources; empty = none) */
+	knowledgeSources: string[],
+};
+
+export type RmtStatus = RmtStatus_Serialize | RmtStatus_Deserialize;
+
+export type RmtStatus_Deserialize = {
+	settings: RmtSettings_Deserialize,
+	server: RmtServerState,
+	reason?: string | null,
+	/**  http://127.0.0.1:<port> when running */
+	localUrl?: string | null,
+	/**  https://<private host>/ when configured */
+	privateUrl?: string | null,
+	/**  last time a request arrived through the private host name (proof the proxy reaches S); ms */
+	privateSeenAt?: number | null,
+	sessions: number,
+	streams: number,
+	devices: number,
+	pendingApprovals: number,
+	apiVersion: number,
+	/**  remote access is held off until its security verification is complete (fail-closed) */
+	locked: boolean,
+};
+
+export type RmtStatus_Serialize = {
+	settings: RmtSettings_Serialize,
+	server: RmtServerState,
+	reason: string | null,
+	/**  http://127.0.0.1:<port> when running */
+	localUrl: string | null,
+	/**  https://<private host>/ when configured */
+	privateUrl: string | null,
+	/**  last time a request arrived through the private host name (proof the proxy reaches S); ms */
+	privateSeenAt: number | null,
+	sessions: number,
+	streams: number,
+	devices: number,
+	pendingApprovals: number,
+	apiVersion: number,
+	/**  remote access is held off until its security verification is complete (fail-closed) */
+	locked: boolean,
+};
 
 /**  The six approved rooms; a workspace belongs to one. */
 export type Room = "development" | "gamedev" | "study" | "creative" | "gaming" | "personal";
@@ -7814,6 +8885,361 @@ export type TreeView_Serialize = {
 
 export type Tri = "true" | "false" | "unknown";
 
+export type UniActiveProject = {
+	id: string,
+	name: string,
+	basis: UniProjectBasis,
+};
+
+/**
+ *  One Activity Center line. Derived on request from S's own records (Timeline events, pending approvals,
+ *  recommendations, cached alerts); nothing is stored again. `subject` is a record label, never content.
+ */
+export type UniActivity = UniActivity_Serialize | UniActivity_Deserialize;
+
+export type UniActivityPage = UniActivityPage_Serialize | UniActivityPage_Deserialize;
+
+export type UniActivityPage_Deserialize = {
+	items: UniActivity_Deserialize[],
+	seenUntil: number | null,
+	unread: number,
+	/**  sources that are not recorded at all (privacy): the UI says so instead of showing nothing */
+	notRecorded: string[],
+};
+
+export type UniActivityPage_Serialize = {
+	items: UniActivity_Serialize[],
+	seenUntil: number | null,
+	unread: number,
+	/**  sources that are not recorded at all (privacy): the UI says so instead of showing nothing */
+	notRecorded: string[],
+};
+
+/**
+ *  One Activity Center line. Derived on request from S's own records (Timeline events, pending approvals,
+ *  recommendations, cached alerts); nothing is stored again. `subject` is a record label, never content.
+ */
+export type UniActivity_Deserialize = {
+	/**  stable key (duplicate suppression, read state) */
+	key: string,
+	/**
+	 *  ai | automation | focus | control | knowledge | storage | project | workspace | voice | approval |
+	 *  personal | system
+	 */
+	category: string,
+	/**  i18n sub-key of the event (Timeline event key, or a `uni.ev.*` key) */
+	event: string,
+	subject: string,
+	at: number | null,
+	state?: string | null,
+	/**  typed in-app route (hash) of the related screen */
+	href: string,
+	unread: boolean,
+	/**  identical events merged into this one (duplicate suppression) */
+	count: number,
+	projectId?: string | null,
+};
+
+/**
+ *  One Activity Center line. Derived on request from S's own records (Timeline events, pending approvals,
+ *  recommendations, cached alerts); nothing is stored again. `subject` is a record label, never content.
+ */
+export type UniActivity_Serialize = {
+	/**  stable key (duplicate suppression, read state) */
+	key: string,
+	/**
+	 *  ai | automation | focus | control | knowledge | storage | project | workspace | voice | approval |
+	 *  personal | system
+	 */
+	category: string,
+	/**  i18n sub-key of the event (Timeline event key, or a `uni.ev.*` key) */
+	event: string,
+	subject: string,
+	at: number | null,
+	state: string | null,
+	/**  typed in-app route (hash) of the related screen */
+	href: string,
+	unread: boolean,
+	/**  identical events merged into this one (duplicate suppression) */
+	count: number,
+	projectId: string | null,
+};
+
+/**
+ *  One pending approval, as an index entry. It never carries the engine's token: the user approves or rejects on
+ *  the owning screen (`href`), where the engine re-validates its own single-use plan.
+ */
+export type UniApproval = UniApproval_Serialize | UniApproval_Deserialize;
+
+/**  A module whose approvals are not queued (decided inline, in the dialog that started them) or are disabled. */
+export type UniApprovalSource = {
+	source: string,
+	/**  queued | inline | disabled */
+	mode: string,
+	pending: number,
+};
+
+/**
+ *  One pending approval, as an index entry. It never carries the engine's token: the user approves or rejects on
+ *  the owning screen (`href`), where the engine re-validates its own single-use plan.
+ */
+export type UniApproval_Deserialize = {
+	/**  display key (not a token) */
+	key: string,
+	/**  assistant | aiTask | automation | control | workspace */
+	source: string,
+	/**  i18n key of the purpose (what will happen) */
+	purpose: string,
+	/**  record display name (project / workflow / task title / tool label), never a path */
+	target?: string | null,
+	/**  i18n key of the permission scope */
+	scope: string,
+	/**  low | medium | high | critical (the owning engine's risk) */
+	risk: string,
+	createdAt?: number | null,
+	expiresAt?: number | null,
+	/**  i18n key of the expected side effect */
+	effect: string,
+	/**  typed in-app route where the user decides */
+	href: string,
+};
+
+/**
+ *  One pending approval, as an index entry. It never carries the engine's token: the user approves or rejects on
+ *  the owning screen (`href`), where the engine re-validates its own single-use plan.
+ */
+export type UniApproval_Serialize = {
+	/**  display key (not a token) */
+	key: string,
+	/**  assistant | aiTask | automation | control | workspace */
+	source: string,
+	/**  i18n key of the purpose (what will happen) */
+	purpose: string,
+	/**  record display name (project / workflow / task title / tool label), never a path */
+	target: string | null,
+	/**  i18n key of the permission scope */
+	scope: string,
+	/**  low | medium | high | critical (the owning engine's risk) */
+	risk: string,
+	createdAt: number | null,
+	expiresAt: number | null,
+	/**  i18n key of the expected side effect */
+	effect: string,
+	/**  typed in-app route where the user decides */
+	href: string,
+};
+
+export type UniApprovals = UniApprovals_Serialize | UniApprovals_Deserialize;
+
+export type UniApprovals_Deserialize = {
+	items: UniApproval_Deserialize[],
+	sources: UniApprovalSource[],
+};
+
+export type UniApprovals_Serialize = {
+	items: UniApproval_Serialize[],
+	sources: UniApprovalSource[],
+};
+
+export type UniContext = UniContext_Serialize | UniContext_Deserialize;
+
+export type UniContext_Deserialize = {
+	generatedAt: number | null,
+	activeProject?: UniActiveProject | null,
+	workspace?: UniRef | null,
+	/**  running | paused | break (None = no live Focus session) */
+	focus?: string | null,
+	aiRunning: number,
+	aiAwaiting: number,
+	/**  completed tasks the user has not reviewed yet */
+	aiReview: number,
+	/**  unfinished tasks, newest first (≤ 5) */
+	aiTasks: UniTask_Deserialize[],
+	approvals: number,
+	personal: UniPersonal,
+	/**  granted Knowledge sources (None = the index cannot be read now) */
+	knowledgeSources?: number | null,
+	/**  the Windows control profile the user applied last (None = none / unknown) */
+	controlProfile?: string | null,
+	/**  active health alerts (i18n rule keys) from the cached sampler */
+	alerts: string[],
+	/**  newest Activity Center items (≤ 5) */
+	recent: UniActivity_Deserialize[],
+	unread: number,
+	/**  Phase 17 is not verified: remote access stays locked (no listener) */
+	remoteLocked: boolean,
+};
+
+export type UniContext_Serialize = {
+	generatedAt: number | null,
+	activeProject: UniActiveProject | null,
+	workspace: UniRef | null,
+	/**  running | paused | break (None = no live Focus session) */
+	focus: string | null,
+	aiRunning: number,
+	aiAwaiting: number,
+	/**  completed tasks the user has not reviewed yet */
+	aiReview: number,
+	/**  unfinished tasks, newest first (≤ 5) */
+	aiTasks: UniTask_Serialize[],
+	approvals: number,
+	personal: UniPersonal,
+	/**  granted Knowledge sources (None = the index cannot be read now) */
+	knowledgeSources: number | null,
+	/**  the Windows control profile the user applied last (None = none / unknown) */
+	controlProfile: string | null,
+	/**  active health alerts (i18n rule keys) from the cached sampler */
+	alerts: string[],
+	/**  newest Activity Center items (≤ 5) */
+	recent: UniActivity_Serialize[],
+	unread: number,
+	/**  Phase 17 is not verified: remote access stays locked (no listener) */
+	remoteLocked: boolean,
+};
+
+/**
+ *  What the Island may show of Personal Intelligence (only when the user turned the Island layer on): counts and
+ *  the project to resume — never memory content, goal titles or the briefing text.
+ */
+export type UniIslandPersonal = UniIslandPersonal_Serialize | UniIslandPersonal_Deserialize;
+
+/**
+ *  What the Island may show of Personal Intelligence (only when the user turned the Island layer on): counts and
+ *  the project to resume — never memory content, goal titles or the briefing text.
+ */
+export type UniIslandPersonal_Deserialize = {
+	enabled: boolean,
+	prioritiesOpen: number,
+	resumeProject?: string | null,
+	resumeStatus?: string | null,
+	goalsOpen: number,
+	/**  average of the measurable goals (None = nothing measurable) */
+	goalsPercent?: number | null,
+	/**  None = the user did not enable recommendations */
+	suggestions?: number | null,
+	aiAwaiting: number,
+};
+
+/**
+ *  What the Island may show of Personal Intelligence (only when the user turned the Island layer on): counts and
+ *  the project to resume — never memory content, goal titles or the briefing text.
+ */
+export type UniIslandPersonal_Serialize = {
+	enabled: boolean,
+	prioritiesOpen: number,
+	resumeProject: string | null,
+	resumeStatus: string | null,
+	goalsOpen: number,
+	/**  average of the measurable goals (None = nothing measurable) */
+	goalsPercent: number | null,
+	/**  None = the user did not enable recommendations */
+	suggestions: number | null,
+	aiAwaiting: number,
+};
+
+export type UniPersonal = {
+	/**  Personal Intelligence master switch */
+	enabled: boolean,
+	/**  approved, enabled memories (a count only — content never leaves the engine here) */
+	memories: number,
+	goalsOpen: number,
+	assistantMemory: boolean,
+	island: boolean,
+	atlas: boolean,
+};
+
+/**
+ *  The live state of one privacy category. The descriptive text (what is collected, source, purpose, how to
+ *  remove it) is fixed per category in the UI; only real state comes from here.
+ */
+export type UniPrivacy = UniPrivacy_Serialize | UniPrivacy_Deserialize;
+
+/**
+ *  The live state of one privacy category. The descriptive text (what is collected, source, purpose, how to
+ *  remove it) is fixed per category in the UI; only real state comes from here.
+ */
+export type UniPrivacy_Deserialize = {
+	id: string,
+	/**  on | off | partial | locked | unavailable */
+	state: string,
+	/**  stored records of this category (None = not counted / not readable) */
+	count?: number | null,
+	retentionDays?: number | null,
+	/**  typed in-app route of the control that changes it */
+	href: string,
+};
+
+/**
+ *  The live state of one privacy category. The descriptive text (what is collected, source, purpose, how to
+ *  remove it) is fixed per category in the UI; only real state comes from here.
+ */
+export type UniPrivacy_Serialize = {
+	id: string,
+	/**  on | off | partial | locked | unavailable */
+	state: string,
+	/**  stored records of this category (None = not counted / not readable) */
+	count: number | null,
+	retentionDays: number | null,
+	/**  typed in-app route of the control that changes it */
+	href: string,
+};
+
+/**  Why S considers a project the active one (shown to the user, never hidden). */
+export type UniProjectBasis = 
+/**  the running / paused Focus session was started for it */
+"focus" | 
+/**  the active workspace belongs to it */
+"workspace" | 
+/**  the project the user worked with last in S */
+"recent";
+
+export type UniRef = {
+	id: string,
+	name: string,
+};
+
+export type UniSearchHit = UniSearchHit_Serialize | UniSearchHit_Deserialize;
+
+export type UniSearchHit_Deserialize = {
+	/**  memory | goal */
+	kind: string,
+	id: string,
+	/**  ≤ 60 characters of the user's own text */
+	title: string,
+	category?: string | null,
+	projectId?: string | null,
+	href: string,
+};
+
+export type UniSearchHit_Serialize = {
+	/**  memory | goal */
+	kind: string,
+	id: string,
+	/**  ≤ 60 characters of the user's own text */
+	title: string,
+	category: string | null,
+	projectId: string | null,
+	href: string,
+};
+
+export type UniTask = UniTask_Serialize | UniTask_Deserialize;
+
+export type UniTask_Deserialize = {
+	id: string,
+	/**  the user's own task title (never the prompt or the result) */
+	title: string,
+	state: string,
+	projectId?: string | null,
+};
+
+export type UniTask_Serialize = {
+	id: string,
+	/**  the user's own task title (never the prompt or the result) */
+	title: string,
+	state: string,
+	projectId: string | null,
+};
+
 export type Unit = "percent" | "bytes" | "bytesPerSec" | "bitsPerSec" | "mhz" | "celsius" | "watts" | "milliseconds" | "seconds" | "count";
 
 export type Val = boolean | number | null | string;
@@ -7830,6 +9256,12 @@ export type VizFrame = {
 };
 
 export type VizStyle = "bars" | "wave" | "pulse" | "glow";
+
+export type VoiceCloudPlan = {
+	token: string,
+	host: string,
+	model: string,
+};
 
 export type VoiceConversationSettings = VoiceConversationSettings_Serialize | VoiceConversationSettings_Deserialize;
 
@@ -8022,8 +9454,18 @@ export type VoiceSettings_Deserialize = {
 	tts?: VoiceTtsSettings_Deserialize,
 	wake?: VoiceWakeSettings_Deserialize,
 	conversation?: VoiceConversationSettings_Deserialize,
-	/**  lower other apps' volume while listening (needs consent; restores only S's own change) */
+	/**
+	 *  open the microphone as a communications stream: Windows lowers other apps as the user chose in its own
+	 *  Sound › Communications setting and restores them itself
+	 */
 	ducking?: boolean,
+	/**  show provisional text while the user still speaks (repeated recognition, more CPU) */
+	liveText?: boolean,
+	/**
+	 *  recognise with the external provider instead of a local model: each utterance is sent to it. Only
+	 *  `Service::allow_cloud` (after the user's separate approval) turns this on.
+	 */
+	cloudStt?: boolean,
 	/**  record voice sessions (time + outcome only, never audio or text) on the Timeline */
 	timeline?: boolean,
 	/**  worker unloads models after this idle time (s) */
@@ -8052,8 +9494,18 @@ export type VoiceSettings_Serialize = {
 	tts: VoiceTtsSettings_Serialize,
 	wake: VoiceWakeSettings_Serialize,
 	conversation: VoiceConversationSettings_Serialize,
-	/**  lower other apps' volume while listening (needs consent; restores only S's own change) */
+	/**
+	 *  open the microphone as a communications stream: Windows lowers other apps as the user chose in its own
+	 *  Sound › Communications setting and restores them itself
+	 */
 	ducking: boolean,
+	/**  show provisional text while the user still speaks (repeated recognition, more CPU) */
+	liveText: boolean,
+	/**
+	 *  recognise with the external provider instead of a local model: each utterance is sent to it. Only
+	 *  `Service::allow_cloud` (after the user's separate approval) turns this on.
+	 */
+	cloudStt: boolean,
 	/**  record voice sessions (time + outcome only, never audio or text) on the Timeline */
 	timeline: boolean,
 	/**  worker unloads models after this idle time (s) */
@@ -8107,6 +9559,10 @@ export type VoiceStatus_Deserialize = {
 	notice?: string | null,
 	/**  a speech-to-text model and the runtime are installed (or test mode) */
 	sttReady: boolean,
+	/**  external recognition is turned on (utterances are sent to the provider) */
+	cloud: boolean,
+	/**  a key for external recognition is stored */
+	cloudReady: boolean,
 	wakeReady: boolean,
 	worker: VoiceWorkerInfo_Deserialize,
 	canReplay: boolean,
@@ -8129,6 +9585,10 @@ export type VoiceStatus_Serialize = {
 	notice: string | null,
 	/**  a speech-to-text model and the runtime are installed (or test mode) */
 	sttReady: boolean,
+	/**  external recognition is turned on (utterances are sent to the provider) */
+	cloud: boolean,
+	/**  a key for external recognition is stored */
+	cloudReady: boolean,
 	wakeReady: boolean,
 	worker: VoiceWorkerInfo_Serialize,
 	canReplay: boolean,
@@ -8151,6 +9611,8 @@ export type VoiceTranscript_Deserialize = {
 	audioS: number | null,
 	/**  produced by the test-mode fixture engine, not a recogniser */
 	synthetic: boolean,
+	/**  recognised by the external provider (the audio of this utterance was sent to it) */
+	cloud: boolean,
 	origin: VoiceOrigin,
 };
 
@@ -8166,6 +9628,8 @@ export type VoiceTranscript_Serialize = {
 	audioS: number | null,
 	/**  produced by the test-mode fixture engine, not a recogniser */
 	synthetic: boolean,
+	/**  recognised by the external provider (the audio of this utterance was sent to it) */
+	cloud: boolean,
 	origin: VoiceOrigin,
 };
 

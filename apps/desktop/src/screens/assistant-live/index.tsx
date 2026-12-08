@@ -3,6 +3,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import "../../core/i18n-as";
 import "../../core/i18n-asl";
+import "../../core/i18n-uni";
 import "../../core/i18n-ctl";
 import "../../core/i18n-orch";
 import "../../core/i18n-voice";

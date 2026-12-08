@@ -1,5 +1,5 @@
-//! Safe file actions inside the user's authorised roots only (registered project folders and granted Knowledge
-//! sources — the shell supplies them). The frontend, the Assistant and workflows never send a path: S lists a folder
+//! Safe file actions inside the user's authorised roots only (registered project folders — the shell supplies them;
+//! Knowledge sources were granted for reading, so they are not roots for file changes). The frontend, the Assistant and workflows never send a path: S lists a folder
 //! or searches by name and hands out opaque item ids (`it` + 16 hex), kept in memory for this session only.
 //! Every action re-resolves the item through `ScopedPath` (junctions / symlinks leaving the roots are refused,
 //! reparse points are never entered), re-checks its identity (kind, size, times) and never overwrites: a name clash

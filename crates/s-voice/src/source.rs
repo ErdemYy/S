@@ -56,7 +56,10 @@ impl Capture {
     }
     fn halt(&mut self) {
         self.stop.store(true, Ordering::SeqCst);
-        if let Some(t) = self.thread.take() {
+        // a capture that ends by itself may be released from its own thread: never wait for oneself
+        if let Some(t) = self.thread.take()
+            && t.thread().id() != std::thread::current().id()
+        {
             let _ = t.join();
         }
     }

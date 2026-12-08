@@ -8,12 +8,12 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 use windows::Win32::Media::Audio::{
-    AUDCLNT_BUFFERFLAGS_SILENT, AUDCLNT_SHAREMODE_SHARED, IAudioCaptureClient, IAudioClient,
-    IMMDeviceEnumerator, MMDeviceEnumerator, WAVEFORMATEX, WAVEFORMATEXTENSIBLE, eCapture,
-    eConsole,
+    AUDCLNT_BUFFERFLAGS_SILENT, AUDCLNT_SHAREMODE_SHARED, AudioCategory_Communications,
+    AudioClientProperties, IAudioCaptureClient, IAudioClient, IAudioClient2, IMMDeviceEnumerator,
+    MMDeviceEnumerator, WAVEFORMATEX, WAVEFORMATEXTENSIBLE, eCapture, eCommunications, eConsole,
 };
 use windows::Win32::System::Com::{CLSCTX_ALL, CoCreateInstance, CoTaskMemFree};
-use windows_core::{GUID, HSTRING};
+use windows_core::{GUID, HSTRING, Interface};
 
 const WAVE_FORMAT_IEEE_FLOAT: u16 = 3;
 const WAVE_FORMAT_EXTENSIBLE: u16 = 0xFFFE;
@@ -35,13 +35,17 @@ fn end_of(e: &windows_core::Error) -> End {
 }
 
 /// Open the microphone (`device` = endpoint id, `None` = Windows' default) and stream until stopped.
-pub fn start(device: Option<String>, sink: Sink) -> Capture {
+///
+/// `duck`: open it as a communications stream. Windows itself then lowers other apps according to the user's own
+/// choice (Sound › Communications) and puts them back when the stream closes — also if S crashes. S never touches
+/// another app's volume.
+pub fn start(device: Option<String>, duck: bool, sink: Sink) -> Capture {
     let stop = Arc::new(AtomicBool::new(false));
     let s = stop.clone();
     let thread = std::thread::Builder::new()
         .name("s-voice-mic".into())
         .spawn(move || {
-            let end = match run(device.as_deref(), &s, &sink) {
+            let end = match run(device.as_deref(), duck, &s, &sink) {
                 Ok(()) => End::Stopped,
                 Err(e) if s.load(Ordering::SeqCst) => {
                     let _ = e;
@@ -85,16 +89,32 @@ unsafe fn format(p: *const WAVEFORMATEX) -> Fmt {
     }
 }
 
-fn run(device: Option<&str>, stop: &AtomicBool, sink: &Sink) -> windows_core::Result<()> {
+fn run(
+    device: Option<&str>,
+    duck: bool,
+    stop: &AtomicBool,
+    sink: &Sink,
+) -> windows_core::Result<()> {
     let _com = Com::mta();
     // SAFETY: documented WASAPI sequence on this thread; buffers are released before the next read
     unsafe {
         let en: IMMDeviceEnumerator = CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL)?;
         let dev = match device {
             Some(id) => en.GetDevice(&HSTRING::from(id))?,
-            None => en.GetDefaultAudioEndpoint(eCapture, eConsole)?,
+            None => {
+                en.GetDefaultAudioEndpoint(eCapture, if duck { eCommunications } else { eConsole })?
+            }
         };
         let client: IAudioClient = dev.Activate(CLSCTX_ALL, None)?;
+        if duck && let Ok(c2) = client.cast::<IAudioClient2>() {
+            let p = AudioClientProperties {
+                cbSize: std::mem::size_of::<AudioClientProperties>() as u32,
+                eCategory: AudioCategory_Communications,
+                ..Default::default()
+            };
+            // a driver that refuses the category still records; only the ducking is missing then
+            let _ = c2.SetClientProperties(&p);
+        }
         let pf = client.GetMixFormat()?;
         let fmt = format(pf);
         // 100 ms shared buffer, polled every 10 ms

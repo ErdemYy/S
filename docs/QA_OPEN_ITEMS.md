@@ -299,18 +299,89 @@ Yöntem: release `S.exe`, `tests/qa-system.mjs` (gerçek donanım, Windows araç
 ## Phase 16 — S Voice Intelligence (2026-12-07)
 | No | Konu | Alan | Durum | Not |
 |---|---|---|---|---|
-| VOI-01 | Gerçek mikrofonla bas-konuş (WASAPI yakalama, cihaz değişimi, izin geri alma) | Ses girişi | MANUAL | Otomatik testler gerçek mikrofonu hiç açmaz; test modunda sentetik WAV kaynağı kullanılır. Cihaz listesi ve Windows izni okunur. |
-| VOI-02 | Gerçek Whisper (TR/EN) doğruluğu, gecikme ve RAM; sherpa-onnx çalışma zamanının gerçek yüklenmesi | STT | MANUAL | Kullanıcı izni olmadan çalışma zamanı/model indirilmez. Yardımcı süreç gerçek kipte çalışma zamanı olmayan klasörü reddeder (birim testi). Ölçümler yalnız fikstür motoruyla. |
-| VOI-03 | Silero VAD ile konuşma sonu tespiti (gerçek model) | VAD | MANUAL | Fikstürde enerji kapısı kullanıldı; VAD yolu derlenir ama gerçek modelle koşmadı. |
-| VOI-04 | "Hey S" / "Hey Es" anahtar sözcük belirteçleri (açgözlü BPE) gerçek `tokens.txt` ile | Wake word | UNVERIFIED | `keyword_lines` birim testi sentetik belirteç tablosuyla. Uyandırma akışı fikstürle doğrulandı (oturum kendiliğinden başlar, her zaman inceleme). Gerçek algılama oranı/yanlış alarm MANUAL. |
-| VOI-05 | Kısmi (partial) transkript | STT | AÇIK | Whisper çevrimdışı tanıyıcıdır; bu sürümde yalnız son transkript ve gerçek düzey/dalga formu gösterilir. Akışlı model (ör. Zipformer) gelecek iş. |
+| VOI-01 | Gerçek mikrofonla bas-konuş (WASAPI yakalama, cihaz değişimi, izin geri alma) | Ses girişi | MANUAL | Kullanıcı kararıyla atlandı (2026-12-08). |
+| VOI-02 | Gerçek Whisper (TR/EN) doğruluğu, gecikme ve RAM; sherpa-onnx çalışma zamanının gerçek yüklenmesi | STT | KISMİ — MANUAL | Gerçek model, Windows Türkçe sesi (2026-12-08); ayrıntı PHASE_20A_REPORT §4. İngilizce ve insan sesi NOT_RUN. |
+| VOI-03 | Silero VAD ile konuşma sonu tespiti (gerçek model) | VAD | KAPANDI (Phase 20A) | Gerçek model, Windows Türkçe sesi (2026-12-08); ayrıntı PHASE_20A_REPORT §4. |
+| VOI-04 | "Hey S" / "Hey Es" anahtar sözcük belirteçleri (açgözlü BPE) gerçek `tokens.txt` ile | Wake word | KISMİ — MANUAL | Türkçe sentetik sesle 0/4; bas-konuş önerilir. İnsan sesi NOT_RUN. |
+| VOI-05 | Kısmi (partial) transkript | STT | KAPANDI (Phase 20A) | Gerçek model, Windows Türkçe sesi (2026-12-08); ayrıntı PHASE_20A_REPORT §4. |
 | VOI-06 | Belirsiz proje/uygulama adlarının sorulması | Güvenlik | KISMEN | Ses motoru adları çevirmez; transkript Assistant'a metin olarak gider ve Assistant'ın mevcut eşleştirme/onay kuralları uygulanır. Eylem sözcüğü olan transkript her zaman incelemeye düşer. Sese özgü "hangisini demek istedin" diyaloğu yok. |
 | VOI-07 | Gerçek ses çıkışı (yanıtın hoparlörden okunması, cümle akışı, tekrar) | TTS | MANUAL | Test modunda oynatma sessizdir (ses süresi kadar beklenir). Windows sesleri ve dil etiketleri gerçek; bu makinede yalnız tr-TR (Microsoft Tolga) kurulu. |
-| VOI-08 | Ducking (diğer uygulamaların sesini kısma) | Ses | UYGULANMADI | Ayar kaydedilemez (`voi.e.unsupported`); UI devre dışı ve açıklamalı. |
-| VOI-09 | Bulut STT/TTS (Phase 11 Credential Manager, ayrı ses gönderim izni) | Sağlayıcı | UYGULANMADI | Bu fazda yalnız yerel motorlar. Otomatik ücretli geçiş yoktur. |
+| VOI-08 | Ducking (diğer uygulamaların sesini kısma) | Ses | KOD HAZIR — MANUAL | Windows iletişim kısması; etkisi gerçek mikrofon oturumunda görülür. |
+| VOI-09 | Bulut STT/TTS (Phase 11 Credential Manager, ayrı ses gönderim izni) | Sağlayıcı | KOD HAZIR | OpenAI ile tanıma, varsayılan kapalı, ayrı onaylı. Native koşu ve gerçek istek NOT_RUN; bulut TTS yok. |
 | VOI-10 | Home ses durumu, Automation ve AI Center ses tetikleyicileri | Entegrasyon | AÇIK | S Command "Sesle sor", Assistant, Island, Settings, Timeline (isteğe bağlı) ve masaüstü kısayolu bağlandı. Onaylı Home/Automation/AI Center ekranlarına ses öğesi eklenmedi. |
 | VOI-11 | Genel bas-konuş kısayolu gerçek tuşla (basılı tut / aç-kapa, AltGr) | Kısayol | MANUAL | Kısayol varsayılan atanmamış; kayıt durumu qa-desktop-island'da doğrulandı. Gerçek tuş basımı kullanıcı klavyesi gerektirir. |
 | VOI-12 | Island bastırıldığında (tam ekran) mikrofon göstergesi | Gizlilik | KISMEN | Uyandırma sözcüğü tam ekranda dinlemez. Bas-konuş oturumunda Island mevcut bastırma kuralına uyar; Assistant ekranındaki durum şeridi ve Windows'un kendi mikrofon göstergesi kalır. |
-| VOI-13 | Gerçek model ile bellek/CPU bütçesi (Whisper base/small/turbo, 2+ iş parçacığı) | Performans | MANUAL | Fikstürle: S ağacı + yardımcı ~175–180 MB özel çalışma kümesi, boşta CPU < %0,2; yardımcı boşta 15 sn sonra kapandı. |
+| VOI-13 | Gerçek model ile bellek/CPU bütçesi (Whisper base/small/turbo, 2+ iş parçacığı) | Performans | KAPANDI (Phase 20A) | Gerçek model, Windows Türkçe sesi (2026-12-08); ayrıntı PHASE_20A_REPORT §4. Turbo model ölçülmedi. |
 
 **Phase 16 kapanışı (2026-12-07):** faz mevcut kapsamıyla kabul edildi; VOI-01…13 açık kalır. Revizyon listesi (Phase 20A/20C): VOI-05 kısmi transkript, VOI-08 ducking, VOI-09 bulut STT/TTS, VOI-10 Home/Automation/AI Center ses entegrasyonları, VOI-12 tam ekranda mikrofon göstergesi.
+
+## Phase 17 — Remote Command Center (IMPLEMENTED — VERIFICATION DEFERRED / NOT CLOSED, 2026-12-07)
+Kullanıcı kararı: Phase 17 kodu korunur, doğrulama Phase 20'ye ertelendi. Faz ACCEPTED/CLOSED **değildir**; `v0.9.0-beta.5` yayınlanmadı. Uzak dinleyici varsayılan kapalı, dış erişim fail-closed. Mevcut PASS'ler: `s-remote` birim testleri (`cargo test --workspace` içinde). Aşağıdakilerin hiçbiri PASS sayılmaz.
+
+| ID | Konu | Alan | Durum | Not |
+|---|---|---|---|---|
+| REM-01 | `qa-remote.mjs` paketinin tamamlanması | QA | NOT_RUN | Dosya var, bitirilmedi/çalıştırılmadı. |
+| REM-02 | Remote native QA (gerçek S.exe, izole DB) | QA | NOT_RUN | |
+| REM-03 | Kimlik doğrulama / yetki, Host/Origin/CSRF denetimleri | Güvenlik | NOT_RUN | Birim testleri dışında uçtan uca doğrulanmadı. |
+| REM-04 | Oturum ve cihaz iptali | Güvenlik | NOT_RUN | |
+| REM-05 | İdempotency ve yeniden oynatma (replay) koruması | Güvenlik | NOT_RUN | |
+| REM-06 | Gerçek iPhone ve Android | Cihaz | MANUAL | |
+| REM-07 | Assistant, Island ve native regresyonları (Phase 17 değişiklikleri) | QA | NOT_RUN | |
+| REM-08 | Son fmt/clippy/test (Phase 17 kapanışı için) | QA | KISMEN | Phase 18 sırasında workspace genelinde geçti; Phase 17 kapanışı için yeniden alınmalı. Clippy için `s-remote`'a üç yalnız-lint `allow` eklendi (davranış değişmedi). |
+| REM-09 | Güncel release derlemesi ile Remote doğrulaması | QA | NOT_RUN | |
+| REM-10 | iPhone kurulum rehberi | Belge | NOT_RUN | |
+| REM-11 | `PHASE_17_REPORT.md` | Belge | NOT_RUN | |
+| REM-12 | Phase 17 GitHub kapanışı (commit, CI, etiket) | Süreç | NOT_RUN | Kullanıcı onayı olmadan yapılmaz. |
+
+## Phase 18 — Personal Intelligence Pro (2026-12-07)
+| ID | Konu | Alan | Durum | Not |
+|---|---|---|---|---|
+| PI-01 | Gerçek kullanıcı verisiyle öneri eşikleri ve devam planı kalitesi (uzun dönem) | Doğruluk | MANUAL | QA yalnız sentetik veriyle. |
+| PI-02 | Island kişisel katmanı | Kapsam | KAPANDI (Phase 19) | Island "Kişisel" sekmesi, yalnız sayılar (`unified_island_personal`). Kanıt: qa-unified (son release), rs `personal_layer_is_gated_counts_only_and_hides_sensitive_records`, unit/unified. Görsel kabul kullanıcıda. |
+| PI-03 | Hafıza tabloları şifresiz SQLite'ta; silme fiziksel silmeyi garanti etmez | Gizlilik | AÇIK (bilinçli) | Gizlilik görünümünde yazılı; KN-06/KN-11 ile birlikte Phase 20. |
+| PI-04 | Atlas kişisel katmanı | Kapsam | KAPANDI (Phase 19) | `Layer::Personal`. Kanıt: rs `personal_layer_is_separate_hideable_and_keeps_no_dangling_evidence`, qa-unified (ayar kapatılınca anında düşer), qa-atlas-spatial 96/96. |
+| PI-05 | `MemoryPatch` ile kaydın projesi kaldırılamaz (null = değişiklik yok) | API | KAPANDI (Phase 19) | `null` = temizle, alan yok = değişmez. Kanıt: rs `memory_patch_null_project_clears_it_absent_keeps_it`. |
+| PI-06 | Arama sözcüklerden herhangi biriyle eşleşir (sıralı); "tüm sözcükler" kipi yok | Arama | AÇIK | Assistant "unut" yalnız tüm sözcükler eşleşen kayıtları önerir. |
+| PI-07 | Görsel QA: TR/EN × açık/koyu × dar ekran tam matrisi | Görsel | KISMEN | QA ekran görüntüleri: genel bakış, hafıza, gizlilik, Home kartları, ikinci tema. |
+| PI-08 | Ses (Voice) ile kişisel komutlar | Entegrasyon | KISMEN | Transkript Assistant'a metin olarak gider; ayrı doğrulama yapılmadı. |
+| PI-09 | Projects ekranında devam kartı, komut paleti girişleri, G-kısayolu | Entegrasyon | KAPANDI (Phase 19) | Project Details › Overview "Devam et" kartı; S Command kişisel girişleri; `G M`. Kanıt: qa-unified "screens", unit/unified. |
+
+## Phase 19 — Unified Experience & Cross-module Integration (READY FOR REVIEW, 2026-12-07)
+Kapanan: PI-02, PI-04, PI-05, PI-09 (yukarıda, kanıtla). Phase 17 maddeleri (REM-01…12) değişmedi.
+
+| ID | Konu | Alan | Durum | Not |
+|---|---|---|---|---|
+| UNI-01 | Yeni/değişen ekranların görsel kabulü (Merkez ×4, Home şeridi, Devam kartı, Island Kişisel sekmesi, Atlas kişisel katmanı) | Görsel | MANUAL | QA ekran görüntüleri `apps/desktop/tests/out/phase19/`; TR/EN × tema × dar ekran tam matrisi yok. |
+| UNI-02 | Home / AI Center / Otomasyon "Sesle sor" gerçek mikrofonla | Ses | MANUAL | Mevcut `voice_start("button")` yolu; QA'da mikrofon açılmaz (VOI-01 ile birlikte). |
+| UNI-03 | "Performans › Azaltılmış" ayarı native'de gerçek arka uca bağlı değil | Ayarlar | DESTEKLENMİYOR (gerekçeli) | Ayarlar'da "desteklenmiyor + neden" gösterilir; Phase 20D. |
+| UNI-04 | Native Dock'ta yeni 5 modülün (Kontrol, Kişisel Zekâ, Knowledge, Atlas, Merkez) ikon/görsel kontrolü | Görsel | MANUAL | Rust kuralları ve QA geçti; sprite görünümü göz kontrolü ister. |
+| UNI-05 | Etkinlik Merkezi uzun dönem gerçek veriyle (tekilleştirme, okunmadı sayacı) | Doğruluk | MANUAL | QA yalnız izole DB + sentetik kayıtlar. |
+| UNI-06 | Onay Merkezi'nde çalışma alanı ve model indirme onayları sırada değil (satır içi) | Kapsam | BİLİNÇLİ | Bu onaylar başlatıldıkları ekranda verilir; dizin "satır içi" kipini gösterir. |
+| UNI-07 | Çalışma planları yalnız taslak (adımlar bağlantı) | Kapsam | BİLİNÇLİ | Otonom iş akışı motoru yok; Phase 20 kararı. |
+| UNI-08 | Ekran okuyucuyla Merkez ve Island Kişisel sekmesi | Erişilebilirlik | NOT_RUN | A11Y-01 ile birlikte. |
+| UNI-09 | Bellek: PB-05 (boşta RAM 150–200 MB) resmî yöntemle (taze başlatma, 5 dk) yeniden ölçülmedi | Performans | NOT_MEASURED | Göstergeler: taze başlatma + Island görünür 161 MB (qa-desktop-island); QA iş yükünden sonra Home boşta 204–213 MB (qa-unified, Phase 18 aynı yöntem ≈ 195 MB); Home ↔ Merkez 12 ek geçişte +3…18 MB. Bütçe aşımı olabilir → Phase 20D. |
+
+## Phase 20A — çalışma sırasında bulunanlar (2026-12-07)
+| ID | Konu | Alan | Durum | Not |
+|---|---|---|---|---|
+| 20A-01 | Telefon için erişimi kaldırma, izin değiştirme, yeniden adlandırma ve oturum kapatma masaüstünden hep reddediliyordu (kimlik biçimi uyuşmazlığı) | Güvenlik (yüksek) | KAPANDI (Phase 20A) | `valid_device_id`; qa-remote 125/125 (2026-12-07) |
+| 20A-02 | Kimlik döndürülürken aynı anda giden istekler veya kaybolan yanıt telefonu yanlışlıkla iptal ediyordu | Güvenilirlik | KAPANDI (Phase 20A) | 10 sn tolerans, 409 `sessionRefresh`; s-remote testleri, qa-remote 125/125 (2026-12-07) |
+| 20A-03 | Canlı akış, oturum süresi veya çıkıştan sonra açık kalabiliyordu | Güvenlik | KAPANDI (Phase 20A) | `session_alive`; s-remote testleri |
+| 20A-04 | Düşen uzak onaylar motorun kendi jetonunu geri vermiyordu | Güvenlik | KAPANDI (Phase 20A) | `discard_all`; s-remote testleri |
+| 20A-05 | Oturum yenilenince yeniden okunan onay eski oturuma bağlı kalıyordu | Onay | KAPANDI (Phase 20A) | `add_approval`; s-remote testleri |
+| 20A-06 | Idempotency anahtarı isteğin içeriğine bağlı değildi | Güvenlik | KAPANDI (Phase 20A) | 422 `idempotencyMismatch`; s-remote testleri, qa-remote 125/125 (2026-12-07) |
+| 20A-07 | Telefondan bilinen uygulamaları başlatma hep 404 dönüyordu | İşlev | KAPANDI (Phase 20A) | `k:` kimlikleri; qa-remote 125/125 (2026-12-07) |
+| 20A-08 | Bilinmeyen `/assets/*` dosyaları masaüstü sayfasını döndürüyordu | Sunucu | KAPANDI (Phase 20A) | İçerik denetimi; qa-remote 125/125 (2026-12-07) |
+| 20A-09 | Telefon, gerçek ses düzeyi yerine sabit %50 gösteriyordu | Uydurma veri | KAPANDI (Phase 20A) | Gerçek `volume`/`muted`, bilinmiyorsa boş; qa-remote 125/125 (2026-12-07) |
+| 20A-10 | Motorun ret nedeni telefonda hep genel hata olarak görünüyordu | Arayüz | KAPANDI (Phase 20A) | `data.key`; unit/remote |
+| 20A-11 | Bilgisayara ulaşılamayınca telefon eşleştirme ekranını gösteriyordu | Arayüz | KAPANDI (Phase 20A) | Çevrimdışı ekranı + Yeniden dene; qa-remote 125/125 (2026-12-07) |
+| 20A-12 | Telefonda çevrilmemiş anahtarlar ve görev türleri görünüyordu | Metin | KAPANDI (Phase 20A) | unit/remote, qa-remote 125/125 (2026-12-07) |
+| 20A-13 | `manifest.webmanifest` 404 dönüyordu; çevrimdışı bileşen kurulamıyordu | PWA | KAPANDI (Phase 20A) | İçerikle tanıma; qa-remote 125/125 (2026-12-07) |
+| 20A-14 | Test yardımcısı, yeniden kullanılan süreç numarası yüzünden kullanıcının uygulamasını S'nin alt süreci sayabiliyordu | QA | KAPANDI (Phase 20A) | `tree()` oluşturulma zamanını denetler; qa-remote 125/125 (2026-12-07) |
+| 20A-15 | Ses: mikrofon kendiliğinden kapanınca (cihaz çıkarılması) servis kendi iş parçacığını bekleyip kilitlenebiliyordu | Ses | KAPANDI (Phase 20A) | rs `a_capture_released_from_its_own_thread_does_not_wait_for_itself` |
+| 20A-16 | Ses: 30 saniyeden uzun konuşmanın sonu Whisper tarafından sessizce kesilirdi | Ses | AÇIK (kod hazır) | Birim testi var; gerçek modelle en uzun kayıt 27,6 sn, 30 sn üstü NOT_RUN. |
+| 20A-17 | Ses: model yüklenirken söylenenler kaybolabilir, yükleme süresi sessizlik sayılırdı | Ses | KAPANDI (Phase 20A) | Gerçek model, Windows Türkçe sesi (2026-12-08); ayrıntı PHASE_20A_REPORT §4. |
+| 20A-18 | Model indirmesi bağlantı kopunca baştan başlıyordu | Ses | KAPANDI (Phase 20A) | Range ile devam, bütün dosyanın özeti denetlenir; rs `resume_tests` |
+| 20A-19 | Çok hızlı yerel yanıtta Asistan "çalışıyor"da, ses oturumu "düşünüyor"da, Island hızlı sorusu "meşgul"de takılabiliyordu (olay, gönderme çağrısından önce geliyordu) | Asistan / Ses / Island | KAPANDI (Phase 20A) | Asistan ve ses: qa-voice önce 77/82 (sohbet modu takıldı), düzeltmeden sonra 82/82. Island tarafı kodda düzeltildi; native koşusu 20A.9'da |
+
+**Phase 20A durdu (2026-12-08, kullanıcı kararı): PARTIAL.** 135 madde açık; gruplu liste `docs/reports/PHASE_20A_REPORT.md` §5, güncel durum kaynağı `docs/reviews/open-items.tsv`.

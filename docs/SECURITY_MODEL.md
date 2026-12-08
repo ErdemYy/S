@@ -288,3 +288,29 @@ Her engine işlemi derleme zamanında bir risk seviyesiyle etiketlenir (`#[s_com
 - **TTS:** yalnız Windows'un kurulu sesleri, Windows'un bildirdiği dil etiketiyle. Türkçe ses yoksa Türkçe yanıt reddedilir (`voi.e.noVoice.tr`); İngilizce ses Türkçe diye kullanılmaz. Ses klonlama yoktur.
 - **Ducking uygulanmadı:** ayar `true` olarak kaydedilemez (`voi.e.unsupported`) — VOI-08.
 - **Island:** yalnız `voice_start`, `voice_stop`, `voice_cancel`, `voice_stop_speaking`; ayar, transkript ve model komutları Island'dan reddedilir (capability + Rust `only()` denetimi). CSP gevşetilmedi.
+
+## 29. Phase 18 uygulaması — Personal Intelligence (2026-12-07, ADR-0028)
+- **Yalnız açık kayıt:** hafıza kullanıcının yazdığı veya onayladığı kayıttır. S'nin önerileri varsayılan kapalıdır, yalnız S'nin kendi kayıtlarından türetilir ve onaylanana dek bağlamda, özette veya Assistant'ta kullanılmaz. Tarama, gözlem, tuş kaydı, ekran takibi yoktur.
+- **Hassas veri:** kimlik bilgisi etiketleri ve biçimleri (`sk-`, `ghp_`, `AKIA`, uzun opak dizgiler, PEM) her zaman reddedilir. Finans/sağlık/kimlik no./özel mesaj yalnız kullanıcı kendisi yazıp açıkça onaylarsa saklanır; Assistant'tan gelen kayıtlarda onay yolu yoktur. Profil alanları da aynı denetimden geçer.
+- **Hafıza talimat değildir:** talimat benzeri kayıtlar işaretlenir ve bağlam paketinden çıkarılır. Bağlam paketi `external_allowed: false`; kişisel komutlar dış sağlayıcı seçili olsa bile Local Intelligence ile yanıtlanır, kişisel araçlar `model_callable: false`, yerel turlar model geçmişine girmez. Phase 11 dış gönderim onayı değişmedi. Hafıza izin vermez; mevcut istek saklı tercihten önce gelir.
+- **Otomatik eylem yok:** devam planı, öneri ve otomasyon önerileri yalnız ilgili ekrana bağlantıdır; S uygulama başlatmaz, AI görevi çalıştırmaz, otomasyon etkinleştirmez, dosya düzenlemez.
+- **Depolama:** şema v12, boyut CHECK'li 5 tablo; geçmiş metni tutmaz; audit yalnız araç adı (`intel:remember_memory`). SQLite şifresiz, silme fiziksel silmeyi garanti etmez — Gizlilik görünümünde açıkça yazılı (PI-03). Temizleme plan → jeton → yürütme.
+- **Ön yüz:** tüm kullanıcı metni `esc()` ile; birim testi kaçışsız içerik alanı enterpolasyonunu yakalar; QA `<img onerror>` içerikli kaydın çalışmadığını doğrular.
+- **Remote:** kişisel araçlar ve `intel_*` komutları uzak kapsamda yok; Phase 17 doğrulanmadığı için dinleyici varsayılan kapalı kalır.
+- **Graphify:** `.graphifyignore` kullanıcı verisini zaten dışlar; Phase 18 yalnız kaynak kodu AST güncellemesi.
+
+## 30. Phase 19 uygulaması — Unified Experience (2026-12-07, ADR-0029)
+- **Onay dizini jeton taşımaz.** Karar, sahip ekranda ve sahip motorun tek kullanımlık planıyla verilir. Toplu onay yoktur; ses yüksek riskli işlemi onaylayamaz. Uzak onay kapalıdır (Phase 17 doğrulanmadı).
+- **Derin bağlantılar** Rust `valid_href` ve ön yüz `safeRoute` ile yalnız `#/` rotalarıdır. Island → ana pencere geçişi kapalı `Route` enum'udur; dosya yolu, URL ve biçimlendirme taşınamaz.
+- **İzin kaldırıldığında** kişisel arama, Atlas kişisel katmanı ve Island sayıları aynı anda kesilir (qa-unified "revocation").
+- **Island oturumu** yalnız bellektedir ve diske yazılmaz. Island kişisel sekmesi yalnız sayı gösterir; kompakt kapsül kişisel veri okumaz.
+- **Etkinlik akışına** uygulama/pencere başlığı, ses ve mesaj içeriği girmez.
+- **Graphify:** yalnız AST güncellemesi; kişisel veri, belge, prompt ve ses kapsam dışı (`.graphifyignore` değişmedi).
+
+## 31. Phase 20A ekleri (2026-12-08)
+- **Ön yüz:** `freezePrototype: true` (SEC-05). Test kancaları `__sqa` ve `__s3d` yalnız test modunda tanımlanır (SEC-06).
+- **Sır taraması:** `node scripts/secret-scan.mjs` çalışma ağacını ve tüm yerel Git geçmişini 11 kuralla tarar; bulunan değeri yazmaz (SEC-04).
+- **Ham bellek okuma:** EXE sürüm kaynağı, bildirilen uzunluğa değil gerçek ara bellek sınırına göre okunur (SEC-03).
+- **Dış konuşma tanıma:** kapalı gelir, ayrı onay jetonu ister, yalnız ana pencereden açılır ve Gizlilik Merkezi'nde görünür. Ses yalnız bellekte tutulur; istek gövdesi gönderimden sonra sıfırlanır. Sağlayıcının hata metni gösterilmez ve loglanmaz (ADR-0026 ekleri).
+- **Asistan:** `draft_automation` yalnız S'nin kendi şablonlarından, onay kartıyla ve **kapalı** otomasyon oluşturur. Sorulan soruya verilen kısa yanıt 120 saniye ve aynı sohbetle sınırlıdır; hafıza silmede kullanılmaz.
+- **Uygulama seçimi:** pencere komutu birden fazla farklı programla eşleşirse S tahmin etmez, reddeder.

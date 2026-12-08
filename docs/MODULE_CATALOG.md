@@ -31,6 +31,7 @@ Kural: **Bir yüzey hiçbir zaman başka bir yüzeyin iç durumunu okumaz; ortak
 | **Control** (`s-control`) | Phase 14 (ADR-0024): Windows Control Engine — yetenek kaydı, kapalı tipli eylemler + arka uç risk sınıflandırması, tek kullanımlık plana bağlı onaylar, eski hedef reddi, ekran geri alma, güç geri sayımı / Windows zamanlayıcısı, izinli köklerde güvenli dosya işlemleri, Akıllı Profiller, Windows adaptörleri (ekran/parlaklık, ağ/Wi-Fi/radyo, aygıtlar, güç, pencere, pano, ekran görüntüsü, Ayarlar URI allowlist'i), test modu sentetik adaptörü | Serbest shell/PowerShell, yol/URI/argüman girdisi, kayıt defteri düzenleme, yönetici yetkisi, zorla kapatma/süreç sonlandırma, kalıcı silme, pano geçmişi, gizli kayıt, güvenlik ayarı değişikliği — **asla** | `s-window`, `s-security`, `windows`; ses/uygulama/kök etkileri kabuğun `Host` trait'inden | 14 |
 | **Orchestrator** (`s-orchestrator`) | Phase 15 (ADR-0025): AI görev orkestrasyonu — görev/ajan/ekip modeli, sağlayıcı yetenek kaydı ve tipli argv (Claude `-p`, Codex `exec`), olay ayrıştırıcı, DAG + kuyruk + limitler, plan → tek kullanımlık onay, S worktree'si, Job Object + Ctrl+C iptal / onaylı Durdur, yeniden başlatma kurtarma, inceleme merkezi; `s-ai-fixture.exe` sentetik test sağlayıcısı | Atlatma bayrakları, kimlik bilgisi okuma, özel API, UI otomasyonu, otomatik merge/push, kullanıcı ağacına yazma, otomatik yeniden deneme — **asla** | `s-ai`, `s-security`, `s-persistence`, `windows`; proje/iş klasörü kabuğun `Host` trait'inden | 15 |
 | **Voice** (`s-voice`) | Phase 16 (ADR-0026): S Voice — 12 durumlu oturum makinesi, ayarlar, sabit model kataloğu (URL + SHA-256 + lisans), onaylı kurulum (WinHTTP yalnız HTTPS, CNG hash, `tar`/`bzip2` izinli liste ile açma), WASAPI yakalama + sentetik test kaynağı, OneCore TTS (dil etiketiyle), RegisterHotKey bas-konuş (kabukta), `s-voice-worker.exe` yalıtılmış yardımcı (sherpa-onnx C API çalışma anında yüklenir; Job Object; boşta kapanır) | Komut/eylem çalıştırma, ikinci araç kaydı/konuşma motoru, ham sesi diske/SQLite/log'a yazma, izinsiz model indirme, klavye kancası, sesle onay — **asla** | yalnız `serde`, `specta`, `windows`, `tar`, `bzip2` (iç S crate'i yok; kalıcılık, denetim ve Timeline kabuktaki `Host` trait'inden); transkript kabukta Assistant'a metin olarak; Island/Timeline kabuktan | 16 |
+| **Personal Intelligence** (`s-intelligence`) | Phase 18 (ADR-0028): kişisel profil (isteğe bağlı), hafıza kayıtları (11 kapalı kategori; yalnız kullanıcının yazdığı/onayladığı), opt-in öneriler (kanıtlı, onaya kadar etkisiz), hassas veri koruması, talimat benzeri metin işareti, bağlam motoru (bütçe, sıralama, kaynak, bayatlık; `external_allowed: false`), devam kartları, dürüst analitik (gözlenmedi ≠ 0, AI süresi ≠ insan süresi), günlük özet, kanıtlı öneriler + otomasyon önerileri (yalnız bağlantı), kişisel hedefler, gizlilik raporu, iki adımlı temizleme, dışa aktarma (şema v12) | Tarama/gözlem/toplayıcı, LLM/embedding/vektör DB, dış gönderim, otomatik çalıştırma/etkinleştirme/başlatma, verimlilik puanı, belge gövdesi/kimlik bilgisi saklama — **asla** | `s-persistence`, `s-security`, `serde`, `specta`; diğer modüllerin verisi kabuğun uyguladığı `IntelSource` trait'inden (salt okunur) | 18 |
 
 Assistant Phase 11'de kendi crate'idir (`s-assistant`, ADR-0021). Eski not ("s-ai + tool registry") geçersizdir. `s-ai` yerel AI araçlarını gözlemlemeye devam eder; model istemcisi `s-assistant`'tadır.
 
@@ -41,7 +42,7 @@ Katman 0  s-core
 Katman 1  s-persistence
 Katman 2  s-security
 Katman 3  s-system · s-process · s-window
-Katman 4  s-projects · s-storage · s-knowledge · s-ai · s-activity · s-island
+Katman 4  s-projects · s-storage · s-knowledge · s-ai · s-activity · s-island · s-intelligence
 Katman 5  s-workspaces · s-automation · s-assistant · s-atlas · s-desk · s-control · s-orchestrator · s-voice
 Katman 6  apps/desktop/src-tauri  (IPC kabuğu: komut kaydı, state, pencereler)
 ```
@@ -75,3 +76,8 @@ Engine'ler birbirine doğrudan çağrı yerine gerektiğinde tipli **domain olay
 - `s-activity` katman 4'tedir; bağımlılıkları yalnız core, persistence ve security'dir. Automation, Focus'a `Host::focus_start/focus_stop` üzerinden erişir; kabuk bunları `s-activity` ile uygular.
 - Diğer engine'lerin tabloları yalnız okunur (`src_ai`, `src_workspaces`, `src_storage`, `src_automation`).
 - Ön yüz: `core/focus.ts` aynı API'yi korur; native uygulamada `core/focus-native.ts` istemcisini kullanır, tarayıcıda prototip zamanlayıcısını. Live Timeline `screens/timeline-live/` altında React ile yazıldı (ADR-0012). Focus Studio `screens/focus-studio.ts`, gizlilik ayarları `screens/settings-activity.ts` dosyasındadır.
+
+## Phase 19 — Unified Experience (2026-12-07, ADR-0029)
+- **Yeni engine yok.** `s-intelligence::unified` modülü saf kuralları taşır (katman 4, bağımlılık değişmedi).
+- **Yeni yüzey Merkez (`center`):** Etkinlik, Onaylar, Gizlilik, Çalışma planları. Yalnız gösterir; kararları sahip ekrana bırakır.
+- **Sınır kuralı:** Kişisel veri, Kişisel Zekâ ekranları dışında yalnız sayı veya kategori etiketi olarak görünür. Island, Atlas, Home şeridi ve S Command bu kurala uyar.

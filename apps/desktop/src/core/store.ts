@@ -52,8 +52,9 @@ export interface State {
   prefs: Prefs;
 }
 
-export const MODULE_IDS = ["home", "projects", "workspaces", "system", "storage", "ai", "knowledge", "atlas", "automations", "timeline", "focus", "assistant", "command", "island"];
-export const GO_DEFAULT: Record<string, string> = { home: "h", projects: "p", workspaces: "w", system: "s", storage: "d", ai: "a", knowledge: "k", atlas: "t", automations: "o", timeline: "l", focus: "f", assistant: "i", settings: "," };
+// Phase 19: control / intelligence / center were registered but missing here, so the in-app Dock never listed them
+export const MODULE_IDS = ["home", "projects", "workspaces", "system", "storage", "ai", "knowledge", "atlas", "automations", "timeline", "focus", "assistant", "control", "intelligence", "center", "command", "island"];
+export const GO_DEFAULT: Record<string, string> = { home: "h", projects: "p", workspaces: "w", system: "s", storage: "d", ai: "a", knowledge: "k", atlas: "t", automations: "o", timeline: "l", focus: "f", assistant: "i", control: "c", intelligence: "m", center: "e", settings: "," };
 
 export const DEFAULT_PREFS: Prefs = {
   startScreen: "home", clock: "24h", dateFmt: "long",
@@ -78,7 +79,7 @@ const DEFAULTS: State = {
   homeState: "development",
   dock: { position: "bottom", compact: false, autoHideInFocus: true, order: [...MODULE_IDS], pinned: MODULE_IDS.filter((x) => x !== "island") },
   dockKnown: [...MODULE_IDS],
-  favorites: ["s", "afet360", "wrong-floor"],
+  favorites: [],
   recentCommands: [],
   projectsView: "gallery",
   island: "workspace",

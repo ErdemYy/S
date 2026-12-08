@@ -129,3 +129,14 @@ pub fn storage_summary(project: &str) -> String {
 pub fn group(kind: &str, scope: &str) -> String {
     format!("grp:{}+{}", part(kind), part(scope))
 }
+/// Phase 19 personal layer: one profile node; memories / goals by their Personal Intelligence ids.
+pub const PROFILE: &str = "me:profile";
+pub fn personal_memory(id: &str) -> String {
+    format!("mem:{}", part(id))
+}
+pub fn goal(id: &str) -> String {
+    format!("goal:{}", part(id))
+}
+pub fn milestone(goal: &str, index: usize) -> String {
+    format!("ms:{}+{index}", part(goal))
+}

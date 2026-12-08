@@ -9,7 +9,8 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
 export const ROOT = resolve(import.meta.dirname, "../../..");
-export const EXE = join(ROOT, "target", "release", "S.exe");
+// `S_QA_EXE`: a copy of the release S.exe (with its helpers beside it), so a long run does not block a new build
+export const EXE = process.env.S_QA_EXE || join(ROOT, "target", "release", "S.exe");
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 export function ps(script) {
@@ -17,11 +18,14 @@ export function ps(script) {
   return execFileSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", `[Console]::OutputEncoding = [Text.Encoding]::UTF8; ${script}`], { encoding: "utf8" }).trim();
 }
 
-/** All processes of the S tree (S.exe + msedgewebview2 children), with private working set and CPU time. */
+/** All processes of the S tree (S.exe + msedgewebview2 children), with private working set and CPU time.
+ *  A child must be younger than its parent: Windows reuses process ids, and an app the user started long ago can name
+ *  S's pid as its (dead) parent. */
 export function tree(rootPid) {
-  const out = ps(`$all = Get-CimInstance Win32_Process | Select-Object ProcessId,ParentProcessId,Name,KernelModeTime,UserModeTime;
+  const out = ps(`$all = Get-CimInstance Win32_Process | Select-Object ProcessId,ParentProcessId,Name,KernelModeTime,UserModeTime,CreationDate;
+$born = @{}; foreach ($p in $all) { $born[[int]$p.ProcessId] = $p.CreationDate }
 $ids = New-Object System.Collections.Generic.HashSet[int]; [void]$ids.Add(${rootPid}); $changed = $true
-while ($changed) { $changed = $false; foreach ($p in $all) { if ($ids.Contains([int]$p.ParentProcessId) -and -not $ids.Contains([int]$p.ProcessId)) { [void]$ids.Add([int]$p.ProcessId); $changed = $true } } }
+while ($changed) { $changed = $false; foreach ($p in $all) { if ($ids.Contains([int]$p.ParentProcessId) -and -not $ids.Contains([int]$p.ProcessId) -and $p.CreationDate -ge $born[[int]$p.ParentProcessId]) { [void]$ids.Add([int]$p.ProcessId); $changed = $true } } }
 $perf = @{}; Get-CimInstance Win32_PerfRawData_PerfProc_Process | ForEach-Object { $perf[[int]$_.IDProcess] = $_.WorkingSetPrivate }
 $all | Where-Object { $ids.Contains([int]$_.ProcessId) } | ForEach-Object { [pscustomobject]@{ pid = [int]$_.ProcessId; name = $_.Name; priv = [int64]$perf[[int]$_.ProcessId]; cpu100ns = [int64]$_.KernelModeTime + [int64]$_.UserModeTime } } | ConvertTo-Json -Compress`);
   if (!out) return [];

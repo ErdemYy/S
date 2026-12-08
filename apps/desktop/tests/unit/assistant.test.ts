@@ -33,7 +33,14 @@ test("every key the backend emits is translated", () => {
   for (const m of tools.matchAll(/name: "((?:open|prepare|start|pause|resume|stop)_[a-z_]+)"/g)) used.add(`asl.plan.${m[1]}`);
   for (const m of tools.matchAll(/\("([a-z]+)", Screen::/g)) used.add(`asl.l.${m[1]}`);
   for (const e of ["project", "workspace", "workflow"]) used.add(`asl.a.need.${e}`);
-  for (const f of [join(root, "apps/desktop/src-tauri/src/control_assistant.rs"), join(root, "apps/desktop/src-tauri/src/orch_assistant.rs")]) for (const m of readFileSync(f, "utf8").matchAll(/"(asl\.[A-Za-z0-9_.]+)"/g)) if (!m[1].endsWith(".")) used.add(m[1]);
+  for (const f of [join(root, "apps/desktop/src-tauri/src/control_assistant.rs"), join(root, "apps/desktop/src-tauri/src/orch_assistant.rs"), join(root, "apps/desktop/src-tauri/src/intel_assistant.rs")]) for (const m of readFileSync(f, "utf8").matchAll(/"(asl\.[A-Za-z0-9_.]+)"/g)) if (!m[1].endsWith(".")) used.add(m[1]);
+  // Phase 18: keys built from closed sets (continuity status, plan step kind, memory category)
+  for (const k of ["running", "awaitingApproval", "openItems", "idle", "noData"]) used.add(`asl.cont.${k}`);
+  for (const k of ["next", "review", "approve", "milestone", "goal"]) used.add(`asl.step.${k}`);
+  const pers = readFileSync(join(root, "crates/s-assistant/src/intent/personal.rs"), "utf8");
+  const cats = pers.slice(pers.indexOf("MEMORY_CATEGORIES"), pers.indexOf("];", pers.indexOf("MEMORY_CATEGORIES")));
+  for (const m of cats.matchAll(/"([a-zA-Z]+)"/g)) used.add(`asl.cat.${m[1]}`);
+  for (const e of ["memory", "content"]) used.add(`asl.a.need.${e}`);
   assert.ok(used.size > 120, `${used.size}`);
   // Phase 14 Windows-control strings live in the shared control dictionary (registered with the Assistant screen)
   const ctl = readFileSync(join(root, "apps/desktop/src/core/i18n-ctl-data.ts"), "utf8");

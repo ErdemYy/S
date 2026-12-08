@@ -65,8 +65,11 @@ export async function fillVoice(el: HTMLElement) {
         row(t("voi.s.shortcut"), t("voi.s.shortcut.d"), `<code>${esc(view.shortcut || t("voi.s.shortcut.none"))}</code> <a class="as-link" href="#/settings/island">${esc(t("se.s.island"))}</a>`) +
         row(t("voi.s.lang"), "", select("language", t("voi.s.lang"), [["auto", t("voi.s.lang.auto")], ["tr", t("voi.s.lang.tr")], ["en", t("voi.s.lang.en")]], s.language, !on)) +
         row(t("voi.s.review"), t("voi.s.review.d"), sw("reviewAlways", s.reviewAlways, t("voi.s.review"), !on)) +
+        row(t("voi.s.live"), t("voi.s.live.d"), sw("liveText", s.liveText, t("voi.s.live"), !on)) +
         `<p class="se-note">${esc(t("voi.ui.noApproval"))}</p>`) +
       group(t("voi.s.models"), `<p class="se-note">${esc(t("voi.s.models.d"))}</p><ul class="voi-models" role="list">${models.map(modelRow).join("")}</ul>`) +
+      group(t("voi.s.cloud"),
+        row(t("voi.s.cloud.enable"), t(st.cloudReady || s.cloudStt ? "voi.s.cloud.d" : "voi.s.cloud.needKey"), `<input class="switch" type="checkbox" data-cloud ${s.cloudStt ? "checked" : ""} ${on && (st.cloudReady || s.cloudStt) ? "" : "disabled"} aria-label="${esc(t("voi.s.cloud.enable"))}">${st.cloudReady ? "" : ` <a class="as-link" href="#/assistant">${esc(t("voi.s.cloud.key"))}</a>`}`)) +
       group(t("voi.s.limits"),
         row(t("voi.s.maxSeconds"), "", num("maxSeconds", s.maxSeconds, 5, 120, 5, t("voi.s.maxSeconds"))) +
         row(t("voi.s.silenceMs"), "", num("silenceMs", s.silenceMs, 400, 5000, 100, t("voi.s.silenceMs"))) +
@@ -86,7 +89,7 @@ export async function fillVoice(el: HTMLElement) {
         row(t("voi.s.conv.turns"), "", num("conversation.maxTurns", s.conversation.maxTurns, 1, 20, 1, t("voi.s.conv.turns")))) +
       group(t("voi.s.privacy"),
         row(t("voi.s.timeline"), t("voi.s.timeline.d"), sw("timeline", s.timeline, t("voi.s.timeline"), !on)) +
-        row(t("voi.s.ducking"), t("voi.s.ducking.na"), sw("ducking", false, t("voi.s.ducking"), true)) +
+        row(t("voi.s.ducking"), t("voi.s.ducking.d"), sw("ducking", s.ducking, t("voi.s.ducking"), !on)) +
         row(t("voi.s.unload"), "", num("idleUnloadS", s.idleUnloadS, 15, 3600, 15, t("voi.s.unload"))) +
         row(t("voi.s.threads"), "", num("threads", s.threads, 1, 8, 1, t("voi.s.threads"))) +
         `<p class="se-note" role="status">${esc(t("voi.s.worker", { s: w.running ? t("voi.s.worker.on", { p: w.pid ?? "—", ms: w.loadMs ?? "—" }) : t("voi.s.worker.off") }))}</p>`);
@@ -111,7 +114,18 @@ export async function fillVoice(el: HTMLElement) {
     m.installing = e.progress; draw();
   });
 
-  el.addEventListener("change", (e) => {
+  el.addEventListener("change", async (e) => {
+    const c = e.target as HTMLInputElement;
+    if (c.dataset.cloud !== undefined) {
+      if (!c.checked) return void save((s) => { s.cloudStt = false; });
+      c.checked = false; // on only after the approval
+      try {
+        const plan = await commands.voicePlanCloud();
+        const ok = await confirmDialog({ title: t("voi.s.cloud.title"), confirm: t("voi.s.cloud.ok"), body: `<p>${esc(t("voi.s.cloud.body", { h: plan.host, m: plan.model }))}</p><p class="asl-warn">${esc(t("voi.s.cloud.cost"))}</p>` });
+        if (ok) { view = await commands.voiceExecuteCloud(plan.token); toast(t("voi.s.saved")); }
+      } catch (x) { toast(verr(x)); }
+      return draw();
+    }
     const tg = e.target as HTMLInputElement | HTMLSelectElement; const k = tg.dataset.v; if (!k) return;
     const val = tg instanceof HTMLInputElement && tg.type === "checkbox" ? tg.checked : tg instanceof HTMLInputElement && (tg.type === "number" || tg.type === "range") ? Math.round(+tg.value || 0) : tg.value;
     void save((s) => {

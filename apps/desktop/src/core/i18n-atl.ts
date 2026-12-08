@@ -51,6 +51,14 @@ const TR: Record<string, string> = {
   "atl.f.risk": "En yüksek risk", "atl.f.nodes": "Düğüm", "atl.f.type": "Tür", "atl.f.status": "Durum", "atl.f.provider": "Sağlayıcı", "atl.f.pending": "Bekleyen onay",
   "atl.r.notSampled": "Bu kaynak henüz örneklenmedi; Atlas açıkken System Engine'den okunur.", "atl.r.unavailable": "Kaynak şu an okunamıyor.",
   "errors.atlas.invalid": "Atlas isteği geçersiz.", "errors.atlas.notFound": "Bu düğüm artık atlas'ta yok (kaldırılmış veya izni geri alınmış olabilir).",
+  // Phase 19 — personal layer (labels are categories; memory text never reaches the Atlas)
+  "atl.l.personal": "Kişisel", "atl.m.intelligence": "Personal Intelligence",
+  "atl.k.profile": "Profilim", "atl.k.preference": "Tercih", "atl.k.memory": "Hafıza kaydı", "atl.k.decision": "Karar", "atl.k.goal": "Hedef", "atl.k.milestone": "Aşama",
+  "atl.r.prefers": "tercih ediyor", "atl.r.remembers": "hatırlıyor", "atl.r.pursues": "hedefliyor", "atl.r.step": "aşaması", "atl.r.evidencedBy": "kanıtı",
+  "atl.b.memoryProject": "Hafıza kaydı bu projeye bağlı (siz bağladınız)", "atl.b.preference": "Profilinizdeki onaylı tercih", "atl.b.memoryEvidence": "Kaydın kanıtı olarak sakladığınız bağlantı",
+  "atl.b.goal": "Hedef bu projeye bağlı", "atl.b.milestone": "Hedefin aşaması",
+  "atl.f.milestones": "Aşamalar",
+  "atl.reason.personalOff": "Kişisel katman kapalı (Personal Intelligence › Gizlilik veya Ayarlar).", "atl.reason.personalNoDb": "Yerel veritabanı açılamadığı için kişisel kayıtlar okunamıyor.",
 };
 
 const EN: Record<string, string> = {
@@ -101,6 +109,14 @@ const EN: Record<string, string> = {
   "atl.f.risk": "Highest risk", "atl.f.nodes": "Nodes", "atl.f.type": "Type", "atl.f.status": "Status", "atl.f.provider": "Provider", "atl.f.pending": "Pending approvals",
   "atl.r.notSampled": "This source has not been sampled yet; it is read from the System Engine while the Atlas is open.", "atl.r.unavailable": "The source cannot be read right now.",
   "errors.atlas.invalid": "Invalid Atlas request.", "errors.atlas.notFound": "This node is no longer in the Atlas (it may have been removed or its permission revoked).",
+  // Phase 19 — personal layer (labels are categories; memory text never reaches the Atlas)
+  "atl.l.personal": "Personal", "atl.m.intelligence": "Personal Intelligence",
+  "atl.k.profile": "My profile", "atl.k.preference": "Preference", "atl.k.memory": "Memory record", "atl.k.decision": "Decision", "atl.k.goal": "Goal", "atl.k.milestone": "Milestone",
+  "atl.r.prefers": "prefers", "atl.r.remembers": "remembers", "atl.r.pursues": "pursues", "atl.r.step": "milestone of", "atl.r.evidencedBy": "evidence",
+  "atl.b.memoryProject": "The memory record is linked to this project (by you)", "atl.b.preference": "An approved preference in your profile", "atl.b.memoryEvidence": "A link you kept as the record's evidence",
+  "atl.b.goal": "The goal is linked to this project", "atl.b.milestone": "A milestone of the goal",
+  "atl.f.milestones": "Milestones",
+  "atl.reason.personalOff": "The personal layer is off (Personal Intelligence › Privacy or Settings).", "atl.reason.personalNoDb": "Personal records cannot be read because the local database could not be opened.",
 };
 
 addDict(TR, EN);

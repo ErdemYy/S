@@ -51,7 +51,8 @@ body { zoom: var(--ui-scale, 1); }
   [aria-checked="true"], [aria-current="page"], [aria-pressed="true"], [aria-selected="true"], .is-sel, .is-picked, .au-flow[aria-current="true"] { outline: 2px solid Highlight; outline-offset: -2px; }
   .btn, .seg, .field, .chip, .tl-kchip, .au-node, .tl-ev, .tl-wb, .tl-mcell, .set-group, .au-canvas, .dock, .island, .dlg, .cmd { border: 1px solid CanvasText; }
   .btn--primary, .btn--danger { border: 2px solid ButtonText; }
-  .live-dot, .meter i, .tl-bars li i, .tl-mbar, .as-rows li i, .tl-stack i { forced-color-adjust: none; background: CanvasText; }
+  .drive__bar, .ftree__bar { border: 1px solid CanvasText; }
+  .drive__bar i, .ftree__bar i, .live-dot, .meter i, .tl-bars li i, .tl-mbar, .as-rows li i, .tl-stack i { forced-color-adjust: none; background: CanvasText; }
   .au-edge__line, .fo-prog, .fo-track { stroke: CanvasText; }
   .au-edge.is-sel .au-edge__line, .fo[data-status="running"] .fo-prog { stroke: Highlight; }
 }

@@ -193,6 +193,8 @@ impl AssistantHost for FakeHost {
             ToolCall::PrepareAutomationRun { workflow_id } if workflow_id == "wf1" => "Morning",
             ToolCall::OpenAuthorizedDocument { doc_id } if *doc_id == 7 => "Plan.md",
             ToolCall::PrepareStorageScan { root_id } if *root_id == 1 => "C:",
+            ToolCall::RememberMemory { .. } => "memory",
+            ToolCall::ForgetMemory { memory_id } if memory_id == "mm0000000000000001" => "memory",
             _ => return Err(HostError::NotFound),
         };
         let mut drift = self.drift.lock().unwrap();
@@ -245,6 +247,20 @@ impl AssistantHost for FakeHost {
     }
     fn workspace_for_project(&self, project_id: &str) -> Option<String> {
         (project_id == "p1").then(|| "w1".into())
+    }
+    fn find_memories(&self, query: &str) -> Vec<Named> {
+        let all = [
+            ("mm0000000000000001", "AFET360 uses PostgreSQL"),
+            ("mm0000000000000002", "PostgreSQL 17 on S"),
+            ("mm0000000000000003", "Answers in Turkish"),
+        ];
+        all.iter()
+            .filter(|(_, t)| query.split(' ').all(|q| crate::intent::fold(t).contains(q)))
+            .map(|(id, t)| Named {
+                id: (*id).into(),
+                name: (*t).into(),
+            })
+            .collect()
     }
 }
 
@@ -618,7 +634,17 @@ fn local_turn_reads_real_tools_and_plans_without_executing() {
         "nothing runs before approval"
     );
     assert_eq!(rig.a.status().pending_approvals, 1);
+    // Phase 19 Approval Center index: the plan is listed without its token, and leaves the list once decided
+    let pend = rig.a.pending_plans();
+    assert_eq!(pend.len(), 1);
+    assert_eq!(
+        (pend[0].conversation_id.as_str(), pend[0].title.as_str()),
+        (c3.as_str(), "AFET360 Dev")
+    );
+    assert!(pend[0].expires_at > pend[0].created_at);
+    assert!(!format!("{:?}", pend[0]).contains(plan.token.as_deref().unwrap()));
     let done = rig.a.approve(plan.token.as_ref().unwrap()).unwrap();
+    assert!(rig.a.pending_plans().is_empty());
     assert_eq!(done.status, PlanStatus::Done);
     assert_eq!(
         rig.host.applied(),
@@ -716,8 +742,8 @@ fn tool_schema_validation_and_allowlist() {
     }
     assert_eq!(
         crate::tools::model_tools().count(),
-        crate::tools::TOOLS.len() - 3,
-        "apply/execute and the AI task cancel are user-only"
+        crate::tools::TOOLS.len() - 3 - 6,
+        "apply/execute, the AI task cancel and the six Phase 18 personal tools are user-only"
     );
 }
 
@@ -2644,4 +2670,457 @@ fn ai_task_intents_and_tools() {
     );
     assert!(crate::tools::valid_task_id("tk0123456789abcdef"));
     assert!(!crate::tools::valid_task_id("tk0123456789abcdeg"));
+}
+
+// ── Phase 17: a paired phone's conversation only reaches the tools of its scope ──
+
+#[test]
+fn remote_scope_limits_reads_and_plans() {
+    use crate::tools::ToolId;
+    let rig = rig();
+    // read-only phone: system reads yes, workspace plans no
+    let scope: std::collections::HashSet<ToolId> =
+        [ToolId::GetResourceUsage, ToolId::GetSystemSummary]
+            .into_iter()
+            .collect();
+    let c = started(
+        rig.a
+            .send_scoped(input("RAM kullanımını açıkla"), scope.clone())
+            .unwrap(),
+    );
+    assert_eq!(wait(&rig, &c), TurnState::Done);
+    assert_eq!(
+        last_assistant(&rig, &c).meta.tools[0].status,
+        ToolStatus::Ok
+    );
+    assert!(rig.a.tool_allowed(&c, ToolId::GetResourceUsage));
+    assert!(!rig.a.tool_allowed(&c, ToolId::PrepareWorkspacePlan));
+    let c2 = started(
+        rig.a
+            .send_scoped(
+                input("AFET360 üzerinde çalışmaya başlayalım"),
+                scope.clone(),
+            )
+            .unwrap(),
+    );
+    wait(&rig, &c2);
+    let m = last_assistant(&rig, &c2);
+    assert!(m.meta.plan.is_none(), "no approval card outside the scope");
+    assert!(
+        m.meta.tools.iter().any(|t| t.status == ToolStatus::Rejected
+            && t.reason.as_deref() == Some("asl.err.remoteScope"))
+    );
+    assert_eq!(rig.a.status().pending_approvals, 0);
+    assert!(rig.host.applied().is_empty());
+    // a phone cannot continue a desktop conversation (which has every tool)
+    let desk = started(rig.a.send(input("RAM kullanımını açıkla")).unwrap());
+    wait(&rig, &desk);
+    let mut i = input("devam");
+    i.conversation_id = Some(desk.clone());
+    assert!(rig.a.send_scoped(i, scope).is_err());
+    assert!(
+        rig.a.tool_allowed(&desk, ToolId::PrepareWorkspacePlan),
+        "desktop conversations are unchanged"
+    );
+}
+
+// ── Phase 18: Personal Intelligence commands ──
+
+#[test]
+fn phase18_personal_intents_tr_en_and_no_guessing() {
+    let h = FakeHost::default();
+    let (p, w, f) = (h.projects(), h.workspaces(), h.workflows());
+    let cat = Catalog {
+        projects: &p,
+        workspaces: &w,
+        workflows: &f,
+        apps: &[],
+        context_project: Some("p1"),
+    };
+    let res = |t: &str| intent::resolve(t, &cat);
+    assert_eq!(
+        res("Şunu hatırla: Kod açıklamalarında Türkçe kullanmayı tercih ederim"),
+        Resolution::Intent(Intent::RememberMemory {
+            content: "Kod açıklamalarında Türkçe kullanmayı tercih ederim".into(),
+            category: "preference",
+            project: None
+        })
+    );
+    assert_eq!(
+        res("Bu projede PostgreSQL kullanacağımızı hatırla"),
+        Resolution::Intent(Intent::RememberMemory {
+            content: "Bu projede PostgreSQL kullanacağımızı".into(),
+            category: "projectDecision",
+            project: Some("p1".into())
+        })
+    );
+    assert!(matches!(
+        res("Kod açıklamalarını Türkçe yapmanı istiyorum"),
+        Resolution::Intent(Intent::RememberMemory {
+            category: "assistantPreference",
+            ..
+        })
+    ));
+    assert!(matches!(
+        res("Remember: I am learning Rust async"),
+        Resolution::Intent(Intent::RememberMemory {
+            category: "learningGoal",
+            ..
+        })
+    ));
+    assert_eq!(
+        res("Hakkımda ne biliyorsun?"),
+        Resolution::Intent(Intent::RecallMemories {
+            project: None,
+            about_me: true
+        })
+    );
+    assert_eq!(
+        res("What do you know about me?"),
+        Resolution::Intent(Intent::RecallMemories {
+            project: None,
+            about_me: true
+        })
+    );
+    assert_eq!(
+        res("AFET360 projesi hakkında ne hatırlıyorsun?"),
+        Resolution::Intent(Intent::RecallMemories {
+            project: Some("p1".into()),
+            about_me: false
+        })
+    );
+    assert_eq!(
+        res("PostgreSQL kararını unut"),
+        Resolution::Intent(Intent::ForgetMemory {
+            query: "postgresql kararini".into()
+        })
+    );
+    assert!(matches!(
+        res("unut"),
+        Resolution::NeedsEntity {
+            entity: "memory",
+            ..
+        }
+    ));
+    assert_eq!(
+        res("Bugün ne yapmalıyım?"),
+        Resolution::Intent(Intent::PersonalBriefing)
+    );
+    assert_eq!(
+        res("Nerede kalmıştım?"),
+        Resolution::Intent(Intent::ProjectContinuity { project: None })
+    );
+    assert_eq!(
+        res("AFET360 projesinde nerede kalmıştım"),
+        Resolution::Intent(Intent::ProjectContinuity {
+            project: Some("p1".into())
+        })
+    );
+    assert_eq!(
+        res("Bu hafta hangi projelerde çalıştım?"),
+        Resolution::Intent(Intent::PersonalAnalytics { range: Range::Week })
+    );
+    assert!(matches!(
+        res("Hafızadaki tercihimi güncelle"),
+        Resolution::Intent(Intent::UpdateMemory { .. })
+    ));
+    // existing intents are not captured: "memory" alone is RAM, Focus / summary / AI tasks keep their meaning
+    assert_eq!(
+        res("RAM kullanımını açıkla"),
+        Resolution::Intent(Intent::ResourceUsage)
+    );
+    assert!(matches!(
+        res("Bu hafta ne yaptım"),
+        Resolution::Intent(Intent::WorkSummary { .. })
+    ));
+    assert!(!intent::is_personal("memory usage"));
+    assert!(!intent::is_personal("Focus başlat 25 dakika"));
+    // the model can never call a personal tool
+    for n in [
+        "get_personal_briefing",
+        "get_project_continuity",
+        "recall_memories",
+        "get_personal_analytics",
+        "remember_memory",
+        "forget_memory",
+    ] {
+        assert_eq!(
+            ToolCall::parse(n, &json!({})),
+            Err(crate::tools::ToolError::NotCallable),
+            "{n}"
+        );
+    }
+}
+
+#[test]
+fn phase18_memory_commands_stay_local_even_with_an_external_provider() {
+    let rig = rig();
+    use_provider(&rig, ProviderId::Openai, "gpt-test");
+    // no consent preview, no request: answered by Local Intelligence, proposal only
+    let SendOutcome::Started {
+        conversation_id: conv,
+        ..
+    } = rig
+        .a
+        .send(input("Şunu hatırla: Arayüzde React kullanıyoruz"))
+        .unwrap()
+    else {
+        panic!("a personal command must not ask for external consent")
+    };
+    assert_eq!(wait(&rig, &conv), TurnState::Done);
+    let m = last_assistant(&rig, &conv);
+    assert_eq!(m.meta.provider, Some(ProviderId::Local));
+    let plan = m.meta.plan.clone().expect("approval card");
+    assert!(
+        rig.host.applied().is_empty(),
+        "nothing is stored before approval"
+    );
+    assert!(
+        rig.https.seen.lock().unwrap().is_empty(),
+        "nothing left the computer"
+    );
+    rig.a.approve(plan.token.as_ref().unwrap()).unwrap();
+    assert!(
+        matches!(&rig.host.applied()[0], ToolCall::RememberMemory { content, category: "technology" | "fact", .. } if content == "Arayüzde React kullanıyoruz")
+    );
+    // a later model turn in the same conversation does not carry the memory command as history
+    rig.https.push(
+        200,
+        "data: {\"choices\":[{\"delta\":{\"content\":\"ok\"}}]}\n\ndata: [DONE]\n\n",
+    );
+    let mut i = input("Merhaba");
+    i.conversation_id = Some(conv.clone());
+    let SendOutcome::NeedsConsent { token, .. } = rig.a.send(i).unwrap() else {
+        panic!("consent expected")
+    };
+    rig.a.confirm_send(&token).unwrap();
+    wait(&rig, &conv);
+    let body = rig.https.bodies();
+    assert!(
+        body.contains("Merhaba") && !body.contains("React"),
+        "{body}"
+    );
+    // forget: one match → card; several → choices, nothing removed by guessing; none → not found
+    let c2 = started(rig.a.send(input("AFET360 PostgreSQL unut")).unwrap());
+    wait(&rig, &c2);
+    assert!(last_assistant(&rig, &c2).meta.plan.is_some());
+    let c3 = started(rig.a.send(input("PostgreSQL unut")).unwrap());
+    wait(&rig, &c3);
+    let m3 = last_assistant(&rig, &c3);
+    assert!(m3.meta.plan.is_none());
+    let la = m3.meta.local.unwrap();
+    assert_eq!((la.key.as_str(), la.rows.len()), ("asl.a.need.memory", 2));
+    let c4 = started(rig.a.send(input("Kotlin unut")).unwrap());
+    wait(&rig, &c4);
+    assert_eq!(
+        last_assistant(&rig, &c4).meta.local.unwrap().key,
+        "asl.a.memNotFound"
+    );
+}
+
+// ── Phase 19: unified centres (link only) ──
+
+#[test]
+fn unified_centres_answer_with_a_link_and_run_nothing() {
+    let rig = rig();
+    for (text, view) in [
+        ("onay merkezini aç", "approvals"),
+        ("bekleyen onayları göster", "approvals"),
+        ("open the activity center", "activity"),
+        ("Gizlilik merkezi", "privacy"),
+        ("çalışma planlarını göster", "plans"),
+    ] {
+        let conv = started(rig.a.send(input(text)).unwrap());
+        assert_eq!(wait(&rig, &conv), TurnState::Done, "{text}");
+        let m = last_assistant(&rig, &conv);
+        let la = m.meta.local.clone().unwrap();
+        assert_eq!(la.key, "asl.a.openCenter", "{text}");
+        assert_eq!(la.links[0].href, format!("#/center/{view}"), "{text}");
+        assert!(la.links.iter().all(|l| safe_href(&l.href)));
+        assert!(m.meta.plan.is_none() && m.meta.tools.is_empty(), "{text}");
+    }
+    assert!(rig.host.applied().is_empty(), "nothing runs");
+}
+
+#[test]
+fn a_short_reply_answers_the_question_s_asked() {
+    use crate::intent::{Question, resolve, resolve_reply};
+    let n = |id: &str, name: &str| Named {
+        id: id.into(),
+        name: name.into(),
+    };
+    let projects = [
+        n("p1", "AFET360"),
+        n("p2", "Web Panel"),
+        n("p3", "Web Panel"),
+    ];
+    let apps = [n("k:claudeCli", "Claude")];
+    let cat = Catalog {
+        projects: &projects,
+        workspaces: &[],
+        workflows: &[],
+        apps: &apps,
+        context_project: None,
+    };
+    let q = Question {
+        text: "projeyi aç".into(),
+        entity: "project",
+        candidates: projects.to_vec(),
+    };
+    let open = |id: &str| Resolution::Intent(Intent::OpenProject { project: id.into() });
+    let r = |t: &str| resolve_reply(t, Some(&q), &cat);
+    assert_eq!(r("afet360"), open("p1"));
+    assert_eq!(r("AFET360 olan"), open("p1"));
+    assert_eq!(r("ikincisi"), open("p2"));
+    assert_eq!(r("3"), open("p3"));
+    // two records share the name: still no guess; a number outside the list is no answer
+    assert_eq!(r("Web Panel"), Resolution::Unknown);
+    assert_eq!(r("8"), Resolution::Unknown);
+    assert_eq!(r("evet"), Resolution::Unknown);
+    // a request of its own is never read as an answer; without a question a name does nothing
+    assert_eq!(r("Claude'u aç"), resolve("Claude'u aç", &cat));
+    assert_eq!(resolve_reply("ikincisi", None, &cat), Resolution::Unknown);
+    // a memory is never forgotten through a short reply
+    let del = Question {
+        text: "react notunu unut".into(),
+        entity: "memory",
+        candidates: vec![n("m1", "react notu"), n("m2", "react sürümü")],
+    };
+    assert_eq!(
+        resolve_reply("ikincisi", Some(&del), &cat),
+        Resolution::Unknown
+    );
+}
+
+/// Phase 20A (AS-07): a new automation is only proposed from a closed template list, and never guessed.
+#[test]
+fn automation_draft_intents_and_tool() {
+    let cat = Catalog {
+        projects: &[],
+        workspaces: &[],
+        workflows: &[],
+        apps: &[],
+        context_project: None,
+    };
+    let res = |t: &str| intent::resolve(t, &cat);
+    for (t, id) in [
+        ("Bellek için otomasyon oluştur", "memoryWatch"),
+        ("Create a storage automation", "storageCheck"),
+        (
+            "Claude bitince haber veren bir otomasyon kur",
+            "aiSessionCompleted",
+        ),
+    ] {
+        assert_eq!(
+            res(t),
+            Resolution::Intent(Intent::AutomationDraft { template: id }),
+            "{t}"
+        );
+    }
+    let ask = res("Yeni otomasyon oluştur");
+    let Resolution::NeedsEntity {
+        entity, candidates, ..
+    } = ask
+    else {
+        panic!("must ask: {ask:?}")
+    };
+    assert_eq!((entity, candidates.len()), ("template", 6));
+    let q = intent::Question {
+        text: "Yeni otomasyon oluştur".into(),
+        entity,
+        candidates: candidates.clone(),
+    };
+    for c in &candidates {
+        let r = intent::resolve_reply(&c.name, Some(&q), &cat);
+        assert!(
+            matches!(&r, Resolution::Intent(Intent::AutomationDraft { template }) if *template == c.id),
+            "{} → {r:?}",
+            c.name
+        );
+    }
+    assert!(ToolCall::parse("draft_automation", &json!({"template": "storageCheck"})).is_ok());
+    for bad in [
+        json!({}),
+        json!({"template": "runAnything"}),
+        json!({"template": "storageCheck", "enabled": true}),
+        json!({"template": "storageCheck", "language": "de"}),
+    ] {
+        assert!(ToolCall::parse("draft_automation", &bad).is_err(), "{bad}");
+    }
+}
+
+/// Phase 20A: the example phrases exactly as the real Whisper small model wrote them (qa-voice-real), with its
+/// punctuation and digits, must mean the same as the typed request.
+#[test]
+fn spoken_phrases_resolve_as_whisper_writes_them() {
+    let projects = vec![Named {
+        id: "p1".into(),
+        name: "S".into(),
+    }];
+    let apps = vec![Named {
+        id: "k:claudeCli".into(),
+        name: "Claude".into(),
+    }];
+    let cat = Catalog {
+        projects: &projects,
+        workspaces: &[],
+        workflows: &[],
+        apps: &apps,
+        context_project: None,
+    };
+    for (heard, typed) in [
+        ("Bugün ne kadar çalıştım.", "Bugün ne kadar çalıştım?"),
+        (
+            "Bilgisayarımın durumunu göster.",
+            "bilgisayarımın durumunu göster",
+        ),
+        (
+            "S projesinde nerede kalmıştım.",
+            "S projesinde nerede kalmıştım?",
+        ),
+        ("Sesi %30 yap.", "Sesi yüzde 30 yap"),
+        ("Sesi yüzde otuz yap.", "Sesi yüzde 30 yap"),
+        ("What is my CPU usage?", "what is my cpu usage"),
+        ("Show my active AI tasks.", "show my active ai tasks"),
+        ("Claude'u aç.", "claude'u aç"),
+    ] {
+        let (h, t) = (intent::resolve(heard, &cat), intent::resolve(typed, &cat));
+        assert_eq!(h, t, "{heard}");
+        assert!(matches!(h, Resolution::Intent(_)), "{heard} → {h:?}");
+    }
+}
+
+#[test]
+fn spoken_percentages() {
+    let cat = Catalog {
+        projects: &[],
+        workspaces: &[],
+        workflows: &[],
+        apps: &[],
+        context_project: None,
+    };
+    let vol = |x: &str| match intent::resolve(x, &cat) {
+        Resolution::Intent(Intent::Volume { percent, .. }) => percent,
+        _ => None,
+    };
+    for (x, n) in [
+        ("sesi yüzde otuz beş yap", 35),
+        ("sesi yüzde on yap", 10),
+        ("sesi yüzde beş yap", 5),
+        ("sesi yüzde yüz yap", 100),
+        ("set the volume to thirty five percent", 35),
+        ("set the volume to ten percent", 10),
+        ("set the volume to one hundred percent", 100),
+    ] {
+        assert_eq!(vol(x), Some(n), "{x}");
+    }
+    // number words without the percent word, and unclear amounts, never set a level
+    for x in [
+        "turn the sound on",
+        "bir ses duydum",
+        "sesi yüzde çok yap",
+        "volume one hundred five percent",
+    ] {
+        assert_eq!(vol(x), None, "{x}");
+    }
 }

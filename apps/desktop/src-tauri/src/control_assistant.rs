@@ -77,6 +77,16 @@ fn matches_exe(name: &str, exe: &str) -> bool {
     !n.is_empty() && (stem == n.replace(' ', "") || stem.contains(&n.replace(' ', "")))
 }
 
+/// Several different programs match the spoken name ("visual" → two IDEs): never a silent pick.
+fn one_app<'a>(exes: impl Iterator<Item = &'a str>) -> Result<(), HostError> {
+    let set: std::collections::HashSet<String> = exes.map(str::to_ascii_lowercase).collect();
+    match set.len() {
+        0 => Err(HostError::NotFound),
+        1 => Ok(()),
+        _ => Err(HostError::Ambiguous),
+    }
+}
+
 fn st(app: &AppHandle) -> Result<tauri::State<'_, AppState>, HostError> {
     app.try_state::<AppState>().ok_or(HostError::Unavailable)
 }
@@ -340,10 +350,12 @@ fn resolve(app: &AppHandle, call: &ToolCall) -> Result<(Action, String, Vec<Row>
                 .desk
                 .sessions()
                 .map_err(|_| HostError::Unavailable)?;
-            let s = sessions
+            let hits: Vec<_> = sessions
                 .iter()
-                .find(|s| !s.system && matches_exe(name, &s.app))
-                .ok_or(HostError::NotFound)?;
+                .filter(|s| !s.system && matches_exe(name, &s.app))
+                .collect();
+            one_app(hits.iter().map(|s| s.app.as_str()))?;
+            let s = hits.first().ok_or(HostError::NotFound)?;
             let to = match (percent, delta) {
                 (Some(p), _) => *p as u8,
                 (None, Some(dv)) => (s.volume as i32 + dv).clamp(0, 100) as u8,
@@ -364,6 +376,9 @@ fn resolve(app: &AppHandle, call: &ToolCall) -> Result<(Action, String, Vec<Row>
                 .iter()
                 .filter(|w| w.manage == s_window::Manage::Manageable && matches_exe(name, &w.app))
                 .collect();
+            one_app(hits.iter().map(|w| w.app.as_str()))?;
+            // several windows of one program: Windows lists them front to back, so this is the one used last (the card
+            // says so)
             let w = hits.first().ok_or(HostError::NotFound)?;
             let op: WinOp = serde_json::from_value(json!(op)).map_err(|_| HostError::Failed)?;
             let mut rows = vec![row(
@@ -526,6 +541,16 @@ pub fn discard(app: &AppHandle, token: &str) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn two_programs_are_never_picked_from() {
+        assert_eq!(one_app([].into_iter()), Err(HostError::NotFound));
+        assert_eq!(one_app(["Chrome.exe", "chrome.exe"].into_iter()), Ok(()));
+        assert_eq!(
+            one_app(["code.exe", "codium.exe"].into_iter()),
+            Err(HostError::Ambiguous)
+        );
+    }
 
     #[test]
     fn spoken_names_match_exes_only() {

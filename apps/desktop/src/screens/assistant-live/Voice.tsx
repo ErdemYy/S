@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { commands, type VoiceStatus_Serialize as Status } from "../../ipc/bindings";
 import { t } from "../../core/i18n";
 import { toast } from "../../components/ui";
-import { onVoiceLevel, busy, type VoiceTranscript } from "../../voice/live";
+import { onVoiceLevel, onVoicePartial, busy, type VoiceTranscript } from "../../voice/live";
 
 const BARS = 24;
 const voiceErr = (e: unknown) => { const k = (e as { messageKey?: string } | null)?.messageKey; return typeof k === "string" && /^voi\.[a-zA-Z_.]+$/.test(k) ? k : "voi.e.worker"; };
@@ -26,6 +26,13 @@ function Wave({ session }: { session: number }) {
   return <svg ref={ref} className="voi-wave" viewBox={`0 0 ${BARS * 4} 24`} role="img" aria-label={t("voi.ui.wave")}>
     {Array.from({ length: BARS }, (_, i) => <rect key={i} x={i * 4 + 0.75} y={11.25} width={2.5} height={1.5} rx={1} />)}
   </svg>;
+}
+
+/** What the recogniser makes of the speech so far. Provisional: the final transcript replaces it and only that one acts. */
+function Partial({ session }: { session: number }) {
+  const [p, setP] = useState("");
+  useEffect(() => { setP(""); return onVoicePartial((x) => { if (x.session === session) setP(x.text); }); }, [session]);
+  return p ? <p className="voi-partial" aria-live="off"><small className="muted">{t("voi.ui.partial")}</small> {p}</p> : null;
 }
 
 export function VoiceButton({ status, disabled }: { status: Status | null; disabled?: boolean }) {
@@ -63,8 +70,10 @@ export function VoiceStrip({ status }: { status: Status | null }) {
     {status.micOpen && !status.wakeListening && <span className="live-dot" aria-hidden="true" />}
     <b>{t(`voi.st.${status.state}`)}</b>
     {status.origin && <small className="muted">· {t(`voi.o.${status.origin}`)}</small>}
+    {status.cloud && status.origin !== "wakeWord" && status.origin !== "test" && ["listening", "processingSpeech"].includes(status.state) && <span className="voi-tag">{t("voi.ui.cloud")}</span>}
     {status.synthetic && <span className="voi-tag voi-tag--synthetic">{t("voi.ui.synthetic")}</span>}
     {status.state === "listening" && <Wave session={status.session} />}
+    {status.state === "listening" && status.origin !== "test" && <Partial session={status.session} />}
     {status.state === "awaitingApproval" && <span className="as-note voi-noappr"><Icon id="info" />{t("voi.ui.noApproval")}</span>}
     <span className="voi-strip__sp" />
     {status.speaking && <button type="button" className="btn btn--sm" onClick={() => void commands.voiceStopSpeaking()}>{t("voi.ui.stopSpeaking")}</button>}
@@ -78,7 +87,7 @@ export function VoiceReview({ tr, onSend, onDiscard }: { tr: VoiceTranscript; on
   const ref = useRef<HTMLTextAreaElement>(null);
   useEffect(() => { setText(tr.text); requestAnimationFrame(() => ref.current?.focus()); }, [tr]);
   return <section className="voi-review" aria-labelledby="voi-review-h">
-    <p className="overline" id="voi-review-h">{t("voi.ui.review")}{tr.synthetic ? ` · ${t("voi.ui.synthetic")}` : ""}</p>
+    <p className="overline" id="voi-review-h">{t("voi.ui.review")}{tr.cloud ? ` · ${t("voi.ui.cloudDone")}` : ""}{tr.synthetic ? ` · ${t("voi.ui.synthetic")}` : ""}</p>
     <label className="sr-only" htmlFor="voi-review-t">{t("voi.ui.review")}</label>
     <textarea id="voi-review-t" ref={ref} rows={2} maxLength={2000} value={text} onChange={(e) => setText(e.target.value)}
       onKeyDown={(e) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); onDiscard(); } }} />

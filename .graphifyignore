@@ -76,3 +76,6 @@ apps/desktop/tests/out/
 apps/desktop/dist/
 **/*.webp
 *.bak
+
+# Phase 18: Personal Intelligence exports (user memory) are never scanned
+s-personal-intelligence-*.json

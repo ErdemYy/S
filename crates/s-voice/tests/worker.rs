@@ -26,6 +26,7 @@ fn load(runtime: &Path) -> Req {
         lang: String::new(),
         silence_s: 0.6,
         max_s: 20.0,
+        partial: true,
     }))
 }
 

@@ -19,9 +19,9 @@ const mb = (b) => Math.round((b / 1048576) * 10) / 10;
 
 /** S tree with per-process CPU time, private WS, WS and commit. */
 function procs(root) {
-  const out = ps(`$all = Get-CimInstance Win32_Process | Select-Object ProcessId,ParentProcessId,Name,KernelModeTime,UserModeTime,WorkingSetSize,PrivatePageCount;
+  const out = ps(`$all = Get-CimInstance Win32_Process | Select-Object ProcessId,ParentProcessId,Name,KernelModeTime,UserModeTime,WorkingSetSize,PrivatePageCount,CreationDate; $born = @{}; foreach ($p in $all) { $born[[int]$p.ProcessId] = $p.CreationDate }
 $ids = New-Object System.Collections.Generic.HashSet[int]; [void]$ids.Add(${root}); $c = $true
-while ($c) { $c = $false; foreach ($p in $all) { if ($ids.Contains([int]$p.ParentProcessId) -and -not $ids.Contains([int]$p.ProcessId)) { [void]$ids.Add([int]$p.ProcessId); $c = $true } } }
+while ($c) { $c = $false; foreach ($p in $all) { if ($ids.Contains([int]$p.ParentProcessId) -and -not $ids.Contains([int]$p.ProcessId) -and $p.CreationDate -ge $born[[int]$p.ParentProcessId]) { [void]$ids.Add([int]$p.ProcessId); $c = $true } } }
 $perf = @{}; Get-CimInstance Win32_PerfRawData_PerfProc_Process | ForEach-Object { $perf[[int]$_.IDProcess] = $_.WorkingSetPrivate }
 $all | Where-Object { $ids.Contains([int]$_.ProcessId) } | ForEach-Object { [pscustomobject]@{ pid = [int]$_.ProcessId; name = $_.Name; cpu = [int64]$_.KernelModeTime + [int64]$_.UserModeTime; pws = [int64]$perf[[int]$_.ProcessId]; ws = [int64]$_.WorkingSetSize; commit = [int64]$_.PrivatePageCount } } | ConvertTo-Json -Compress`);
   if (!out) return []; const j = JSON.parse(out); return Array.isArray(j) ? j : [j];

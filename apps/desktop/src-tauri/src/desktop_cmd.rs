@@ -154,6 +154,8 @@ pub struct IslandView {
     pub assistant_running: u32,
     /// Phase 16: the voice session (states only — never audio or words)
     pub voice: Option<VoiceBrief>,
+    /// Phase 19: the user enabled the Island personal layer (no personal data in the view itself)
+    pub personal: bool,
     /// the visualizer analysis is running right now (system output, opt-in)
     pub viz: bool,
     pub settings: DesktopSettings,
@@ -259,6 +261,17 @@ pub enum Route {
     Command,
     /// Phase 14: Control Center
     Control,
+    /// Phase 19: Personal Intelligence views the Island's personal summary links to
+    IntelBriefing,
+    IntelContinuity,
+    IntelGoals,
+    IntelSuggestions,
+    /// Phase 19: the unified Approval Center / Activity Center
+    Approvals,
+    Activity,
+    /// Phase 19: the Island's current Assistant conversation, continued in the main window (the conversation id is
+    /// taken from the hub's in-memory session, never from the caller)
+    AssistantSession,
 }
 
 impl Route {
@@ -279,6 +292,13 @@ impl Route {
             Route::SettingsDesktop => "#/settings/island",
             Route::Command => "#/command",
             Route::Control => "#/control",
+            Route::IntelBriefing => "#/intelligence/briefing",
+            Route::IntelContinuity => "#/intelligence/continuity",
+            Route::IntelGoals => "#/intelligence/goals",
+            Route::IntelSuggestions => "#/intelligence/suggestions",
+            Route::Approvals => "#/center/approvals",
+            Route::Activity => "#/center/activity",
+            Route::AssistantSession => "#/assistant",
         }
     }
 }
@@ -337,6 +357,45 @@ struct Shared {
     hotkeys: Vec<HotkeyState>,
     /// the shortcut settings `hotkeys` was registered for
     hotkeys_for: Option<s_island::settings::ShortcutSettings>,
+    /// Phase 19: the Island Assistant's draft and conversation, kept in memory only (the Island WebView is freed
+    /// when the user hides it) — never written to disk
+    session: IslandSession,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[serde(rename = "DeskIslandSession")]
+pub struct IslandSession {
+    pub draft: String,
+    pub conversation_id: Option<String>,
+}
+
+/// Phase 19 hand-off: the Island's conversation (`#/assistant/c/<id>`), else its unsent draft as a pre-filled question
+/// (`#/assistant/ask/<percent-encoded>`; nothing is sent until the user presses Send), else the Assistant.
+pub(crate) fn session_hash(s: &IslandSession) -> String {
+    if let Some(c) = s.conversation_id.as_deref().filter(|c| valid_conv_id(c)) {
+        return format!("#/assistant/c/{c}");
+    }
+    let draft: String = s.draft.trim().chars().take(2000).collect();
+    if draft.is_empty() {
+        return "#/assistant".to_owned();
+    }
+    let mut out = String::from("#/assistant/ask/");
+    for b in draft.as_bytes() {
+        if b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.' | b'~') {
+            out.push(*b as char);
+        } else {
+            out.push_str(&format!("%{b:02X}"));
+        }
+    }
+    out
+}
+
+/// Assistant conversation ids are `cv` + hex (s-assistant `new_id`); anything else is refused.
+pub(crate) fn valid_conv_id(s: &str) -> bool {
+    (3..=40).contains(&s.len())
+        && s.bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
 }
 
 pub struct Hub {
@@ -406,6 +465,7 @@ impl Hub {
                 placement: None,
                 hotkeys: Vec::new(),
                 hotkeys_for: None,
+                session: IslandSession::default(),
             }),
             viz_out: AtomicBool::new(false),
             worker: Mutex::new(None),
@@ -424,7 +484,7 @@ fn now_ms() -> f64 {
     s_persistence::now_ms() as f64
 }
 
-fn minute_of_day(now: f64) -> u32 {
+pub(crate) fn minute_of_day(now: f64) -> u32 {
     let l = s_automation::sched::system_zone().to_local(now);
     l.hh * 60 + l.mm
 }
@@ -454,6 +514,7 @@ pub fn build(app: &AppHandle, db: Option<&s_persistence::Db>) -> Arc<Hub> {
             placement: None,
             hotkeys: Vec::new(),
             hotkeys_for: None,
+            session: IslandSession::default(),
         }),
         viz_out: AtomicBool::new(false),
         worker: Mutex::new(None),
@@ -512,6 +573,10 @@ struct Worker {
     pinned: Option<ActivityKind>,
     queue: Queue,
     verdict: Verdict,
+    /// a fullscreen window covers the Island's monitor and the user hides the Island there
+    covered: bool,
+    /// the user's voice session has the microphone open
+    mic: bool,
     prev: Prev,
     sys_sub: Option<u32>,
     seq: u32,
@@ -538,6 +603,8 @@ fn run_worker(app: AppHandle, hub: Arc<Hub>, rx: Receiver<Msg>) {
             monitor_key: None,
             reason: "none",
         },
+        covered: false,
+        mic: false,
         prev: Prev::default(),
         sys_sub: None,
         seq: 0,
@@ -631,6 +698,7 @@ fn run_worker(app: AppHandle, hub: Arc<Hub>, rx: Receiver<Msg>) {
             w.shrink_at = None;
             w.place(size, true);
         }
+        layout |= w.mic_indicator();
         w.recompute();
         w.sync_window(layout);
         w.sync_services();
@@ -640,6 +708,24 @@ fn run_worker(app: AppHandle, hub: Arc<Hub>, rx: Receiver<Msg>) {
 impl Worker {
     fn st(&self) -> tauri::State<'_, AppState> {
         self.app.state::<AppState>()
+    }
+
+    /// The microphone was opened / closed: show the Island over a fullscreen window for exactly that time.
+    fn mic_indicator(&mut self) -> bool {
+        let mic = {
+            let v = self.st().voice.svc.status();
+            v.mic_open && !v.wake_listening
+        };
+        if mic == self.mic {
+            return false;
+        }
+        self.mic = mic;
+        if !self.covered {
+            return false;
+        }
+        let before = self.surface;
+        self.surface = arbiter::step(self.surface, arbiter::fullscreen_input(true, mic));
+        before != self.surface
     }
 
     fn apply_settings(&mut self, s: DesktopSettings) {
@@ -660,6 +746,9 @@ impl Worker {
         }
         if !s.island.enabled {
             self.surface = arbiter::step(self.surface, Input::Hide);
+        }
+        if !s.island.hide_fullscreen {
+            self.covered = false;
         }
         if !s.island.hide_fullscreen && self.surface == Surface::Suppressed {
             self.surface = Surface::Compact;
@@ -712,11 +801,8 @@ impl Worker {
                     && key.as_deref().is_some_and(|k| fullscreen::hides(&v, k));
                 let changed = v != self.verdict;
                 self.verdict = v;
-                let i = if hide {
-                    Input::FullscreenOn
-                } else {
-                    Input::FullscreenOff
-                };
+                self.covered = hide;
+                let i = arbiter::fullscreen_input(hide, self.mic);
                 let before = self.surface;
                 self.surface = arbiter::step(self.surface, i);
                 changed || before != self.surface
@@ -762,6 +848,14 @@ impl Worker {
                         );
                     }
                 }
+                false
+            }
+            DeskEvent::Network { online } => {
+                self.desktop_event(if online {
+                    DesktopEventKind::NetworkConnected
+                } else {
+                    DesktopEventKind::NetworkDisconnected
+                });
                 false
             }
             DeskEvent::Media | DeskEvent::Power | DeskEvent::VizStopped => false,
@@ -915,11 +1009,8 @@ impl Worker {
 
         // Context (Phase 04/05)
         let ws = st.workspaces.status();
-        let last = st.projects.list().ok().and_then(|v| {
-            v.into_iter()
-                .filter(|p| p.last_interaction.is_some() && !p.hidden)
-                .max_by(|a, b| a.last_interaction.partial_cmp(&b.last_interaction).unwrap())
-        });
+        // Phase 19: the one active project rule shared with Home, S Command and the Assistant
+        let last = crate::unified_cmd::active_project(&st);
         let context = CtxBrief {
             workspace: ws.as_ref().map(|w| w.workspace_name.clone()),
             workspace_state: ws.as_ref().map(|w| format!("{:?}", w.state).to_lowercase()),
@@ -930,6 +1021,11 @@ impl Worker {
             },
             project_id: last.map(|p| p.id),
         };
+        // Phase 19: the user turned the Island personal layer on (counts are read only when its tab is opened)
+        let personal = st.intel.as_ref().is_some_and(|i| {
+            let s = i.settings();
+            s.enabled && s.island
+        });
 
         // Media / audio / battery (event-driven services)
         let mut media = if s.media.enabled {
@@ -956,6 +1052,7 @@ impl Worker {
 
         // ── transitions → notices (first pass only primes the baseline) ──
         let primed = self.prev.primed;
+        let app = self.app.clone();
         let offer = |q: &mut Queue,
                      kind: NoticeKind,
                      key: &str,
@@ -963,6 +1060,8 @@ impl Worker {
                      detail: &str,
                      v: Option<u32>| {
             if primed {
+                // Phase 17: paired phones get the same transitions in-app (their own prefs and quiet hours apply)
+                crate::remote_gw::forward(&app, kind, detail);
                 let _ = q.offer(&s.notify, ms, moment, kind, key, title, detail, v);
             }
         };
@@ -1188,6 +1287,7 @@ impl Worker {
             context,
             assistant_running: asst.running,
             voice,
+            personal,
             viz: self.viz_on,
             settings: s,
             lang,
@@ -1478,6 +1578,11 @@ fn notice_key(k: NoticeKind) -> &'static str {
         K::NetworkChanged => "isl.n.network",
         K::DisplayPending => "isl.n.displayPending",
         K::ControlDone => "isl.n.controlDone",
+        K::RemotePairing => "isl.n.remotePairing",
+        K::RemoteConnected => "isl.n.remoteConnected",
+        K::RemoteApproval => "isl.n.remoteApproval",
+        K::RemoteDone => "isl.n.remoteDone",
+        K::RemoteRevoked => "isl.n.remoteRevoked",
     }
 }
 
@@ -1893,9 +1998,52 @@ pub async fn desktop_open(window: tauri::Window, route: Route) -> Result<(), SEr
     if window.label() == ISLAND {
         app.state::<AppState>().desktop.input(Input::Collapse);
     }
+    let target: String = match route {
+        // Phase 19 hand-off: the conversation the Island itself holds (validated id), else the Assistant
+        Route::AssistantSession => {
+            let sess = lock(&app.state::<AppState>().desktop.shared)
+                .session
+                .clone();
+            session_hash(&sess)
+        }
+        _ => route.hash().to_owned(),
+    };
     let _ = app
         .clone()
-        .run_on_main_thread(move || lifecycle::show_main(&app, Some(route.hash())));
+        .run_on_main_thread(move || lifecycle::show_main(&app, Some(&target)));
+    Ok(())
+}
+
+/// Phase 19: the Island Assistant session (draft text + conversation id), in memory only.
+#[tauri::command]
+#[specta::specta]
+pub fn desktop_island_session_get(
+    window: tauri::Window,
+    state: tauri::State<'_, AppState>,
+) -> Result<IslandSession, SError> {
+    only(&window, &[ISLAND])?;
+    Ok(lock(&state.desktop.shared).session.clone())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn desktop_island_session_set(
+    window: tauri::Window,
+    state: tauri::State<'_, AppState>,
+    session: IslandSession,
+) -> Result<(), SError> {
+    only(&window, &[ISLAND])?;
+    if session.draft.chars().count() > 4000 {
+        return Err(SError::invalid("errors.input.too_long", "draft"));
+    }
+    if session
+        .conversation_id
+        .as_deref()
+        .is_some_and(|c| !valid_conv_id(c))
+    {
+        return Err(SError::invalid("errors.input.invalid", "conversationId"));
+    }
+    lock(&state.desktop.shared).session = session;
     Ok(())
 }
 
@@ -2104,6 +2252,28 @@ fn module_route(m: DockModule) -> &'static str {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn island_hand_off_is_a_typed_route_and_never_carries_markup_or_paths() {
+        let s = |draft: &str, c: Option<&str>| IslandSession {
+            draft: draft.into(),
+            conversation_id: c.map(Into::into),
+        };
+        assert_eq!(
+            session_hash(&s("x", Some("cv0a1b2c"))),
+            "#/assistant/c/cv0a1b2c"
+        );
+        // an invalid id is ignored, the draft is handed over percent-encoded
+        let h = session_hash(&s("a/b <i> %?#", Some("../x")));
+        assert_eq!(h, "#/assistant/ask/a%2Fb%20%3Ci%3E%20%25%3F%23");
+        assert!(
+            h.bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b"#/%-_.~".contains(&b))
+        );
+        assert_eq!(session_hash(&s("   ", None)), "#/assistant");
+        let long = session_hash(&s(&"ş".repeat(3000), None));
+        assert!(long.len() <= "#/assistant/ask/".len() + 2000 * 6);
+    }
 
     #[test]
     fn routes_are_a_closed_set() {

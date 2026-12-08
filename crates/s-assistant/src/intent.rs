@@ -5,8 +5,29 @@
 use crate::host::Named;
 use crate::tools::Range;
 
+pub mod personal;
+
+/// Phase 18: is this an explicit Personal Intelligence command (answered locally, never by a model)?
+pub fn is_personal(text: &str) -> bool {
+    let f = fold(text);
+    let ws = words(&f);
+    let cat = Catalog {
+        projects: &[],
+        workspaces: &[],
+        workflows: &[],
+        apps: &[],
+        context_project: None,
+    };
+    !ws.is_empty() && personal::resolve(text, &f, &ws, &cat).is_some()
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Intent {
+    /// Phase 19: open one of S's unified centres (a link only; nothing happens on its own)
+    OpenCenter {
+        /// approvals | activity | privacy | plans
+        view: &'static str,
+    },
     SystemStatus,
     ResourceUsage,
     StorageTop,
@@ -43,6 +64,9 @@ pub enum Intent {
     },
     AutomationPreview {
         workflow: String,
+    },
+    AutomationDraft {
+        template: &'static str,
     },
     FocusStart {
         minutes: Option<u32>,
@@ -106,6 +130,32 @@ pub enum Intent {
     Screenshot {
         to: &'static str,
     },
+    // ── Phase 18: Personal Intelligence (local only; never sent to a model) ──
+    /// the approval card stores exactly `content` (category from a closed set)
+    RememberMemory {
+        content: String,
+        category: &'static str,
+        project: Option<String>,
+    },
+    RecallMemories {
+        project: Option<String>,
+        about_me: bool,
+    },
+    /// matched against the user's approved memories by the shell; 0 → not found, > 1 → choices
+    ForgetMemory {
+        query: String,
+    },
+    /// edits are made in Memory Studio (link)
+    UpdateMemory {
+        query: Option<String>,
+    },
+    PersonalBriefing,
+    ProjectContinuity {
+        project: Option<String>,
+    },
+    PersonalAnalytics {
+        range: Range,
+    },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -163,6 +213,52 @@ fn words(f: &str) -> Vec<&str> {
 }
 
 /// any word starts with one of the stems (Turkish suffixes: "projemin", "belgelerde", "durumu")
+/// "onay merkezi", "bekleyen onaylar", "approval center", "etkinlik merkezi", "gizlilik merkezi", "çalışma planları"
+fn center(f: &str) -> Option<&'static str> {
+    // word-start match: "onay merkezini", "approval centre(s)" (Turkish suffixes follow the stem)
+    let stem = |f: &str, ps: &[&str]| {
+        let padded = format!(" {f}");
+        ps.iter().any(|p| padded.contains(&format!(" {p}")))
+    };
+    if stem(
+        f,
+        &[
+            "onay merkez",
+            "bekleyen onay",
+            "approval center",
+            "approvals center",
+            "pending approval",
+        ],
+    ) {
+        Some("approvals")
+    } else if stem(
+        f,
+        &[
+            "etkinlik merkez",
+            "bildirim merkez",
+            "activity center",
+            "notification center",
+        ],
+    ) {
+        Some("activity")
+    } else if stem(f, &["gizlilik merkez", "privacy center"]) {
+        Some("privacy")
+    } else if stem(
+        f,
+        &[
+            "calisma plani sablon",
+            "calisma planlari",
+            "workflow template",
+            "session template",
+            "oturum sablon",
+        ],
+    ) {
+        Some("plans")
+    } else {
+        None
+    }
+}
+
 fn has(ws: &[&str], stems: &[&str]) -> bool {
     ws.iter().any(|w| stems.iter().any(|s| w.starts_with(s)))
 }
@@ -270,6 +366,70 @@ fn pct_of(ws: &[&str]) -> Option<u32> {
     ws.iter()
         .filter_map(|w| w.parse::<u32>().ok())
         .find(|n| *n <= 100)
+        .or_else(|| spoken_pct(ws))
+}
+
+/// A percentage in words ("yüzde otuz beş", "thirty five percent"). Only next to the percent word: "on" and "bir" are
+/// ordinary words everywhere else.
+fn spoken_pct(ws: &[&str]) -> Option<u32> {
+    const TENS: [(&str, &str); 9] = [
+        ("on", "ten"),
+        ("yirmi", "twenty"),
+        ("otuz", "thirty"),
+        ("kirk", "forty"),
+        ("elli", "fifty"),
+        ("altmis", "sixty"),
+        ("yetmis", "seventy"),
+        ("seksen", "eighty"),
+        ("doksan", "ninety"),
+    ];
+    const ONES: [(&str, &str); 9] = [
+        ("bir", "one"),
+        ("iki", "two"),
+        ("uc", "three"),
+        ("dort", "four"),
+        ("bes", "five"),
+        ("alti", "six"),
+        ("yedi", "seven"),
+        ("sekiz", "eight"),
+        ("dokuz", "nine"),
+    ];
+    let at = |l: &[(&str, &str)], w: Option<&&str>, tr: bool| {
+        let w = *w?;
+        l.iter()
+            .position(|(a, b)| w == if tr { *a } else { *b })
+            .map(|i| i as u32 + 1)
+    };
+    if let Some(i) = ws.iter().position(|w| *w == "yuzde") {
+        if ws.get(i + 1) == Some(&"yuz") {
+            return Some(100);
+        }
+        if ws.get(i + 1) == Some(&"sifir") {
+            return Some(0);
+        }
+        return match at(&TENS, ws.get(i + 1), true) {
+            Some(t) => Some(t * 10 + at(&ONES, ws.get(i + 2), true).unwrap_or(0)),
+            None => at(&ONES, ws.get(i + 1), true),
+        };
+    }
+    let i = ws.iter().position(|w| *w == "percent")?;
+    let prev = |n: usize| i.checked_sub(n).and_then(|k| ws.get(k));
+    if prev(1) == Some(&"hundred") {
+        return Some(100);
+    }
+    if let Some(t) = at(&TENS, prev(1), false) {
+        return Some(t * 10);
+    }
+    // a lone or unknown word before the unit ("hundred five") is not guessed
+    let o = at(&ONES, prev(1), false)?;
+    match prev(2) {
+        Some(&"hundred") | Some(&"and") => None,
+        w => Some(
+            at(&TENS, w, false)
+                .filter(|t| *t > 1)
+                .map_or(o, |t| t * 10 + o),
+        ),
+    }
 }
 
 fn direction(ws: &[&str]) -> Option<i32> {
@@ -628,6 +788,159 @@ fn minutes(ws: &[&str]) -> Option<u32> {
     None
 }
 
+/// A question S asked ("which project?") that the user's next message may answer. Kept in memory only.
+#[derive(Debug, Clone)]
+pub struct Question {
+    /// the request that could not be resolved
+    pub text: String,
+    pub entity: &'static str,
+    pub candidates: Vec<Named>,
+}
+
+/// The one candidate a short reply means: its name, its exact number or an ordinal. None = not an answer.
+fn chosen<'a>(reply: &str, c: &'a [Named]) -> Option<&'a Named> {
+    const ORD: [&[&str]; 8] = [
+        &[
+            "1",
+            "bir",
+            "birinci",
+            "birincisi",
+            "ilk",
+            "ilki",
+            "first",
+            "one",
+        ],
+        &["2", "iki", "ikinci", "ikincisi", "second", "two"],
+        &["3", "uc", "ucuncu", "ucuncusu", "third", "three"],
+        &["4", "dort", "dorduncu", "dorduncusu", "fourth", "four"],
+        &["5", "bes", "besinci", "besincisi", "fifth", "five"],
+        &["6", "alti", "altinci", "altincisi", "sixth", "six"],
+        &["7", "yedi", "yedinci", "yedincisi", "seventh", "seven"],
+        &["8", "sekiz", "sekizinci", "sekizincisi", "eighth", "eight"],
+    ];
+    let f = fold(reply);
+    let ws = words(&f);
+    if ws.is_empty() || ws.len() > 6 {
+        return None;
+    }
+    let clean = ws.join(" ");
+    // a full name wins over everything ("2" may be a name); two records with one name stay ambiguous
+    let same: Vec<_> = c
+        .iter()
+        .filter(|n| words(&fold(&n.name)).join(" ") == clean)
+        .collect();
+    match same.len() {
+        1 => return Some(same[0]),
+        0 => {}
+        _ => return None,
+    }
+    if ws.len() <= 2 {
+        let hits: Vec<usize> = (0..ORD.len())
+            .filter(|i| ORD[*i].contains(&ws[0]))
+            .collect();
+        let filler = ws.len() == 1 || ["olan", "one", "proje", "project"].contains(&ws[1]);
+        if let ([i], true) = (hits.as_slice(), filler) {
+            return c.get(*i);
+        }
+    }
+    match match_entity(&f, c) {
+        EntityMatch::One(id) => c.iter().find(|n| n.id == id),
+        _ => None,
+    }
+}
+
+/// Resolve `text`, reading it as the answer to `q` when it is not a request of its own. The first request is then
+/// resolved again with only the chosen record, so every rule and approval of that request still applies.
+pub fn resolve_reply(text: &str, q: Option<&Question>, cat: &Catalog<'_>) -> Resolution {
+    let r = resolve(text, cat);
+    // the full name of an offered candidate is the answer, even when it also reads like a request of its own
+    let f = fold(text);
+    let exact = |q: &Question| q.candidates.iter().any(|c| fold(&c.name) == f);
+    let Some(q) = q.filter(|q| r == Resolution::Unknown || exact(q)) else {
+        return r;
+    };
+    let Some(n) = chosen(text, &q.candidates) else {
+        return r;
+    };
+    let one = std::slice::from_ref(n);
+    let named = format!("{} {}", q.text, n.name);
+    match q.entity {
+        // the project is passed as the selected one, so its name never becomes part of the user's own text
+        "project" => resolve(
+            &q.text,
+            &Catalog {
+                projects: one,
+                context_project: Some(&n.id),
+                ..*cat
+            },
+        ),
+        "workspace" => resolve(
+            &named,
+            &Catalog {
+                workspaces: one,
+                ..*cat
+            },
+        ),
+        "workflow" => resolve(
+            &named,
+            &Catalog {
+                workflows: one,
+                ..*cat
+            },
+        ),
+        "app" => resolve(&named, &Catalog { apps: one, ..*cat }),
+        "template" => resolve(&named, cat),
+        // a memory is never deleted through a short reply; the user names it in full
+        _ => r,
+    }
+}
+
+/// (template id, Turkish name, English name, words that mean it). Exactly one match is used; otherwise S asks.
+type TemplateWords = (
+    &'static str,
+    &'static str,
+    &'static str,
+    &'static [&'static str],
+);
+const TEMPLATE_WORDS: [TemplateWords; 6] = [
+    (
+        "developmentStart",
+        "Geliştirme başlangıcı",
+        "Development start",
+        &["gelistirme", "development"],
+    ),
+    (
+        "memoryWatch",
+        "Bellek uyarısı",
+        "Memory alert",
+        &["bellek", "bellegi", "ram", "memory"],
+    ),
+    (
+        "aiSessionCompleted",
+        "AI oturumu tamamlandı",
+        "AI session completed",
+        &["ai", "claude", "codex"],
+    ),
+    (
+        "studySession",
+        "Ders oturumu",
+        "Study session",
+        &["ders", "study"],
+    ),
+    (
+        "storageCheck",
+        "Depolama kontrolü",
+        "Storage check",
+        &["depolama", "disk", "storage"],
+    ),
+    (
+        "projectKnowledge",
+        "Proje bilgisi",
+        "Project knowledge",
+        &["bilgi", "knowledge"],
+    ),
+];
+
 pub fn resolve(text: &str, cat: &Catalog<'_>) -> Resolution {
     let f = fold(text);
     let ws = words(&f);
@@ -646,6 +959,14 @@ pub fn resolve(text: &str, cat: &Catalog<'_>) -> Resolution {
             candidates: c,
         };
 
+    // ── Phase 18: Personal Intelligence (explicit wording only; before everything else) ──
+    if let Some(r) = personal::resolve(text, &f, &ws, cat) {
+        return r;
+    }
+    // ── Phase 19: S's unified centres (explicit names only) ──
+    if let Some(view) = center(&f) {
+        return Resolution::Intent(Intent::OpenCenter { view });
+    }
     let focus = has(&ws, &["focus", "odak", "pomodoro"]);
     // ── Focus actions (explicit verbs only) ──
     if focus || phrase(&f, &["mola ver"]) {
@@ -688,10 +1009,7 @@ pub fn resolve(text: &str, cat: &Catalog<'_>) -> Resolution {
         .iter()
         .any(|w| ["ses", "sesi", "sesini", "volume", "sound", "hoparlor"].contains(w));
     if vol {
-        let pct = ws
-            .iter()
-            .filter_map(|w| w.parse::<u32>().ok())
-            .find(|n| *n <= 100);
+        let pct = pct_of(&ws);
         let mute = if has(&ws, &["kapat", "sustur", "mute", "sessiz"]) && !phrase(&f, &["unmute"]) {
             Some(true)
         } else if ws.iter().any(|w| ["ac", "unmute", "acin"].contains(w)) && pct.is_none() {
@@ -833,6 +1151,39 @@ pub fn resolve(text: &str, cat: &Catalog<'_>) -> Resolution {
         return Resolution::Intent(Intent::WorkSummary {
             range: if week { Range::Week } else { Range::Today },
         });
+    }
+    // ── a new automation from a template (Phase 20A) ──
+    if has(&ws, &["otomasyon", "automation", "workflow", "akis"])
+        && has(
+            &ws,
+            &[
+                "olustur", "create", "kur", "hazirla", "taslak", "draft", "yeni", "new",
+            ],
+        )
+        && !has(
+            &ws,
+            &["calistir", "run", "onizle", "preview", "sil", "delete"],
+        )
+    {
+        let hits: Vec<_> = TEMPLATE_WORDS
+            .iter()
+            .filter(|(_, _, _, w)| has(&ws, w))
+            .collect();
+        if let [one] = hits[..] {
+            return Resolution::Intent(Intent::AutomationDraft { template: one.0 });
+        }
+        let tr = has(&ws, &["otomasyon", "akis"]);
+        return need(
+            "automationDraft",
+            "template",
+            TEMPLATE_WORDS
+                .iter()
+                .map(|(id, t, e, _)| Named {
+                    id: (*id).into(),
+                    name: if tr { *t } else { *e }.into(),
+                })
+                .collect(),
+        );
     }
     // ── automation preview ──
     if has(&ws, &["otomasyon", "automation", "workflow", "akis"])

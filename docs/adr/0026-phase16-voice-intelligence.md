@@ -48,3 +48,13 @@ Uygulamanın kararlardan ayrıldığı noktalar:
 
 ## Kabul notu (2026-12-07)
 Kullanıcı Phase 16'yı mevcut kapsamıyla kabul etti. Gerçek mikrofon, gerçek Whisper/VAD/KWS modelleri, hoparlör çıkışı ve "Hey S" algılaması **doğrulanmadı**; VOI-01…13 açık kalır. Revizyon listesine alınanlar (Phase 20A/20C'de değerlendirilir): anlık (kısmi) transkripsiyon (VOI-05), ducking (VOI-08), bulut ses sağlayıcıları (VOI-09), Home/Automation/AI Center ses entegrasyonları (VOI-10), tam ekranda mikrofon göstergesi (VOI-12).
+
+## Phase 20A ekleri (2026-12-08, öneri)
+- **Geçici metin (VOI-05):** Whisper, konuşma sürerken biriken ses üzerinde aralıklı olarak yeniden çalışır. Yalnız ekranda gösterilir; Asistan'a son metin gider.
+- **Ducking (VOI-08):** Windows'un kendi iletişim kısması kullanılır. S hiçbir uygulamanın ses düzeyini değiştirmez.
+- **Dış konuşma tanıma (VOI-09):** OpenAI `POST /v1/audio/transcriptions`, model `gpt-transcribe`.
+  - Varsayılan kapalıdır. Yalnız `voice_plan_cloud` → onay penceresi → `voice_execute_cloud` ile açılır; ayar kaydı açamaz.
+  - Anahtar, Asistan'ın Credential Manager kaydıdır. Adres sabittir, özel uç nokta kullanılmaz.
+  - Her cümle için tek istek gönderilir. Yeniden deneme ve sessizce başka motora geçme yoktur.
+  - Uyandırma sözcüğüyle başlayan oturum, mikrofon testi ve sessizlik hiçbir zaman gönderilmez.
+  - Gerçek ücretli istek yapılmadı; doğrulama sentetik yerel sunucuyladır. Dış seslendirme (TTS) eklenmedi.

@@ -1,6 +1,30 @@
 //! PCM helpers. Audio stays in memory: these functions take and return buffers and nothing else.
 //! Recognisers expect 16 kHz mono f32 in [-1, 1].
 
+/// Longest piece handed to Whisper at once (its window is 30 s; anything longer would be cut off silently).
+pub const WINDOW_S: usize = 28;
+
+/// Split speech into recogniser windows, each cut at the quietest 100 ms of the window's last 5 seconds.
+pub fn windows(x: &[f32]) -> Vec<&[f32]> {
+    let rate = STT_RATE as usize;
+    let (max, step) = (WINDOW_S * rate, rate / 10);
+    let mut out = Vec::new();
+    let mut rest = x;
+    while rest.len() > max {
+        let cut = (max - 5 * rate..max - step)
+            .step_by(step)
+            .min_by(|a, b| level_db(&rest[*a..a + step]).total_cmp(&level_db(&rest[*b..b + step])))
+            .map_or(max, |a| a + step / 2);
+        let (head, tail) = rest.split_at(cut);
+        out.push(head);
+        rest = tail;
+    }
+    if !rest.is_empty() {
+        out.push(rest);
+    }
+    out
+}
+
 pub const STT_RATE: u32 = 16_000;
 
 /// Interleaved device frames (16-bit int, 24-bit int in 32-bit, 32-bit float) → mono f32 appended to `out`.

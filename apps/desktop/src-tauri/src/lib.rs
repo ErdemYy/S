@@ -11,6 +11,8 @@ mod control_cmd;
 mod datadir;
 mod desktop_cmd;
 mod geometry;
+mod intel_assistant;
+mod intel_cmd;
 mod keys;
 mod knowledge_cmd;
 mod lifecycle;
@@ -19,11 +21,14 @@ mod orch_assistant;
 mod orchestrator_cmd;
 mod picker;
 mod projects_cmd;
+mod remote_cmd;
+mod remote_gw;
 mod state;
 mod storage_cmd;
 mod system_cmd;
 mod theme;
 mod tray;
+mod unified_cmd;
 mod voice_cmd;
 mod workspaces_cmd;
 
@@ -229,6 +234,56 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             assistant_cmd::assistant_confirm_send,
             assistant_cmd::assistant_approve,
             assistant_cmd::assistant_execute_clear,
+            remote_cmd::remote_get_status,
+            remote_cmd::remote_get_pairing,
+            remote_cmd::remote_list_devices,
+            remote_cmd::remote_list_audit,
+            remote_cmd::remote_set_settings,
+            remote_cmd::remote_cancel_pairing,
+            remote_cmd::remote_deny_pairing,
+            remote_cmd::remote_rename_device,
+            remote_cmd::remote_end_sessions,
+            remote_cmd::remote_clear_audit,
+            remote_cmd::remote_start_pairing,
+            remote_cmd::remote_approve_pairing,
+            remote_cmd::remote_set_scopes,
+            remote_cmd::remote_revoke_device,
+            intel_cmd::intel_get_overview,
+            intel_cmd::intel_list_memories,
+            intel_cmd::intel_list_history,
+            intel_cmd::intel_get_briefing,
+            intel_cmd::intel_list_continuity,
+            intel_cmd::intel_get_continuity,
+            intel_cmd::intel_get_analytics,
+            intel_cmd::intel_list_recommendations,
+            intel_cmd::intel_list_proposals,
+            intel_cmd::intel_list_goals,
+            intel_cmd::intel_get_privacy,
+            intel_cmd::intel_preview_context,
+            intel_cmd::intel_export,
+            intel_cmd::intel_set_settings,
+            intel_cmd::intel_set_profile,
+            intel_cmd::intel_create_memory,
+            intel_cmd::intel_update_memory,
+            intel_cmd::intel_approve_memory,
+            intel_cmd::intel_reject_memory,
+            intel_cmd::intel_remove_memory,
+            intel_cmd::intel_refresh_suggestions,
+            intel_cmd::intel_dismiss,
+            intel_cmd::intel_create_goal,
+            intel_cmd::intel_update_goal,
+            intel_cmd::intel_delete_goal,
+            intel_cmd::intel_plan_clear,
+            intel_cmd::intel_execute_clear,
+            unified_cmd::unified_get_context,
+            unified_cmd::unified_list_activity,
+            unified_cmd::unified_mark_activity_seen,
+            unified_cmd::unified_list_approvals,
+            unified_cmd::unified_get_privacy,
+            unified_cmd::unified_search_personal,
+            unified_cmd::unified_island_personal,
+            desktop_cmd::desktop_island_session_get,
+            desktop_cmd::desktop_island_session_set,
             voice_cmd::voice_get_status,
             voice_cmd::voice_list_devices,
             voice_cmd::voice_list_voices,
@@ -246,6 +301,8 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             voice_cmd::voice_replay,
             voice_cmd::voice_cancel_install,
             voice_cmd::voice_plan_install,
+            voice_cmd::voice_plan_cloud,
+            voice_cmd::voice_execute_cloud,
             voice_cmd::voice_execute_install,
             voice_cmd::voice_plan_remove,
             voice_cmd::voice_execute_remove,
@@ -468,9 +525,22 @@ fn setup(app: &mut tauri::App, started: Instant) -> Result<(), Box<dyn std::erro
     let desktop = desktop_cmd::build(app.handle(), db.as_deref());
     // Phase 16: settings only; no microphone, helper or model until the user starts a session
     let voice = voice_cmd::build(app.handle(), db.as_deref(), &dir, test_dir.as_deref());
+    // Phase 17: settings only; no listener, thread or subscription unless the user left remote access on
+    let remote = remote_gw::build(app.handle(), db.clone());
+    // Phase 21: the verification lock is back. A normal run can never open the listener, whatever the settings, the
+    // stored record, the environment or an IPC call say; only the isolated remote QA run lifts the lock.
+    if remote_cmd::may_unlock(
+        test_mode,
+        std::env::var(remote_cmd::UNLOCK_ENV).ok().as_deref(),
+    ) {
+        remote.unlock_for_verification();
+    }
     app.manage(AppState {
         desktop,
         voice,
+        remote,
+        // Phase 18: records only; nothing is derived, read or polled until a screen or the Assistant asks
+        intel: intel_cmd::build(app.handle(), db.clone()),
         control: control_cmd::build(app.handle(), test_mode),
         // Phase 15: nothing is started or checked at startup; unfinished tasks of a previous run are marked
         orch: orchestrator_cmd::build(app.handle(), db.clone(), &dir, test_mode),
@@ -535,6 +605,7 @@ fn setup(app: &mut tauri::App, started: Instant) -> Result<(), Box<dyn std::erro
             .set_visibility(s_system::sampler::Visibility::Hidden);
     }
     desktop_cmd::start(app.handle(), !autostart || ds.startup.island);
+    app.state::<AppState>().remote.boot();
     Ok(())
 }
 
@@ -617,6 +688,7 @@ pub fn run() {
             app.state::<AppState>().desktop.shutdown();
             // the microphone stream, the speech helper and any spoken reply end here
             app.state::<AppState>().voice.svc.shutdown();
+            app.state::<AppState>().remote.shutdown();
             // stop sampler threads and flush the open history buckets
             app.state::<AppState>().system.shutdown();
             // open automation runs are recorded as interrupted (never resumed after a restart)

@@ -359,6 +359,7 @@ Risk etiketi `commands.rs` `COMMAND_RISK` içinde tutulur. Girdiler Rust'ta doğ
 | `orch_reject_plan(token)` | LOW_RISK | main | Plan veya Durdur planı düşürülür |
 
 - Olay: `orch://event` (main + island): tür, görev, başlık, sağlayıcı, departman, proje, durum, kaynak.
+- Phase 20A: `voice_plan_cloud()` READ_ONLY → `voice_execute_cloud(token)` CONFIRMATION_REQUIRED (yalnız ana pencere; tek kullanımlık, 120 sn). Asistan aracı (+1): `draft_automation(template, language?)` — onay kartı, kapalı otomasyon.
 - Asistan araçları (+3): `get_ai_tasks` (okuma), `draft_ai_task` (onay kartı → yalnız salt okunur taslak), `cancel_ai_task` (model çağıramaz).
 - Otomasyon: `aiTaskEvent` tetikleyicisi (created, started, completed, failed, awaitingApproval, cancelled). AI olayıyla tetiklenen akış Confirm riskli eyleme ulaşamaz.
 
@@ -377,3 +378,38 @@ Risk etiketi `commands.rs` `COMMAND_RISK` içinde. Her komut çağıran pencerey
 | `voice_plan_install(id)` / `voice_execute_install(token)` | READ_ONLY / CONFIRM | main | Plan: boyut, lisans, ana makineler, çalışma zamanı gereksinimi; jeton 5 dk, tek kullanımlık; SHA-256 doğrulaması |
 | `voice_cancel_install` | LOW_RISK | main | Süren indirmeyi durdurur; yarım dosya kalmaz |
 | `voice_plan_remove(id)` / `voice_execute_remove(token)` | READ_ONLY / CONFIRM | main | Kurulu değilse ret; önce yardımcı kapatılır; jeton 2 dk |
+
+## 24. Phase 18 — Personal Intelligence komutları (gerçek durum, 2026-12-07)
+Risk etiketi `commands.rs` `COMMAND_RISK` içinde; hepsi yalnız `main` pencere (`desktop_cmd::only`), Island/Remote'ta yok. Girdiler Rust'ta doğrulanır: içerik ≤ 1000 karakter, kontrol karakteri reddedilir (satır sonu/sekme hariç), kapalı kategori/saklama/hedef türü, kimlik biçimi (`mm`/`gl` + 16 hex), proje kimliği biçimi, bilinmeyen alan reddi (`deny_unknown_fields`), Home kartı kapalı listesi. Hatalar `int.err.*` / `errors.input.*` anahtarlarıyla. Olay yok (yoklama yok; ekran açılış/sekme/eylemde okur).
+
+| Komut | Risk | Not |
+|---|---|---|
+| `intel_get_overview` / `intel_get_privacy` / `intel_export` | READ_ONLY | Sayılar, ayarlar, profil; gizlilik raporu (`encrypted: false`, `secureErase: false`); JSON dışa aktarma |
+| `intel_list_memories(filter)` / `intel_list_history(limit)` | READ_ONLY | Arama, kategori, proje, durum; geçmiş yalnız eylem + zaman |
+| `intel_get_briefing` / `intel_list_continuity(limit)` / `intel_get_continuity(projectId)` | READ_ONLY | Motor kapalıyken boş; devam adımları yalnız bağlantı |
+| `intel_get_analytics(range)` / `intel_list_recommendations` / `intel_list_proposals` / `intel_list_goals` | READ_ONLY | Yetersiz veri açıkça; puan yok; öneriler kanıtlı |
+| `intel_preview_context(query, projectId)` | READ_ONLY | Assistant'ın göreceği yerel bağlam; talimat benzeri/Assistant'a kapalı kayıt `withheld`; `externalAllowed` hep `false` |
+| `intel_set_settings` / `intel_set_profile` | LOW_RISK | Doğrulanır; profil metinlerinde hassas veri reddi |
+| `intel_create_memory(input, sensitiveAck)` / `intel_update_memory(id, patch, sensitiveAck)` | LOW_RISK | Kimlik bilgisi her zaman ret; diğer hassas sınıflar yalnız kullanıcı + açık onay; yineleme ret; sınır 1000 |
+| `intel_approve_memory(id, content)` / `intel_reject_memory(id)` / `intel_remove_memory(id)` | LOW_RISK | Öneri onay/ret (ret parmak izi hatırlanır); kayıt silme |
+| `intel_refresh_suggestions` / `intel_dismiss(key, days)` | LOW_RISK | Öneriler kapalıyken ret; kapat (gün) / sustur |
+| `intel_create_goal` / `intel_update_goal` / `intel_delete_goal` | LOW_RISK | Hedef ≤ 100; ilerleme yalnız ölçülen Focus veya işaretli adımlar |
+| `intel_plan_clear(input)` / `intel_execute_clear(token)` | CONFIRMATION_REQUIRED | Kapsam `all|category|suggested|history|profile`; plan sayıları gösterir, hiçbir şey değiştirmez; jeton 32 hex, 2 dk, tek kullanımlık |
+
+Assistant (Phase 11 kaydı, `model_callable: false`, yalnız Local Intelligence): `get_personal_briefing`, `get_project_continuity`, `recall_memories`, `get_personal_analytics` (READ); `remember_memory`, `forget_memory` (LOW, onay kartı). Uzak konuşma kapsamında değiller.
+
+## 25. Phase 19 — Unified Experience komutları (gerçek durum, 2026-12-07, ADR-0029)
+Risk etiketi `commands.rs` `COMMAND_RISK` içinde. Pencere kısıtı `desktop_cmd::only` ile uygulanır ve capability dosyalarında karşılığı vardır; Remote'ta bu komutların hiçbiri yoktur. Bütün girdiler Rust'ta doğrulanır (negatif test: `unified_cmd::untrusted_inputs_are_refused`).
+
+| Komut | Pencere | Risk | Not |
+|---|---|---|---|
+| `unified_get_context` | main | READ_ONLY | Tek aktif proje + gerekçe (`focus`/`workspace`/`recent`), bekleyen onay/AI/okunmamış/uyarı sayıları |
+| `unified_list_activity(category, days, limit)` | main | READ_ONLY | Kategori kapalı listeden; gün 1…30, limit 1…200; türetilmiş akış, uygulama başlığı/ses/mesaj içeriği yok |
+| `unified_mark_activity_seen(until)` | main | LOW_RISK | Sonlu, > 0, ≤ şimdi + 60 sn; yalnız ileri gider |
+| `unified_list_approvals` | main | READ_ONLY | Jetonsuz dizin; amaç, hedef, kapsam, risk, süre, yan etki, tipli `href`; toplu onay yok |
+| `unified_get_privacy` | main | READ_ONLY | 11 kategori; gerçek durum + denetim rotası |
+| `unified_search_personal(query, limit)` | main | READ_ONLY | 2…200 karakter, kontrol karakteri yok, limit 1…10; motor kapalıysa boş; yalnız `#/intelligence/...` rotaları |
+| `unified_island_personal` | island | READ_ONLY | Yalnız sayılar + devam projesi; ayar kapalıysa `enabled: false` |
+| `desktop_island_session_get` / `desktop_island_session_set(session)` | island | READ_ONLY / LOW_RISK | Taslak ≤ 4000 karakter, sohbet kimliği biçim denetimli; yalnız bellekte |
+
+`desktop_open("assistantSession")` kapalı `Route` enum'u ile çalışır. Taslak yüzde-kodlanır ve gönderilmez. Testler: `island_hand_off_is_a_typed_route_and_never_carries_markup_or_paths`, `deep_links_accept_only_s_routes`.

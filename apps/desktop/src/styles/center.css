@@ -1,0 +1,65 @@
+/* Phase 19 — the unified Center (Activity · Approvals · Privacy · Work plans). Token-based; reuses the Intel
+   header/tabs and the Personal Intelligence chips/badges. Signal Orange only on focus rings and the selected chip.
+   No gradients, no glass, no ambient motion. */
+.uni { max-width: 1120px; }
+.uni-tabs { margin-bottom: 16px; }
+.uni-body:focus { outline: none; }
+.uni-lede { margin: 0 0 14px; max-width: 72ch; color: var(--s-text-secondary); font-size: 13.5px; line-height: 1.5; }
+.uni-empty { margin: 8px 0; color: var(--s-text-muted); font-size: 13.5px; }
+.uni-note { margin: 14px 0 0; max-width: 80ch; color: var(--s-text-muted); font-size: 12.5px; line-height: 1.5; }
+.uni-meta { color: var(--s-text-muted); font-size: 12.5px; }
+.uni-off { display: grid; gap: var(--s-space-3); justify-items: start; padding: 16px 18px; border-radius: 14px; background: var(--s-surface-raised); box-shadow: inset 0 0 0 1px var(--s-border-default); }
+.uni-off p { margin: 0; color: var(--s-text-secondary); }
+.uni-count { display: inline-flex; min-width: 18px; height: 18px; padding: 0 5px; margin-left: 4px; align-items: center; justify-content: center; border-radius: 9px; font-size: 11px; font-weight: 600; color: var(--s-text-primary); background: var(--s-hover-overlay); }
+.uni-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 12px; }
+.uni-chips { margin: 0; flex: 1 1 100%; }
+
+.uni-list { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.uni-row > a, .uni-row > div { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; grid-template-areas: "k t n" "m m m"; gap: 2px 12px; padding: 10px 14px; border-radius: 10px; color: inherit; text-decoration: none; }
+.uni-row > a:hover { background: var(--s-hover-overlay); }
+.uni-row > a:focus-visible { outline: 2px solid var(--s-focus-ring); outline-offset: 1px; }
+.uni-row__k { grid-area: k; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13.5px; }
+.uni-row__s { color: var(--s-text-secondary); }
+.uni-row__m { grid-area: m; font-size: 12px; color: var(--s-text-muted); }
+.uni-row__t { grid-area: t; font-size: 12px; color: var(--s-text-muted); font-variant-numeric: tabular-nums; }
+.uni-new { grid-area: n; align-self: center; font-size: 11px; color: var(--s-text-secondary); }
+.uni-row--unread .uni-row__k { font-weight: 600; }
+
+.uni-aps, .uni-pvs, .uni-plans { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); margin: 0; padding: 0; list-style: none; }
+.uni-ap, .uni-pv, .uni-plan { display: grid; gap: 8px; align-content: start; justify-items: start; padding: 14px 16px; border-radius: 14px; background: var(--s-surface-raised); box-shadow: inset 0 0 0 1px var(--s-border-subtle); min-width: 0; }
+.uni-ap--high, .uni-ap--critical { box-shadow: inset 0 0 0 1px var(--s-border-default), inset 2px 0 0 var(--s-warning); }
+.uni-ap__head { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; width: 100%; }
+.uni-ap__head h3 { margin: 0; flex: 1 1 auto; font-size: 14.5px; font-weight: 600; }
+.uni-ap__src { flex: 1 1 auto; font-weight: 600; font-size: 14px; }
+.uni-dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 12px; margin: 0; font-size: 12.5px; }
+.uni-dl dt { color: var(--s-text-muted); }
+.uni-dl dd { margin: 0; overflow-wrap: anywhere; color: var(--s-text-secondary); }
+.uni-st { font-size: 12px; padding: 1px 8px; border-radius: 6px; background: var(--s-hover-overlay); color: var(--s-text-secondary); }
+.uni-st--on { color: var(--s-text-primary); }
+.uni-st--locked, .uni-st--unavailable { color: var(--s-text-muted); }
+.uni-srcs { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; font-size: 13px; }
+.uni-srcs li { display: flex; flex-wrap: wrap; gap: 10px; }
+
+.uni-steps { display: grid; gap: 6px; width: 100%; margin: 0; padding: 0 0 0 18px; }
+.uni-step { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 13px; }
+.uni-step__k { flex: 1 1 auto; }
+
+/* Home: the shared status strip (approvals / AI / unread) and the voice entry */
+.uni-strip { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 16px; padding: 0; list-style: none; }
+.uni-strip a { display: inline-flex; align-items: center; min-height: 30px; padding: 0 12px; border-radius: 999px; font-size: 13px; color: var(--s-text-primary); text-decoration: none; background: var(--s-hover-overlay); }
+.uni-strip a:hover { box-shadow: inset 0 0 0 1px var(--s-border-default); }
+.uni-strip a:focus-visible, .uni-voice:focus-visible { outline: 2px solid var(--s-focus-ring); outline-offset: 2px; }
+.uni-strip__quiet { font-size: 12.5px; color: var(--s-text-muted); }
+.uni-voice { display: inline-flex; gap: 6px; align-items: center; }
+.uni-voice .i { width: 16px; height: 16px; }
+
+/* Project resume card (Project Details overview) */
+.uni-resume { display: grid; gap: 10px; margin: 0 0 18px; padding: 16px 18px; border-radius: 14px; background: var(--s-surface-raised); box-shadow: inset 0 0 0 1px var(--s-border-subtle); }
+.uni-resume h2 { margin: 0; font-size: 15px; font-weight: 600; }
+.uni-resume p { margin: 0; }
+.uni-resume__cols { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+.uni-resume__cols h3 { margin: 0 0 4px; font-size: 12.5px; font-weight: 600; color: var(--s-text-secondary); }
+.uni-resume__cols ul { margin: 0; padding: 0 0 0 16px; font-size: 13px; }
+.uni-resume__cols li { overflow-wrap: anywhere; }
+
+@media (prefers-reduced-motion: reduce) { .uni-row > a { transition: none; } }

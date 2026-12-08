@@ -1,6 +1,7 @@
 mod audio;
 mod media;
 mod msg;
+mod net;
 mod power;
 pub mod startup;
 pub mod surface;
@@ -43,18 +44,21 @@ pub struct Desk {
     audio: Mutex<Option<audio::Audio>>,
     viz: Mutex<Option<viz::Viz>>,
     msg: Mutex<Option<msg::Msg>>,
+    net: Mutex<Option<net::Net>>,
     hotkeys: Mutex<Vec<HotkeyState>>,
 }
 
 impl Desk {
     pub fn new(sink: Sink) -> Self {
         let msg = msg::Msg::start(sink.clone());
+        let net = net::Net::start(sink.clone());
         Desk {
             sink,
             media: Mutex::new(None),
             audio: Mutex::new(None),
             viz: Mutex::new(None),
             msg: Mutex::new(msg),
+            net: Mutex::new(net),
             hotkeys: Mutex::new(Vec::new()),
         }
     }
@@ -269,6 +273,9 @@ impl Desk {
         self.set_viz(false);
         self.set_media(false);
         self.set_audio(false);
+        // cancelling waits for a running callback: never under the lock
+        let net = lock(&self.net).take();
+        drop(net);
         if let Some(m) = lock(&self.msg).take() {
             m.stop();
         }

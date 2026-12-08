@@ -97,7 +97,9 @@ function Reply({ m, onChanged }: { m: Msg; onChanged: () => void }) {
       {(meta.tools ?? []).map((x, i) => <code key={i} className={`as-tool as-tool--${x.risk} asl-tool--${x.status}`} title={`${t(`asl.ts.${x.status}`)}${x.reason ? ` · ${tk(x.reason)}` : ""} · ${x.ms} ms`} tabIndex={0}>{x.tool}</code>)}</p>
     {local ? <>
       <p className="as-answer">{tk(local.key, Object.fromEntries(Object.entries(local.params).map(([k, v]) => [k, tk(v)])))}</p>
-      <Rows rows={local.rows} />
+      {/^asl\.a\.need\.(project|workspace|workflow|app)$/.test(local.key) && local.rows.length ? <>
+        <ol className="as-sugg asl-pick">{local.rows.map((r, i) => <li key={i}><button type="button" className="as-q" data-q={local.rows.some((x, j) => j !== i && x.k === r.k) ? String(i + 1) : r.k}>{i + 1}. {r.k}</button></li>)}</ol>
+        <p className="as-note">{t("asl.needHint")}</p></> : <Rows rows={local.rows} />}
       {!!local.suggestions.length && <ul className="as-sugg" role="list">{local.suggestions.map((s) => <li key={s}><button type="button" className="as-q" data-q={t(s)}>{t(s)}</button></li>)}</ul>}
       {!!local.links.length && <nav className="as-links" aria-label={t("as.goTo")}>{local.links.map((l) => { const h = safeHref(l.href); return h ? <a key={h} className="as-link" href={h}>{tk(l.key)}<Icon id="chev-right" /></a> : null; })}</nav>}
     </> : <>
@@ -147,7 +149,7 @@ function ProviderPanel({ s, onSettings }: { s: Settings; onSettings: (s: Setting
       <select value={sel} onChange={(e) => setSel(e.target.value as Pid)} aria-label={t("asl.prov.title")}>{PROVIDERS.map((p) => <option key={p} value={p}>{pname(p)}{s.provider === p ? ` · ${t("asl.prov.active")}` : ""}</option>)}</select></label>
     <p className="as-note">{t(`asl.prov.desc.${sel}`)}</p>
     {info.paid && <p className="asl-warn"><Icon id="warning" />{t("asl.prov.paid")}</p>}
-    {sel === "ollama" && <p className="as-note">{t("asl.prov.ollamaHw", { ram: s.hardware?.ramGb ?? "—" })}</p>}
+    {sel === "ollama" && <p className="as-note">{t("asl.prov.ollamaHw", { ram: s.hardware?.ramGb ?? "—" })} {s.hardware?.gpu && s.hardware.vramGb != null ? t("asl.prov.ollamaGpu", { gpu: s.hardware.gpu, gb: s.hardware.vramGb }) : t("asl.prov.ollamaGpuNa")}</p>}
     {sel !== "local" && <>
       <p className="asl-state"><span className={`asl-dot asl-dot--${info.state}`} aria-hidden="true" />{t(`asl.conn.${info.state}`)}{info.reason ? ` — ${tk(info.reason)}` : ""}</p>
       {sel === "openaiCompatible" && <form className="asl-row" onSubmit={(e) => { e.preventDefault(); void patch({ endpoint: ep.trim() }); }}>
@@ -215,6 +217,8 @@ export function Assistant({ route }: { route: Route }) {
   const [vs, setVs] = useState<VStatus | null>(null);
   const [review, setReview] = useState<VoiceTranscript | null>(null);
   const voiceWait = useRef<{ session: number; conv: string | null } | null>(null);
+  // a quick local answer can end before `assistantSend` returns: its turn is remembered here
+  const endedTurns = useRef(new Set<string>());
   const vsRef = useRef<VStatus | null>(null); vsRef.current = vs;
   const convId = useRef<string | null>(null);
   const logRef = useRef<HTMLOListElement>(null);
@@ -240,7 +244,7 @@ export function Assistant({ route }: { route: Route }) {
       if (e.type === "turn") {
         setRunning((r) => ({ ...r, [e.conversationId]: e.state === "running" }));
         if (e.state === "running") resetStream(e.conversationId);
-        else { resetStream(e.conversationId); void loadList(); if (convId.current === e.conversationId) void open(e.conversationId); void voiceTurnEnded(e.conversationId); }
+        else { endedTurns.current.add(e.turnId); resetStream(e.conversationId); void loadList(); if (convId.current === e.conversationId) void open(e.conversationId); void voiceTurnEnded(e.conversationId); }
         return;
       }
       if (e.type === "message") {
@@ -254,10 +258,13 @@ export function Assistant({ route }: { route: Route }) {
 
   useEffect(() => { scrollEnd(); }, [conv?.messages.length, scrollEnd]);
 
-  // deep links: #/assistant/ask/<text> · #/assistant/project/<id> · #/assistant/doc/<id> · #/assistant/about/<storage|automation|activity>
+  // deep links: #/assistant/c/<conversation> · #/assistant/ask/<text> · #/assistant/project/<id> · #/assistant/doc/<id> · #/assistant/about/<storage|automation|activity>
   useEffect(() => {
-    const v = route.params.view; const sel = route.params.sel ? decodeURIComponent(route.params.sel) : "";
-    if (v === "project" && /^[A-Za-z0-9_-]{1,40}$/.test(sel)) { setConv(null); setCtxProject(sel); taRef.current?.focus(); router.go("#/assistant", { replace: true }); }
+    const v = route.params.view; let sel = route.params.sel ?? "";
+    try { sel = decodeURIComponent(sel); } catch { /* the router already decoded it once; a literal "%" stays as typed */ }
+    // Phase 19: #/assistant/c/<id> — continue a conversation (the Island hand-off, the Approval Center)
+    if (v === "c" && /^[A-Za-z0-9_-]{3,40}$/.test(sel)) { void open(sel); router.go("#/assistant", { replace: true }); requestAnimationFrame(() => taRef.current?.focus()); }
+    else if (v === "project" && /^[A-Za-z0-9_-]{1,40}$/.test(sel)) { setConv(null); setCtxProject(sel); taRef.current?.focus(); router.go("#/assistant", { replace: true }); }
     else if (v === "doc" && /^\d{1,9}$/.test(sel)) {
       const id = Number(sel); setConv(null);
       void commands.knowledgeGetDocument(id).then((d) => setCtxDocs([{ id, title: d.doc.title ?? d.doc.name }]), () => toast(t("asl.err.notFound")));
@@ -271,7 +278,9 @@ export function Assistant({ route }: { route: Route }) {
 
   const handle = (o: Outcome) => {
     if (o.kind === "needsConsent") { setConsent({ token: o.token, preview: o.preview }); return; }
-    setRunning((r) => ({ ...r, [o.conversationId]: true }));
+    const over = endedTurns.current.has(o.turnId); endedTurns.current.clear();
+    if (!over) setRunning((r) => ({ ...r, [o.conversationId]: true }));
+    else void voiceTurnEnded(o.conversationId);
     if (convId.current !== o.conversationId) void open(o.conversationId);
     void loadList();
   };

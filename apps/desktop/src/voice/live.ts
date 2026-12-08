@@ -7,6 +7,8 @@ import { isNative } from "../platform/native";
 
 /** `voice://level` payload (s-voice `Level`) — real samples of the open microphone, nothing decorative. */
 export type VoiceLevel = { session: number; db: number; wave: number[]; speech: boolean };
+/** `voice://partial` payload: provisional text while the user still speaks (shown only, never sent). */
+export type VoicePartial = { session: number; text: string };
 /** A final transcript (s-voice `Transcript`), taken once with `voice_take_transcript`. */
 export type VoiceTranscript = VoiceTranscript_Serialize;
 /** `voice://install` payload. */
@@ -15,6 +17,7 @@ export type VoiceInstallEvent = { id: string; progress: { item: string; file: nu
 let status: Status | null = null;
 const statusSubs = new Set<(s: Status) => void>();
 const levelSubs = new Set<(l: VoiceLevel) => void>();
+const partialSubs = new Set<(p: VoicePartial) => void>();
 const installSubs = new Set<(e: VoiceInstallEvent) => void>();
 let onTranscript: ((t: VoiceTranscript) => void) | null = null;
 let started = false;
@@ -24,6 +27,7 @@ function start() {
   started = true;
   void listen<Status>("voice://status", ({ payload }) => { status = payload; statusSubs.forEach((f) => f(payload)); });
   void listen<VoiceLevel>("voice://level", ({ payload }) => levelSubs.forEach((f) => f(payload)));
+  void listen<VoicePartial>("voice://partial", ({ payload }) => partialSubs.forEach((f) => f(payload)));
   void listen<VoiceInstallEvent>("voice://install", ({ payload }) => installSubs.forEach((f) => f(payload)));
   // the event only says "a transcript is waiting"; the text stays in Rust memory until the Assistant takes it
   void listen<number>("voice://transcript", () => { if (onTranscript) take(); });
@@ -33,6 +37,7 @@ function start() {
 export function voiceStatus() { start(); return status; }
 export function onVoiceStatus(f: (s: Status) => void) { start(); statusSubs.add(f); if (status) f(status); return () => { statusSubs.delete(f); }; }
 export function onVoiceLevel(f: (l: VoiceLevel) => void) { start(); levelSubs.add(f); return () => { levelSubs.delete(f); }; }
+export function onVoicePartial(f: (p: VoicePartial) => void) { start(); partialSubs.add(f); return () => { partialSubs.delete(f); }; }
 export function onVoiceInstall(f: (e: VoiceInstallEvent) => void) { start(); installSubs.add(f); return () => { installSubs.delete(f); }; }
 function take() { void commands.voiceTakeTranscript().then((tr) => { if (tr && onTranscript) onTranscript(tr); }, () => {}); }
 /** The Assistant registers here; a transcript that is already waiting (shortcut from another screen) is taken once. */

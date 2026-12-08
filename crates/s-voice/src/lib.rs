@@ -24,4 +24,6 @@ pub mod worker;
 pub mod win;
 
 #[cfg(test)]
+mod cloud_tests;
+#[cfg(test)]
 mod tests;

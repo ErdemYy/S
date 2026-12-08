@@ -1,5 +1,5 @@
 //! Read-only probe of the real adapters (no change is made). Prints counts and states only — no names, SSIDs or
-//! device ids. `cargo run -p s-control --example probe`
+//! device ids. `cargo run -p s-control --example control_probe`
 #[cfg(windows)]
 fn main() {
     use s_control::os::Os;

@@ -50,6 +50,8 @@ pub struct LoadSpec {
     /// end-of-speech silence (s) and longest utterance (s)
     pub silence_s: f32,
     pub max_s: f32,
+    /// recognise what was said so far while the user still speaks (`Ev::Partial`)
+    pub partial: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -91,6 +93,11 @@ pub enum Ev {
     /// end of speech detected by VAD: S stops the microphone
     EndOfSpeech {
         id: u32,
+    },
+    /// what the recogniser makes of the speech so far: provisional, shown only, never acted on
+    Partial {
+        id: u32,
+        text: String,
     },
     Final {
         id: u32,

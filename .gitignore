@@ -66,3 +66,6 @@ apps/desktop/tests/out/
 # ── Design studio QA output (generated locally; removed from history in Phase 03R) ──
 design/studio/screenshots/
 design/studio/tests/qa-results.json
+
+# Phase 18: Personal Intelligence exports (user memory)
+s-personal-intelligence-*.json

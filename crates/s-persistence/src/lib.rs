@@ -7,6 +7,7 @@ pub mod ai;
 pub mod assistant;
 pub mod automation;
 mod error;
+pub mod intel;
 pub mod knowledge;
 mod migrations;
 pub mod orchestrator;

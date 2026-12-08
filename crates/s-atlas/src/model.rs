@@ -38,6 +38,13 @@ pub enum NodeKind {
     AssistantContext,
     /// an aggregate standing for several nodes of one kind that the bounded view did not draw
     Group,
+    /// Phase 19 personal layer (Personal Intelligence, user-controlled). Labels are categories, never content.
+    Profile,
+    Preference,
+    Memory,
+    Decision,
+    Goal,
+    Milestone,
 }
 
 #[derive(
@@ -53,10 +60,12 @@ pub enum Layer {
     Automation,
     Focus,
     Workspace,
+    /// Phase 19: the user's own profile, approved memories, decisions and goals (can be hidden / turned off)
+    Personal,
 }
 
 impl Layer {
-    pub const ALL: [Layer; 8] = [
+    pub const ALL: [Layer; 9] = [
         Layer::Hardware,
         Layer::Projects,
         Layer::Runtime,
@@ -65,6 +74,7 @@ impl Layer {
         Layer::Automation,
         Layer::Focus,
         Layer::Workspace,
+        Layer::Personal,
     ];
 }
 
@@ -81,6 +91,7 @@ impl NodeKind {
             Workflow | Trigger | Action | Execution => Layer::Automation,
             Focus => Layer::Focus,
             Group => Layer::Runtime,
+            Profile | Preference | Memory | Decision | Goal | Milestone => Layer::Personal,
         }
     }
     /// Kinds that can be very numerous: candidates for aggregation in a bounded view.
@@ -98,6 +109,10 @@ impl NodeKind {
                 | AiTask
                 | Focus
                 | Container
+                | Memory
+                | Preference
+                | Decision
+                | Milestone
         )
     }
     /// Shared nodes many others point to; neighbourhood expansion does not walk *through* them (otherwise every
@@ -106,7 +121,14 @@ impl NodeKind {
         use NodeKind::*;
         matches!(
             self,
-            Computer | Volume | Department | AiProvider | Monitor | Group | AssistantContext
+            Computer
+                | Volume
+                | Department
+                | AiProvider
+                | Monitor
+                | Group
+                | AssistantContext
+                | Profile
         )
     }
     pub fn as_str(self) -> &'static str {
@@ -139,6 +161,12 @@ impl NodeKind {
             StorageSummary => "storageSummary",
             AssistantContext => "assistantContext",
             Group => "group",
+            Profile => "profile",
+            Preference => "preference",
+            Memory => "memory",
+            Decision => "decision",
+            Goal => "goal",
+            Milestone => "milestone",
         }
     }
 }
@@ -156,6 +184,8 @@ pub enum Module {
     Automation,
     Activity,
     Assistant,
+    /// Phase 19: Personal Intelligence
+    Intelligence,
 }
 
 /// How current a node is. `Stale` = last observed longer ago than the source's refresh interval allows;
@@ -238,6 +268,16 @@ pub enum Rel {
     DependsOn,
     /// Phase 15: AI task → worktree branch S prepared for it / AI provider that runs it
     RunsOn,
+    /// Phase 19: profile → preference memory
+    Prefers,
+    /// Phase 19: project → memory / decision the user approved for it
+    Remembers,
+    /// Phase 19: project / profile → goal
+    Pursues,
+    /// Phase 19: goal → milestone
+    Step,
+    /// Phase 19: memory → the S record it was derived from / refers to (evidence)
+    EvidencedBy,
 }
 
 impl Rel {
@@ -268,6 +308,11 @@ impl Rel {
             References => "references",
             DependsOn => "dependsOn",
             RunsOn => "runsOn",
+            Prefers => "prefers",
+            Remembers => "remembers",
+            Pursues => "pursues",
+            Step => "step",
+            EvidencedBy => "evidencedBy",
         }
     }
 }

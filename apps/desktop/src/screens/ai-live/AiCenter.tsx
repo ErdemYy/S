@@ -5,6 +5,7 @@
 // - The 3D floor is built once per language/mode; events update stations in place (no rebuilds per event).
 //   Only "working" animates, at ≤ 12 fps, never with reduced motion; the runtime stops rendering when hidden.
 // - Untrusted strings (provider session ids, tool names) are rendered as React text, never as HTML.
+import { askByVoice } from "../../components/voice-entry";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { commands, type AiDept, type AiSession_Serialize as Session, type AiSessionState, type ProviderId } from "../../ipc/bindings";
 import { t, lang } from "../../core/i18n";
@@ -65,7 +66,9 @@ export function AiCenter({ route }: { route: Route }) {
   const ov = s.overview;
   return <div className="aic ail">
     <header className="in-head"><p className="overline">{t("ail.kicker")}</p><h1>{t("ail.title")}</h1><p className="in-head__sub">{t("ail.sub")}</p>
-      <div className="in-head__tools">{ov && <Bridge b={ov.bridge} />}<button type="button" className="btn btn--sm btn--ghost" onClick={() => void reload(true)}>{t("ail.refresh")}</button></div>
+      <div className="in-head__tools">{ov && <Bridge b={ov.bridge} />}<button type="button" className="btn btn--sm btn--ghost" onClick={() => void reload(true)}>{t("ail.refresh")}</button>
+        {/* Phase 19: the shared voice entry (existing S Voice engine → Assistant) */}
+        <button type="button" className="btn btn--sm btn--ghost uni-voice" title={t("uni.voice.d")} onClick={askByVoice}><svg className="i" aria-hidden="true"><use href="#i-mic" /></svg><span>{t("uni.voice.ask")}</span></button></div>
     </header>
     <nav className="in-tabs" aria-label={t("ail.views")}>{VIEWS.map((x) => <a key={x} className="in-tab" href={`#/ai/${x}`} aria-current={x === view ? "page" : undefined}>{t(`ail.v.${x}`)}</a>)}</nav>
     {!s.loaded ? <p className="muted" role="status">{t("ail.loading")}</p>

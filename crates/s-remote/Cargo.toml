@@ -1,0 +1,25 @@
+[package]
+name = "s-remote"
+description = "S Remote Command Center (MODULE_CATALOG layer 5, Phase 17, ADR-0027): loopback-only HTTP server (hyper), one-time QR pairing with desktop approval, hashed device credentials with rotation and reuse detection, sessions, per-device scopes, remote approvals bound to device/session/action/parameters/target, idempotency, rate and connection limits, bounded event stream, minimal remote audit. Engines are reached only through the shell's typed `Gateway`."
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[dependencies]
+serde.workspace = true
+specta.workspace = true
+serde_json.workspace = true
+s-security.workspace = true
+# HTTP/1.1 server only (already in the tree through tauri → reqwest; MIT). No axum/tower layer.
+hyper = { version = "1", features = ["server", "http1"] }
+hyper-util = { version = "0.1", features = ["tokio"] }
+http-body-util = "0.1"
+bytes = "1"
+tokio = { version = "1", features = ["rt", "net", "time", "sync", "macros"] }
+# token hashing (RustCrypto, MIT/Apache-2.0; already in the tree through lopdf)
+sha2 = "0.10"
+# pairing QR as SVG (MIT/Apache-2.0); no image codecs
+qrcode = { version = "0.15", default-features = false, features = ["svg"] }

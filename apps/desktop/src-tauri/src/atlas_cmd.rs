@@ -75,6 +75,151 @@ impl AtlasSource for ShellAtlasSource {
         focus(&st, b, now);
         assistant(&st, b);
         control(&st, b);
+        personal(&st, b);
+    }
+}
+
+/// Phase 19 personal layer (ADR-0029): the user's profile, approved memories, decisions and goals — only while
+/// Personal Intelligence *and* its Atlas layer are on. Nodes carry a kind and an id, never the memory text or the
+/// goal title (labels are categories; the record opens in Personal Intelligence). Sensitive, instruction-like,
+/// suggested and disabled records never enter the graph; a change to them drops the cached snapshot at once.
+fn personal(st: &AppState, b: &mut Builder) {
+    use Module::Intelligence as M;
+    let Some(intel) = &st.intel else {
+        b.layer(
+            Layer::Personal,
+            LayerState::Unavailable,
+            None,
+            Some("atl.reason.personalNoDb"),
+        );
+        return;
+    };
+    let s = intel.settings();
+    if !s.enabled || !s.atlas {
+        b.layer(
+            Layer::Personal,
+            LayerState::NotSampled,
+            None,
+            Some("atl.reason.personalOff"),
+        );
+        return;
+    }
+    let g = intel.personal_graph();
+    b.layer(Layer::Personal, LayerState::Live, None, None);
+    b.node(
+        NodeIn::new(ids::PROFILE, NodeKind::Profile, "", M)
+            .state(NodeState::Idle)
+            .href("#/intelligence/profile"),
+    );
+    for m in &g.memories {
+        let id = ids::personal_memory(&m.id);
+        let kind = match m.kind {
+            "preference" => NodeKind::Preference,
+            "decision" => NodeKind::Decision,
+            _ => NodeKind::Memory,
+        };
+        b.node(
+            NodeIn::new(&id, kind, "", M)
+                .state(NodeState::Idle)
+                .project(m.project_id.as_deref())
+                .href(format!("#/intelligence/memory/{}", m.id)),
+        );
+        match (&m.project_id, kind) {
+            (Some(p), _) => b.edge(EdgeIn::new(
+                Rel::Remembers,
+                ids::project(p),
+                &id,
+                Evidence::Declared,
+                M,
+                "atl.b.memoryProject",
+            )),
+            (None, NodeKind::Preference) => b.edge(EdgeIn::new(
+                Rel::Prefers,
+                ids::PROFILE,
+                &id,
+                Evidence::Declared,
+                M,
+                "atl.b.preference",
+            )),
+            _ => {}
+        }
+        if let Some((k, rid)) = &m.source {
+            let to = match k.as_str() {
+                "project" => Some(ids::project(rid)),
+                "aiTask" => Some(ids::ai_task(rid)),
+                "workspace" => Some(ids::workspace(rid)),
+                "automation" => Some(ids::workflow(rid)),
+                "knowledge" => match rid.split_once(':') {
+                    Some(("doc", n)) => n.parse::<i64>().ok().map(ids::document),
+                    Some(("note", n)) => n.parse::<i64>().ok().map(ids::note),
+                    _ => None,
+                },
+                _ => None,
+            };
+            // dangling targets (a withdrawn source, a removed record) are dropped by the builder
+            if let Some(to) = to {
+                b.edge(EdgeIn::new(
+                    Rel::EvidencedBy,
+                    &id,
+                    to,
+                    Evidence::Declared,
+                    M,
+                    "atl.b.memoryEvidence",
+                ));
+            }
+        }
+    }
+    for goal in &g.goals {
+        let id = ids::goal(&goal.id);
+        b.node(
+            NodeIn::new(&id, NodeKind::Goal, "", M)
+                .state(if goal.done {
+                    NodeState::Idle
+                } else {
+                    NodeState::Live
+                })
+                .project(goal.project_id.as_deref())
+                .href(format!("#/intelligence/goals/{}", goal.id))
+                .fact(
+                    "atl.f.milestones",
+                    format!(
+                        "{}/{}",
+                        goal.milestones.iter().filter(|d| **d).count(),
+                        goal.milestones.len()
+                    ),
+                ),
+        );
+        b.edge(EdgeIn::new(
+            Rel::Pursues,
+            match &goal.project_id {
+                Some(p) => ids::project(p),
+                None => ids::PROFILE.to_owned(),
+            },
+            &id,
+            Evidence::Declared,
+            M,
+            "atl.b.goal",
+        ));
+        for (i, done) in goal.milestones.iter().enumerate().take(12) {
+            let mid = ids::milestone(&goal.id, i);
+            b.node(
+                NodeIn::new(&mid, NodeKind::Milestone, &format!("{}", i + 1), M)
+                    .state(if *done {
+                        NodeState::Idle
+                    } else {
+                        NodeState::Live
+                    })
+                    .href(format!("#/intelligence/goals/{}", goal.id)),
+            );
+            b.edge(EdgeIn::new(
+                Rel::Step,
+                &id,
+                mid,
+                Evidence::Declared,
+                M,
+                "atl.b.milestone",
+            ));
+        }
     }
 }
 

@@ -6,6 +6,7 @@
 // (Job Object, JSON lines, idle unload), PCM framing, level events, the Assistant hand-off with its approvals, the
 // Island voice slot, persistence, timeline opt-in, window-bound capabilities, Windows' installed voice list.
 // Not verified here (MANUAL): real microphone capture, real Whisper / VAD / keyword spotting with downloaded models.
+import { createServer } from "node:http";
 import { mkdirSync, writeFileSync, readFileSync, readdirSync, existsSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { randomBytes } from "node:crypto";
@@ -48,6 +49,12 @@ const SAY_GONE = "QA16 bu metin asla görünmemeli";
 freshTestData();
 writeFileSync(join(TEST_DATA, "voice-fetch.bin"), randomBytes(256 * 1024));
 fixture(wav(0.4, 1.4, 1.6), SAY);
+// synthetic stand-in for the external recogniser: S only reaches it through the test-mode loopback transport
+const STT_KEY = `sk-qa-FAKE-${"z".repeat(24)}`, STT_TEXT = "Bugün ne kadar çalıştım?";
+const stt = { hits: [], status: 200 };
+const sttServer = createServer((q, r) => { const b = []; q.on("data", (c) => b.push(c)); q.on("end", () => { stt.hits.push({ url: q.url, auth: q.headers.authorization, body: Buffer.concat(b).toString("latin1") }); r.writeHead(stt.status, { "content-type": "application/json" }); r.end(JSON.stringify(stt.status === 200 ? { text: STT_TEXT, languages: [{ code: "tr" }] } : { error: { message: "no" } })); }); });
+await new Promise((r) => sttServer.listen(0, "127.0.0.1", r));
+process.env.S_TEST_STT_PORT = String(sttServer.address().port);
 let cur = null;
 async function start() {
   const { pid } = launch({ debugPort: PORT });
@@ -107,7 +114,6 @@ try {
   check("wake sensitivity out of range refused", await bad((s) => { s.wake.sensitivity = 9; }, "voi.e.sensitivity"));
   check("unknown STT model id refused", (await reason(page, "voice_set_settings", { settings: { ...base, sttModel: "../../evil" } })).startsWith("voi.e."));
   check("a keyword-spotting model cannot be set as the STT model", (await reason(page, "voice_set_settings", { settings: { ...base, sttModel: "kws-gigaspeech-3.3m" } })).startsWith("voi.e."));
-  check("ducking cannot be switched on (not implemented)", await bad((s) => { s.ducking = true; }, "voi.e.unsupported"));
   check("TTS rate out of range refused", (await reason(page, "voice_set_settings", { settings: { ...base, tts: { ...base.tts, rate: 50 } } })).startsWith("voi.e."));
   check("unknown start origin refused", (await invokeErr(page, "voice_start", { from: "wakeWord" })).startsWith("REJECTED"));
   check("stale session id refused", (await reason(page, "voice_stop", { session: 987654 })).startsWith("voi.e."));
@@ -119,6 +125,9 @@ try {
   check("remove plan for a model that is not installed refused", (await reason(page, "voice_plan_remove", { id: "whisper-base" })) === "voi.e.notInstalled");
   check("remove with a forged token refused", (await reason(page, "voice_execute_remove", { token: "deadbeef" })).startsWith("voi.e."));
   check("nothing changed by the refused calls", dbRows("SELECT key FROM app_meta WHERE key = 'voice.settings'").length === 0);
+  { // Phase 20A: ducking is done by Windows (communications stream); the switch is stored and goes back off
+    const on = await invoke(page, "voice_set_settings", { settings: { ...base, ducking: true } }); const off = await invoke(page, "voice_set_settings", { settings: base });
+    check("ducking is opt-in and can be switched on and off", on.settings.ducking === true && off.settings.ducking === false); }
 
   group = "install (pinned catalogue, verified)";
   const plan = await invoke(page, "voice_plan_install", { id: "whisper-base" });
@@ -244,6 +253,34 @@ try {
   check("wake word off → listener closed", await until(async () => { const s = await status(page); return !s.wakeListening && !s.micOpen; }, 6000));
   await sleep(500);
 
+  group = "external recognition (synthetic provider on this computer)";
+  {
+    const set = async (x) => invoke(page, "voice_set_settings", { settings: { ...(await invoke(page, "voice_get_status")).settings, ...x } });
+    check("off by default; no key → no approval offered", (await status(page)).cloud === false && (await reason(page, "voice_plan_cloud")) === "voi.e.cloudKey");
+    await invoke(page, "assistant_set_key", { provider: "openai", key: STT_KEY });
+    check("a stored key alone sends nothing and turns nothing on", (await status(page)).cloud === false && stt.hits.length === 0);
+    check("settings cannot turn it on; forged token refused", (await reason(page, "voice_set_settings", { settings: { ...(await invoke(page, "voice_get_status")).settings, cloudStt: true } })) === "voi.e.cloudConsent" && (await reason(page, "voice_execute_cloud", { token: "0".repeat(32) })) === "voi.e.token");
+    await page.eval(`location.hash = "#/settings/voice"`); await until(() => page.eval("!!document.querySelector('#voi-set [data-cloud]:not(:disabled)')"), 8000);
+    await page.eval("document.querySelector('#voi-set [data-cloud]').click()");
+    check("the switch opens an approval that names the provider; still off", await until(() => page.eval("/api\\.openai\\.com/.test(document.querySelector('[role=dialog],[role=alertdialog],dialog')?.textContent ?? '')"), 5000) && (await status(page)).cloud === false);
+    writeFileSync(join(OUT, "voice-external-approval.png"), await page.screenshot());
+    await page.key("Escape", { keyCode: 27 }); await sleep(300);
+    const plan = await invoke(page, "voice_plan_cloud");
+    await invoke(page, "voice_execute_cloud", { token: plan.token });
+    check("approved → on; the token works once", (await status(page)).cloud === true && (await reason(page, "voice_execute_cloud", { token: plan.token })) === "voi.e.token");
+    fixture(wav(0.4, 1.2, 2.0), "fixture must not be used"); const n0 = msgs().length;
+    await invoke(page, "voice_start", { from: "button" });
+    check("the provider's text reaches the Assistant", await until(() => msgs().slice(n0).some((m) => m.role === "user" && m.text === STT_TEXT), 15000), msgs().slice(n0).map((m) => m.text).join(" | "));
+    check("exactly one request with key, model and WAV", stt.hits.length === 1 && stt.hits[0].url === "/v1/audio/transcriptions" && stt.hits[0].auth === `Bearer ${STT_KEY}` && stt.hits[0].body.includes("gpt-transcribe") && stt.hits[0].body.includes("RIFF"), stt.hits.map((h) => h.url).join(","));
+    await waitState(page, ["completed", "cancelled", "ready"], 20000);
+    stt.status = 401; await invoke(page, "voice_start", { from: "button" });
+    check("a refused key is an error, no retry and no silent fallback", await until(async () => (await status(page)).error === "voi.e.cloudAuth", 15000) && stt.hits.length === 2, `${(await status(page)).error} ${stt.hits.length}`);
+    check("Privacy Center shows it", (await invoke(page, "unified_get_privacy")).find((x) => x.id === "voiceExternal")?.state === "on");
+    await set({ cloudStt: false });
+    await invoke(page, "assistant_delete_key", { provider: "openai" });
+    check("off again; the key is not in S's database", (await status(page)).cloud === false && !dbRows("SELECT value FROM meta").some((r) => String(r.value).includes(STT_KEY)));
+  }
+
   group = "timeline (opt-in)";
   check("no voice entries on the Timeline while the option is off", !dbRows("SELECT * FROM activity_events").some((r) => JSON.stringify(r).includes("voice.session")));
   await invoke(page, "voice_set_settings", { settings: { ...(await invoke(page, "voice_get_status")).settings, timeline: true } });
@@ -282,6 +319,8 @@ try {
 } catch (e) {
   check("suite ran to completion", false, e.stack?.split("\n").slice(0, 3).join(" | "));
 } finally {
+  if (cur) await invoke(cur.page, "assistant_delete_key", { provider: "openai" }).catch(() => {}); // fake key, test target only
+  sttServer.close();
   await quit().catch(() => {});
   group = "isolation";
   check("user's S data folder unchanged", JSON.stringify(productionFingerprint()) === JSON.stringify(PROD0));

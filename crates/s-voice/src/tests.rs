@@ -339,3 +339,47 @@ fn wav_roundtrip_and_synthetic_source_is_labelled() {
     assert!(s.1 >= 16000, "1 s of audio at 16 kHz arrived ({})", s.1);
     assert!(s.2, "stop ends the source");
 }
+
+#[test]
+fn long_speech_is_split_into_whisper_windows_at_a_pause() {
+    let rate = pcm::STT_RATE as usize;
+    let mut x: Vec<f32> = (0..rate * 60)
+        .map(|i| (i as f32 * 0.3).sin() * 0.4)
+        .collect();
+    // a short pause 26 s in
+    x[rate * 26..rate * 26 + rate / 2].fill(0.0);
+    let w = pcm::windows(&x);
+    assert_eq!(
+        w.iter().map(|p| p.len()).sum::<usize>(),
+        x.len(),
+        "nothing lost"
+    );
+    assert!(w.iter().all(|p| p.len() <= pcm::WINDOW_S * rate));
+    assert!(
+        (rate * 26..rate * 26 + rate / 2).contains(&w[0].len()),
+        "{}",
+        w[0].len()
+    );
+    assert_eq!(pcm::windows(&x[..rate]).len(), 1);
+    assert!(pcm::windows(&[]).is_empty());
+}
+
+#[test]
+fn a_capture_released_from_its_own_thread_does_not_wait_for_itself() {
+    use crate::source::Capture;
+    use std::sync::mpsc::channel;
+    use std::sync::{Arc, atomic::AtomicBool};
+    let (give, take) = channel::<Capture>();
+    let (done, ok) = channel();
+    let thread = std::thread::spawn(move || {
+        take.recv().unwrap().stop();
+        done.send(()).unwrap();
+    });
+    give.send(Capture {
+        stop: Arc::new(AtomicBool::new(false)),
+        thread: Some(thread),
+    })
+    .unwrap();
+    ok.recv_timeout(std::time::Duration::from_secs(3))
+        .expect("deadlock");
+}

@@ -64,6 +64,7 @@ fn svc(tag: &str, audio: Vec<u8>, text: &str) -> (Arc<Service>, Arc<Rec>, PathBu
                 wav: d.join("in.wav"),
                 transcript: d.join("in.txt"),
                 speed: 2.0,
+                real_engine: false,
             }),
             worker_memory: 256 * 1024 * 1024,
         },

@@ -841,10 +841,24 @@ impl AssistantHost for ShellAssistantHost {
         if let Some(r) = crate::orch_assistant::read(&self.app, call) {
             return r;
         }
+        if let Some(r) = crate::intel_assistant::read(&self.app, call) {
+            return r;
+        }
         self.read_inner(call)
     }
 
     fn prepare(&self, call: &ToolCall) -> Result<Prepared, HostError> {
+        // Phase 18: remember / forget one Personal Intelligence record (no engine token)
+        if crate::intel_assistant::is_intel(call) {
+            let (title, rows, warnings) = crate::intel_assistant::prepare(&self.app, call)?;
+            return Ok(Prepared {
+                call: call.clone(),
+                title,
+                rows,
+                warnings,
+                engine_token: None,
+            });
+        }
         // Phase 15: AI tasks — a draft (creation only) or a graceful cancel; no engine token is involved
         if crate::orch_assistant::is_orch(call) {
             let (title, rows, warnings) = crate::orch_assistant::prepare(&self.app, call)?;
@@ -942,6 +956,20 @@ impl AssistantHost for ShellAssistantHost {
                     rows,
                     warnings: p.warnings,
                     engine_token: Some(p.token),
+                })
+            }
+            ToolCall::DraftAutomation { template, lang } => {
+                let (name, description, graph, _) =
+                    s_automation::templates::build(template, lang).ok_or(HostError::NotFound)?;
+                Ok(Prepared {
+                    call: call.clone(),
+                    title: short(&name, 80),
+                    rows: vec![
+                        lit("", short(&description, 300)),
+                        row("asl.r.steps", graph.nodes.len().to_string()),
+                    ],
+                    warnings: vec!["asl.w.automationDraft".into()],
+                    engine_token: None,
                 })
             }
             ToolCall::PrepareAutomationRun { workflow_id } => {
@@ -1105,6 +1133,9 @@ impl AssistantHost for ShellAssistantHost {
 
     fn apply(&self, p: &Prepared) -> Result<Vec<Row>, HostError> {
         use s_automation::model::Spec;
+        if crate::intel_assistant::is_intel(&p.call) {
+            return crate::intel_assistant::apply(&self.app, &p.call);
+        }
         if crate::orch_assistant::is_orch(&p.call) {
             return crate::orch_assistant::apply(&self.app, &p.call);
         }
@@ -1150,6 +1181,19 @@ impl AssistantHost for ShellAssistantHost {
                 let tok = p.engine_token.as_deref().ok_or(HostError::Changed)?;
                 self.actions.workspace_apply(tok).map_err(act_err)?;
                 done("asl.act.workspace")
+            }
+            ToolCall::DraftAutomation { template, lang } => {
+                let r = st.automation.create_from_template(template, lang);
+                st.audit.record(
+                    "assistant.action",
+                    "automationDraft",
+                    if r.is_ok() { "ok" } else { "refused" },
+                );
+                let w = r.map_err(|_| HostError::Failed)?;
+                Ok(vec![
+                    row("asl.r.done", "asl.act.automationDraft"),
+                    lit("", short(&w.name, 80)),
+                ])
             }
             ToolCall::PrepareAutomationRun { workflow_id } => {
                 let r = st.automation.run(workflow_id);
@@ -1303,6 +1347,9 @@ impl AssistantHost for ShellAssistantHost {
         }
     }
 
+    fn find_memories(&self, query: &str) -> Vec<Named> {
+        crate::intel_assistant::find(&self.app, query)
+    }
     fn projects(&self) -> Vec<Named> {
         let Ok(st) = self.st() else { return vec![] };
         st.projects
@@ -1378,11 +1425,22 @@ impl AssistantHost for ShellAssistantHost {
                 ..Default::default()
             };
             let ok = unsafe { GlobalMemoryStatusEx(&mut ms) }.is_ok();
+            let gpu = self
+                .app
+                .try_state::<AppState>()
+                .and_then(|st| st.system.cached_frames().inventory)
+                .and_then(|i| {
+                    i.gpus
+                        .into_iter()
+                        .max_by(|a, b| a.dedicated_bytes.total_cmp(&b.dedicated_bytes))
+                });
             Some(HardwareHint {
                 ram_gb: ok.then(|| (ms.ullTotalPhys as f64 / 1_073_741_824.0).round()),
-                // GPU memory is not read here (no driver query); the UI says it is unknown
-                gpu: None,
-                vram_gb: None,
+                // the inventory S already holds (Phase 03): nothing is sampled for this; unknown until it was read once
+                gpu: gpu.as_ref().map(|g| g.name.clone()),
+                vram_gb: gpu
+                    .filter(|g| g.dedicated_bytes > 0.0)
+                    .map(|g| (g.dedicated_bytes / 1_073_741_824.0 * 10.0).round() / 10.0),
             })
         }
         #[cfg(not(windows))]
@@ -1453,6 +1511,14 @@ fn launch_err(r: s_workspaces::launcher::Refusal) -> HostError {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn automation_templates_are_the_engines_own() {
+        assert_eq!(
+            s_assistant::tools::AUTOMATION_TEMPLATES,
+            s_automation::templates::IDS
+        );
+    }
 
     #[test]
     fn errors_map_to_safe_keys_and_codes() {

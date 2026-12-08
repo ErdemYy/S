@@ -12,6 +12,7 @@ fn main() {
             DeskEvent::Audio { .. } => "audio",
             DeskEvent::Device { .. } => "device",
             DeskEvent::Power => "power",
+            DeskEvent::Network { .. } => "network",
             DeskEvent::Hotkey(_) => "hotkey",
             DeskEvent::Display => "display",
             DeskEvent::Foreground(_) => "foreground",

@@ -27,6 +27,8 @@ export default defineConfig({
         main: fileURLToPath(new URL("./index.html", import.meta.url)),
         island: fileURLToPath(new URL("./island.html", import.meta.url)),
         dock: fileURLToPath(new URL("./dock.html", import.meta.url)),
+        // Phase 17: the S Remote phone client (served only by S's loopback remote listener, never by the WebView)
+        remote: fileURLToPath(new URL("./remote.html", import.meta.url)),
       },
     },
   },

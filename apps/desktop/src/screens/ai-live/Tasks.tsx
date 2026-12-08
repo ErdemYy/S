@@ -13,6 +13,7 @@ import {
   type AiDiff, type AiProviderCaps_Serialize as Caps, type AiTaskState, type AiDepKind,
 } from "../../ipc/bindings";
 import { t } from "../../core/i18n";
+import { pageHidden } from "../../core/visibility";
 import { toast } from "../../components/ui";
 import { onTasks, tasksState, reload, errKey, isLive, isDone, LIVE, QUEUE, DONE, visualOf, elapsed } from "../../ai/tasks";
 import { projectsState, onProjects } from "../../projects/live";
@@ -236,7 +237,8 @@ function TaskDetail({ id }: { id: string }) {
     return () => { dead = true; };
   }, [id, s.seq]);
   // elapsed time counts locally from the engine's start time (1 s) only while the task is live
-  useEffect(() => { if (!d || !isLive(d.task)) return; const h = setInterval(() => tick((x) => x + 1), 1000); return () => clearInterval(h); }, [d]);
+  // Phase 19: the elapsed-time ticker does no work while the window is hidden / minimised
+  useEffect(() => { if (!d || !isLive(d.task)) return; const h = setInterval(() => { if (!pageHidden()) tick((x) => x + 1); }, 1000); return () => clearInterval(h); }, [d]);
   if (err) return <div className="empty" role="alert">{t(err)} <a href="#/ai/tasks">{t("ot.d.back")}</a></div>;
   if (!d) return <p className="muted" role="status">{t("ot.loading")}</p>;
   const x = d.task;

@@ -52,9 +52,29 @@ pub enum ToolId {
     GetAiTasks,
     DraftAiTask,
     CancelAiTask,
+    // Phase 20A — a disabled automation from one of S's own templates (AS-07)
+    DraftAutomation,
+    // Phase 18 — Personal Intelligence (Local Intelligence only: never offered to or callable by a model)
+    GetPersonalBriefing,
+    GetProjectContinuity,
+    RecallMemories,
+    GetPersonalAnalytics,
+    RememberMemory,
+    ForgetMemory,
 }
 
 /// Phase 15 closed value sets: providers that can take a dispatched task, and task types.
+/// Automation templates the Assistant may draft from (the ids of `s_automation::templates`, checked by a shell test)
+/// and the two languages their texts exist in.
+pub const AUTOMATION_TEMPLATES: [&str; 6] = [
+    "developmentStart",
+    "memoryWatch",
+    "aiSessionCompleted",
+    "studySession",
+    "storageCheck",
+    "projectKnowledge",
+];
+pub const LANGS: [&str; 2] = ["tr", "en"];
 pub const AI_TASK_PROVIDERS: [&str; 2] = ["claude", "codex"];
 pub const AI_TASK_TYPES: [&str; 10] = [
     "codeReview",
@@ -755,6 +775,20 @@ pub static TOOLS: &[ToolSpec] = &[
         "approval card"
     ),
     spec!(
+        DraftAutomation,
+        "draft_automation",
+        "Propose a new automation from one of S's templates. Approving the card only creates it DISABLED; the user completes its targets and turns it on in the Automation Studio.",
+        Low,
+        true,
+        true,
+        "automation.draft",
+        Automation,
+        2000,
+        "creates a disabled automation record in S",
+        ERR_ACT,
+        "approval card"
+    ),
+    spec!(
         CancelAiTask,
         "cancel_ai_task",
         "Cancel an S-started AI task gracefully (a queued task never starts; a running one gets Ctrl+C). User-only.",
@@ -779,6 +813,90 @@ pub static TOOLS: &[ToolSpec] = &[
         System,
         3000,
         "changes the system output volume",
+        ERR_ACT,
+        "approval card"
+    ),
+    spec!(
+        GetPersonalBriefing,
+        "get_personal_briefing",
+        "Today's local briefing from S's own records: the user's day plan, AI tasks waiting, goals, resume cards. Local only.",
+        Read,
+        false,
+        false,
+        "intel.read",
+        Activity,
+        1500,
+        NONE,
+        ERR_READ,
+        "{briefing}"
+    ),
+    spec!(
+        GetProjectContinuity,
+        "get_project_continuity",
+        "Where the user left off in a project (or the recent projects): last S activity, open AI results, the user's next steps and decisions. Local only.",
+        Read,
+        false,
+        false,
+        "intel.read",
+        Projects,
+        2000,
+        NONE,
+        ERR_READ,
+        "{continuity}"
+    ),
+    spec!(
+        RecallMemories,
+        "recall_memories",
+        "The user's approved memories about them or about one project. Local only; never sent to a model.",
+        Read,
+        false,
+        false,
+        "intel.memory.read",
+        Activity,
+        1000,
+        NONE,
+        ERR_READ,
+        "{memories[]}"
+    ),
+    spec!(
+        GetPersonalAnalytics,
+        "get_personal_analytics",
+        "Measured Focus time per project and S activity counts for today / this week; unobserved time is reported as unknown. Local only.",
+        Read,
+        false,
+        false,
+        "intel.read",
+        Activity,
+        1500,
+        NONE,
+        ERR_READ,
+        "{analytics}"
+    ),
+    spec!(
+        RememberMemory,
+        "remember_memory",
+        "Store one memory the user dictated, exactly as shown on the approval card. Credentials and sensitive classes are refused.",
+        Low,
+        false,
+        true,
+        "intel.memory.write",
+        Activity,
+        1000,
+        "stores one Personal Intelligence record",
+        ERR_ACT,
+        "approval card"
+    ),
+    spec!(
+        ForgetMemory,
+        "forget_memory",
+        "Remove one of S's own memory records the user named (the source it points at is never touched).",
+        Low,
+        false,
+        true,
+        "intel.memory.write",
+        Activity,
+        1000,
+        "removes one Personal Intelligence record",
         ERR_ACT,
         "approval card"
     ),
@@ -900,6 +1018,10 @@ pub enum ToolCall {
     PrepareAutomationRun {
         workflow_id: String,
     },
+    DraftAutomation {
+        template: &'static str,
+        lang: &'static str,
+    },
     StartFocus {
         minutes: Option<u32>,
         project_id: Option<String>,
@@ -971,6 +1093,28 @@ pub enum ToolCall {
     /// None: the only live / queued task (the shell refuses when there is not exactly one)
     CancelAiTask {
         task_id: Option<String>,
+    },
+    GetPersonalBriefing,
+    /// None: the recent projects' resume cards
+    GetProjectContinuity {
+        project_id: Option<String>,
+    },
+    RecallMemories {
+        project_id: Option<String>,
+        about_me: bool,
+    },
+    GetPersonalAnalytics {
+        range: Range,
+    },
+    RememberMemory {
+        content: String,
+        /// one of `intent::personal::MEMORY_CATEGORIES`
+        category: &'static str,
+        project_id: Option<String>,
+    },
+    /// a single record the shell resolved from the user's words
+    ForgetMemory {
+        memory_id: String,
     },
 }
 
@@ -1078,8 +1222,15 @@ impl ToolCall {
             C::CopyToClipboard { .. } => ToolId::CopyToClipboard,
             C::TakeScreenshot { .. } => ToolId::TakeScreenshot,
             C::GetAiTasks => ToolId::GetAiTasks,
+            C::DraftAutomation { .. } => ToolId::DraftAutomation,
             C::DraftAiTask { .. } => ToolId::DraftAiTask,
             C::CancelAiTask { .. } => ToolId::CancelAiTask,
+            C::GetPersonalBriefing => ToolId::GetPersonalBriefing,
+            C::GetProjectContinuity { .. } => ToolId::GetProjectContinuity,
+            C::RecallMemories { .. } => ToolId::RecallMemories,
+            C::GetPersonalAnalytics { .. } => ToolId::GetPersonalAnalytics,
+            C::RememberMemory { .. } => ToolId::RememberMemory,
+            C::ForgetMemory { .. } => ToolId::ForgetMemory,
         }
     }
     pub fn spec(&self) -> &'static ToolSpec {
@@ -1282,6 +1433,14 @@ impl ToolCall {
                 },
             },
             T::GetAiTasks => ToolCall::GetAiTasks,
+            T::DraftAutomation => ToolCall::DraftAutomation {
+                template: pick(&AUTOMATION_TEMPLATES, &a.text("template", 30)?)
+                    .ok_or(ToolError::Invalid("template"))?,
+                lang: match a.opt_text("language", 2)? {
+                    None => "tr",
+                    Some(l) => pick(&LANGS, &l).ok_or(ToolError::Invalid("language"))?,
+                },
+            },
             T::DraftAiTask => {
                 let instructions = match a.0.get("instructions") {
                     Some(Value::String(s)) if !s.trim().is_empty() && s.chars().count() <= 4000 => {
@@ -1303,7 +1462,15 @@ impl ToolCall {
                     instructions,
                 }
             }
-            T::ApplyApprovedWorkspacePlan | T::ExecuteApprovedAutomation | T::CancelAiTask => {
+            T::ApplyApprovedWorkspacePlan
+            | T::ExecuteApprovedAutomation
+            | T::CancelAiTask
+            | T::GetPersonalBriefing
+            | T::GetProjectContinuity
+            | T::RecallMemories
+            | T::GetPersonalAnalytics
+            | T::RememberMemory
+            | T::ForgetMemory => {
                 return Err(ToolError::NotCallable);
             }
         })
@@ -1338,6 +1505,7 @@ fn allowed_fields(id: ToolId) -> &'static [&'static str] {
         T::OpenWindowsSettings => &["page"],
         T::CopyToClipboard => &["text"],
         T::TakeScreenshot => &["to"],
+        T::DraftAutomation => &["template", "language"],
         T::DraftAiTask => &[
             "provider",
             "project_id",
@@ -1459,6 +1627,8 @@ pub fn input_schema(id: ToolId) -> Value {
                         json!({"type": "string", "maxLength": 10, "description": "file extension without the dot, e.g. pdf"})
                     }
                     "text" | "instructions" => json!({"type": "string", "maxLength": 4000}),
+                    "template" => json!({"type": "string", "enum": AUTOMATION_TEMPLATES}),
+                    "language" => json!({"type": "string", "enum": LANGS}),
                     "provider" => json!({"type": "string", "enum": AI_TASK_PROVIDERS}),
                     "task_type" => json!({"type": "string", "enum": AI_TASK_TYPES}),
                     "title" => json!({"type": "string", "maxLength": 120}),
@@ -1492,6 +1662,7 @@ pub fn input_schema(id: ToolId) -> Value {
         ToolId::SetRadio => vec!["radio", "on"],
         ToolId::OpenWindowsSettings => vec!["page"],
         ToolId::CopyToClipboard => vec!["text"],
+        ToolId::DraftAutomation => vec!["template"],
         ToolId::DraftAiTask => vec!["provider", "title", "instructions"],
         _ => vec![],
     };

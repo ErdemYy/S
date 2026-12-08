@@ -13,6 +13,7 @@ import { confirmDialog } from "../components/intel";
 import "../core/i18n-native";
 import { kv } from "../platform/kv";
 import { isNative } from "../platform/native";
+import "../core/i18n-uni";
 import { runtime } from "../platform/runtime";
 import "../core/i18n-sys";
 import "../styles/system-live.css";
@@ -22,11 +23,11 @@ import "../core/i18n-storage";
 import "../core/i18n-knowledge-core";
 import { commands } from "../ipc/bindings";
 
-const SECTIONS = ["general", "appearance", "dock", "island", "keyboard", "voice", "performance", "system", "privacy", "providers", "about"] as const;
+const SECTIONS = ["general", "appearance", "dock", "island", "keyboard", "voice", "remote", "performance", "system", "privacy", "providers", "about"] as const;
 type Section = (typeof SECTIONS)[number];
-const ICON: Record<Section, string> = { general: "settings", appearance: "eye", dock: "grid", island: "island", keyboard: "command", voice: "mic", performance: "sparkline", system: "system", privacy: "permission", providers: "ai", about: "info" };
+const ICON: Record<Section, string> = { general: "settings", appearance: "eye", dock: "grid", island: "island", keyboard: "command", voice: "mic", remote: "permission", performance: "sparkline", system: "system", privacy: "permission", providers: "ai", about: "info" };
 const MODS = ["home", "projects", "workspaces", "system", "storage", "ai", "knowledge", "atlas", "automations", "timeline", "focus", "assistant", "command", "island"];
-const ICONS: Record<string, string> = { home: "home", projects: "projects", workspaces: "workspaces", system: "system", storage: "storage", ai: "ai", knowledge: "knowledge", atlas: "atlas", automations: "automations", timeline: "timeline", focus: "focus", assistant: "assistant", command: "command", island: "island", settings: "settings" };
+const ICONS: Record<string, string> = { home: "home", projects: "projects", workspaces: "workspaces", system: "system", storage: "storage", ai: "ai", knowledge: "knowledge", atlas: "atlas", automations: "automations", timeline: "timeline", focus: "focus", assistant: "assistant", control: "control", intelligence: "memory", center: "list", command: "command", island: "island", settings: "settings" };
 const PROVIDERS = [["claude", "Claude"], ["codex", "Codex"], ["chatgpt", "ChatGPT"], ["gemini", "Gemini"], ["deepseek", "DeepSeek"], ["local", "Local AI"]] as const;
 export const BUILD = { version: __S_VERSION__, mode: import.meta.env.MODE };
 
@@ -41,6 +42,9 @@ export function mountSettings(view: HTMLElement, route: Route) {
   const sel = (id: string, label: string, opts: [string, string][], cur: string) => `<label class="field se-sel"><span class="sr-only">${esc(label)}</span><select id="${esc(id)}" data-sel="${esc(id)}" aria-label="${esc(label)}">${opts.map(([v, l]) => `<option value="${esc(v)}" ${v === cur ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></label>`;
   const future = (phase: string) => `<span class="se-future" data-tip="${esc(t("se.futureTip"))}" tabindex="0">${esc(t("se.future", { p: phase }))}</span>`;
   const applied = () => `<span class="se-live">${esc(t("se.applied"))}</span>`;
+  // Phase 19: in the desktop app a prototype-only preference either links to where S really handles it, or says
+  // plainly that it is not supported (never a "coming in phase N" badge for something that already exists)
+  const elsewhere = (href: string, label: string) => `<a class="btn btn--sm" href="${esc(href)}">${esc(label)}</a>`;
   const row = (title: string, desc: string, control: string, tag = "") => `<div class="set-group__row"><div class="se-txt"><b>${esc(title)}${tag ? ` ${tag}` : ""}</b>${desc ? `<span>${esc(desc)}</span>` : ""}</div><div class="se-ctl">${control}</div></div>`;
   const group = (title: string, body: string, note = "") => `<section class="set-group"><h3>${esc(title)}</h3>${body}${note ? `<p class="se-note">${esc(note)}</p>` : ""}</section>`;
 
@@ -58,10 +62,13 @@ export function mountSettings(view: HTMLElement, route: Route) {
           row(t("se.start"), t("se.start.d"), sel("startScreen", t("se.start"), (["home", "projects", "workspaces", "focus", "timeline", "assistant"] as const).map((x) => [x, t(`nav.${x}`)]), p.startScreen), applied()) +
           row(t("se.clock"), t("se.clock.d"), seg("clock", t("se.clock"), [["24h", "14:30"], ["12h", "2:30 PM"]], p.clock), applied()) +
           row(t("se.date"), t("se.date.d"), seg("dateFmt", t("se.date"), [["long", new Date().toLocaleDateString(lang() === "tr" ? "tr-TR" : "en-GB", { day: "numeric", month: "long" })], ["numeric", new Date().toLocaleDateString(lang() === "tr" ? "tr-TR" : "en-GB")], ["iso", new Date().toISOString().slice(0, 10)]], p.dateFmt), applied())) +
-        group(t("se.g.notify"), row(t("se.n.system"), t("se.n.system.d"), sw("notify.system", p.notify.system, t("se.n.system")), future("12")) + row(t("se.n.ai"), t("se.n.ai.d"), sw("notify.ai", p.notify.ai, t("se.n.ai")), future("09")) +
+        group(t("se.g.notify"), (isNative
+            ? row(t("se.n.system"), t("uni.se.notifyIsland"), elsewhere("#/settings/island", t("uni.se.island"))) + row(t("se.n.ai"), t("uni.se.notifyIsland"), elsewhere("#/settings/island", t("uni.se.island")))
+            : row(t("se.n.system"), t("se.n.system.d"), sw("notify.system", p.notify.system, t("se.n.system")), future("12")) + row(t("se.n.ai"), t("se.n.ai.d"), sw("notify.ai", p.notify.ai, t("se.n.ai")), future("09"))) +
           row(t("se.n.auto"), t("se.n.auto.d"), sw("notify.automations", p.notify.automations, t("se.n.auto")), applied()) + row(t("se.n.quiet"), t("se.n.quiet.d"), sw("notify.quietInFocus", p.notify.quietInFocus, t("se.n.quiet")), applied()), t("se.notifyNote")) +
         group(t("se.g.startup"), `<div class="se-preview"><p class="overline">${esc(t("se.startupPreview"))}</p><ol>${["1", "2", "3", "4"].map((n) => `<li>${esc(t(`se.startup.${n}`, { s: t(`nav.${p.startScreen}`) }))}</li>`).join("")}</ol></div>` +
-          row(t("se.autostart"), t("se.autostart.d"), sw("island.startup", p.island.startup, t("se.autostart")), future("13"))) +
+          (isNative ? row(t("se.autostart"), t("se.autostart.d"), elsewhere("#/settings/island", t("uni.se.island")))
+            : row(t("se.autostart"), t("se.autostart.d"), sw("island.startup", p.island.startup, t("se.autostart")), future("13")))) +
         group(t("nat.g.window"), row(t("nat.close"), t("nat.close.d"), sel("closeAction", t("nat.close"), [["ask", t("nat.close.ask")], ["tray", t("nat.close.tray")], ["quit", t("nat.close.quit")]], p.app.closeAction), isNative ? applied() : `<span class="se-fixed">${esc(t("nat.desktopOnly"))}</span>`));
       case "appearance": {
         const dark = matchMedia("(prefers-color-scheme: dark)").matches;
@@ -87,6 +94,8 @@ export function mountSettings(view: HTMLElement, route: Route) {
       }
       // Phase 16: S Voice (native only; nothing loads until the user turns voice on)
       case "voice": return h + (isNative ? `<div id="voi-set" aria-busy="true"></div>` : `<p class="se-note">${esc(t("nat.desktopOnly"))}</p>`);
+      // Phase 17: Remote Access (native only; off by default, loopback listener only while on)
+      case "remote": return h + (isNative ? `<div id="rmt-set" aria-busy="true"></div>` : `<p class="se-note">${esc(t("nat.desktopOnly"))}</p>`);
       case "island": {
         // Phase 13: in the desktop app this section is the real Desktop Integration panel (settings-desktop.ts)
         if (isNative) return h + `<div id="dk-desk" aria-busy="true"></div>`;
@@ -118,7 +127,7 @@ export function mountSettings(view: HTMLElement, route: Route) {
           group(t("se.g.3d"), row(t("se.quality"), t("se.quality.d"), seg("quality", t("se.quality"), [["low", t("se.q.low")], ["medium", t("se.q.medium")], ["high", t("se.q.high")]], pf.quality), applied()) +
             row(t("se.scale"), t("se.scale.d", { dpr: String(Math.round((window.devicePixelRatio || 1) * 100) / 100) }), seg("renderScale", t("se.scale"), [["1", "1×"], ["1.25", "1,25×"], ["1.5", "1,5×"], ["1.75", "1,75×"], ["2", "2×"]], String(pf.renderScale)), applied()) +
             row(t("se.effects"), t("se.effects.d"), sw("perf.effects", pf.effects, t("se.effects")), applied()), t("se.3dNote")) +
-          group(t("se.g.bg"), row(t("se.bg"), t("se.bg.d"), seg("background", t("se.bg"), [["pause", t("se.bg.pause")], ["reduce", t("se.bg.reduce")]], pf.background), pf.background === "pause" ? applied() : future("02")), t("se.perfNote"));
+          group(t("se.g.bg"), isNative ? row(t("se.bg"), t("se.bg.d"), `<span>${esc(t("se.bg.pause"))}</span>`, applied()) : row(t("se.bg"), t("se.bg.d"), seg("background", t("se.bg"), [["pause", t("se.bg.pause")], ["reduce", t("se.bg.reduce")]], pf.background), pf.background === "pause" ? applied() : future("02")), t("se.perfNote"));
       }
       case "system": {
         // Phase 03: every switch here changes native behaviour immediately (Rust re-validates and reconfigures the sampler)
@@ -140,10 +149,16 @@ export function mountSettings(view: HTMLElement, route: Route) {
       }
       case "privacy": {
         const pr = p.privacy; const keys = storedKeys();
-        return h + group(t("se.g.files"), `<ul class="se-roots" role="list"><li><code>C:/Proje</code><span>${esc(t("se.root.rw"))}</span></li><li><code>%USERPROFILE%/Downloads</code><span>${esc(t("se.root.ro"))}</span></li></ul>`, t("se.filesNote")) +
+        return h + (isNative
+          ? group(t("se.g.files"), row(t("nav.knowledge"), t("uni.pv.knowledge.c"), elsewhere("#/knowledge/sources", t("nav.knowledge"))) + row(t("nav.projects"), "", elsewhere("#/projects", t("nav.projects"))))
+          : group(t("se.g.files"), `<ul class="se-roots" role="list"><li><code>C:/Proje</code><span>${esc(t("se.root.rw"))}</span></li><li><code>%USERPROFILE%/Downloads</code><span>${esc(t("se.root.ro"))}</span></li></ul>`, t("se.filesNote"))) +
           group(t("se.g.activity"), (isNative ? `<div id="act-priv" aria-busy="true"></div>` : row(t("se.activity"), t("se.activity.d"), seg("activity", t("se.activity"), [["off", t("se.off")], ["projects", t("se.act.projects")], ["apps", t("se.act.apps")]], pr.activity), future("10"))) +
-            row(t("se.aiShare"), t("se.aiShare.d"), seg("aiShare", t("se.aiShare"), [["never", t("se.never")], ["ask", t("se.ask")]], pr.aiShare), future("09")) +
-            row(t("se.telemetry"), t("se.telemetry.d"), sw("privacy.telemetry", pr.telemetry, t("se.telemetry")), future("—"))) +
+            (isNative
+              ? row(t("se.aiShare"), t("uni.se.aiShareNative"), elsewhere("#/assistant", t("uni.se.assistant"))) +
+                row(t("se.telemetry"), t("uni.se.telemetryNone"), `<span class="se-fixed">${esc(t("se.off"))}</span>`) +
+                row(t("uni.se.privacyCenter"), t("uni.se.privacyCenter.d"), elsewhere("#/center/privacy", t("uni.se.privacyCenter")))
+              : row(t("se.aiShare"), t("se.aiShare.d"), seg("aiShare", t("se.aiShare"), [["never", t("se.never")], ["ask", t("se.ask")]], pr.aiShare), future("09")) +
+                row(t("se.telemetry"), t("se.telemetry.d"), sw("privacy.telemetry", pr.telemetry, t("se.telemetry")), future("—")))) +
           group(t("se.g.safety"), row(t("se.confirmRisky"), t("se.confirmRisky.d"), sw("confirmRisky", true, t("se.confirmRisky"), true), `<span class="se-fixed">${esc(t("se.locked"))}</span>`) +
             row(t("se.logs"), t("se.logs.d"), sw("privacy.logs", pr.logs, t("se.logs")), applied()) + logsPreview(pr.logs)) +
           group(t("se.g.local"), `<p class="se-note">${esc(t("se.local.d"))}</p><table class="dtable"><thead><tr><th>${esc(t("se.col.key"))}</th><th>${esc(t("se.col.what"))}</th><th class="num">${esc(t("se.col.size"))}</th></tr></thead><tbody>${keys.map(([k, n]) => `<tr><td><code>${esc(k)}</code></td><td>${esc(t(`se.key.${k}`))}</td><td class="num">${n.toLocaleString()} B</td></tr>`).join("") || `<tr><td colspan="3" class="muted">${esc(t("se.local.none"))}</td></tr>`}</tbody></table>
@@ -153,7 +168,7 @@ export function mountSettings(view: HTMLElement, route: Route) {
       case "providers": if (isNative) return h + `<p class="se-lede">${esc(t("se.prov.native"))}</p><div class="se-acts"><a class="btn btn--sm" href="#/ai/providers">${esc(t("se.prov.toAi"))}</a><a class="btn btn--sm" href="#/assistant">${esc(t("se.prov.toAsst"))}</a></div>`;
         return h + `<p class="se-lede">${esc(t("se.prov.d"))}</p><ul class="se-provs" role="list">${PROVIDERS.map(([id, name]) => `<li class="se-prov"><b>${esc(name)}</b><span class="se-pstate se-pstate--${id === "local" ? "unavailable" : "nc"}"><svg class="i" aria-hidden="true"><use href="#i-${id === "local" ? "unknown" : "permission"}"/></svg>${esc(t(id === "local" ? "se.prov.unavailable" : "se.prov.nc"))}</span><span class="muted">${esc(t(id === "local" ? "se.prov.local.d" : "se.prov.nc.d"))}</span><button type="button" class="btn btn--sm" disabled aria-describedby="se-prov-why">${esc(t("se.prov.connect"))}</button></li>`).join("")}</ul><p class="se-note" id="se-prov-why">${esc(t("se.prov.why"))}</p>`;
       case "about": return h + `<div class="se-about">${logoSvg("se-logo")}<div><p class="se-about__n">S</p><p class="muted">${esc(t("se.about.tag"))}</p></div></div>` +
-        group(t("se.g.build"), `<dl class="tl-dl"><dt>${esc(t("se.version"))}</dt><dd><code>${esc(BUILD.version)}</code></dd><dt>${esc(t("se.mode"))}</dt><dd><code>${esc(BUILD.mode)}</code></dd><dt>${esc(t("se.phase"))}</dt><dd>${esc(t("nat.phase"))}</dd><dt>${esc(t("se.schema"))}</dt><dd>prefs schema 2</dd>${runtime.info ? `<dt>Build</dt><dd><code>${esc(runtime.info.build)}</code> · Tauri ${esc(runtime.info.tauriVersion)}${runtime.info.webviewVersion ? ` · WebView2 ${esc(runtime.info.webviewVersion)}` : ""}</dd>` : ""}</dl>`) + sourcesGroup() +
+        group(t("se.g.build"), `<dl class="tl-dl"><dt>${esc(t("se.version"))}</dt><dd><code>${esc(BUILD.version)}</code></dd><dt>${esc(t("se.mode"))}</dt><dd><code>${esc(BUILD.mode)}</code></dd><dt>${esc(t("se.schema"))}</dt><dd>prefs schema 2</dd>${runtime.info ? `<dt>Build</dt><dd><code>${esc(runtime.info.build)}</code> · Tauri ${esc(runtime.info.tauriVersion)}${runtime.info.webviewVersion ? ` · WebView2 ${esc(runtime.info.webviewVersion)}` : ""}</dd>` : ""}</dl>`) + sourcesGroup() +
         group(t("se.g.tech"), `<table class="dtable"><thead><tr><th>${esc(t("se.col.tech"))}</th><th>${esc(t("se.col.use"))}</th><th>${esc(t("se.col.license"))}</th></tr></thead><tbody>${[["TypeScript 6", "se.use.lang", "Apache-2.0"], ["Vite 8", "se.use.build", "MIT"], ["three.js 0.187", "se.use.3d", "MIT"], ["Inter", "se.use.font", "OFL-1.1"], ["Space Grotesk", "se.use.font", "OFL-1.1"], ["JetBrains Mono", "se.use.font", "OFL-1.1"], ["Tauri 2", "se.use.native", "MIT / Apache-2.0"], ["Rust", "se.use.native", "MIT / Apache-2.0"], ["SQLite (rusqlite)", "se.use.native", "Public domain / MIT"]].map(([a, b, c]) => `<tr><td>${esc(a)}</td><td>${esc(t(b))}</td><td><code>${esc(c)}</code></td></tr>`).join("")}</tbody></table>`) +
         group(t("se.g.localFirst"), `<p class="se-lede">${esc(t("se.localFirst"))}</p>`);
     }
@@ -169,7 +184,7 @@ export function mountSettings(view: HTMLElement, route: Route) {
   }
   function sourcesGroup(): string {
     const c = runtime.caps; if (!c) return "";
-    return group(t("nat.g.sources"), `<p class="se-note">${esc(t("nat.sources.d"))}</p><table class="dtable"><thead><tr><th>${esc(t("nat.col.source"))}</th><th>${esc(t("nat.col.mode"))}</th><th>${esc(t("nat.col.phase"))}</th></tr></thead><tbody>${c.providers.map((p) => `<tr><td>${esc(t(`nat.src.${p.id}`))}</td><td>${p.mode === "native" ? `<span class="se-live">${esc(t("nat.mode.native"))}</span>` : `<span class="proto-chip">${esc(t(`nat.mode.${p.mode}`))}</span>`}</td><td>Phase ${String(p.nativePhase).padStart(2, "0")}</td></tr>`).join("")}</tbody></table>`);
+    return group(t("nat.g.sources"), `<p class="se-note">${esc(t("nat.sources.d"))}</p><table class="dtable"><thead><tr><th>${esc(t("nat.col.source"))}</th><th>${esc(t("nat.col.mode"))}</th></tr></thead><tbody>${c.providers.map((p) => `<tr><td>${esc(t(`nat.src.${p.id}`))}</td><td>${p.mode === "native" ? `<span class="se-live">${esc(t("nat.mode.native"))}</span>` : `<span class="proto-chip">${esc(t(`nat.mode.${p.mode}`))}</span>`}</td></tr>`).join("")}</tbody></table>`);
   }
   function logsPreview(on: boolean) {
     if (!on) return `<p class="se-note">${esc(t("se.logsOff"))}</p>`;
@@ -183,6 +198,7 @@ export function mountSettings(view: HTMLElement, route: Route) {
   async function fillSystem() {
     if (sec === "island" && isNative) { const el = $("#dk-desk", view); if (el) void import("./settings-desktop").then((m) => m.fillDesktop(el)); return; }
     if (sec === "voice" && isNative) { const el = $("#voi-set", view); if (el) void import("./settings-voice").then((m) => m.fillVoice(el)); return; }
+    if (sec === "remote" && isNative) { const el = $("#rmt-set", view); if (el) void import("./settings-remote").then((m) => m.fillRemote(el)); return; }
     if (sec === "privacy" && isNative) { const el = $("#act-priv", view); if (el) void import("./settings-activity").then((m) => m.fillActivity(el)); return; }
     if (sec !== "system" || !isNative) return;
     const my = ++fillToken; const l = lang();

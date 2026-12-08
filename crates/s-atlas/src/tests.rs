@@ -773,3 +773,121 @@ fn layer_states_report_unsampled_and_empty_sources_honestly() {
     assert_eq!(st(Layer::Hardware).state, LayerState::Live);
     assert_eq!(st(Layer::Ai).state, LayerState::Empty);
 }
+
+/// Phase 19: the personal layer — its own layer, category labels, a withdrawn evidence target leaves no edge,
+/// and a layer filter can hide it.
+#[test]
+fn personal_layer_is_separate_hideable_and_keeps_no_dangling_evidence() {
+    use Module::*;
+    let mut b = Builder::new();
+    sample(&mut b);
+    let p = ids::project("p1");
+    b.node(NodeIn::new(
+        ids::PROFILE,
+        NodeKind::Profile,
+        "",
+        Intelligence,
+    ));
+    let m1 = ids::personal_memory("mm1");
+    let m2 = ids::personal_memory("mm2");
+    b.node(NodeIn::new(&m1, NodeKind::Decision, "", Intelligence).project(Some("p1")));
+    b.node(NodeIn::new(&m2, NodeKind::Preference, "", Intelligence));
+    b.edge(EdgeIn::new(
+        Rel::Remembers,
+        &p,
+        &m1,
+        Evidence::Declared,
+        Intelligence,
+        "x",
+    ));
+    b.edge(EdgeIn::new(
+        Rel::Prefers,
+        ids::PROFILE,
+        &m2,
+        Evidence::Declared,
+        Intelligence,
+        "x",
+    ));
+    // evidence pointing at a document that is no longer in the graph (source withdrawn)
+    b.edge(EdgeIn::new(
+        Rel::EvidencedBy,
+        &m1,
+        ids::document(999),
+        Evidence::Declared,
+        Intelligence,
+        "x",
+    ));
+    let g = ids::goal("g1");
+    b.node(NodeIn::new(&g, NodeKind::Goal, "", Intelligence));
+    b.node(NodeIn::new(
+        ids::milestone("g1", 0),
+        NodeKind::Milestone,
+        "1",
+        Intelligence,
+    ));
+    b.edge(EdgeIn::new(
+        Rel::Pursues,
+        &p,
+        &g,
+        Evidence::Declared,
+        Intelligence,
+        "x",
+    ));
+    b.edge(EdgeIn::new(
+        Rel::Step,
+        &g,
+        ids::milestone("g1", 0),
+        Evidence::Declared,
+        Intelligence,
+        "x",
+    ));
+    for id in [
+        ids::PROFILE.to_owned(),
+        m1.clone(),
+        g.clone(),
+        ids::milestone("g1", 0),
+    ] {
+        assert!(ids::valid(&id), "{id}");
+    }
+    let graph = b.finish(NOW, 30_000.0);
+    assert!(
+        graph
+            .nodes
+            .values()
+            .filter(|n| n.module == Intelligence)
+            .all(|n| n.layer == Layer::Personal)
+    );
+    assert!(
+        !graph.edges.iter().any(|e| e.rel == Rel::EvidencedBy),
+        "dangling evidence dropped"
+    );
+    assert!(
+        graph
+            .edges
+            .iter()
+            .any(|e| e.rel == Rel::Remembers && e.from == p)
+    );
+    let layers: Vec<Layer> = Layer::ALL
+        .into_iter()
+        .filter(|l| *l != Layer::Personal)
+        .collect();
+    let v = query::view(&graph, &Query { layers, ..q() }).unwrap();
+    assert!(
+        v.nodes.iter().all(|n| n.layer != Layer::Personal),
+        "the user can hide the layer"
+    );
+    let v = query::view(
+        &graph,
+        &Query {
+            layers: vec![Layer::Personal],
+            ..q()
+        },
+    )
+    .unwrap();
+    assert!(v.nodes.iter().any(|n| n.kind == NodeKind::Goal));
+    assert!(
+        v.layers
+            .iter()
+            .any(|l| l.layer == Layer::Personal && l.nodes >= 5)
+    );
+}

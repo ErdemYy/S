@@ -658,3 +658,15 @@ fn shortcut_defaults_avoid_altgr_and_old_defaults_migrate() {
     again.shortcuts.assistant = "Ctrl+Alt+A".into();
     assert_eq!(again.normalized().shortcuts.assistant, "Ctrl+Alt+A");
 }
+
+#[test]
+fn an_open_microphone_is_shown_over_fullscreen() {
+    use crate::arbiter::{Input as I, Surface as S, fullscreen_input, step};
+    assert_eq!(fullscreen_input(true, false), I::FullscreenOn);
+    assert_eq!(fullscreen_input(true, true), I::FullscreenOff);
+    let s = step(S::Suppressed, fullscreen_input(true, true));
+    assert_eq!(s, S::Compact, "small form only");
+    assert_eq!(step(s, fullscreen_input(true, false)), S::Suppressed);
+    // an Island the user hid stays hidden
+    assert_eq!(step(S::Hidden, fullscreen_input(true, true)), S::Hidden);
+}

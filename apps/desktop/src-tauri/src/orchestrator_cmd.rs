@@ -119,6 +119,7 @@ fn on_event(app: &AppHandle, e: Event) {
             e.provider.as_str(),
             None,
         );
+        crate::remote_gw::forward(app, kind, e.provider.as_str());
     }
     if matches!(
         e.kind.as_str(),

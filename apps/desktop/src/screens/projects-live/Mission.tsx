@@ -16,6 +16,7 @@ import { ProjectFocus } from "./ProjectFocus";
 import { ProjectKnowledge } from "./ProjectKnowledge";
 import { ProjectAutomations } from "./ProjectAutomations";
 import { ProjectAtlas } from "./ProjectAtlas";
+import { ProjectResume } from "./ProjectResume";
 import { Conf, Cover, fmtDate, since, Status, TechTags } from "./ui";
 
 const TABS = ["overview", "git", "runtime", "notes", "activity"] as const;
@@ -80,7 +81,7 @@ export function Mission({ route }: { route: Route }) {
       <div className="tabs" role="tablist" aria-label={s.name}>{TABS.map((x) => <button key={x} type="button" role="tab" id={`tab-${x}`} aria-controls="panel" aria-selected={x === tab} tabIndex={x === tab ? 0 : -1} onClick={() => go(x)}
         onKeyDown={(e) => { const i = TABS.indexOf(x); const n = e.key === "ArrowRight" ? (i + 1) % TABS.length : e.key === "ArrowLeft" ? (i - 1 + TABS.length) % TABS.length : -1; if (n >= 0) { e.preventDefault(); go(TABS[n]); requestAnimationFrame(() => document.getElementById(`tab-${TABS[n]}`)?.focus()); } }}>{t(`pd.tab.${x}`)}</button>)}</div>
       <div id="panel" role="tabpanel" aria-labelledby={`tab-${tab}`} tabIndex={0}>
-        {tab === "overview" && <Overview d={d} />}
+        {tab === "overview" && <><ProjectResume id={s.id} /><Overview d={d} /></>}
         {tab === "git" && <GitPanel id={s.id} git={git} onRefresh={() => commands.projectsGetGit(s.id, true).then(setGit, (e) => toast(t(errKey(e))))} />}
         {tab === "runtime" && <RuntimePanel rt={rt} />}
         {tab === "notes" && <Notes d={d} onChange={(nd) => setD(nd)} />}
@@ -93,7 +94,6 @@ export function Mission({ route }: { route: Route }) {
           <dt>↑ / ↓</dt><dd>{git && git.ahead != null ? `${git.ahead} / ${git.behind ?? 0}` : "—"}</dd></dl></div>
         <div><h4>{t("pd.stack")}</h4><div className="stack"><TechTags techs={s.techs} /></div></div>
         <div><h4>{t("pd.services")}</h4>{rt && rt.ports.length ? <ul className="svc">{rt.ports.map((p) => <li key={`${p.proto}${p.port}${p.pid}`}><span><span className="dot on" aria-hidden="true"></span><span className="mono">:{p.port}</span> <span className="muted">{p.proto}</span></span><Conf c={p.confidence} /></li>)}</ul> : <p className="muted">{t("pd.rt.empty")}</p>}</div>
-        <div><h4>{t("pd.workspace")}</h4><p className="muted">{t("pd.workspace.d")}</p></div>
         <div><h4>{t("pd.path")}</h4><p className="mono muted pmono-wrap">{s.path}</p></div>
         <p className="proto-chip proto-chip--live" style={{ alignSelf: "flex-start" }} data-tip={t("pl.liveTip")} tabIndex={0}>{t("pl.live")}</p>
       </aside></div>

@@ -185,3 +185,17 @@ apps/desktop/src/screens/system   React 19 canlı System ekranı (index, Hardwar
 - **Görünürlük:** `lifecycle.rs` küçültme, geri yükleme, odak ve yok etme olaylarını `Engine::set_visibility`'e iletir. Küçültülmüşken UI aboneliklerine örnekleme ve gönderim yok; tepside WebView ile birlikte tüm UI abonelikleri düşer.
 - **3D:** onaylı `three/hardware.ts` sahnesi değiştirilmeden React içinde zorunlu (imperative) bir adaptörle kullanılır; canlı değerler yalnız HTML etiket metnini ve veri sayfasını günceller.
 - **Ayrıntı:** ADR-0013, `SYSTEM_DATA_SOURCES.md`.
+
+## 13. Phase 18 gerçekleşen yapı (2026-12-07, ADR-0028)
+- `crates/s-intelligence` (katman 4): `model` (tipler, sınırlar), `guard` (hassas veri, talimat benzeri metin, katlama, kimlik biçimleri), `engine` (ayarlar, profil, hafıza CRUD, geçmiş, hedefler, kapatmalar, gizlilik, iki adımlı temizleme, dışa aktarma), `derive` (devam, analitik, öneriler, otomasyon önerileri, opt-in hafıza önerileri, özet, bağlam, recall), `source` (`IntelSource` trait'i).
+- Kabuk: `intel_cmd.rs` (`ShellIntelSource` — Projects, Activity/Focus, Orchestrator, Automation, Workspaces, System uyarıları, Knowledge referans durumu; hepsi mevcut salt okunur API'ler) + 27 komut; `intel_assistant.rs` (Assistant köprüsü).
+- `s-assistant`: `intent/personal.rs` (TR/EN kişisel komutlar, diğer niyetlerden önce), 6 yeni araç (model çağıramaz), kişisel komutlar için gönderimde yerel sağlayıcı.
+- Ön yüz: `screens/intelligence-live.ts` (9 görünüm, yalnız masaüstü), `screens/home-intel.ts` (Home kartları, tembel), `core/i18n-int.ts`, `styles/intelligence.css`.
+- Şema v12 (`s-persistence`): `intel_memories`, `intel_history`, `intel_goals`, `intel_dismissals`, `intel_settings`.
+
+## 14. Phase 19 gerçekleşen yapı (2026-12-07, ADR-0029)
+- **Saf kurallar:** `s-intelligence::unified`: aktif proje, akış, onay sıralaması, gizlilik, `valid_href`, kişisel arama.
+- **Kabuk:** `unified_cmd.rs` bu kurallara yalnız mevcut motorların salt okunur API'lerini bağlar. Yeni crate, toplayıcı veya şema yoktur; yalnız `unified.activity_seen` meta anahtarı eklendi.
+- **Ön yüz:** tek bağlam deposu `core/context.ts` (olaylarla debounce, görünmezken iş yok). Yeni ekran `screens/center.ts` (`#/center/{activity|approvals|privacy|plans}`), proje devam kartı `ProjectResume.tsx` ve sesli giriş bileşeni `components/voice-entry.ts`.
+- **Island:** Assistant oturumu Hub belleğinde tutulur. "Kişisel" sekmesi yalnız sayıları gösterir.
+- **Atlas:** `Layer::Personal`.

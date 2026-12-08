@@ -31,6 +31,20 @@ pub struct Control {
     synth: Option<Arc<Synth>>,
 }
 
+impl Control {
+    /// Phase 17: test mode only — record a remote side effect on the synthetic adapter instead of performing it
+    /// (true = simulated; the caller must not touch the computer).
+    pub fn simulate(&self, what: String) -> bool {
+        match &self.synth {
+            Some(s) => {
+                s.record(what);
+                true
+            }
+            None => false,
+        }
+    }
+}
+
 fn err(e: CtlError) -> SError {
     let k = e.key();
     match e {

@@ -280,7 +280,7 @@ impl Engine {
         self.inner
             .lock()
             .subs
-            .retain(|x| x.client == Client::Island);
+            .retain(|x| matches!(x.client, Client::Island | Client::Remote));
         self.inner.cv.notify_all();
     }
 
@@ -571,10 +571,12 @@ fn demand(s: &Shared) -> [u32; 12] {
     let main_visible = s.visibility == Visibility::Visible;
     {
         for sub in s.subs.iter().filter(|x| {
-            if x.client == Client::Island {
-                s.island || main_visible
-            } else {
-                main_visible
+            match x.client {
+                Client::Island => s.island || main_visible,
+                // Phase 17: a paired phone's live stream exists only while it is open (the remote engine
+                // unsubscribes when the last stream closes), whatever the desktop window does
+                Client::Remote => true,
+                _ => main_visible,
             }
         }) {
             for t in &sub.topics {
@@ -1521,6 +1523,33 @@ mod tests {
         e.set_visibility(Visibility::Visible);
         assert!(e.unsubscribe(id));
         assert!(!e.unsubscribe(id));
+        e.shutdown();
+    }
+
+    #[test]
+    fn remote_subscription_is_independent_of_the_window() {
+        let mut p = prefs();
+        p.history = false;
+        p.alerts = false;
+        let e = Engine::start(p, None, Audit::new(None));
+        let id = e
+            .subscribe(
+                Client::Remote,
+                vec![Topic::Cpu, Topic::Memory],
+                Rate::Normal,
+                Arc::new(|_| true),
+            )
+            .unwrap();
+        e.set_visibility(Visibility::Hidden);
+        e.unsubscribe_all();
+        let iv: HashMap<Topic, u32> = e.status().intervals.into_iter().collect();
+        assert!(iv[&Topic::Cpu] > 0 && iv[&Topic::Memory] > 0);
+        assert_eq!(iv[&Topic::Processes], 0);
+        assert!(e.unsubscribe(id));
+        assert!(
+            e.status().intervals.iter().all(|(_, ms)| *ms == 0),
+            "stream closed → idle"
+        );
         e.shutdown();
     }
 

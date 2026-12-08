@@ -199,6 +199,9 @@ pub enum DesktopEventKind {
     AudioDeviceChanged,
     /// a monitor was connected / disconnected or the display layout changed
     DisplayChanged,
+    /// Windows reports internet access again / no internet access any more
+    NetworkConnected,
+    NetworkDisconnected,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type)]

@@ -1,5 +1,5 @@
 //! Voice states and validated settings. Everything is off by default: no listening, no wake word, no spoken
-//! replies, no cloud, no ducking, no Timeline entries.
+//! replies, no external recognition, no ducking (opt-in), no Timeline entries.
 use serde::{Deserialize, Serialize};
 use specta::Type;
 
@@ -188,8 +188,14 @@ pub struct VoiceSettings {
     pub tts: TtsSettings,
     pub wake: WakeSettings,
     pub conversation: ConversationSettings,
-    /// lower other apps' volume while listening (needs consent; restores only S's own change)
+    /// open the microphone as a communications stream: Windows lowers other apps as the user chose in its own
+    /// Sound › Communications setting and restores them itself
     pub ducking: bool,
+    /// show provisional text while the user still speaks (repeated recognition, more CPU)
+    pub live_text: bool,
+    /// recognise with the external provider instead of a local model: each utterance is sent to it. Only
+    /// `Service::allow_cloud` (after the user's separate approval) turns this on.
+    pub cloud_stt: bool,
     /// record voice sessions (time + outcome only, never audio or text) on the Timeline
     pub timeline: bool,
     /// worker unloads models after this idle time (s)
@@ -214,6 +220,8 @@ impl Default for VoiceSettings {
             wake: WakeSettings::default(),
             conversation: ConversationSettings::default(),
             ducking: false,
+            live_text: true,
+            cloud_stt: false,
             timeline: false,
             idle_unload_s: 120,
             threads: 4,
@@ -264,10 +272,6 @@ pub fn validate(s: &VoiceSettings) -> Result<(), String> {
     }
     if !(15..=3600).contains(&s.idle_unload_s) {
         return Err("voi.e.unload".into());
-    }
-    // ducking is not implemented (open item VOI): never stored as "on"
-    if s.ducking {
-        return Err("voi.e.unsupported".into());
     }
     if !(1..=8).contains(&s.threads) {
         return Err("voi.e.threads".into());

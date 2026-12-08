@@ -33,6 +33,12 @@ pub enum NoticeKind {
     NetworkChanged,
     DisplayPending,
     ControlDone,
+    // Phase 17 — Remote Command Center (device name only; never tokens, prompts or paths)
+    RemotePairing,
+    RemoteConnected,
+    RemoteApproval,
+    RemoteDone,
+    RemoteRevoked,
 }
 
 impl NoticeKind {
@@ -52,6 +58,9 @@ impl NoticeKind {
             | K::NetworkChanged
             | K::DisplayPending
             | K::ControlDone => s.control,
+            K::RemotePairing | K::RemoteConnected | K::RemoteRevoked => s.devices,
+            K::RemoteApproval => s.approval,
+            K::RemoteDone => s.control,
         }
     }
     /// Always shown even in quiet hours (the user must act).
@@ -59,6 +68,7 @@ impl NoticeKind {
         matches!(
             self,
             NoticeKind::Approval
+                | NoticeKind::RemotePairing
                 | NoticeKind::BatteryLow
                 | NoticeKind::PowerPending
                 | NoticeKind::DisplayPending

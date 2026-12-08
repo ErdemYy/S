@@ -286,6 +286,10 @@ pub enum DeskEvent {
         name: String,
     },
     Power,
+    /// Windows reports that internet access came back / went away
+    Network {
+        online: bool,
+    },
     Hotkey(ShortcutAction),
     Display,
     Foreground(ForegroundFacts),

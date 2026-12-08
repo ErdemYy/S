@@ -5,6 +5,7 @@
 // - the frontend never mints approval tokens: it shows the pending approval S issued and sends back that token;
 // - targets are picked from S's registries (projects, workspaces, registered apps, storage roots), never typed paths;
 // - nothing in this file starts a process, opens a path or calls the network.
+import { voiceButton, bindVoice } from "../components/voice-entry";
 import "../core/i18n-au";
 import "../core/i18n-au-live";
 import "../styles/automations.css";
@@ -86,6 +87,7 @@ export function mountAutomationsLive(view: HTMLElement, route: Route) {
   let runs: Run[] = []; let activeRun: Run | null = null;
   let allRuns: Run[] = [];
   let loadErr: string | null = null; let busy = false; let destroyed = false;
+  const offVoice = bindVoice(view); // Phase 19: the shared voice entry in the header
 
   // ── data ──
   async function loadList() { try { list = await commands.automationList(); } catch (e) { loadErr = errKey(e); } }
@@ -125,7 +127,7 @@ export function mountAutomationsLive(view: HTMLElement, route: Route) {
       <div class="au__body" id="au-body"></div></div>`;
     // real engine data: the shared header's demo chip becomes the live chip (no "demo" label on real data)
     const chip = $(".in-head__tools .proto-chip", view); if (chip) { chip.className = "proto-chip proto-chip--live"; chip.textContent = t("sys.live.chip"); chip.removeAttribute("data-tip"); }
-    $(".in-head__tools", view)?.insertAdjacentHTML("beforeend", `<a class="btn btn--sm btn--ghost" href="#/assistant/about/automation" data-tip="${esc(t("ask.assistantTip"))}">${esc(t("ask.assistant"))}</a>`);
+    $(".in-head__tools", view)?.insertAdjacentHTML("beforeend", `<a class="btn btn--sm btn--ghost" href="#/assistant/about/automation" data-tip="${esc(t("ask.assistantTip"))}">${esc(t("ask.assistant"))}</a>${voiceButton("btn btn--sm btn--ghost")}`);
     full();
   }
   function full() {
@@ -630,7 +632,7 @@ export function mountAutomationsLive(view: HTMLElement, route: Route) {
       view.removeEventListener("pointerdown", onDown); window.removeEventListener("pointermove", onMove); window.removeEventListener("pointerup", onUp);
       view.removeEventListener("wheel", onWheel); view.removeEventListener("click", onClick); view.removeEventListener("change", onChange); view.removeEventListener("input", onInput);
       view.removeEventListener("keydown", onKey); view.removeEventListener("dragstart", onDragStart); view.removeEventListener("dragover", onDragOver); view.removeEventListener("drop", onDrop); window.removeEventListener("resize", onResize);
-      offLang(); offAuto();
+      offLang(); offAuto(); offVoice();
     },
   };
 }

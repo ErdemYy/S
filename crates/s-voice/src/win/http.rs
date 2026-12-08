@@ -22,9 +22,10 @@ impl Drop for Handle {
 // SAFETY: closed only through its owner; the watcher closes the request handle at most once via `Option::take`
 unsafe impl Send for Handle {}
 
-/// GET `url` (https only), calling `on` with each chunk; stops with `TooLarge` past `max` bytes.
+/// GET `url` (https only) from byte `from` on, calling `on` with each chunk; stops with `TooLarge` past `max` bytes.
 pub fn get(
     url: &str,
+    from: u64,
     max: u64,
     cancel: &Arc<AtomicBool>,
     on: &mut dyn FnMut(&[u8]) -> bool,
@@ -119,7 +120,9 @@ pub fn get(
                     FetchError::Connect
                 }
             };
-            WinHttpSendRequest(req, None, None, 0, 0, 0).map_err(|_| cancelled())?;
+            let range: Vec<u16> = format!("Range: bytes={from}-").encode_utf16().collect();
+            let headers = (from > 0).then_some(range.as_slice());
+            WinHttpSendRequest(req, headers, None, 0, 0, 0).map_err(|_| cancelled())?;
             WinHttpReceiveResponse(req, std::ptr::null_mut()).map_err(|_| cancelled())?;
             let mut code: u32 = 0;
             let mut len = std::mem::size_of::<u32>() as u32;
@@ -132,7 +135,8 @@ pub fn get(
                 std::ptr::null_mut(),
             )
             .map_err(|_| FetchError::Http(0))?;
-            if code != 200 {
+            // a server that ignores the range would send the file from its start again
+            if code != if from > 0 { 206 } else { 200 } {
                 return Err(FetchError::Http(code as u16));
             }
             let mut buf = vec![0u8; 64 * 1024];

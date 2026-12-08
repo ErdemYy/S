@@ -45,7 +45,7 @@ function applyPrefs(s: State) {
   root.dataset.islandOff = String(!p.island.enabled); root.dataset.islandSize = p.island.size;
 }
 function renderChrome() {
-  document.getElementById("brandline")!.innerHTML = `${logoSvg("logo")}<b>S</b><span lang="en">${esc(t("app.studio"))}</span><span class="proto-chip" data-tip="${esc(t("app.demoNote"))}" tabindex="0">${esc(t("app.prototype"))}</span>`;
+  document.getElementById("brandline")!.innerHTML = `${logoSvg("logo")}<b>S</b><span lang="en">${esc(t("app.studio"))}</span>${isNative ? "" : `<span class="proto-chip" data-tip="${esc(t("app.demoNote"))}" tabindex="0">${esc(t("app.prototype"))}</span>`}`;
   const skip = document.querySelector(".skip"); if (skip) skip.textContent = t("app.skip");
 }
 
@@ -67,6 +67,10 @@ registerModules([
   { id: "focus", icon: "focus", label: () => t("nav.focus"), route: "#/focus", kbd: "G F" },
   { id: "assistant", icon: "assistant", label: () => t("nav.assistant"), route: "#/assistant", kbd: "G I" },
   ...(isNative ? [{ id: "control", icon: "control", label: () => t("nav.control"), route: "#/control", kbd: "G C" }] : []),
+  // Phase 18: Personal Intelligence exists only in the desktop app (its records live in S's local database)
+  ...(isNative ? [{ id: "intelligence", icon: "memory", label: () => t("nav.intelligence"), route: "#/intelligence", kbd: "G M" }] : []),
+  // Phase 19: the unified Center (Activity · Approvals · Privacy · Work plans) — desktop only (real records)
+  ...(isNative ? [{ id: "center", icon: "list", label: () => t("nav.center"), route: "#/center", kbd: "G E" }] : []),
   { id: "command", icon: "command", label: () => t("nav.command"), run: () => openCommand(), kbd: "Ctrl K" },
   { id: "island", icon: "island", label: () => t("nav.island"), run: () => (isNative ? void import("./ipc/bindings").then((m) => m.commands.desktopIslandInput("toggle")).catch(() => {}) : toggleIsland()) },
 ]);
@@ -76,7 +80,7 @@ store.subscribe((s, ch) => { if (ch.some((k) => k === "theme" || k === "motion" 
 // ── screens ──
 type Handle = { update?: (r: Route) => void; destroy: () => void };
 let handle: Handle | null = null; let firstShow = true; let mounted: Route["name"] | null = null;
-const TITLES: Record<Route["name"], string> = { home: "nav.home", projects: "nav.projects", project: "nav.projects", workspaces: "nav.workspaces", system: "nav.system", storage: "nav.storage", ai: "nav.ai", knowledge: "nav.knowledge", atlas: "nav.atlas", automations: "nav.automations", timeline: "nav.timeline", focus: "nav.focus", assistant: "nav.assistant", settings: "nav.settings", control: "nav.control" };
+const TITLES: Record<Route["name"], string> = { home: "nav.home", projects: "nav.projects", project: "nav.projects", workspaces: "nav.workspaces", system: "nav.system", storage: "nav.storage", ai: "nav.ai", knowledge: "nav.knowledge", atlas: "nav.atlas", automations: "nav.automations", timeline: "nav.timeline", focus: "nav.focus", assistant: "nav.assistant", settings: "nav.settings", control: "nav.control", intelligence: "nav.intelligence", center: "nav.center" };
 // Productivity screens are lazy chunks (loaded on first visit; prefetched when the pointer reaches the Dock item).
 type Mount = (v: HTMLElement, r: Route) => Handle;
 const LAZY: Record<ProdName, () => Promise<Mount>> = {
@@ -89,6 +93,9 @@ const LAZY: Record<ProdName, () => Promise<Mount>> = {
   settings: () => import("./screens/settings").then((m) => m.mountSettings),
   // Phase 14: Windows Control Center exists only in the desktop app (the browser prototype has nothing to control)
   control: () => import("./screens/control-live").then((m) => m.mountControlLive as unknown as Mount),
+  // Phase 18: Personal Intelligence Center (desktop app only)
+  intelligence: () => import("./screens/intelligence-live").then((m) => m.mountIntelligenceLive as unknown as Mount),
+  center: () => import("./screens/center").then((m) => m.mountCenter as unknown as Mount),
 };
 const LIVE_SYSTEM = () => import("./screens/system/index").then((m) => m.mountSystemLive);
 // Phase 04: real projects (native only); the browser prototype keeps the labelled demo gallery
@@ -100,7 +107,7 @@ const LIVE_STORAGE = () => import("./screens/storage-live/index").then((m) => m.
 // Phase 08: real knowledge (native only); the browser prototype keeps the labelled demo Knowledge Universe
 const LIVE_KNOWLEDGE = () => import("./screens/knowledge-live/index").then((m) => m.mountKnowledgeLive);
 const LIVE_AI = () => import("./screens/ai-live/index").then((m) => m.mountAiLive);
-const SCREEN_DATA: Record<Route["name"], "live" | "mixed" | "demo"> = { home: "live", projects: "live", project: "live", workspaces: "live", system: "live", storage: "live", ai: "live", knowledge: "live", atlas: "live", automations: "live", timeline: "live", focus: "live", assistant: "live", settings: "live", control: "live" };
+const SCREEN_DATA: Record<Route["name"], "live" | "mixed" | "demo"> = { home: "live", projects: "live", project: "live", workspaces: "live", system: "live", storage: "live", ai: "live", knowledge: "live", atlas: "live", automations: "live", timeline: "live", focus: "live", assistant: "live", settings: "live", control: "live", intelligence: "live", center: "live" };
 const LIVE_ATLAS = () => import("./screens/atlas-live/index").then((m) => m.mountAtlasLive);
 let navToken = 0;
 function mountLazy(name: ProdName, r: Route, load: () => Promise<Mount> = LAZY[name as keyof typeof LAZY]): Handle {
@@ -179,8 +186,8 @@ document.addEventListener("keydown", (e) => {
   if (k === "g") { gPending = window.setTimeout(() => (gPending = 0), 900); }
 });
 
-// QA hook (read-only diagnostics; prototype only)
-(window as unknown as { __sqa: unknown }).__sqa = { focus, missing: () => [...missing], parity, consistency, storageOk: () => sumOk(storage.tree()) && storage.tree().size === storage.usedMB(), freeGB: () => Math.round(storage.freeMB() / 1024) };
+// QA hook (read-only diagnostics): only in a test-mode S, which sets the flag before any script runs (SEC-06)
+if (window.__S_TEST__) (window as unknown as { __sqa: unknown }).__sqa = { focus, missing: () => [...missing], parity, consistency, storageOk: () => sumOk(storage.tree()) && storage.tree().size === storage.usedMB(), freeGB: () => Math.round(storage.freeMB() / 1024) };
 router.start();
 // native window chrome, close/tray handling and runtime facts (desktop app only; lazy chunk)
 if (isNative) void import("./platform/shell").then((m) => m.installNativeShell((fn) => { nativeTitle = fn; setTitle(router.current()); }));

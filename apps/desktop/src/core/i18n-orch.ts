@@ -42,7 +42,7 @@ addDict({
   "ot.d.instructions": "Talimatlar", "ot.d.contentDropped": "Gizlilik ayarı nedeniyle içerik saklanmadı; yalnız meta veri var.",
   "ot.d.live": "Canlı olaylar", "ot.d.noEvents": "Henüz sağlayıcı olayı yok.", "ot.d.lastEvent": "Son olay",
   "ot.d.result": "Sonuç", "ot.d.aiText": "AI'ın yazdığı (S tarafından doğrulanmadı)", "ot.d.truncated": "Metin kısaltıldı.", "ot.d.providerSuccess": "Sağlayıcının kendi başarı bildirimi", "ot.d.yes": "Evet", "ot.d.no": "Hayır", "ot.d.unknown": "Bilinmiyor",
-  "ot.d.evidence": "S'nin doğruladığı", "ot.d.changed": "Değişen dosyalar (git'ten okundu)", "ot.d.noChanges": "Görev çalışma alanında değişiklik yok.", "ot.d.claimed": "Sağlayıcının değiştirdiğini SÖYLEDİĞİ dosyalar (iddia)", "ot.d.denied": "S'nin izin vermediği araçlar", "ot.d.tests": "S'nin gözlediği testler", "ot.d.noTests": "S bu fazda test çalıştırmaz; AI'ın \"testler geçti\" demesi kanıt sayılmaz.",
+  "ot.d.evidence": "S'nin doğruladığı", "ot.d.changed": "Değişen dosyalar (git'ten okundu)", "ot.d.noChanges": "Görev çalışma alanında değişiklik yok.", "ot.d.claimed": "Sağlayıcının değiştirdiğini SÖYLEDİĞİ dosyalar (iddia)", "ot.d.denied": "S'nin izin vermediği araçlar", "ot.d.tests": "S'nin gözlediği testler", "ot.d.noTests": "S test çalıştırmaz; AI'ın \"testler geçti\" demesi kanıt sayılmaz.",
   "ot.d.reveal": "Explorer'da göster", "ot.d.diff": "Farkı göster", "ot.d.hideDiff": "Farkı gizle", "ot.d.diffTrunc": "Fark 1 MB sınırında kesildi.", "ot.d.untracked": "Yeni (izlenmeyen) dosyalar",
   "ot.d.integration": "Birleştirme (S yapmaz)", "ot.d.dependents": "Bu göreve bağlı görevler",
   // actions

@@ -2,7 +2,9 @@
 //! shortcut, the optional wake word). It owns the capture stream, the `s-voice-worker` helper, the session timers
 //! and spoken replies; the shell only forwards IPC calls and delivers events (`Host`). The transcript leaves this
 //! module as text only — the UI hands it to the Assistant, whose approvals apply unchanged. Audio never leaves
-//! memory: it is streamed to the helper and wiped; nothing is written to the database, logs or audit.
+//! memory: it is streamed to the helper and wiped; nothing is written to the database, logs or audit. Only when the
+//! user approved external recognition is the finished utterance handed to the shell's provider request instead
+//! (never for the wake word; never as a fallback).
 use crate::catalog::{self, Kind};
 use crate::install::{Store, kws_pick, stt_paths};
 use crate::model::{Lang, Origin, PttMode, VoiceSettings, VoiceState, WakePhrase, validate};
@@ -23,12 +25,27 @@ pub trait Host: Send + Sync + 'static {
     fn status(&self, s: &Status);
     /// live level + waveform of the open microphone (≈ 25 per second)
     fn level(&self, l: &Level);
+    /// provisional text of the running utterance (display only; never sent anywhere)
+    fn partial(&self, _p: &Partial) {}
     /// a final transcript (the UI sends it to the Assistant or shows it for review)
     fn transcript(&self, t: &Transcript);
     /// persist settings (S's database; never audio)
     fn save(&self, s: &VoiceSettings) -> bool;
     /// security-relevant events (no audio, no transcript text)
     fn audit(&self, kind: &str, detail: &str);
+    /// external recognition could run now (a key is stored)
+    fn cloud_ready(&self) -> bool {
+        false
+    }
+    /// Recognise one utterance with the external provider (the user approved it). `Err` = i18n key.
+    fn transcribe(
+        &self,
+        _wav: &[u8],
+        _lang: &str,
+        _cancel: &Arc<AtomicBool>,
+    ) -> Result<(String, Option<String>), &'static str> {
+        Err("voi.e.cloud")
+    }
     /// opt-in Timeline entry: outcome + duration only
     fn timeline(&self, _outcome: &str, _ms: u64) {}
     /// a fullscreen app is in front (wake word pauses)
@@ -49,6 +66,14 @@ pub struct Level {
 
 #[derive(Debug, Clone, Serialize, Type)]
 #[serde(rename_all = "camelCase")]
+#[serde(rename = "VoicePartial")]
+pub struct Partial {
+    pub session: u32,
+    pub text: String,
+}
+
+#[derive(Debug, Clone, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
 #[serde(rename = "VoiceTranscript")]
 pub struct Transcript {
     pub session: u32,
@@ -62,6 +87,8 @@ pub struct Transcript {
     pub audio_s: f32,
     /// produced by the test-mode fixture engine, not a recogniser
     pub synthetic: bool,
+    /// recognised by the external provider (the audio of this utterance was sent to it)
+    pub cloud: bool,
     pub origin: Origin,
 }
 
@@ -98,6 +125,10 @@ pub struct Status {
     pub notice: Option<String>,
     /// a speech-to-text model and the runtime are installed (or test mode)
     pub stt_ready: bool,
+    /// external recognition is turned on (utterances are sent to the provider)
+    pub cloud: bool,
+    /// a key for external recognition is stored
+    pub cloud_ready: bool,
     pub wake_ready: bool,
     pub worker: WorkerInfo,
     pub can_replay: bool,
@@ -112,6 +143,8 @@ pub enum StartRefusal {
     Busy,
     NoModel,
     NoWorker,
+    /// external recognition is on but no key is stored (never a silent change of engine)
+    NoKey,
     /// Windows' privacy settings deny the microphone (S never works around them)
     Permission,
     Fullscreen,
@@ -133,6 +166,9 @@ pub struct TestInput {
     pub transcript: PathBuf,
     /// playback speed of the synthetic source
     pub speed: f32,
+    /// the WAV goes to the REAL engine and models (installed in the test folder) instead of the fixture engine;
+    /// the real microphone and the speakers stay out of it either way
+    pub real_engine: bool,
 }
 
 pub struct Config {
@@ -155,6 +191,39 @@ struct Loaded {
     ms: Option<u64>,
 }
 
+/// One utterance kept for external recognition (memory only, wiped after the request or on cancel).
+struct Take {
+    id: u32,
+    pcm: Vec<f32>,
+    /// quietest level so far: speech is measured against the room
+    floor: f32,
+    heard: bool,
+    quiet: usize,
+    ended: bool,
+}
+
+impl Take {
+    /// Add a block. Returns (speech just began, silence ended the utterance).
+    fn push(&mut self, x: &[f32], db: f32, silence: usize, max: usize) -> (bool, bool) {
+        let room = max.saturating_sub(self.pcm.len()).min(x.len());
+        self.pcm.extend_from_slice(&x[..room]);
+        self.floor = self.floor.min(db.max(-70.0));
+        let speech = pcm::is_speech(db, self.floor);
+        let began = speech && !self.heard;
+        self.heard |= speech;
+        self.quiet = if speech { 0 } else { self.quiet + x.len() };
+        let end = self.heard && !self.ended && self.quiet >= silence;
+        self.ended |= end;
+        (began, end)
+    }
+}
+
+impl Drop for Take {
+    fn drop(&mut self) {
+        pcm::wipe(&mut self.pcm);
+    }
+}
+
 struct Inner {
     m: Machine,
     s: VoiceSettings,
@@ -168,6 +237,11 @@ struct Inner {
     last_use: Instant,
     started: Option<Instant>,
     heard: bool,
+    /// external recognition of the current utterance, and the flag that stops its request
+    take: Option<Arc<Mutex<Take>>>,
+    cloud_stop: Arc<AtomicBool>,
+    /// when the helper could first hear anything (model loading time is not the user's silence)
+    ears: Option<Instant>,
     error: Option<String>,
     notice: Option<String>,
     speaking: bool,
@@ -218,6 +292,9 @@ impl Service {
                 last_use: Instant::now(),
                 started: None,
                 heard: false,
+                take: None,
+                cloud_stop: Arc::default(),
+                ears: None,
                 error: None,
                 notice: None,
                 speaking: false,
@@ -254,12 +331,24 @@ impl Service {
         self.cfg.test.is_some()
     }
 
+    /// The stand-in engine is in use (test mode without the real engine).
+    fn fixture(&self) -> bool {
+        self.cfg.test.as_ref().is_some_and(|t| !t.real_engine)
+    }
+
     pub fn settings(&self) -> VoiceSettings {
         lk(&self.inner).s.clone()
     }
 
     fn stt_ready(&self, s: &VoiceSettings) -> bool {
-        if self.test_mode() {
+        if s.cloud_stt {
+            return self.host.cloud_ready();
+        }
+        self.local_ready(s)
+    }
+
+    fn local_ready(&self, s: &VoiceSettings) -> bool {
+        if self.fixture() {
             return true;
         }
         self.store.runtime_ready()
@@ -271,7 +360,7 @@ impl Service {
     }
 
     fn wake_ready(&self) -> bool {
-        if self.test_mode() {
+        if self.fixture() {
             return true;
         }
         self.store.runtime_ready()
@@ -300,6 +389,8 @@ impl Service {
             error: g.error.clone(),
             notice: g.notice.clone(),
             stt_ready: self.stt_ready(&g.s),
+            cloud: g.s.cloud_stt,
+            cloud_ready: self.host.cloud_ready(),
             wake_ready: self.wake_ready(),
             worker: WorkerInfo {
                 running: w.is_some_and(|c| c.alive()),
@@ -325,6 +416,13 @@ impl Service {
     pub fn set_settings(&self, s: VoiceSettings) -> Result<Status, String> {
         validate(&s)?;
         let mut g = lk(&self.inner);
+        if s.cloud_stt && !g.s.cloud_stt {
+            return Err("voi.e.cloudConsent".into());
+        }
+        if g.s.cloud_stt && !s.cloud_stt {
+            g.cloud_stop.store(true, Ordering::SeqCst);
+            self.host.audit("voice.external", "off");
+        }
         let was_on = g.s.enabled;
         let key_changed = worker_key(&s) != g.worker_key;
         g.s = s.clone();
@@ -355,6 +453,23 @@ impl Service {
         Ok(self.status_of(&g))
     }
 
+    /// The user approved sending utterances to the external provider.
+    pub fn allow_cloud(&self) -> Result<Status, String> {
+        if !self.host.cloud_ready() {
+            return Err("voi.e.cloudKey".into());
+        }
+        let mut g = lk(&self.inner);
+        let mut s = g.s.clone();
+        s.cloud_stt = true;
+        if !self.host.save(&s) {
+            return Err("voi.e.save".into());
+        }
+        g.s = s;
+        self.host.audit("voice.external", "on");
+        self.emit(&g);
+        Ok(self.status_of(&g))
+    }
+
     // ── sessions ──
 
     /// Start listening (button / shortcut / wake word / mic test).
@@ -379,14 +494,19 @@ impl Service {
             }
         }
         let test_only = origin == Origin::Test;
-        if !test_only && !self.stt_ready(&g.s) {
+        // a wake word start may be a mistake of the detector: its audio never leaves the computer
+        let cloud = g.s.cloud_stt && !test_only && origin != Origin::WakeWord;
+        if cloud && !self.host.cloud_ready() {
+            return Err(StartRefusal::NoKey);
+        }
+        if !cloud && !test_only && !self.local_ready(&g.s) {
             return Err(StartRefusal::NoModel);
         }
         // one stream: the wake word listener yields to the utterance
         if g.cap.is_some() {
             self.close_capture(&mut g);
         }
-        let worker = if test_only {
+        let worker = if test_only || cloud {
             None
         } else {
             match self.ensure_worker(&mut g) {
@@ -398,6 +518,18 @@ impl Service {
         g.error = None;
         g.notice = None;
         g.heard = false;
+        g.ears = (cloud || g.loaded.ms.is_some()).then(Instant::now);
+        g.cloud_stop = Arc::default();
+        g.take = cloud.then(|| {
+            Arc::new(Mutex::new(Take {
+                id,
+                pcm: Vec::new(),
+                floor: -45.0,
+                heard: false,
+                quiet: 0,
+                ended: false,
+            }))
+        });
         g.started = Some(Instant::now());
         g.last_use = Instant::now();
         if let Some(w) = &worker {
@@ -451,6 +583,11 @@ impl Service {
             return Ok(());
         }
         g.m.advance(id, VoiceState::ProcessingSpeech)?;
+        if let Some(take) = g.take.take() {
+            self.recognise_cloud(g, id, take);
+            self.emit(g);
+            return Ok(());
+        }
         if let Some(w) = &g.worker
             && w.send(&Req::End { id }).is_ok()
         {
@@ -461,10 +598,56 @@ impl Service {
         Ok(())
     }
 
+    /// Send the finished utterance to the external provider (one request, its own thread). Nothing was heard → nothing
+    /// is sent. The result takes the same way as a local one, so a cancelled or replaced session ignores it.
+    fn recognise_cloud(&self, g: &Inner, id: u32, take: Arc<Mutex<Take>>) {
+        let (me, stop) = (self.me.clone(), g.cloud_stop.clone());
+        let lang = lang_code(g.s.language);
+        let host = self.host.clone();
+        std::thread::spawn(move || {
+            let (mut samples, heard) = {
+                let mut t = lk(&take);
+                debug_assert_eq!(t.id, id);
+                (std::mem::take(&mut t.pcm), t.heard)
+            };
+            let audio_s = samples.len() as f32 / 16_000.0;
+            let t0 = Instant::now();
+            let r = if heard && !samples.is_empty() {
+                let mut wav = wav::write_mono16(16_000, &samples);
+                host.audit("voice.external", "sent");
+                let r = host.transcribe(&wav, lang, &stop);
+                wav.fill(0);
+                r
+            } else {
+                Ok((String::new(), None))
+            };
+            pcm::wipe(&mut samples);
+            let Some(s) = me.upgrade() else { return };
+            s.on_result(
+                match r {
+                    Ok((text, lang)) => Ev::Final {
+                        id,
+                        text,
+                        lang,
+                        ms: t0.elapsed().as_millis() as u64,
+                        audio_s,
+                    },
+                    Err(key) => Ev::Error {
+                        id: Some(id),
+                        key: key.into(),
+                    },
+                },
+                true,
+            );
+        });
+    }
+
     /// Esc / cancel button / device loss: whatever runs stops; its results are dropped.
     pub fn cancel(&self) -> Status {
         let mut g = lk(&self.inner);
         g.tts_stop.store(true, Ordering::SeqCst);
+        g.cloud_stop.store(true, Ordering::SeqCst);
+        g.take = None;
         if let Some(id) = g.m.cancel() {
             self.close_capture(&mut g);
             if let Some(w) = &g.worker {
@@ -578,6 +761,7 @@ impl Service {
                 && let Ok(_turn) = g.m.listen_again(id, conv.max_turns)
             {
                 g.heard = false;
+                g.ears = Some(Instant::now());
                 g.started = Some(Instant::now());
                 let lang = lang_code(g.s.language);
                 let ok = g.worker.as_ref().is_some_and(|w| {
@@ -677,6 +861,7 @@ impl Service {
 
     /// Back to idle after a session (wake word re-arms on the next tick).
     fn after_session(&self, g: &mut Inner) {
+        g.take = None;
         g.started = None;
         g.last_use = Instant::now();
     }
@@ -691,6 +876,8 @@ impl Service {
 
     fn shutdown_locked(&self, g: &mut Inner) {
         g.tts_stop.store(true, Ordering::SeqCst);
+        g.cloud_stop.store(true, Ordering::SeqCst);
+        g.take = None;
         g.speaking = false;
         let _ = g.m.cancel();
         self.close_capture(g);
@@ -744,7 +931,7 @@ impl Service {
         }
         self.drop_worker(g);
         let exe = self.cfg.worker.clone()?;
-        let w = Client::start(&exe, self.test_mode(), self.cfg.worker_memory).ok()?;
+        let w = Client::start(&exe, self.fixture(), self.cfg.worker_memory).ok()?;
         let spec = self.load_spec(&g.s);
         if w.send(&Req::Load(Box::new(spec))).is_err() {
             return None;
@@ -828,6 +1015,7 @@ impl Service {
             lang: lang_code(s.language).into(),
             silence_s: s.silence_ms as f32 / 1000.0,
             max_s: s.max_seconds as f32,
+            partial: s.live_text,
         }
     }
 
@@ -854,6 +1042,10 @@ impl Service {
     }
 
     fn on_worker(&self, e: Ev) {
+        self.on_result(e, false);
+    }
+
+    fn on_result(&self, e: Ev, cloud: bool) {
         let mut g = lk(&self.inner);
         match e {
             Ev::Loaded {
@@ -870,11 +1062,21 @@ impl Service {
                     fixture,
                     ms: Some(ms),
                 };
+                g.ears = Some(Instant::now());
                 self.emit(&g);
             }
             Ev::Speech { id, on } => {
                 if g.m.is_current(id) && on {
                     g.heard = true;
+                }
+            }
+            Ev::Partial { id, text } => {
+                if g.m.is_current(id)
+                    && g.m.state() == VoiceState::Listening
+                    && let Some(text) = policy::clean(&text)
+                {
+                    drop(g);
+                    self.host.partial(&Partial { session: id, text });
                 }
             }
             Ev::EndOfSpeech { id } => {
@@ -932,7 +1134,8 @@ impl Service {
                     reasons,
                     ms: ms.min(u32::MAX as u64) as u32,
                     audio_s,
-                    synthetic: g.loaded.fixture,
+                    synthetic: !cloud && g.loaded.fixture,
+                    cloud,
                     origin,
                 };
                 self.emit(&g);
@@ -962,7 +1165,10 @@ impl Service {
     fn open_capture(&self, g: &mut Inner, id: u32, wake: bool) {
         let lgen = self.level_gen.fetch_add(1, Ordering::SeqCst) + 1;
         let me = self.me.clone();
-        let worker = g.worker.clone();
+        let take = if wake { None } else { g.take.clone() };
+        let worker = g.worker.clone().filter(|_| take.is_none());
+        let silence = g.s.silence_ms as usize * 16;
+        let max = g.s.max_seconds as usize * 16_000;
         let host = self.host.clone();
         let sink_state = Arc::new(Mutex::new(0u32));
         let sink: Sink = Arc::new(move |e: SrcEvent| {
@@ -990,6 +1196,20 @@ impl Service {
                         };
                         let _ = w.send(&req);
                     }
+                    if let Some(t) = &take {
+                        let (began, end) = lk(t).push(&samples, level_db, silence, max);
+                        // on their own thread: the handlers may release the capture we are on
+                        for e in [
+                            began.then_some(Ev::Speech { id, on: true }),
+                            end.then_some(Ev::EndOfSpeech { id }),
+                        ]
+                        .into_iter()
+                        .flatten()
+                        {
+                            let s = s.clone();
+                            std::thread::spawn(move || s.on_worker(e));
+                        }
+                    }
                     pcm::wipe(&mut samples);
                     // ~25 level updates per second (every second 20 ms block)
                     let mut n = sink_state.lock().unwrap_or_else(|p| p.into_inner());
@@ -1004,8 +1224,9 @@ impl Service {
                     }
                 }
                 SrcEvent::Ended(end) => {
+                    // on its own thread: the handler releases this capture, which waits for the thread we are on
                     if end != End::Stopped {
-                        s.capture_ended(id, wake, end);
+                        std::thread::spawn(move || s.capture_ended(id, wake, end));
                     }
                 }
             }
@@ -1023,7 +1244,11 @@ impl Service {
                 #[cfg(windows)]
                 {
                     (
-                        Some(crate::win::capture::start(g.s.mic_device.clone(), sink)),
+                        Some(crate::win::capture::start(
+                            g.s.mic_device.clone(),
+                            g.s.ducking && !wake,
+                            sink,
+                        )),
                         false,
                     )
                 }
@@ -1082,7 +1307,11 @@ impl Service {
             };
             if test && el >= Duration::from_secs(5) {
                 let _ = self.finish_listening(&mut g, snap.session);
-            } else if !test && !g.heard && el >= Duration::from_millis(no_speech as u64) {
+            } else if !test
+                && !g.heard
+                && g.ears
+                    .is_some_and(|t| t.elapsed() >= Duration::from_millis(no_speech as u64))
+            {
                 // nothing said: end quietly (the conversation ends here too)
                 if let Some(w) = &g.worker {
                     let _ = w.send(&Req::Cancel { id: snap.session });
@@ -1121,7 +1350,7 @@ impl Service {
             self.emit(&g);
         }
         // a loaded helper without the wake model cannot listen for it
-        if g.cap_wake && g.loaded.ms.is_some() && !g.loaded.kws && !self.test_mode() {
+        if g.cap_wake && g.loaded.ms.is_some() && !g.loaded.kws && !self.fixture() {
             self.close_capture(&mut g);
             let _ = g.m.idle(false);
             g.error = Some("voi.e.wakeModel".into());
@@ -1150,7 +1379,7 @@ fn lang_code(l: Lang) -> &'static str {
 /// Settings that require reloading the helper when they change.
 fn worker_key(s: &VoiceSettings) -> String {
     format!(
-        "{:?}|{:?}|{}|{}|{}|{}|{:?}|{}",
+        "{:?}|{:?}|{}|{}|{}|{}|{:?}|{}|{}",
         s.stt_model,
         s.language,
         s.threads,
@@ -1158,7 +1387,8 @@ fn worker_key(s: &VoiceSettings) -> String {
         s.max_seconds,
         s.wake.enabled,
         s.wake.phrase,
-        s.wake.sensitivity
+        s.wake.sensitivity,
+        s.live_text
     )
 }
 

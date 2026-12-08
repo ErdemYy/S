@@ -64,11 +64,11 @@ try {
   group = "start";
   let { pid, page } = await start("fresh profile");
   const caps = await invoke(page, "app_get_capabilities");
-  check("fresh database created (migrations v1–v11)", caps.persistence.state === "available" && caps.persistence.value.createdThisLaunch && caps.persistence.value.schemaVersion === 11);
+  check("fresh database created (migrations v1–v12)", caps.persistence.state === "available" && caps.persistence.value.createdThisLaunch && caps.persistence.value.schemaVersion === 12);
   check("every desktop data source is native — none labelled demo (Phase 12 reality audit)", caps.providers.length === 11 && caps.providers.every((x) => x.mode === "native") && caps.providers.at(-1).id === "atlas");
   const tables = dbSnapshot((d) => d.prepare("SELECT name FROM sqlite_master WHERE type='table' ORDER BY name").all().map((r) => r.name));
-  // Phase 15 (v11) added the orch_* tables; Phase 16 adds none (voice settings live in app_meta)
-  check("schema has only Phase 02–15 tables", JSON.stringify(tables) === JSON.stringify(["activity_events", "activity_settings", "activity_uptime", "ai_events", "ai_provider_prefs", "ai_sessions", "ai_settings", "app_intervals", "app_meta", "assistant_conversations", "assistant_messages", "assistant_settings", "audit_log", "automation_revisions", "automation_runs", "automation_steps", "automation_trigger_state", "automation_workflows", "custom_apps", "focus_goals", "focus_intervals", "focus_plans", "focus_sessions", "knowledge_doc_tags", "knowledge_links", "knowledge_note_tags", "knowledge_notes", "knowledge_sources", "knowledge_tags", "local_state", "metric_history", "orch_agents", "orch_results", "orch_settings", "orch_task_deps", "orch_tasks", "orch_teams", "orch_workspaces", "preferences", "project_roots", "projects", "schema_migrations", "sqlite_sequence", "storage_roots", "storage_scans", "storage_volume_history", "window_state", "workspace_activations", "workspace_snapshots", "workspaces"]), tables.join(","));
+  // Phase 15 (v11) added the orch_* tables; Phase 16 adds none (voice settings live in app_meta); Phase 18 (v12) adds intel_*
+  check("schema has only Phase 02–18 tables", JSON.stringify(tables) === JSON.stringify(["activity_events", "activity_settings", "activity_uptime", "ai_events", "ai_provider_prefs", "ai_sessions", "ai_settings", "app_intervals", "app_meta", "assistant_conversations", "assistant_messages", "assistant_settings", "audit_log", "automation_revisions", "automation_runs", "automation_steps", "automation_trigger_state", "automation_workflows", "custom_apps", "focus_goals", "focus_intervals", "focus_plans", "focus_sessions", "intel_dismissals", "intel_goals", "intel_history", "intel_memories", "intel_settings", "knowledge_doc_tags", "knowledge_links", "knowledge_note_tags", "knowledge_notes", "knowledge_sources", "knowledge_tags", "local_state", "metric_history", "orch_agents", "orch_results", "orch_settings", "orch_task_deps", "orch_tasks", "orch_teams", "orch_workspaces", "preferences", "project_roots", "projects", "schema_migrations", "sqlite_sequence", "storage_roots", "storage_scans", "storage_volume_history", "window_state", "workspace_activations", "workspace_snapshots", "workspaces"]), tables.join(","));
 
   group = "screens";
   const SCREENS = [["#/home", "S · Ana alan"], ["#/projects", "Projeler"], ["#/workspaces", "Çalışma alanları"], ["#/system", "Sistem"], ["#/storage", "Depolama"], ["#/ai", "AI"], ["#/knowledge", "Bilgi"], ["#/atlas", "Atlas"], ["#/automations", "Otomasyon"], ["#/timeline", "Zaman"], ["#/focus", "Odak"], ["#/assistant", "Asistan"], ["#/settings", "Ayarlar"]];
@@ -76,10 +76,11 @@ try {
     await page.eval(`location.hash = ${JSON.stringify(hash)}`);
     const ok = await until(page, "!!document.querySelector('#view h1, #view h2, #view .home, #view canvas') && !document.querySelector('#view [aria-busy=true]') && !document.querySelector('.lstate--error[role=alert]')", 10000);
     await sleep(250);
-    const st = await page.eval(`({ title: document.title, native: (() => { try { return ''; } catch { return ''; } })(), demo: !!document.querySelector('.proto-chip') || /Demo verisi|Bu bilgisayarda saklanır/.test(document.body.innerText) })`);
+    const st = await page.eval(`({ title: document.title, native: (() => { try { return ''; } catch { return ''; } })(), chip: [...document.querySelectorAll('.proto-chip')].map((c) => c.textContent || '').find((x) => /demo|prototip|prototype|örnek|sample|senaryo|scenario/i.test(x)) ?? false, demoText: /Demo verisi|Demo data/.test(document.body.innerText), mock: !!document.querySelector('.mock-badge, [data-mock]') || /MOCK DATA/.test(document.body.innerText) })`);
     const winTitle = mainTitle(pid);
     check(`${hash} renders`, ok, `${st.title} · native title "${winTitle}"`);
-    check(`${hash} labels demo vs real data`, st.demo);
+    // Phase 19: the native app shows real data, so it carries no prototype chip; demo text may appear only behind a MOCK DATA badge (ADR-0007)
+    check(`${hash} labels demo vs real data`, !st.chip && (!st.demoText || st.mock), JSON.stringify({ chip: st.chip, demoText: st.demoText, mock: st.mock }));
     const broken = await page.eval("[...document.images].filter((i) => i.complete && i.naturalWidth === 0).map((i) => i.getAttribute('src'))");
     check(`${hash} no broken images`, broken.length === 0, broken.slice(0, 3).join(", "));
   }

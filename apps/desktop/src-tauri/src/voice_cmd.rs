@@ -10,7 +10,9 @@ use s_security::confirm::Confirmations;
 use s_voice::catalog::{self, Item};
 use s_voice::install::{Fetch, FetchError, Https, InstallError, Progress};
 use s_voice::model::{Origin, VoiceSettings, VoiceState};
-use s_voice::service::{Config, Host, Level, Service, StartRefusal, Status, TestInput, Transcript};
+use s_voice::service::{
+    Config, Host, Level, Partial, Service, StartRefusal, Status, TestInput, Transcript,
+};
 use serde::{Deserialize, Serialize};
 use specta::Type;
 use std::path::{Path, PathBuf};
@@ -21,6 +23,7 @@ use tauri::{AppHandle, Emitter, Manager, State};
 
 pub const EV_STATUS: &str = "voice://status";
 pub const EV_LEVEL: &str = "voice://level";
+pub const EV_PARTIAL: &str = "voice://partial";
 pub const EV_TRANSCRIPT: &str = "voice://transcript";
 pub const EV_INSTALL: &str = "voice://install";
 const META_KEY: &str = "voice.settings";
@@ -29,6 +32,16 @@ const WORKER_MEMORY: usize = 4 * 1024 * 1024 * 1024;
 
 struct ShellHost {
     app: AppHandle,
+    test: bool,
+}
+
+/// Test mode: external recognition goes to a synthetic server on this computer, or nowhere.
+fn test_stt_port() -> Option<u16> {
+    std::env::var("S_TEST_STT_PORT")
+        .ok()?
+        .parse()
+        .ok()
+        .filter(|p| *p >= 1024)
 }
 
 impl Host for ShellHost {
@@ -42,6 +55,10 @@ impl Host for ShellHost {
     fn level(&self, l: &Level) {
         let _ = self.app.emit_to(MAIN, EV_LEVEL, l);
         let _ = self.app.emit_to(crate::desktop_cmd::ISLAND, EV_LEVEL, l);
+    }
+    fn partial(&self, p: &Partial) {
+        // the main window only: what the user says is not shown on the always-on-top Island
+        let _ = self.app.emit_to(MAIN, EV_PARTIAL, p);
     }
     fn transcript(&self, t: &Transcript) {
         // the main window hosts the Assistant: the text waits there (memory only) until the Assistant takes it —
@@ -68,6 +85,43 @@ impl Host for ShellHost {
             st.audit.record(kind, "voice", detail);
         }
     }
+    fn cloud_ready(&self) -> bool {
+        (!self.test || test_stt_port().is_some())
+            && self
+                .app
+                .try_state::<AppState>()
+                .is_some_and(|st| st.assistant.stt_key())
+    }
+    fn transcribe(
+        &self,
+        wav: &[u8],
+        lang: &str,
+        cancel: &Arc<AtomicBool>,
+    ) -> Result<(String, Option<String>), &'static str> {
+        use s_assistant::net::{Cancel, Loopback, Transport};
+        use s_assistant::transcribe::SttError;
+        let st = self.app.try_state::<AppState>().ok_or("voi.e.cloud")?;
+        let local = match (self.test, test_stt_port()) {
+            (false, _) => None,
+            (true, Some(port)) => Some(Loopback { port }),
+            (true, None) => return Err("voi.e.cloud"),
+        };
+        st.assistant
+            .transcribe(
+                local.as_ref().map(|l| l as &dyn Transport),
+                wav,
+                lang,
+                &Cancel::shared(cancel.clone()),
+            )
+            .map(|t| (t.text, t.lang))
+            .map_err(|e| match e {
+                SttError::NoKey => "voi.e.cloudKey",
+                SttError::Auth => "voi.e.cloudAuth",
+                SttError::Limit => "voi.e.cloudLimit",
+                SttError::Network => "voi.e.cloudNet",
+                SttError::Cancelled | SttError::Failed => "voi.e.cloud",
+            })
+    }
     fn timeline(&self, outcome: &str, ms: u64) {
         let Some(st) = self.app.try_state::<AppState>() else {
             return;
@@ -93,6 +147,12 @@ impl Host for ShellHost {
 
 /// Test mode: downloads are served from `voice-fetch.bin` in the test data folder (never the network).
 struct TestFetch(PathBuf);
+
+/// Test mode with the real engine and real downloads (still the test data folder, still no microphone or sound).
+fn real_test() -> bool {
+    std::env::var("S_TEST_VOICE_REAL").as_deref() == Ok("1")
+}
+
 impl Fetch for TestFetch {
     fn get(
         &self,
@@ -135,6 +195,7 @@ pub struct Voice {
     test_dir: Option<PathBuf>,
     install_plans: Confirmations<InstallPlanData>,
     remove_plans: Confirmations<RemovePlanData>,
+    cloud_plans: Confirmations<()>,
     job: Mutex<Option<Job>>,
     /// the Push-to-Talk key is being held (Hold mode watcher running)
     holding: AtomicBool,
@@ -156,9 +217,14 @@ pub fn build(
         wav: d.join("voice-fixture.wav"),
         transcript: d.join("voice-fixture.txt"),
         speed: 1.0,
+        // the real-engine QA suite: WAV input through the installed runtime and models
+        real_engine: real_test(),
     });
     let svc = Service::new(
-        Arc::new(ShellHost { app: app.clone() }),
+        Arc::new(ShellHost {
+            app: app.clone(),
+            test: test_dir.is_some(),
+        }),
         Config {
             root: data_dir.join("voice"),
             worker: s_voice::worker::Client::sibling(),
@@ -172,6 +238,7 @@ pub fn build(
         test_dir: test_dir.map(Path::to_path_buf),
         install_plans: Confirmations::new(Duration::from_secs(300)),
         remove_plans: Confirmations::new(Duration::from_secs(120)),
+        cloud_plans: Confirmations::new(Duration::from_secs(120)),
         job: Mutex::new(None),
         holding: AtomicBool::new(false),
         pending: Mutex::new(None),
@@ -205,6 +272,7 @@ pub fn inert() -> Arc<Voice> {
         test_dir: None,
         install_plans: Confirmations::new(Duration::from_secs(1)),
         remove_plans: Confirmations::new(Duration::from_secs(1)),
+        cloud_plans: Confirmations::new(Duration::from_secs(1)),
         job: Mutex::new(None),
         holding: AtomicBool::new(false),
         pending: Mutex::new(None),
@@ -220,6 +288,7 @@ fn refused(r: StartRefusal) -> SError {
         StartRefusal::Disabled => (ErrorCode::Unavailable, "voi.e.disabled"),
         StartRefusal::Busy => (ErrorCode::Unavailable, "voi.e.busy"),
         StartRefusal::NoModel => (ErrorCode::Unavailable, "voi.e.noModel"),
+        StartRefusal::NoKey => (ErrorCode::Unavailable, "voi.e.cloudKey"),
         StartRefusal::NoWorker => (ErrorCode::Unavailable, "voi.e.worker"),
         StartRefusal::Permission => (ErrorCode::PermissionRequired, "voi.e.permission"),
         StartRefusal::Fullscreen => (ErrorCode::Unavailable, "voi.e.fullscreen"),
@@ -315,6 +384,14 @@ pub struct VoiceInstallPlan {
     /// the runtime will be needed first (not installed)
     pub needs_runtime: bool,
     pub hosts: Vec<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct VoiceCloudPlan {
+    pub token: String,
+    pub host: String,
+    pub model: String,
 }
 
 #[derive(Debug, Clone, Serialize, Type)]
@@ -656,7 +733,44 @@ pub fn voice_cancel_install(
     Ok(())
 }
 
-// ── CONFIRMATION_REQUIRED (network download / deleting S's model files) ──
+// ── CONFIRMATION_REQUIRED (network download / deleting S's model files / sending speech to a provider) ──
+
+/// External recognition: what would be sent where. Changes nothing.
+#[tauri::command]
+#[specta::specta]
+pub fn voice_plan_cloud(
+    window: tauri::Window,
+    state: State<'_, AppState>,
+) -> Result<VoiceCloudPlan, SError> {
+    crate::desktop_cmd::only(&window, &[MAIN])?;
+    let v = voice(&state);
+    if !v.svc.status().cloud_ready {
+        return Err(SError::new(ErrorCode::Unavailable, "voi.e.cloudKey"));
+    }
+    Ok(VoiceCloudPlan {
+        token: v.cloud_plans.issue(()),
+        host: s_assistant::transcribe::HOST.into(),
+        model: s_assistant::transcribe::MODEL.into(),
+    })
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn voice_execute_cloud(
+    window: tauri::Window,
+    state: State<'_, AppState>,
+    token: String,
+) -> Result<VoiceView, SError> {
+    crate::desktop_cmd::only(&window, &[MAIN])?;
+    let v = voice(&state);
+    v.cloud_plans
+        .take(&token)
+        .map_err(|_| SError::new(ErrorCode::ConfirmationInvalid, "voi.e.token"))?;
+    v.svc
+        .allow_cloud()
+        .map_err(|k| SError::new(ErrorCode::Unavailable, &k))?;
+    Ok(view(&state))
+}
 
 #[tauri::command]
 #[specta::specta]
@@ -721,8 +835,8 @@ pub fn voice_execute_install(
         .name("s-voice-install".into())
         .spawn(move || {
             let fetch: Box<dyn Fetch> = match &v.test_dir {
-                Some(d) => Box::new(TestFetch(d.join("voice-fetch.bin"))),
-                None => Box::new(Https),
+                Some(d) if !real_test() => Box::new(TestFetch(d.join("voice-fetch.bin"))),
+                _ => Box::new(Https),
             };
             let mut last = std::time::Instant::now();
             let r = v

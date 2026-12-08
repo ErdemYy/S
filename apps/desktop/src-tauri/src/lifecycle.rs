@@ -48,6 +48,10 @@ pub fn create_main(app: &AppHandle) -> tauri::Result<WebviewWindow> {
     if let Some(d) = &st.webview_dir {
         b = b.data_directory(d.clone());
     }
+    // SEC-06: the read-only diagnostics of the test suites exist only in test mode
+    if crate::datadir::test_data_dir().is_some() {
+        b = b.initialization_script("window.__S_TEST__ = true;");
+    }
     let w = b.build()?;
     let saved = st
         .db
@@ -131,6 +135,7 @@ pub fn quit(app: &AppHandle) {
     if let Some(db) = &st.db {
         let _ = db.meta_set("last_exit", &s_persistence::now_ms().to_string());
     }
+    st.remote.shutdown();
     st.system.shutdown();
     app.exit(0);
 }

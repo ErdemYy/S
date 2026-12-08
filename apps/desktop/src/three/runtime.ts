@@ -40,7 +40,7 @@ export interface RuntimeApi {
   destroy(): void;
 }
 export interface SceneStats { frames: number; rendering: boolean; paused: string; drawCalls: number; triangles: number; animating: boolean; geometries: number; textures: number; scene: string }
-declare global { interface Window { __s3d?: { stats: () => SceneStats } } }
+declare global { interface Window { __S_TEST__?: boolean; __s3d?: { stats: () => SceneStats } } }
 
 const ease = (x: number) => 1 - Math.pow(1 - x, 3);
 let live: RuntimeApi | null = null;
@@ -101,11 +101,20 @@ export function createRuntime(host: HTMLElement, def: SceneDef, opts: { reduced:
   function placeLabels() {
     if (labelLayer.hidden) return;
     const w = canvas.clientWidth, h = canvas.clientHeight;
-    for (const { o, el } of labels) {
+    // sizes are read for all labels before anything is written (one layout per frame at most)
+    const at = labels.map(({ o, el }) => {
       lb.setFromObject(o.node); lb.getCenter(v3); v3.y = lb.max.y; v3.project(camera);
-      const vis = v3.z < 1 && Math.abs(v3.x) < 1.05 && Math.abs(v3.y) < 1.05;
+      return { o, el, vis: v3.z < 1 && Math.abs(v3.x) < 1.05 && Math.abs(v3.y) < 1.05, x: ((v3.x + 1) / 2) * w, y: ((1 - v3.y) / 2) * h - 6, w: el.offsetWidth, h: el.offsetHeight };
+    });
+    // a label that would cover another one moves up until it is free
+    const put: typeof at = [];
+    for (const a of at.filter((x) => x.vis).sort((p, q) => q.y - p.y)) {
+      for (let i = 0; i < put.length; i++) { const b = put[i]; if (Math.abs(a.x - b.x) < (a.w + b.w) / 2 + 2 && a.y > b.y - b.h - 2 && a.y - a.h < b.y + 2) { a.y = b.y - b.h - 3; i = -1; } }
+      put.push(a);
+    }
+    for (const { o, el, vis, x, y } of at) {
       el.style.visibility = vis ? "" : "hidden";
-      el.style.transform = `translate(${((v3.x + 1) / 2) * w}px, ${((1 - v3.y) / 2) * h}px) translate(-50%, calc(-100% - 6px))`;
+      el.style.transform = `translate(${x}px, ${y}px) translate(-50%, -100%)`;
       el.classList.toggle("is-sel", o.id === selected);
     }
   }
@@ -252,7 +261,7 @@ export function createRuntime(host: HTMLElement, def: SceneDef, opts: { reduced:
     },
   };
   const stats = (): SceneStats => ({ frames, rendering: raf !== 0, paused: pausedReason(), drawCalls: renderer.info.render.calls, triangles: renderer.info.render.triangles, animating, geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures, scene: opts.name });
-  window.__s3d = { stats };
+  if (window.__S_TEST__) window.__s3d = { stats };
   live = api;
   resize();
   return api;

@@ -1,0 +1,187 @@
+# id	status	security	ux	work	test	real environment	evidence	related
+A11Y-01	OPEN	-	Y	Bulgu çıkarsa ARIA düzeltmesi	UIA ağacı denetimi + Narrator	Narrator dinleme (insan)	-	A11Y-06,A11Y-08,UNI-08
+A11Y-02	OPEN	-	O	Gerekirse desen/etiket	CDP renk körlüğü emülasyonu	Yok	-	A11Y-07,A11Y-09
+A11Y-03	OPEN	-	Y	forced-colors stilleri	CDP forced-colors emülasyonu	Yok	-	-
+A11Y-04	OPEN	-	O	-	Erişilebilirlik ağacı	Narrator (insan)	-	A11Y-01
+A11Y-05	OPEN	-	Y	Taşan düzenlerin düzeltilmesi	%200 ve dar genişlik taşma taraması	Yok	-	-
+PERF-01	OPEN	-	O	-	Gerçek GPU kare süresi	Gerçek GPU (mevcut)	-	PERF-03,PERF-08
+PERF-02	OPEN	-	O	-	Gerçek pencere küçültme	Gerçek pencere	-	PERF-06
+A11Y-06	OPEN	-	Y	-	Erişilebilirlik ağacı	Narrator (insan)	-	A11Y-01
+A11Y-07	OPEN	-	O	-	Renk körlüğü emülasyonu	Yok	-	A11Y-02
+PERF-03	OPEN	-	O	-	Gerçek GPU ölçümü	Gerçek GPU (mevcut)	-	PERF-01
+PERF-04	OPEN	-	D	Gerekirse instancing	Gerçek GPU ölçümü	Gerçek GPU (mevcut)	-	PERF-03
+PERF-05	OPEN	-	O	-	Gerçek GPU'da çıkış gecikmesi	Gerçek GPU (mevcut)	-	-
+UX-01	OPEN	D	D	-	Native pano yolu denetimi	Pano korunur	-	WC-06
+UX-02	IN PROGRESS	-	D	Etiket çakışma kontrolü	Atlas etiket örtüşmesi	Yok	Ortak 3B etiket yerleşimi çakışan etiketi yukarı taşır; son derlemede native koşu bekliyor	-
+A11Y-08	OPEN	-	Y	-	Erişilebilirlik ağacı	Narrator (insan)	-	A11Y-01
+A11Y-09	OPEN	-	O	-	Renk körlüğü emülasyonu	Yok	-	A11Y-02
+PERF-06	OPEN	-	O	-	Gerçek küçültme	Gerçek pencere, uyku ayrı onay	-	PERF-02
+PERF-07	OPEN	-	D	Gerekirse optimizasyon	100+ düğüm ölçümü	Yok	-	-
+PERF-08	OPEN	-	D	-	Gerçek GPU etkisi	Gerçek GPU (mevcut)	-	PERF-01
+UX-03	IN PROGRESS	-	O	Phase 11 ile aşılmış olabilir, kod denetimi	qa-assistant	Yok	Tipli niyetler, 49 araç ve sağlayıcılar (Phase 11+; qa-assistant); son derlemede native koşu bekliyor	-
+UX-04	IN PROGRESS	-	O	Phase 13 ile aşılmış olabilir, kod denetimi	qa-desktop-island	Yok	Başlangıç, kısayol, tam ekran ve monitör ayarları native (qa-desktop-island); son derlemede native koşu bekliyor	ISL-08
+SEC-03	IN PROGRESS	Y	-	unsafe blok denetimi ve düzeltmeler	cargo test, clippy	Yok	Ham işaretçi okuyan bütün yerler tarandı; exe sürüm kaynağında tampon dışına okuma bulundu ve sınırlandı (s-system procs.rs words_in, birim testli); diğer okumalar sistemin doldurduğu tamponlar ve sınırlı	-
+SEC-04	FIXED / VERIFIED	Y	-	Kural tabanlı yerel tarama	Çalışma alanı sır taraması	Yok	scripts/secret-scan.mjs: 892 dosya + 1560 geçmiş blob, 11 kural, bulgu 0; yerleştirilen sentetik sırları yakaladığı ayrıca sınandı (2026-12-08). Kural tabanlıdır, sır olmadığının kesin kanıtı değildir	-
+SEC-05	IN PROGRESS	O	-	freezePrototype denemesi	three.js uyumluluğu, native QA	Yok	freezePrototype açıldı; son derlemede native koşu bekliyor	-
+SEC-06	IN PROGRESS	O	-	Tanı kancalarını test moduna al	Birim + native QA	Yok	Kancalar yalnız test modunda tanımlı (lifecycle.rs __S_TEST__, main.ts, three/runtime.ts); son derlemede native koşu bekliyor	-
+PRJ-01	OPEN	O	O	-	Güvenli araç başlatma	Gerçek uygulama başlatma	-	AU-02
+PRJ-02	OPEN	D	O	-	Native seçici	Gerçek iletişim kutusu	-	WS-03
+PRJ-03	OPEN	-	O	-	Büyük kök ölçümü	Gerçek kök, salt okunur	-	-
+PRJ-06	UNSUPPORTED WITH EVIDENCE	O	D	Resmî API yeniden değerlendirme	-	Yok	Başka sürecin çalışma klasörü için belgelenmiş API yok; süreç belleğini okumak güvenlik modeline aykırı	-
+PRJ-07	IN PROGRESS	-	D	Phase 06/07/12 ile aşılmış olabilir, kod denetimi	-	Yok	storage_add_project (qa-storage) ve cwd-proje eşlemesi (qa-ai); son derlemede native koşu bekliyor	-
+WS-01	BLOCKED BY HARDWARE	-	O	-	Çoklu monitör	İkinci monitör yok	-	ISL-05
+WS-02	OPEN	-	Y	-	Gerçek uygulama yerleşimi	Gerçek uygulama başlatma	-	PRJ-01
+WS-03	OPEN	D	O	-	Native seçici	Gerçek iletişim kutusu	-	PRJ-02
+WS-04	UNSUPPORTED WITH EVIDENCE	O	D	Teknik gerekçe denetimi	-	Yok	Konsol penceresi terminal sürecine ait; yanlış pencereyi taşımamak için yerleştirilmez	-
+WS-05	OPEN	-	D	Etkinleştirmeyen büyütme değerlendirmesi	testwin	Yok	-	-
+WS-06	OPEN	O	D	-	Yönetici penceresi	Yükseltilmiş pencere gerekir	-	-
+STO-01	USER REVIEW REQUIRED	Y	O	Ayrı ADR ve kullanıcı kararı	-	Kalıcı silme izni yok	Gerçek taşıma ayrı ADR ve kullanıcı kararı ister; temizlik önizleme olarak kalır	-
+STO-02	OPEN	-	O	-	Tam sürücü taraması	Gerçek disk, salt okunur	-	STO-08,STO-06
+STO-03	OPEN	O	O	-	Gerçek yer tutucu	OneDrive yer tutucusu	-	KN-05
+STO-04	OPEN	D	D	-	Explorer açma	Gerçek Explorer	-	-
+STO-05	OPEN	-	O	-	Açık tema + EN ekran görüntüsü	Yok	-	UNI-01
+STO-06	OPEN	-	D	-	300 bin klasör sınırı	Sentetik veya gerçek disk	-	STO-02
+STO-07	IN PROGRESS	-	O	Gerçek sağlayıcı kipleri	Birim + qa-native	Yok	ProviderMode yalnız Native/Unavailable; qa-native 11 sağlayıcıyı denetler; son derlemede native koşu bekliyor	KN-12
+STO-08	OPEN	-	O	-	Tarama tepe RAM	Gerçek disk	-	STO-02
+STO-09	FIXED / VERIFIED	-	-	Yanlış pozitif kanıtı	graphify cycles	Yok	graphify cycles (2026-12-08): 20 kaydın tamamı aynı crate içinde lib.rs üzerinden; crate döngüsünü Cargo zaten reddeder, ön yüz döngüsü 0	AI-10,KN-09
+AI-01	OPEN	O	Y	-	Gerçek Claude oturumu	Kota tüketir, onay gerekir	-	AU-01,ISL-12,ORC-01
+AI-02	OPEN	O	O	-	Codex hook	Codex CLI durumu	-	ORC-04
+AI-03	OPEN	-	D	-	Süreç tespiti	Antigravity kurulu olmalı	-	-
+AI-04	OPEN	-	O	-	Eşzamanlı gerçek oturum	Kota tüketir, onay gerekir	-	AI-01
+AI-05	OPEN	-	O	-	Ollama sunucusu	Ollama kurulu değil	-	AS-02
+AI-06	BLOCKED BY EXTERNAL PROVIDER	-	D	Resmî destek yeniden değerlendirme	-	Gemini CLI kurulu değil	Gemini CLI bu bilgisayarda kurulu değil; doğrulanamaz	ORC-06
+AI-07	UNSUPPORTED WITH EVIDENCE	-	D	Resmî API yeniden değerlendirme	-	Yok	Sağlayıcıların yerel, resmî kota arayüzü yok; tahmin gösterilmez	ORC-07
+AI-08	OPEN	-	O	-	Açık tema + EN ekran görüntüsü	Yok	-	UNI-01
+AI-09	IN PROGRESS	-	D	Phase 13 ile aşılmış olabilir, kod denetimi	qa-desktop-island	Yok	desktop_cmd.rs AI oturumları ve bildirimleri native adada; son derlemede native koşu bekliyor	ISL-12
+AI-10	FIXED / VERIFIED	-	-	Yanlış pozitif kanıtı	graphify cycles	Yok	graphify cycles (2026-12-08): 20 kaydın tamamı aynı crate içinde lib.rs üzerinden; crate döngüsünü Cargo zaten reddeder, ön yüz döngüsü 0	STO-09
+AI-11	OPEN	-	O	Bellek optimizasyonu	Standart ölçüm	Gerçek GPU (mevcut)	-	UNI-09
+AI-12	USER REVIEW REQUIRED	O	-	İmzalama kararı	-	Kod imzası yok	Kod imzalama sertifikası kullanıcı kararı	KN-07
+KN-01	OPEN	-	O	-	Gerçek Office/PDF üreticisi çıktısı	Kurulu Office varsa geçici belge	-	-
+KN-02	USER REVIEW REQUIRED	-	D	Windows OCR değerlendirme	-	Yok	Windows yerleşik OCR ile mümkün; yeni özellik olduğu için kullanıcı kararı	-
+KN-03	OPEN	-	O	RTF/HTML/ODT değerlendirme	Birim + qa-knowledge	Yok	-	-
+KN-04	OPEN	-	O	-	20 000 belge ölçümü	Sentetik	-	KN-10
+KN-05	OPEN	O	O	-	Gerçek yer tutucu	OneDrive yer tutucusu	-	STO-03
+KN-06	UNSUPPORTED WITH EVIDENCE	O	-	-	Fiziksel silme garantisi	SSD sınırı	secure_delete + checkpoint var; SSD ve yedek kopyalar için fiziksel garanti verilemez	AS-09,PI-03
+KN-07	USER REVIEW REQUIRED	O	-	İmzalama kararı	-	Kod imzası yok	Kod imzalama sertifikası kullanıcı kararı	AI-12
+KN-08	OPEN	-	O	-	Açık tema + EN + dar ekran	Yok	-	UNI-01
+KN-09	FIXED / VERIFIED	-	-	Yanlış pozitif kanıtı	graphify cycles	Yok	graphify cycles (2026-12-08): 20 kaydın tamamı aynı crate içinde lib.rs üzerinden; crate döngüsünü Cargo zaten reddeder, ön yüz döngüsü 0	STO-09
+KN-10	OPEN	-	D	G/Ç profili	İndeksleme ölçümü	Yok	-	KN-04
+KN-11	USER REVIEW REQUIRED	Y	-	Şifreleme ADR değerlendirmesi	-	Yok	Dosya klasörü kullanıcı hesabıyla korunur; uygulama içi şifreleme aramayı ve yedeği etkiler, karar ADR ister	PI-03
+KN-12	IN PROGRESS	-	O	Gerçek sağlayıcı kipleri	Birim + qa-native	Yok	ProviderMode yalnız Native/Unavailable; qa-native 11 sağlayıcıyı denetler; son derlemede native koşu bekliyor	STO-07
+KN-13	IN PROGRESS	O	D	Phase 11 ile aşılmış olabilir, kod denetimi	qa-assistant	Yok	Dış gönderimde onay önizlemesi (qa-assistant); son derlemede native koşu bekliyor	-
+AU-01	OPEN	-	O	-	Gerçek hook olayı	Kota tüketir, onay gerekir	-	AI-01
+AU-02	OPEN	O	O	-	Gerçek başlatma	Gerçek uygulama başlatma	-	PRJ-01
+AU-04	OPEN	-	O	-	Gerçek ölçüm eşiği	Mevcut yük ile düşük eşik	-	-
+AU-06	IN PROGRESS	-	O	Phase 11 ile aşılmış olabilir, kod denetimi	qa-assistant	Yok	get_automation_summary, prepare_automation_run araçları (s-assistant/tools.rs); son derlemede native koşu bekliyor	AS-07
+AU-07	IN PROGRESS	-	O	Phase 10 ile aşılmış olabilir, kod denetimi	qa-timeline-focus	Yok	Timeline automation_runs kaynağını okur (s-activity/insights.rs); son derlemede native koşu bekliyor	-
+AU-08	OPEN	-	O	-	Açık tema + EN + dar ekran	Yok	-	UNI-01
+TF-03	OPEN	O	O	-	Gerçek masaüstü kaynağı	İzole DB, kullanıcı etkinliği saklanmaz	-	-
+TF-04	OPEN	-	O	-	Çok günlük sentetik veri	Aylarca gerçek kullanım	-	PI-01
+TF-05	OPEN	-	O	-	-	Kullanıcı görsel kabulü	-	UNI-01
+TF-06	OPEN	-	O	-	Açık tema + EN ekran görüntüsü	Yok	-	UNI-01
+TF-07	IN PROGRESS	-	O	Phase 13 ile aşılmış olabilir, kod denetimi	qa-desktop-island	Yok	qa-desktop-island Focus grubu, qa-unified Focus kontrolleri; son derlemede native koşu bekliyor	-
+AS-01	OPEN	O	O	-	Gerçek sağlayıcı	Ücretli hesap, onay gerekir	-	AS-04
+AS-02	OPEN	-	O	-	Gerçek Ollama	Ollama kurulu değil	-	AI-05
+AS-03	OPEN	-	D	-	OpenAI uyumlu uç nokta	Uç nokta yok	-	-
+AS-04	OPEN	Y	O	-	Gerçek TLS reddi ve el sıkışma	Anahtarsız istek dahil dış bağlantı	-	AS-01
+AS-05	OPEN	-	O	-	Açık tema + EN ekran görüntüsü	Yok	-	UNI-01
+AS-06	OPEN	-	O	-	Bağlantı işlevleri	Kullanıcı görsel kabulü	-	UNI-01
+AS-07	IN PROGRESS	-	O	Eksik "Asistana sor" girişleri	Birim + native	Yok	Ekranlardaki "Asistana sor" ve otomasyon taslağı (draft_automation) yazıldı, birim testleri geçti; son derlemede native koşu bekliyor	AU-06
+AS-08	IN PROGRESS	-	D	s-system GPU verisi bağlanabilir	Birim	Gerçek GPU (mevcut)	GPU adı ve belleği s-system envanterinden; son derlemede native koşu bekliyor	-
+AS-09	UNSUPPORTED WITH EVIDENCE	O	-	-	Fiziksel silme garantisi	SSD sınırı	KN-06 ile aynı sınır	KN-06
+AS-10	UNSUPPORTED WITH EVIDENCE	-	-	Gerekmiyor, tasarım kararı	-	Yok	Tipli araç çağrısı yeterli; gerek yok	-
+ATL-01	OPEN	-	O	-	Açık tema + EN + dar ekran	Yok	-	UNI-01
+ATL-02	OPEN	-	O	-	CDP gerçek fare olayları	Yok	-	-
+ATL-03	UNSUPPORTED WITH EVIDENCE	-	D	Teknik gerekçe denetimi	-	Yok	Yalnız doğrulanmış pencere ilişkisi gösterilir; tahmin yok	-
+ATL-04	UNSUPPORTED WITH EVIDENCE	-	D	Docker stats API değerlendirme	-	Docker durumu	DOCKER-01 kararı (ADR-0013): Docker tüketim metriği okunmaz	-
+ATL-05	UNSUPPORTED WITH EVIDENCE	-	D	Teknik gerekçe denetimi	-	Yok	Fazla belge sayılı grup düğümüne katlanır; sessiz kayıp yok	-
+ATL-06	IN PROGRESS	-	D	GPU düğüm bağlantısı	qa-atlas-spatial	Yok	Donanım ekranında GPU için Atlas bağlantısı; son derlemede native koşu bekliyor	-
+ATL-07	OPEN	-	O	Sahne geçişi bellek düzeltmesi	Standart ölçüm	Gerçek GPU (mevcut)	-	UNI-09
+ATL-08	OPEN	-	O	-	Büyük sentetik grafik	Gerçek kullanıcı verisi	-	-
+ISL-02	OPEN	-	O	-	Borderless tam ekran test penceresi	Exclusive oyun gerekir	-	VOI-12
+ISL-05	BLOCKED BY HARDWARE	-	O	-	Çoklu monitör	İkinci monitör yok	-	WS-01
+ISL-07	UNSUPPORTED WITH EVIDENCE	-	O	Toast resmî yolu değerlendirme	-	Paket kimliği/imza	Toast paket kimliği gerektirir; imzasız, paketsiz EXE için yok. Bildirimler Island üzerinde	-
+ISL-08	OPEN	O	O	-	Gerçek Run anahtarı	Başlangıç ayarı, ayrı onay gerekir	-	UX-04
+ISL-09	OPEN	O	O	-	Asistandan gerçek eylem	Gerçek uygulama, ses geri yüklenir	-	PRJ-01,WC-05
+ISL-10	OPEN	-	O	Tepside WebView maliyeti	Standart ölçüm	Yok	-	UNI-09
+ISL-11	UNSUPPORTED WITH EVIDENCE	-	D	Teknik gerekçe denetimi	-	Antigravity	Antigravity yalnız kullanıcının kaydettiği uygulama olarak açılır	AI-03
+ISL-12	OPEN	-	O	-	Gerçek AI oturumu	Kota tüketir, onay gerekir	-	AI-01
+ISL-13	OPEN	-	O	-	Çalışan akışla native test	İzole DB	-	-
+WC-01	OPEN	-	O	-	Gerçek parlaklık ve geri yükleme	Dahili panel (mevcut)	-	-
+WC-02	OPEN	-	O	-	Çözünürlük ve geri alma	Görüntü kaybı riski, onay akışı	-	-
+WC-03	BLOCKED BY PERMISSION	O	O	-	Radyo ve bağlantı kesme	Aktif ağ kesilir, ayrı onay gerekir	-	-
+WC-04	BLOCKED BY PERMISSION	Y	O	-	Kilit, uyku, kapatma	Ayrı onay gerekir	-	PERF-06
+WC-05	OPEN	-	O	-	Gerçek ses ve geri yükleme	Ses cihazı (mevcut)	-	ISL-09
+WC-06	OPEN	O	O	-	Gerçek yakalama, pano ve dosya	Test penceresi, pano korunur	-	UX-01
+WC-07	IN PROGRESS	-	O	Bağlantı durumu için resmî API	Birim + gerçek okuma	Bluetooth aygıtı	Klasik Bluetooth için bağlantı durumu (BluetoothFindFirstDevice, radyo taramasız), birim testli; BLE ve pil seviyesi bilinmiyor kalır; son derlemede native koşu bekliyor	-
+WC-08	UNSUPPORTED WITH EVIDENCE	-	O	Resmî belge yeniden değerlendirme	-	Yok	Belgelenmiş API yok; ilgili Windows Ayarları sayfası açılır	-
+WC-09	IN PROGRESS	-	O	Ağ değişikliği olay kaynağı ve tetikleyici	Birim + qa-automation	Ağ kesilmez	s-desk win/net.rs (NotifyNetworkConnectivityHintChange) + networkConnected/networkDisconnected tetikleyicileri; birim testleri geçti; gerçek kesinti sınanmadı; son derlemede native koşu bekliyor	-
+WC-10	UNSUPPORTED WITH EVIDENCE	O	O	Knowledge kökleri için kapsam	Birim + qa-windows-control	Yok	Knowledge kaynağı yalnız okuma/indeksleme için verilmiş izindir; dosya değiştirme kökü yapmak bu izni kullanıcı onayı olmadan genişletir (crates/s-control/src/files.rs)	-
+WC-11	UNSUPPORTED WITH EVIDENCE	-	D	Paket ayırma değerlendirmesi	Paket boyutu	Yok	Birkaç on KB metin; ana paket yüklenmez (birim testi). Ayırmanın kazancı yok	-
+WC-12	IN PROGRESS	O	D	Birden çok eşleşmede soru	qa-assistant	Yok	Farklı programlar eşleşirse reddedilir (one_app); aynı programda en son kullanılan pencere kartta yazılır; birim testi geçti; son derlemede native koşu bekliyor	VOI-06
+WC-13	OPEN	-	O	-	Açık tema + EN + dar ekran	Yok	-	UNI-01
+ORC-01	OPEN	Y	Y	-	Gerçek Claude görevi	Kota tüketir, onay gerekir	-	AI-01
+ORC-04	OPEN	-	-	ORC-03 ile geçersiz	-	Codex kapalı	-	AI-02
+ORC-05	IN PROGRESS	Y	O	-	CLI sürüm ve seçenek denetimi	Gerçek CLI, görev için onay	Claude Code 2.1.337 ve codex-cli 0.174.0 kurulu; S'nin Claude seçenekleri kurulu programda tanımlı (--max-turns yardımda gizli); görev başlatılmadı	ORC-01
+ORC-06	UNSUPPORTED WITH EVIDENCE	O	D	Resmî destek yeniden değerlendirme	-	Sağlayıcı	Resmî, yazma kapsamı zorlanabilen görev arayüzü doğrulanmadı; yalnız başlatma/kopyalama	AI-06
+ORC-07	UNSUPPORTED WITH EVIDENCE	-	D	Resmî API yeniden değerlendirme	-	Sağlayıcı	Sağlayıcıların yerel, resmî kota arayüzü yok; tahmin gösterilmez	AI-07
+ORC-08	OPEN	-	O	-	Açık tema + EN + dar ekran	Yok	-	UNI-01
+ORC-09	UNSUPPORTED WITH EVIDENCE	O	D	Teknik gerekçe denetimi	-	Yok	S merge/push yapmaz (güvenlik kuralı); kopyalanabilir talimat verir	-
+VOI-01	IMPLEMENTED / MANUAL REQUIRED	O	Y	Bulgu çıkarsa düzeltme	Gerçek WASAPI yakalama	Mikrofon + kullanıcı konuşması	Gerçek mikrofon testi kullanıcı kararıyla atlandı (2026-12-08); NOT_RUN	UNI-02
+VOI-02	IMPLEMENTED / MANUAL REQUIRED	-	Y	Bulgu çıkarsa düzeltme	Gerçek Whisper TR/EN	Model ve runtime indirme	qa-voice-real 2026-12-08, Whisper small, Windows Türkçe sesi (sentetik konuşma, mikrofon değil): kısa komutlarda 4/17 sözcük yanlış, 27,6 sn metinde 1/55; base modelde 12/17 ve 5/55. İngilizce cümle (İngilizce Windows sesi yok) ve gerçek insan sesi NOT_RUN	VOI-13
+VOI-03	FIXED / VERIFIED	-	O	Bulgu çıkarsa düzeltme	Gerçek Silero	Model indirme	qa-voice-real 2026-12-08, Whisper small, Windows Türkçe sesi (sentetik konuşma, mikrofon değil): gerçek Silero konuşmanın başını ve sonunu buldu; son tanıma artık kırpılmış parça yerine tüm kaydı kullanıyor	VOI-02
+VOI-04	IMPLEMENTED / MANUAL REQUIRED	O	O	Belirteç doğrulama	Gerçek KWS, pozitif ve negatif sesler	Model + kullanıcı sesi	Gerçek KWS modeli: Türkçe sentetik sesle 0/4 algılama, 0/3 yanlış tetikleme; 6 belirteç yazımı × 3 duyarlık denendi, güvenilir olan yok. Kontrol sözcükleri yer yer algılandı (bağlantı çalışıyor). Ayar ve rehber bunu söylüyor; gerçek insan sesi NOT_RUN. Bas-konuş tam çalışan yol	-
+VOI-05	FIXED / VERIFIED	-	O	Akışlı veya artımlı tanıma	Gerçek model	Model indirme	qa-voice-real 2026-12-08, Whisper small, Windows Türkçe sesi (sentetik konuşma, mikrofon değil): konuşurken 4 ara güncelleme, son metin ayrı tanımayla	-
+VOI-06	IN PROGRESS	O	O	Belirsizlikte soru	qa-assistant	Yok	Asistanın sorusuna ad veya sırayla yanıt (resolve_reply); hafıza silmede kapalı; birim testi geçti; son derlemede native koşu bekliyor	WC-12
+VOI-07	IMPLEMENTED / MANUAL REQUIRED	-	Y	-	Gerçek TTS çıkışı	Hoparlör + insan değerlendirmesi	TTS kodu ve durumları testli; duyulabilirlik insan değerlendirmesi ister	-
+VOI-08	IMPLEMENTED / MANUAL REQUIRED	-	O	Ducking ve geri yükleme	Birim + gerçek ses oturumu	Ses cihazı (mevcut)	Windows iletişim kısması kodlandı; etkisi yalnız gerçek mikrofon oturumunda görülür (atlandı)	-
+VOI-09	IN PROGRESS	Y	D	Resmî API uyarlayıcısı	Sentetik sunucu	Ücretli hesap, onay gerekir	Dış konuşma tanıma (OpenAI gpt-transcribe) varsayılan kapalı ve ayrı onaylı; birim testleri sentetik sağlayıcıyla geçti; gerçek ücretli istek yapılmadı; dış TTS yok; son derlemede native koşu bekliyor	AS-01
+VOI-10	OPEN	-	O	Phase 19 girişleri mevcut, kalanlar	qa-unified	Yok	-	UNI-02
+VOI-11	IMPLEMENTED / MANUAL REQUIRED	-	O	-	Gerçek kısayol	Klavye girdisi	Kısayol kodu testli; gerçek mikrofonla basılı tutma kullanıcı testi (atlandı)	-
+VOI-12	IN PROGRESS	Y	O	Tam ekranda gösterge	qa-desktop-island	Tam ekran test penceresi	Kullanıcının ses oturumunda mikrofon açıkken Island tam ekranda da küçük hâliyle görünür (s-island fullscreen_input, birim testli); son derlemede native koşu bekliyor	ISL-02
+VOI-13	FIXED / VERIFIED	-	O	-	Gerçek model bellek/CPU	Model indirme	qa-voice-real 2026-12-08, Whisper small, Windows Türkçe sesi (sentetik konuşma, mikrofon değil): small yardımcı 721,5 MB özel, yükleme 2276 ms, tanıma 820–1187 ms, iptal 16 ms; base 318,7 MB, 1367 ms, 204–342 ms. Boşta yardımcı bellekten çıkıyor	VOI-02
+REM-01	FIXED / VERIFIED	Y	O	qa-remote.mjs tamamlanması	qa-remote	İzole fikstür	qa-remote 125/125 (2026-12-07)	REM-02
+REM-02	FIXED / VERIFIED	Y	O	Bulgu çıkarsa düzeltme	qa-remote (gerçek S.exe)	İzole DB	qa-remote 125/125 (2026-12-07)	REM-01
+REM-03	FIXED / VERIFIED	Y	O	Bulgu çıkarsa düzeltme	Auth, Host, Origin, CSRF	İzole fikstür	qa-remote 125/125 (2026-12-07) "request gate"	REM-01
+REM-04	FIXED / VERIFIED	Y	O	Bulgu çıkarsa düzeltme	Oturum ve cihaz iptali	İzole fikstür	qa-remote 125/125 (2026-12-07) iptal ve oturum grupları	REM-01
+REM-05	FIXED / VERIFIED	Y	O	Bulgu çıkarsa düzeltme	Idempotency ve replay	İzole fikstür	qa-remote 125/125 (2026-12-07) + s-remote testleri	REM-01
+REM-06	BLOCKED BY HARDWARE	O	Y	-	Fiziksel telefon	iPhone/Android + tailnet	-	REM-10
+REM-07	OPEN	O	O	-	Assistant, Island, native	İzole DB	-	-
+REM-08	OPEN	O	-	-	fmt, clippy, test	Yok	-	-
+REM-09	OPEN	O	-	-	Son release üzerinde qa-remote	İzole DB	-	REM-02
+REM-10	FIXED / VERIFIED	-	Y	iPhone rehberi	-	Yok	docs/guides/IPHONE_REMOTE_SETUP_TR.md	REM-06
+REM-11	FIXED / VERIFIED	-	-	Phase 17 raporu	-	Yok	docs/reports/PHASE_17_REPORT.md yazıldı	-
+REM-12	BLOCKED BY PERMISSION	-	-	-	CI	Commit/push için ayrı onay gerekir	-	-
+PI-01	OPEN	-	O	-	Çok günlük sentetik veri	Uzun dönem gerçek kullanım	-	TF-04
+PI-03	USER REVIEW REQUIRED	Y	-	Şifreleme ADR değerlendirmesi	-	Yok	KN-11 ile aynı karar	KN-11,KN-06
+PI-06	IN PROGRESS	-	O	"Tüm sözcükler" kipi	Birim + qa-personal-intelligence	Yok	MemFilter.match_all + Hafıza Stüdyosu kutusu; s-intelligence 25 birim testi geçti; son derlemede native koşu bekliyor	-
+PI-07	OPEN	-	O	-	Tema × dil × genişlik	Yok	-	UNI-01
+PI-08	OPEN	O	O	-	Sesle kişisel komut	Sentetik ses + gerçek mikrofon	-	VOI-01
+UNI-01	USER REVIEW REQUIRED	-	Y	-	Tema × dil × genişlik	Kullanıcı görsel kabulü	-	-
+UNI-02	OPEN	-	Y	-	Ses girişleri	Mikrofon + kullanıcı konuşması	-	VOI-01
+UNI-03	IN PROGRESS	-	O	Azaltılmış kipin bağlanması	Birim + native	Yok	Uygulanamayan "Düşük hızda sürdür" seçeneği native ayarlardan kaldırıldı; görünmezken render her zaman durur; son derlemede native koşu bekliyor	PERF-08
+UNI-04	USER REVIEW REQUIRED	-	O	-	Dock ekran görüntüsü	Kullanıcı görsel kabulü	-	-
+UNI-05	OPEN	-	O	-	Çok günlük sentetik akış	Uzun dönem gerçek kullanım	-	TF-04
+UNI-06	UNSUPPORTED WITH EVIDENCE	-	D	Tasarım kararı denetimi	-	Yok	Onay, başlatıldığı ekranda verilir; dizin bunu satır içi olarak gösterir	-
+UNI-07	UNSUPPORTED WITH EVIDENCE	-	D	Tasarım kararı denetimi	-	Yok	Otonom akış motoru bilinçli olarak yok; planlar taslaktır	-
+UNI-08	OPEN	-	Y	-	Erişilebilirlik ağacı	Narrator (insan)	-	A11Y-01
+UNI-09	OPEN	-	O	Bellek optimizasyonu	PB-05 resmî yöntemi	Gerçek S.exe	-	AI-11,ATL-07,ISL-10
+20A-01	FIXED / VERIFIED	Y	O	-	-	İzole fikstür	`valid_device_id`; qa-remote 125/125 (2026-12-07)	-
+20A-02	FIXED / VERIFIED	O	Y	-	-	İzole fikstür	10 sn tolerans, 409 `sessionRefresh`; s-remote testleri, qa-remote 125/125 (2026-12-07)	-
+20A-03	FIXED / VERIFIED	Y	-	-	-	İzole fikstür	`session_alive`; s-remote testleri	-
+20A-04	FIXED / VERIFIED	O	-	-	-	İzole fikstür	`discard_all`; s-remote testleri	-
+20A-05	FIXED / VERIFIED	O	O	-	-	İzole fikstür	`add_approval`; s-remote testleri	-
+20A-06	FIXED / VERIFIED	Y	-	-	-	İzole fikstür	422 `idempotencyMismatch`; s-remote testleri, qa-remote 125/125 (2026-12-07)	-
+20A-07	FIXED / VERIFIED	-	Y	-	-	İzole fikstür	`k:` kimlikleri; qa-remote 125/125 (2026-12-07)	-
+20A-08	FIXED / VERIFIED	D	-	-	-	İzole fikstür	İçerik denetimi; qa-remote 125/125 (2026-12-07)	-
+20A-09	FIXED / VERIFIED	-	Y	-	-	İzole fikstür	Gerçek `volume`/`muted`, bilinmiyorsa boş; qa-remote 125/125 (2026-12-07)	-
+20A-10	FIXED / VERIFIED	-	O	-	-	İzole fikstür	`data.key`; unit/remote	-
+20A-11	FIXED / VERIFIED	-	Y	-	-	İzole fikstür	Çevrimdışı ekranı + Yeniden dene; qa-remote 125/125 (2026-12-07)	-
+20A-12	FIXED / VERIFIED	-	O	-	-	İzole fikstür	unit/remote, qa-remote 125/125 (2026-12-07)	-
+20A-13	FIXED / VERIFIED	-	Y	-	-	İzole fikstür	İçerikle tanıma; qa-remote 125/125 (2026-12-07)	-
+20A-14	FIXED / VERIFIED	D	-	-	-	İzole fikstür	`tree()` oluşturulma zamanını denetler; qa-remote 125/125 (2026-12-07)	-
+20A-15	FIXED / VERIFIED	-	Y	-	-	İzole fikstür	rs `a_capture_released_from_its_own_thread_does_not_wait_for_itself`	-
+20A-16	IN PROGRESS	-	Y	Ses: 30 saniyeden uzun konuşmanın sonu Whisper tarafından sessizce kesilirdi	qa-voice-real	İzole fikstür	Birim testi geçti; gerçek modelle denenen kayıt 27,6 sn (1/55 yanlış), yani 30 sn sınırını aşmadı. Daha uzun kayıtla yeniden koşulmalı	-
+20A-17	FIXED / VERIFIED	-	Y	Ses: model yüklenirken söylenenler kaybolabilir, yükleme süresi sessizlik sayılırdı	qa-voice-real	İzole fikstür	qa-voice-real 2026-12-08, Whisper small, Windows Türkçe sesi (sentetik konuşma, mikrofon değil): model yüklenirken söylenen cümle eksiksiz tanındı	-
+20A-18	FIXED / VERIFIED	-	O	-	-	İzole fikstür	Range ile devam, bütün dosyanın özeti denetlenir; rs `resume_tests`	-
+20A-19	FIXED / VERIFIED	-	Y	-	-	İzole fikstür	qa-voice 82/82 (2026-12-07); Island tarafı 20A.9 koşusunda	-

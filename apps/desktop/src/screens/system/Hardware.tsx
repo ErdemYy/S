@@ -216,8 +216,9 @@ function Sheet({ s, now, part, onFocus }: { s: LiveState; now: number; part: Par
     rows = [{ k: "x", label: part === "cooler" ? t("sys.m.fan") : t("sys.m.psu"), m: na("sys.reason.permissionDenied") }];
     note = t("sys.x.fan");
   }
-  // Phase 12: the same component in the unified Atlas (canonical ids of s-atlas; GPUs need the adapter id, so no link)
-  const atlasId = part === "cpu" ? "hw:cpu" : part === "ram" ? "hw:mem" : part === "ssd" && inv?.disks.length ? `hw:disk-${inv.disks[Math.min(ui.disk, inv.disks.length - 1)].index}` : !part ? "pc" : null;
+  // Phase 12: the same component in the unified Atlas (canonical ids of s-atlas; a GPU's id = inventory index + adapter id)
+  const gl = s.gpu?.gpus ?? []; const gid = part === "gpu" ? gl[Math.min(ui.gpu, Math.max(0, gl.length - 1))]?.id : undefined; const gi = gid ? inv?.gpus.findIndex((x) => x.id === gid) ?? -1 : -1;
+  const atlasId = part === "cpu" ? "hw:cpu" : part === "ram" ? "hw:mem" : part === "ssd" && inv?.disks.length ? `hw:disk-${inv.disks[Math.min(ui.disk, inv.disks.length - 1)].index}` : gid && gi >= 0 && /^[A-Za-z0-9._-]{1,64}$/.test(gid) ? `hw:gpu-${gi}-${gid}` : !part ? "pc" : null;
   return <aside className="sheet" aria-labelledby="sheet-h" data-part={part ?? "overview"}>
     <p className="overline">{t("sys.sheet")} · {t("sys.live.chip")}</p><h2 id="sheet-h">{title}</h2>{spec ? <p className="sheet__spec mono">{spec}</p> : null}
     <SheetRows rows={rows} now={now} />{extra}

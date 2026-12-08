@@ -94,14 +94,15 @@ fn failed_migration_rolls_back_and_keeps_data() {
         (9, "SELECT 1"),
         (10, "SELECT 1"),
         (11, "SELECT 1"),
+        (12, "SELECT 1"),
         (
-            12,
+            13,
             "CREATE TABLE extra (a INTEGER); INSERT INTO no_such_table VALUES (1);",
         ),
     ];
     let err = run(&conn, &path, true, "0.3.0", &steps).unwrap_err();
     assert!(
-        matches!(err, PersistError::Migration { version: 12, .. }),
+        matches!(err, PersistError::Migration { version: 13, .. }),
         "{err:?}"
     );
     let v: i64 = conn
@@ -838,4 +839,58 @@ fn newer_knowledge_index_is_left_untouched() {
     assert_eq!(n, 1);
     drop(c);
     let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn v12_personal_intelligence_tables_are_bounded_and_wipeable() {
+    let db = Db::open_in_memory("test").unwrap();
+    assert_eq!(db.schema_version().unwrap(), 12);
+    let row = |n: u32| crate::intel::MemoryRow {
+        id: format!("mm{n:016x}"),
+        category: "note".into(),
+        state: "active".into(),
+        project_id: None,
+        updated_at: n as i64,
+        json: "{}".into(),
+    };
+    db.intel_mem_put(&row(1)).unwrap();
+    // the schema refuses malformed rows on its own
+    assert!(
+        db.intel_mem_put(&crate::intel::MemoryRow {
+            id: "x".into(),
+            ..row(2)
+        })
+        .is_err()
+    );
+    assert!(
+        db.intel_mem_put(&crate::intel::MemoryRow {
+            state: "secret".into(),
+            ..row(3)
+        })
+        .is_err()
+    );
+    assert!(
+        db.intel_mem_put(&crate::intel::MemoryRow {
+            json: "x".repeat(9000),
+            ..row(4)
+        })
+        .is_err()
+    );
+    for n in 0..(crate::intel::HISTORY_MAX + 50) {
+        db.intel_hist_add("mm0000000000000001", "edited", n)
+            .unwrap();
+    }
+    assert_eq!(
+        db.intel_hist_list(u32::MAX).unwrap().len() as i64,
+        crate::intel::HISTORY_MAX
+    );
+    db.intel_set_put("profile", "{}").unwrap();
+    db.intel_dismiss_put("aiReview:tk1", i64::MAX).unwrap();
+    assert!(db.intel_bytes().unwrap() > 0);
+    assert!(db.intel_wipe().unwrap() > 0);
+    assert_eq!(db.intel_mem_count().unwrap(), 0);
+    assert!(
+        db.intel_hist_list(10).unwrap().is_empty()
+            && db.intel_set_get("profile").unwrap().is_none()
+    );
 }

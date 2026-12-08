@@ -37,6 +37,9 @@
     "allow-voice-start",
     "allow-voice-stop",
     "allow-voice-cancel",
-    "allow-voice-stop-speaking"
+    "allow-voice-stop-speaking",
+    "allow-unified-island-personal",
+    "allow-desktop-island-session-get",
+    "allow-desktop-island-session-set"
   ]
 }

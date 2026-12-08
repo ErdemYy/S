@@ -19,6 +19,7 @@ use crate::model::*;
 use crate::net::{Cancel, Endpoint, Loopback, Transport, parse_custom_endpoint};
 use crate::privacy::{bound, clean_text, redact_secrets};
 use crate::provider::{self, ChatEvent, ChatMsg, ChatRequest, ProvError, ToolDef, ToolReq};
+use crate::tools::ToolId;
 use crate::tools::{self, MediaVerb, Range, Screen, ToolCall};
 use s_persistence::Db;
 use s_persistence::assistant::ConversationRow;
@@ -127,6 +128,8 @@ struct PendingSend {
     /// sharing policy and endpoint at the time of the preview: the consent covers exactly these
     share: SharePolicy,
     endpoint: Option<Endpoint>,
+    /// Phase 17: tools a paired phone may use in this conversation (None = desktop: every tool)
+    scope: Option<Arc<HashSet<ToolId>>>,
 }
 
 #[derive(Default)]
@@ -136,6 +139,9 @@ struct Conn {
     models: Vec<String>,
 }
 
+/// How long the next message may answer a question S asked.
+const QUESTION_MS: i64 = 120_000;
+
 #[derive(Default)]
 struct Inner {
     convs: HashMap<String, Conv>,
@@ -143,6 +149,10 @@ struct Inner {
     executed: HashSet<String>,
     conn: HashMap<ProviderId, Conn>,
     running: usize,
+    /// Phase 17: conversations started from a paired phone keep that device's tool scope
+    scopes: HashMap<String, Arc<HashSet<ToolId>>>,
+    /// the question S asked last in a conversation (memory only, answered by the next message or dropped)
+    questions: HashMap<String, (i64, intent::Question)>,
 }
 
 pub struct Assistant {
@@ -446,6 +456,27 @@ impl Assistant {
         }
     }
 
+    /// A key for external speech recognition is stored (the OpenAI key of the Assistant).
+    pub fn stt_key(&self) -> bool {
+        self.secrets.has(ProviderId::Openai)
+    }
+
+    /// One external speech recognition request (the caller holds the user's approval for it). `via` replaces the
+    /// HTTPS transport in test mode, so a test never reaches the provider.
+    pub fn transcribe(
+        &self,
+        via: Option<&dyn Transport>,
+        wav: &[u8],
+        lang: &str,
+        cancel: &Cancel,
+    ) -> Result<crate::transcribe::Text, crate::transcribe::SttError> {
+        let key = self
+            .secrets
+            .get(ProviderId::Openai)
+            .ok_or(crate::transcribe::SttError::NoKey)?;
+        crate::transcribe::transcribe(via.unwrap_or(self.https.as_ref()), &key, wav, lang, cancel)
+    }
+
     /// Check a provider: list its models (no generation request, no cost on the documented model-list endpoints).
     pub fn check(&self, p: ProviderId) -> Result<ProviderInfo, AsstError> {
         if p == ProviderId::Local {
@@ -484,6 +515,31 @@ impl Assistant {
 
     pub fn tools(&self) -> Vec<ToolInfo> {
         tools::infos()
+    }
+
+    /// Phase 19 Approval Center: the plans waiting for the user's decision, as an index (no token; the decision is
+    /// made in the conversation, where the single-use token lives). Expired plans are not listed.
+    pub fn pending_plans(&self) -> Vec<PendingPlan> {
+        let inner = lock(&self.inner);
+        let mut out: Vec<PendingPlan> = inner
+            .plans
+            .values()
+            .filter(|p| p.created.elapsed() < PLAN_TTL)
+            .map(|p| {
+                let age = p.created.elapsed().as_millis() as i64;
+                PendingPlan {
+                    id: p.id.clone(),
+                    conversation_id: p.conv.clone(),
+                    tool: p.prepared.call.spec().name.to_owned(),
+                    title: p.prepared.title.clone(),
+                    risk: p.prepared.call.spec().risk,
+                    created_at: (now_ms() - age) as f64,
+                    expires_at: (now_ms() - age + PLAN_TTL.as_millis() as i64) as f64,
+                }
+            })
+            .collect();
+        out.sort_by(|a, b| a.expires_at.total_cmp(&b.expires_at));
+        out
     }
 
     // ── conversations ──
@@ -658,6 +714,43 @@ impl Assistant {
     // ── sending ──
 
     pub fn send(&self, input: SendInput) -> Result<SendOutcome, AsstError> {
+        self.send_inner(input, None)
+    }
+
+    /// Phase 17 (ADR-0027): a send from a paired phone. Only the tools in `tools` can run or be proposed in this
+    /// conversation, and a phone continues only conversations that were started with a scope. Consent previews for
+    /// external providers and approval cards are unchanged.
+    pub fn send_scoped(
+        &self,
+        input: SendInput,
+        tools: HashSet<ToolId>,
+    ) -> Result<SendOutcome, AsstError> {
+        if let Some(c) = &input.conversation_id
+            && !lock(&self.inner).scopes.contains_key(c)
+        {
+            return Err(AsstError::Invalid("conversationId"));
+        }
+        self.send_inner(input, Some(Arc::new(tools)))
+    }
+
+    /// Whether `id` may run in conversation `conv` (a phone's scope; desktop conversations allow every tool).
+    pub fn tool_allowed(&self, conv: &str, id: ToolId) -> bool {
+        lock(&self.inner)
+            .scopes
+            .get(conv)
+            .is_none_or(|s| s.contains(&id))
+    }
+
+    /// The conversation a stored plan belongs to (the remote gateway only approves its own conversations' plans).
+    pub fn plan_conversation(&self, token: &str) -> Option<String> {
+        lock(&self.inner).plans.get(token).map(|p| p.conv.clone())
+    }
+
+    fn send_inner(
+        &self,
+        input: SendInput,
+        scope: Option<Arc<HashSet<ToolId>>>,
+    ) -> Result<SendOutcome, AsstError> {
         let text = input.text.trim();
         if text.is_empty() || text.chars().count() > MAX_INPUT_CHARS {
             return Err(AsstError::Invalid("text"));
@@ -682,7 +775,13 @@ impl Assistant {
             return Err(AsstError::Invalid("context"));
         }
         let s = lock(&self.settings).clone();
-        let provider = s.provider;
+        // Phase 18: memory / briefing / continuity commands are answered by Local Intelligence whatever provider is
+        // selected — S's personal records are never sent to a model (no consent preview: nothing leaves)
+        let provider = if intent::is_personal(text) {
+            ProviderId::Local
+        } else {
+            s.provider
+        };
         let model = if provider == ProviderId::Local {
             String::new()
         } else {
@@ -704,6 +803,7 @@ impl Assistant {
             model: model.clone(),
             share: s.share,
             endpoint: s.endpoint.clone(),
+            scope,
         };
         if model_external(provider, &model) {
             // show what would leave the computer before a (possibly paid) external request
@@ -786,6 +886,9 @@ impl Assistant {
             conv.summary.provider = p.provider;
             conv.summary.updated_at = now as f64;
             inner.running += 1;
+            if let Some(sc) = &p.scope {
+                inner.scopes.insert(conv_id.clone(), sc.clone());
+            }
         }
         // a new request supersedes this conversation's unapproved plan
         self.supersede(&conv_id);
@@ -1186,6 +1289,17 @@ impl Assistant {
             self.set_plan(&plan, PlanStatus::Expired, vec![], None);
             return Err(AsstError::Expired);
         }
+        // Phase 17: a phone's scope may have shrunk since the card was made
+        if !self.tool_allowed(&plan.conv, plan.prepared.call.id()) {
+            host.discard(&plan.prepared);
+            self.set_plan(
+                &plan,
+                PlanStatus::Failed,
+                vec![],
+                Some("asl.err.remoteScope"),
+            );
+            return Err(AsstError::Confirm);
+        }
         // re-validate: the same action must resolve to the same thing now
         host.discard(&plan.prepared);
         let fresh = match host.prepare(&plan.prepared.call) {
@@ -1291,7 +1405,13 @@ impl Assistant {
             links: vec![],
             suggestions: vec![],
         };
-        let resolution = intent::resolve(&p.text, &cat);
+        let asked = {
+            let mut g = lock(&self.inner);
+            let now = now_ms();
+            g.questions.retain(|_, (at, _)| now - *at < QUESTION_MS);
+            g.questions.remove(conv).map(|(_, q)| q)
+        };
+        let resolution = intent::resolve_reply(&p.text, asked.as_ref(), &cat);
         let mut reads: Vec<ToolCall> = vec![];
         let mut action: Option<ToolCall> = None;
         let mut link: Option<(&str, String)> = None;
@@ -1311,6 +1431,26 @@ impl Assistant {
             } => {
                 answer.intent = intent.into();
                 answer.key = format!("asl.a.need.{entity}");
+                if !candidates.is_empty() {
+                    // a second question about the same request keeps the request, not the short reply
+                    let text = match &asked {
+                        Some(q) if intent::resolve(&p.text, &cat) == Resolution::Unknown => {
+                            q.text.clone()
+                        }
+                        _ => p.text.clone(),
+                    };
+                    lock(&self.inner).questions.insert(
+                        conv.to_owned(),
+                        (
+                            now_ms(),
+                            intent::Question {
+                                text,
+                                entity,
+                                candidates: candidates.iter().take(8).cloned().collect(),
+                            },
+                        ),
+                    );
+                }
                 answer.rows = candidates
                     .iter()
                     .take(8)
@@ -1323,6 +1463,11 @@ impl Assistant {
             }
             Resolution::Intent(i) => {
                 let (name, key): (&str, &str) = match &i {
+                    Intent::OpenCenter { view } => {
+                        link = Some(("asl.l.center", format!("#/center/{view}")));
+                        answer.params.insert("view".into(), format!("uni.v.{view}"));
+                        ("openCenter", "asl.a.openCenter")
+                    }
                     Intent::SystemStatus => {
                         reads.push(ToolCall::GetSystemSummary);
                         link = Some(("asl.l.system", Screen::System.href()));
@@ -1438,6 +1583,17 @@ impl Assistant {
                         });
                         ("automationPreview", "asl.a.automationPlan")
                     }
+                    Intent::AutomationDraft { template } => {
+                        action = Some(ToolCall::DraftAutomation {
+                            template,
+                            lang: match p.lang {
+                                Lang::Tr => "tr",
+                                Lang::En => "en",
+                            },
+                        });
+                        link = Some(("asl.l.automations", Screen::Automations.href()));
+                        ("automationDraft", "asl.a.automationDraft")
+                    }
                     Intent::FocusStart { minutes } => {
                         action = Some(ToolCall::StartFocus {
                             minutes: *minutes,
@@ -1547,6 +1703,97 @@ impl Assistant {
                         action = Some(ToolCall::CancelAiTask { task_id: None });
                         ("aiTaskCancel", "asl.a.aiTaskCancel")
                     }
+                    // ── Phase 18: Personal Intelligence (local answers; memory text never reaches a model) ──
+                    Intent::RememberMemory {
+                        content,
+                        category,
+                        project,
+                    } => {
+                        if let Some(id) = project {
+                            answer
+                                .params
+                                .insert("project".into(), name_of(&projects, id));
+                        }
+                        action = Some(ToolCall::RememberMemory {
+                            content: content.clone(),
+                            category,
+                            project_id: project.clone(),
+                        });
+                        link = Some(("asl.l.memory", "#/intelligence/memory".into()));
+                        ("rememberMemory", "asl.a.rememberPlan")
+                    }
+                    Intent::RecallMemories { project, about_me } => {
+                        reads.push(ToolCall::RecallMemories {
+                            project_id: project.clone(),
+                            about_me: *about_me,
+                        });
+                        if let Some(id) = project {
+                            answer
+                                .params
+                                .insert("project".into(), name_of(&projects, id));
+                        }
+                        link = Some(("asl.l.memory", "#/intelligence/memory".into()));
+                        (
+                            "recallMemories",
+                            if project.is_some() {
+                                "asl.a.recallProject"
+                            } else {
+                                "asl.a.recallMe"
+                            },
+                        )
+                    }
+                    Intent::ForgetMemory { query } => {
+                        let found = host.find_memories(query);
+                        link = Some(("asl.l.memory", "#/intelligence/memory".into()));
+                        match found.as_slice() {
+                            [] => ("forgetMemory", "asl.a.memNotFound"),
+                            [one] => {
+                                action = Some(ToolCall::ForgetMemory {
+                                    memory_id: one.id.clone(),
+                                });
+                                ("forgetMemory", "asl.a.forgetPlan")
+                            }
+                            many => {
+                                // more than one record matches: the user picks; nothing is removed by guessing
+                                answer.rows = many
+                                    .iter()
+                                    .take(8)
+                                    .map(|c| Row {
+                                        k: c.name.clone(),
+                                        v: String::new(),
+                                        literal: true,
+                                    })
+                                    .collect();
+                                ("forgetMemory", "asl.a.need.memory")
+                            }
+                        }
+                    }
+                    Intent::UpdateMemory { .. } => {
+                        link = Some(("asl.l.memory", "#/intelligence/memory".into()));
+                        ("updateMemory", "asl.a.updateMemory")
+                    }
+                    Intent::PersonalBriefing => {
+                        reads.push(ToolCall::GetPersonalBriefing);
+                        link = Some(("asl.l.briefing", "#/intelligence/briefing".into()));
+                        ("personalBriefing", "asl.a.briefing")
+                    }
+                    Intent::ProjectContinuity { project } => {
+                        reads.push(ToolCall::GetProjectContinuity {
+                            project_id: project.clone(),
+                        });
+                        if let Some(id) = project {
+                            answer
+                                .params
+                                .insert("project".into(), name_of(&projects, id));
+                        }
+                        link = Some(("asl.l.continuity", "#/intelligence/continuity".into()));
+                        ("projectContinuity", "asl.a.continuity")
+                    }
+                    Intent::PersonalAnalytics { range } => {
+                        reads.push(ToolCall::GetPersonalAnalytics { range: *range });
+                        link = Some(("asl.l.analytics", "#/intelligence/analytics".into()));
+                        ("personalAnalytics", "asl.a.analytics")
+                    }
                     Intent::Brightness { percent, delta } => {
                         action = Some(ToolCall::SetBrightness {
                             percent: *percent,
@@ -1610,6 +1857,18 @@ impl Assistant {
             if cancel.is() {
                 return self.stopped_local(conv, meta, answer);
             }
+            if !self.tool_allowed(conv, call.id()) {
+                meta.tools.push(Self::activity(
+                    call,
+                    ToolStatus::Rejected,
+                    Some("asl.err.remoteScope"),
+                    0,
+                    vec![],
+                ));
+                answer.rows.push(row("asl.r.error", "asl.err.remoteScope"));
+                failed = true;
+                continue;
+            }
             let (r, ms) = self.run_read(&host_arc, call);
             match r {
                 Ok(d) => {
@@ -1638,27 +1897,39 @@ impl Assistant {
             if cancel.is() {
                 return self.stopped_local(conv, meta, answer);
             }
-            match self.propose(host, conv, call, false) {
-                Ok(plan) => {
-                    meta.tools.push(Self::activity(
-                        call,
-                        ToolStatus::NeedsApproval,
-                        None,
-                        0,
-                        vec![],
-                    ));
-                    meta.plan = Some(plan);
-                }
-                Err(e) => {
-                    meta.tools.push(Self::activity(
-                        call,
-                        ToolStatus::Error,
-                        Some(e.key()),
-                        0,
-                        vec![],
-                    ));
-                    answer.key = "asl.a.planFailed".into();
-                    answer.params.insert("reason".into(), e.key().into());
+            if !self.tool_allowed(conv, call.id()) {
+                meta.tools.push(Self::activity(
+                    call,
+                    ToolStatus::Rejected,
+                    Some("asl.err.remoteScope"),
+                    0,
+                    vec![],
+                ));
+                answer.key = "asl.a.planFailed".into();
+                answer.rows.push(row("asl.r.error", "asl.err.remoteScope"));
+            } else {
+                match self.propose(host, conv, call, false) {
+                    Ok(plan) => {
+                        meta.tools.push(Self::activity(
+                            call,
+                            ToolStatus::NeedsApproval,
+                            None,
+                            0,
+                            vec![],
+                        ));
+                        meta.plan = Some(plan);
+                    }
+                    Err(e) => {
+                        meta.tools.push(Self::activity(
+                            call,
+                            ToolStatus::Error,
+                            Some(e.key()),
+                            0,
+                            vec![],
+                        ));
+                        answer.key = "asl.a.planFailed".into();
+                        answer.params.insert("reason".into(), e.key().into());
+                    }
                 }
             }
         }
@@ -1711,7 +1982,13 @@ impl Assistant {
         let mut out = vec![];
         let mut used = 0;
         // newest first; the current user message is the last one and is added separately
-        for m in c.messages.iter().rev().skip(1) {
+        let msgs = &c.messages[..c.messages.len().saturating_sub(1)];
+        for (i, m) in msgs.iter().enumerate().rev() {
+            // Phase 18: a request Local Intelligence answered (e.g. "remember …") stays local — neither the user's
+            // words nor the local answer become model history
+            if m.role == Role::User && msgs.get(i + 1).is_some_and(|n| n.meta.local.is_some()) {
+                continue;
+            }
             let text = match m.role {
                 Role::User | Role::Assistant if !m.text.is_empty() => &m.text,
                 _ => continue,
@@ -1791,6 +2068,7 @@ impl Assistant {
         first.push_str(&p.text);
         msgs.push(ChatMsg::user(first));
         let defs: Vec<ToolDef> = tools::model_tools()
+            .filter(|t| self.tool_allowed(conv, t.id))
             .map(|t| ToolDef {
                 name: t.name,
                 description: t.description,
@@ -1975,6 +2253,9 @@ impl Assistant {
             Ok(c) => c,
             Err(e) => return reject(meta, &rc.name, e.key()),
         };
+        if !self.tool_allowed(conv, call.id()) {
+            return reject(meta, &rc.name, "asl.err.remoteScope");
+        }
         if let Some(prev) = seen.get(&call) {
             meta.tools.push(Self::activity(
                 &call,

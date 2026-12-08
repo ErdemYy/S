@@ -58,6 +58,10 @@ pub struct AppState {
     pub orch: std::sync::Arc<s_orchestrator::Engine>,
     /// Phase 16: S Voice (nothing is opened or loaded until the user turns voice on and starts a session)
     pub voice: Arc<crate::voice_cmd::Voice>,
+    /// Phase 17: Remote Command Center (off by default; loopback listener only while the user keeps it on)
+    pub remote: Arc<s_remote::Remote>,
+    /// Phase 18: Personal Intelligence (profile, memories, goals; derived views on request). None without a database
+    pub intel: Option<Arc<s_intelligence::Intel>>,
     pub audit: s_security::audit::Audit,
     pub db_info: DbInfo,
     pub prefs: Mutex<Value>,

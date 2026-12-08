@@ -450,3 +450,32 @@ fn outcome_rules() {
         WsState::Failed
     );
 }
+
+/// Phase 19: `current_project_id` (one row, read on every Island turn) agrees with the full list's `current` flag.
+#[test]
+fn current_project_id_matches_the_listed_current_workspace() {
+    let (e, db) = engine();
+    let from_list = |e: &Engine| {
+        e.list()
+            .unwrap()
+            .into_iter()
+            .find(|w| w.current && !w.archived)
+            .and_then(|w| w.project.map(|p| p.id))
+    };
+    assert_eq!(e.current_project_id(), None, "nothing activated yet");
+    let id = e.save(None, input("Ders", vec![]), None).unwrap();
+    db.meta_set("workspaces.current", &id).unwrap();
+    assert_eq!(
+        e.current_project_id(),
+        from_list(&e),
+        "current workspace without a project"
+    );
+    db.meta_set("workspaces.current", "ws-gone").unwrap();
+    assert_eq!(
+        e.current_project_id(),
+        None,
+        "a deleted workspace is not current"
+    );
+    db.meta_set("workspaces.current", "").unwrap();
+    assert_eq!(e.current_project_id(), from_list(&e));
+}

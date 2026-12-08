@@ -76,6 +76,8 @@ pub enum Client {
     Projects,
     /// Phase 07: AI Center process attribution (processes only, while the AI Center is visible)
     Ai,
+    /// Phase 17: a paired phone's live stream (only while a stream asks for system data)
+    Remote,
 }
 
 /// Read-only copy of the sampler's latest process / port / Docker caches for project runtime correlation

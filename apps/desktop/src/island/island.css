@@ -149,3 +149,8 @@ button, input, select { font: inherit; color: inherit; }
 .cap__vw rect, .pnl__vw rect { fill: var(--s-text-muted); }
 .cap__vw[data-speech="1"] rect, .pnl__vw[data-speech="1"] rect { fill: var(--s-text-primary); }
 @media (forced-colors: active) { .cap__vw rect, .pnl__vw rect { fill: CanvasText; } }
+
+/* Phase 19 — personal tab: counts as links into S (no content) */
+.pi li { padding: 0; }
+.pi__row { display: flex; width: 100%; justify-content: space-between; gap: 12px; padding: 6px 0; text-align: left; }
+.pi__row b { min-width: 0; }

@@ -1,0 +1,16 @@
+[package]
+name = "s-intelligence"
+description = "S Personal Intelligence (MODULE_CATALOG layer 4, Phase 18, ADR-0028): user-controlled profile and memory (explicit vs. suggested, approval, history, retention), deterministic memory search and minimal context assembly, project continuity, personal analytics, daily briefing, evidence-based recommendations, automation proposals and goals. Local-first, rule-based, no model and no network; other engines are read only through the shell's typed `IntelSource`."
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+specta.workspace = true
+s-persistence.workspace = true
+s-security.workspace = true

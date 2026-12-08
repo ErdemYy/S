@@ -282,6 +282,18 @@ pub fn image_path(pid: u32) -> Option<String> {
     Some(String::from_utf16_lossy(&buf[..n as usize]))
 }
 
+/// Up to `n` UTF-16 units at `p`, only when `p` points into `data`; cut at the end of the buffer.
+fn words_in(data: &[u32], p: *const u16, n: usize) -> Option<&[u16]> {
+    let (lo, hi) = (data.as_ptr() as usize, data.as_ptr_range().end as usize);
+    let at = p as usize;
+    if at < lo || at >= hi || !(at - lo).is_multiple_of(2) {
+        return None;
+    }
+    let n = n.min((hi - at) / 2);
+    // SAFETY: `at .. at + 2 * n` lies inside `data` (checked above), is aligned for u16, and shares its lifetime
+    Some(unsafe { std::slice::from_raw_parts(p, n) })
+}
+
 /// (FileDescription, CompanyName, FileVersion) from the executable's version resource.
 pub fn version_strings(path: &str) -> (Option<String>, Option<String>, Option<String>) {
     let w = super::wide(path);
@@ -289,7 +301,8 @@ pub fn version_strings(path: &str) -> (Option<String>, Option<String>, Option<St
     if size == 0 || size > 4 * 1024 * 1024 {
         return (None, None, None);
     }
-    let mut data = vec![0u8; size as usize];
+    // u32 words: the values inside are 32-bit aligned
+    let mut data = vec![0u32; (size as usize).div_ceil(4)];
     if unsafe { GetFileVersionInfoW(PCWSTR(w.as_ptr()), None, size, data.as_mut_ptr() as *mut _) }
         .is_err()
     {
@@ -309,8 +322,10 @@ pub fn version_strings(path: &str) -> (Option<String>, Option<String>, Option<St
     .as_bool()
         && len >= 4
     {
-        let t = unsafe { std::slice::from_raw_parts(p as *const u16, 2) };
-        (t[0], t[1])
+        match words_in(&data, p as *const u16, 2) {
+            Some(t) => (t[0], t[1]),
+            None => return (None, None, None),
+        }
     } else {
         (0x0409, 0x04B0)
     };
@@ -331,7 +346,10 @@ pub fn version_strings(path: &str) -> (Option<String>, Option<String>, Option<St
         {
             return None;
         }
-        let s = unsafe { super::pwstr(p as *const u16) }.trim().to_owned();
+        // the resource comes from the executable itself: never read past the buffer looking for a terminator
+        let s = super::from_wide(words_in(&data, p as *const u16, (len as usize).min(1024))?)
+            .trim()
+            .to_owned();
         (!s.is_empty()).then_some(s)
     };
     (
@@ -445,6 +463,33 @@ mod tests {
                     .unwrap_or("§".into())
                     .to_lowercase()
             ) || std::env::var("USERPROFILE").is_err()
+        );
+    }
+}
+
+#[cfg(test)]
+mod version_tests {
+    use super::*;
+
+    #[test]
+    fn version_values_never_leave_the_buffer() {
+        let data = [0x0042_0041u32, 0x0044_0043];
+        let p = data.as_ptr() as *const u16;
+        assert_eq!(words_in(&data, p, 2), Some(&[0x41u16, 0x42][..]));
+        assert_eq!(words_in(&data, p, 4096).map(<[u16]>::len), Some(4), "cut");
+        assert_eq!(words_in(&data, std::ptr::null(), 2), None);
+        assert_eq!(
+            words_in(&data, p.wrapping_add(4), 1),
+            None,
+            "one past the end"
+        );
+        assert_eq!(words_in(&data, p.wrapping_sub(1), 1), None);
+        // a real system file still reads
+        let sys = std::env::var("SystemRoot").unwrap() + r"/System32/notepad.exe";
+        assert!(
+            version_strings(&sys)
+                .1
+                .is_some_and(|c| c.contains("Microsoft"))
         );
     }
 }

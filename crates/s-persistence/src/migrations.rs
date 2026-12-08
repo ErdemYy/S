@@ -511,9 +511,45 @@ const MIGRATIONS: &[(i64, &str)] = &[
         value TEXT NOT NULL CHECK (length(value) <= 400)
      );",
     ),
+    (
+        12,
+        // v12 (Phase 18): Personal Intelligence. Only what the user wrote or approved, plus S's own suggestions
+        // (pending until approved). Records are typed JSON documents validated by `s-intelligence` on every read;
+        // hard size caps here. The history keeps actions and times only, never the content. No credentials, audio,
+        // clipboard, transcripts or document bodies. Additive tables only: an older S ignores them.
+        "CREATE TABLE intel_memories (
+        id         TEXT    PRIMARY KEY CHECK (length(id) = 18 AND id LIKE 'mm%'),
+        category   TEXT    NOT NULL CHECK (length(category) BETWEEN 1 AND 24),
+        state      TEXT    NOT NULL CHECK (state IN ('active', 'suggested')),
+        project_id TEXT    CHECK (project_id IS NULL OR length(project_id) <= 24),
+        updated_at INTEGER NOT NULL,
+        json       TEXT    NOT NULL CHECK (length(json) <= 8000)
+     );
+     CREATE INDEX intel_memories_project ON intel_memories(project_id);
+     CREATE TABLE intel_history (
+        seq       INTEGER PRIMARY KEY AUTOINCREMENT,
+        memory_id TEXT    NOT NULL CHECK (length(memory_id) = 18),
+        action    TEXT    NOT NULL CHECK (length(action) BETWEEN 1 AND 24),
+        at        INTEGER NOT NULL
+     );
+     CREATE TABLE intel_goals (
+        id         TEXT    PRIMARY KEY CHECK (length(id) = 18 AND id LIKE 'gl%'),
+        json       TEXT    NOT NULL CHECK (length(json) <= 8000),
+        updated_at INTEGER NOT NULL
+     );
+     CREATE TABLE intel_dismissals (
+        key      TEXT    PRIMARY KEY CHECK (length(key) BETWEEN 1 AND 120),
+        until_at INTEGER NOT NULL,
+        count    INTEGER NOT NULL DEFAULT 1
+     );
+     CREATE TABLE intel_settings (
+        key   TEXT PRIMARY KEY CHECK (length(key) BETWEEN 1 AND 32),
+        value TEXT NOT NULL CHECK (length(value) <= 12000)
+     );",
+    ),
 ];
 
-pub const LATEST_VERSION: i64 = 11;
+pub const LATEST_VERSION: i64 = 12;
 #[cfg(test)]
 pub(crate) const MIGRATIONS_FOR_TEST: &[(i64, &str)] = MIGRATIONS;
 

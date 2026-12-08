@@ -215,6 +215,22 @@ impl Engine {
             .collect())
     }
 
+    /// Phase 19: the project of the workspace S activated most recently (one row; no list / project scan) — the
+    /// shared active-project rule reads this on every Island turn.
+    pub fn current_project_id(&self) -> Option<String> {
+        let db = self.db().ok()?;
+        let id = db
+            .meta_get(META_CURRENT)
+            .ok()
+            .flatten()
+            .filter(|x| !x.is_empty())?;
+        db.workspace_get(&id)
+            .ok()
+            .flatten()
+            .filter(|r| !r.archived)
+            .and_then(|r| r.project_id)
+    }
+
     pub fn get(&self, id: &str) -> Result<Workspace, EngineError> {
         let db = self.db()?;
         let r = db.workspace_get(id)?.ok_or(EngineError::NotFound)?;

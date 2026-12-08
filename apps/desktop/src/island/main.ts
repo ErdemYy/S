@@ -10,6 +10,7 @@ import { commands } from "../ipc/bindings";
 import type {
   DeskView_Serialize as View, ActivityKind, MediaSession_Serialize as Session, VizFrame,
   AsstPlanView_Serialize as Plan, AsstRow, AssistantEvent_Serialize as AssistantEvent, IslandSize, IslandStyle, Input, MediaAction, DeskFocusAction, DeskRoute, QuickCard, CtlAction, CtlDisplays_Serialize, CtlNetwork_Serialize, CtlPlan,
+  UniIslandPersonal_Serialize as UniPersonal,
 } from "../ipc/bindings";
 import { esc } from "../core/dom";
 import { t, setLang, has } from "./i18n";
@@ -24,7 +25,7 @@ function compactSize(size: IslandSize, style: IslandStyle): [number, number] {
 function openSize(size: IslandSize): [number, number] { return size === "s" ? [380, 268] : size === "l" ? [460, 330] : [420, 300]; }
 
 let v: View | null = null;
-let tab: ActivityKind | "quick" | "assistant" | null = null;
+let tab: ActivityKind | "quick" | "assistant" | "personal" | null = null;
 let err = ""; let errTimer = 0;
 let art: { token: string; rev: number; url: string | null } = { token: "", rev: -1, url: null };
 let tickTimer = 0;
@@ -33,8 +34,25 @@ let viz: Viz | null = null; let vizBig: Viz | null = null;
 let asst: { conv: string | null; turn: string | null; state: "idle" | "busy" | "done" | "error"; text: string; plan: Plan | null; rows: AsstRow[]; consent: boolean } =
   { conv: null, turn: null, state: "idle", text: "", plan: null, rows: [], consent: false };
 let lastShape = "";
-/** The Assistant quick-input draft lives here, not in the DOM: collapsing the Island removes the input element. */
+/** The Assistant quick-input draft lives here, not in the DOM: collapsing the Island removes the input element.
+ *  Phase 19: draft + conversation are also kept in the shell hub (memory only), so they survive the Island window
+ *  being destroyed when it hides, and the main window can continue the same conversation. */
 let draft = "";
+let saveTimer = 0;
+const saveSession = (now = false) => {
+  clearTimeout(saveTimer);
+  const put = () => void commands.desktopIslandSessionSet({ draft: draft.slice(0, 4000), conversationId: asst.conv }).catch(() => {});
+  if (now) put(); else saveTimer = window.setTimeout(put, 500);
+};
+/** Phase 19 personal layer: counts only, read when the Personal tab opens (≤ every 30 s); never memory text. */
+let pers: { data: UniPersonal | null; at: number; loading: boolean } = { data: null, at: 0, loading: false };
+async function ensurePersonal() {
+  if (pers.loading || Date.now() - pers.at < 30_000 || tab !== "personal" || !v?.personal) return;
+  pers.loading = true;
+  const data = await commands.unifiedIslandPersonal().catch(() => null);
+  pers = { data, at: Date.now(), loading: false };
+  render();
+}
 /** Panel scroll position per tab, so live updates (media position, volume, Focus) never jump back to the top. */
 const scrollByTab = new Map<string, number>();
 /** Phase 14 quick controls: Windows Control state, read only while the Controls tab is shown (≤ every 10 s). */
@@ -173,10 +191,10 @@ function notice(): string {
 }
 
 // ── expanded panel ──
-function tabs(): (ActivityKind | "quick" | "assistant")[] {
+function tabs(): (ActivityKind | "quick" | "assistant" | "personal")[] {
   if (!v) return ["quick"];
   const live = [v.arbitration.primary, ...v.arbitration.secondary].filter(Boolean) as ActivityKind[];
-  return [...live, "quick", "assistant"];
+  return [...live, "quick", "assistant", ...(v.personal ? (["personal"] as const) : [])];
 }
 function panel(): string {
   if (!v) return "";
@@ -185,7 +203,7 @@ function panel(): string {
   const pinnable = tab === "focus" || tab === "automation" || tab === "ai" || tab === "media";
   const pinned = v.arbitration.pinned === tab;
   const head = `<div class="pnl__tabs" role="tablist" aria-label="${esc(t("nisl.label"))}">
-    ${list.map((k) => `<button type="button" role="tab" class="tab" data-tab="${k}" aria-selected="${k === tab}">${esc(k === "quick" ? t("nisl.quick") : k === "assistant" ? t("nisl.asst.label") : t(`nisl.k.${k}`))}</button>`).join("")}
+    ${list.map((k) => `<button type="button" role="tab" class="tab" data-tab="${k}" aria-selected="${k === tab}">${esc(k === "quick" ? t("nisl.quick") : k === "assistant" ? t("nisl.asst.label") : k === "personal" ? t("nisl.pi.label") : t(`nisl.k.${k}`))}</button>`).join("")}
     <span class="pnl__sp"></span>
     ${pinnable ? `<button type="button" class="ib" data-act="pin" aria-pressed="${pinned}" aria-label="${esc(t(pinned ? "nisl.unpin" : "nisl.pin"))}" title="${esc(t(pinned ? "nisl.unpin" : "nisl.pin"))}">${ic("pin")}</button>` : ""}
     <button type="button" class="ib" data-act="collapse" aria-label="${esc(t("nisl.collapse"))}" title="${esc(t("nisl.collapse"))}">${ic("chev-up")}</button></div>`;
@@ -199,6 +217,7 @@ function panel(): string {
     case "voice": body = voicePanel(); break;
     case "alert": body = alertPanel(); break;
     case "assistant": body = asstPanel(); break;
+    case "personal": body = personalPanel(); break;
     default: body = quickPanel();
   }
   return `${head}<div class="pnl__body" role="tabpanel">${body}</div>${err ? `<p class="pnl__err" role="alert">${esc(err)}</p>` : ""}${v.monitorFallback ? `<p class="pnl__note">${esc(t("nisl.fallback"))}</p>` : ""}`;
@@ -382,7 +401,24 @@ function asstPanel(): string {
   const asked = asst.text && asst.state !== "idle" ? `<p class="aq__q"><span class="muted">${esc(t("nisl.asst.asked"))}</span> ${esc(asst.text)}</p>` : "";
   return `<form class="aq" data-form="asst"><input class="aq__in" name="q" maxlength="400" autocomplete="off" placeholder="${esc(t("nisl.asst.ph"))}" aria-label="${esc(t("nisl.asst.label"))}">
     <button type="submit" class="ib ib--main" aria-label="${esc(t("nisl.asst.send"))}">${ic("send")}</button></form>${asked}${status}${plan}
-    <div class="acts"><button type="button" class="lnk" data-route="assistant">${esc(t("nisl.asst.open"))}</button></div>`;
+    <div class="acts">${asst.conv ? `<button type="button" class="lnk" data-act="asstNew">${esc(t("nisl.asst.new"))}</button>` : ""}
+      <button type="button" class="lnk" data-act="handoff">${esc(t(asst.conv || draft.trim() ? "nisl.asst.continue" : "nisl.asst.open"))}</button></div>`;
+}
+
+/** Phase 19: what the user turned on for the Island — counts and the project to resume; never content. */
+function personalPanel(): string {
+  void ensurePersonal();
+  const d = pers.data;
+  if (!d) return `<p class="muted">${esc(t(pers.loading || !pers.at ? "nisl.ctl.reading" : "nisl.pi.none"))}</p>`;
+  if (!d.enabled) return `<p class="muted">${esc(t("nisl.pi.off"))}</p>`;
+  const row = (k: string, val: string, route: DeskRoute) => `<li><button type="button" class="lnk pi__row" data-route="${route}"><span>${esc(t(k))}</span><b class="mono">${esc(val)}</b></button></li>`;
+  return `<ul class="rows pi">
+    ${row("nisl.pi.brief", String(d.prioritiesOpen), "intelBriefing")}
+    ${d.resumeProject ? `<li><button type="button" class="lnk pi__row" data-route="intelContinuity"><span>${esc(t("nisl.pi.resume"))}</span><b class="ell">${esc(d.resumeProject)}</b></button></li>` : ""}
+    ${row("nisl.pi.goals", d.goalsPercent != null ? `${d.goalsOpen} · %${Math.round(d.goalsPercent)}` : String(d.goalsOpen), "intelGoals")}
+    ${d.suggestions != null ? row("nisl.pi.suggestions", String(d.suggestions), "intelSuggestions") : ""}
+    ${d.aiAwaiting ? row("nisl.pi.ai", String(d.aiAwaiting), "approvals") : ""}
+  </ul><p class="muted small">${esc(t("nisl.pi.note"))}</p>`;
 }
 
 // ── render ──
@@ -456,6 +492,8 @@ root.addEventListener("click", async (e) => {
   const el = (e.target as Element).closest<HTMLElement>("[data-act],[data-route],[data-tab],[data-focus],[data-tab-go],[data-radio]"); if (!el || !v) return;
   if (el.dataset.radio) { try { ctlPlan = await commands.controlPlan({ kind: "setRadio", radio: el.dataset.radio as "wifi" | "bluetooth", on: el.dataset.on === "true" }); } catch (x) { fail(x); } render(); return; }
   if (el.dataset.route) { void open(el.dataset.route as DeskRoute); return; }
+  if (el.dataset.act === "handoff") { saveSession(true); void open("assistantSession"); return; }
+  if (el.dataset.act === "asstNew") { asst = { conv: null, turn: null, state: "idle", text: "", plan: null, rows: [], consent: false }; saveSession(true); render(); return; }
   if (el.dataset.tab) { tab = el.dataset.tab as typeof tab; render(); return; }
   if (el.dataset.tabGo) { tab = "assistant"; render(); root.querySelector<HTMLElement>(".aq__in")?.focus(); return; }
   if (el.dataset.focus) { try { await commands.desktopFocus(el.dataset.focus as DeskFocusAction); } catch (x) { fail(x); } return; }
@@ -494,17 +532,24 @@ root.addEventListener("change", (e) => {
 root.addEventListener("submit", async (e) => {
   e.preventDefault();
   const i = root.querySelector<HTMLInputElement>(".aq__in"); const text = i?.value.trim() ?? ""; if (!text || !v) return;
-  asst = { conv: null, turn: null, state: "busy", text, plan: null, rows: [], consent: false }; render();
+  // Phase 19: a follow-up continues the Island's conversation (the engine keeps it in memory; never saved)
+  const prev = asst.conv; const projectId = v.context.projectId ?? null; const lang = v.lang === "en" ? "en" : "tr";
+  asst = { conv: prev, turn: null, state: "busy", text, plan: null, rows: [], consent: false }; early = []; render();
+  const send = (conversationId: string | null) => commands.assistantSend({ conversationId, text, context: { projectId, documents: [], kinds: [] }, lang, ephemeral: true });
   try {
-    const r = await commands.assistantSend({ conversationId: null, text, context: { projectId: v.context.projectId ?? null, documents: [], kinds: [] }, lang: v.lang === "en" ? "en" : "tr", ephemeral: true });
+    // the conversation may be gone (engine restarted / cleared): start a new one instead of failing
+    const r = await send(prev).catch((e) => (prev ? send(null) : Promise.reject(e)));
     if (r.kind === "started") { asst.conv = r.conversationId; asst.turn = r.turnId; }
     // an external provider needs the consent preview of the Assistant screen: never sent from here
     else { asst.state = "done"; asst.consent = true; }
   } catch { asst.state = "error"; }
+  const missed = early ?? []; early = null;
+  if (asst.state === "busy") missed.forEach(onAssistant);
   if (i) i.value = ""; draft = "";
+  saveSession(true);
   render();
 });
-root.addEventListener("input", (e) => { const el = e.target as HTMLElement; if (el.classList.contains("aq__in")) draft = (el as HTMLInputElement).value; });
+root.addEventListener("input", (e) => { const el = e.target as HTMLElement; if (el.classList.contains("aq__in")) { draft = (el as HTMLInputElement).value; saveSession(); } });
 root.addEventListener("scroll", (e) => { const el = e.target as HTMLElement; if (el.classList?.contains("pnl__body")) scrollByTab.set(String(tab), el.scrollTop); }, true);
 root.addEventListener("pointerdown", (e) => { if ((e.target as HTMLInputElement).type === "range") dragging = true; });
 window.addEventListener("pointerup", () => { if (!dragging) return; dragging = false; if (pendingRender) { pendingRender = false; render(); } });
@@ -527,7 +572,10 @@ document.addEventListener("keydown", (e) => {
 document.addEventListener("visibilitychange", () => syncTick());
 
 // ── data ──
+// a quick local answer can arrive before `assistantSend` returned the conversation id: kept until then
+let early: AssistantEvent[] | null = null;
 function onAssistant(ev: AssistantEvent) {
+  if (early) { if (early.length < 200 && ev.type !== "delta") early.push(ev); return; }
   if (ev.type === "changed" || !asst.conv || ev.conversationId !== asst.conv) return;
   if (ev.type === "message" && ev.message.role === "assistant") {
     asst.state = "done"; asst.plan = ev.message.meta.plan ?? null; asst.rows = ev.message.meta.local?.rows ?? []; render();
@@ -548,6 +596,9 @@ async function boot() {
     });
   });
   v = await commands.desktopGetView().catch(() => null);
+  // Phase 19: restore the draft / conversation the hub kept while this window was destroyed
+  const sess = await commands.desktopIslandSessionGet().catch(() => null);
+  if (sess) { draft = sess.draft; asst.conv = sess.conversationId ?? null; }
   render();
 }
 void boot();

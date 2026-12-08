@@ -82,3 +82,17 @@
 .dk-st dd { margin: 0; }
 .se-sub { margin: var(--s-space-3) 0 var(--s-space-1); font-size: 12px; font-weight: 600; color: var(--s-text-secondary); }
 .se-hk { width: 170px; font-family: var(--s-font-mono); }
+
+/* Phase 17 — Settings › Remote Access */
+.rmt-qr { display: flex; gap: var(--s-space-4); align-items: flex-start; flex-wrap: wrap; }
+.rmt-qr img { border-radius: var(--s-radius-md); }
+.rmt-claim { border: 1px solid var(--s-accent); border-radius: var(--s-radius-lg); padding: var(--s-space-4); }
+.rmt-code { font-size: 32px; letter-spacing: .08em; margin: var(--s-space-2) 0; }
+.rmt-scopes { list-style: none; margin: var(--s-space-2) 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: var(--s-space-1) var(--s-space-4); }
+.rmt-scopes label { display: flex; gap: var(--s-space-2); align-items: center; min-height: 28px; }
+.rmt-risk-local { color: var(--s-text-muted); }
+.rmt-risk-approval { color: var(--s-warning); }
+.rmt-devs { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--s-space-3); }
+.rmt-dev { border: 1px solid var(--s-border-subtle); border-radius: var(--s-radius-md); padding: var(--s-space-3); }
+.rmt-dev .se-txt { display: flex; flex-direction: column; gap: 2px; }
+.rmt-cmd { background: var(--s-bg-secondary); border: 1px solid var(--s-border-subtle); border-radius: var(--s-radius-md); padding: var(--s-space-2) var(--s-space-3); overflow-x: auto; user-select: all; }

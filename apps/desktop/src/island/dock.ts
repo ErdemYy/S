@@ -12,7 +12,8 @@ import { t, setLang } from "./i18n";
 
 const root = document.getElementById("dock")!;
 const holder = document.createElement("div"); holder.hidden = true; holder.innerHTML = spriteRaw; document.body.prepend(holder);
-const MOD_ICON: Record<string, string> = { home: "home", projects: "projects", workspaces: "workspaces", system: "system", ai: "ai", assistant: "command", focus: "focus", settings: "settings" };
+const MOD_ICON: Record<string, string> = { home: "home", projects: "projects", workspaces: "workspaces", system: "system", ai: "ai", assistant: "command", focus: "focus", settings: "settings", knowledge: "knowledge", control: "settings", intelligence: "knowledge", atlas: "system", center: "info" };
+// (the native sprite has no control / memory / atlas glyphs: the nearest existing ones are used; labels say which)
 let d: Dock | null = null;
 
 function render() {

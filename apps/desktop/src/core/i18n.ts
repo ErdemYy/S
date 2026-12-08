@@ -209,6 +209,8 @@ export function t(key: string, vars: Record<string, string | number> = {}): stri
   return s.replace(/\{(\w+)\}/g, (_, k) => String(vars[k] ?? `{${k}}`));
 }
 export const lang = () => store.get().lang;
+/** Whether a key exists (for keys an engine sends: translate ours, fall back for anything else). */
+export const hasKey = (key: string) => key in DICTS.tr || key in OVERRIDES[store.get().lang];
 export const locale = () => (lang() === "tr" ? "tr-TR" : "en-GB");
 export const fmtNum = (n: number, d = 0) => n.toLocaleString(locale(), { minimumFractionDigits: d, maximumFractionDigits: d });
 export function ago(min: number) {

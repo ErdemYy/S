@@ -170,15 +170,18 @@ Kullanıcı, nihai ürün tamamlama ve stable sürümden **önce** planlanan bü
 - **Amaç:** Telefondan/uzak cihazdan S'ye güvenli, eşleştirmeli erişim.
 - **Sınırlar:** Varsayılan kapalı; uçtan uca kimlik doğrulama ve şifreleme; riskli eylemler yine onaylı; açık ağ dinleyicisi tehdit modeliyle.
 - **Bağımlılık:** 11, 14.
+- **Durum (2026-12-07):** **IMPLEMENTED — VERIFICATION DEFERRED / NOT CLOSED** (kullanıcı kararı). Kod korunur; dinleyici varsayılan kapalı, dış erişim fail-closed; `v0.9.0-beta.5` yok. Doğrulama Phase 20'ye ertelendi: REM-01…12 (`QA_OPEN_ITEMS.md`).
 
 ## Phase 18 — Personal Intelligence Pro
 - **Amaç:** Kişisel bilgi, alışkanlık ve proje zekâsının derinleştirilmesi.
 - **Sınırlar:** Gizlilik, saklama ve silme denetimleri öncelikli; dış sağlayıcıya paylaşım varsayılan kapalı.
 - **Bağımlılık:** 08, 10, 11, 12.
+- **Durum (2026-12-07):** **ACCEPTED / CLOSED** (mevcut kapsamıyla). PI-02/04/05/09 Phase 19'da kanıtla kapandı.
 
 ## Phase 19 — Unified Experience & Integration
 - **Amaç:** Bütün modüllerin tek ve tutarlı deneyimde birleştirilmesi: çapraz modül akışları, tutarlı gezinme/komutlar, Island–Assistant–Automation–Voice–Remote bütünlüğü.
 - **Bağımlılık:** 14–18.
+- **Durum (2026-12-07):** **READY FOR REVIEW** (ADR-0029 önerildi; `docs/reports/PHASE_19_REPORT.md`). Uzak erişim kapalı kaldı (Phase 17 doğrulanmadı). Açık: UNI-01…09.
 
 ## Phase 20 — Final Product Quality, Security, Performance & Stable Release
 Revize edilmiş alt fazlar (2026-12-06). Her alt faz ayrı rapor ve kullanıcı onayıyla kapanır; **hiçbiri başlatılmadı**.

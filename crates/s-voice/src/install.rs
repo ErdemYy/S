@@ -49,7 +49,21 @@ pub trait Fetch: Send + Sync {
         cancel: &Arc<AtomicBool>,
         on: &mut dyn FnMut(&[u8]) -> bool,
     ) -> Result<(), FetchError>;
+    /// The rest of `url` from byte `from` on, for a transfer that broke off. `None` = this transport cannot.
+    fn resume(
+        &self,
+        _url: &str,
+        _from: u64,
+        _max: u64,
+        _cancel: &Arc<AtomicBool>,
+        _on: &mut dyn FnMut(&[u8]) -> bool,
+    ) -> Option<Result<(), FetchError>> {
+        None
+    }
 }
+
+/// Attempts in a row without a single new byte before an interrupted download is given up.
+const RESUME_TRIES: u32 = 5;
 
 /// The real transport (WinHTTP).
 pub struct Https;
@@ -63,7 +77,18 @@ impl Fetch for Https {
         cancel: &Arc<AtomicBool>,
         on: &mut dyn FnMut(&[u8]) -> bool,
     ) -> Result<(), FetchError> {
-        crate::win::http::get(url, max, cancel, on)
+        crate::win::http::get(url, 0, max, cancel, on)
+    }
+    #[cfg(windows)]
+    fn resume(
+        &self,
+        url: &str,
+        from: u64,
+        max: u64,
+        cancel: &Arc<AtomicBool>,
+        on: &mut dyn FnMut(&[u8]) -> bool,
+    ) -> Option<Result<(), FetchError>> {
+        Some(crate::win::http::get(url, from, max, cancel, on))
     }
     #[cfg(not(windows))]
     fn get(
@@ -342,9 +367,10 @@ fn download(
     let mut out =
         std::io::BufWriter::new(std::fs::File::create(path).map_err(|_| InstallError::Io)?);
     let mut n = 0u64;
+    let got = std::cell::Cell::new(0u64);
     let mut io_failed = false;
     let mut last = 0u64;
-    let r = fetch.get(f.url, f.size, cancel, &mut |b| {
+    let mut on = |b: &[u8]| {
         if cancel.load(Ordering::SeqCst) {
             return false;
         }
@@ -357,8 +383,32 @@ fn download(
             last = n;
             tick(n, "download");
         }
+        got.set(n);
         true
-    });
+    };
+    let mut r = fetch.get(f.url, f.size, cancel, &mut on);
+    // a broken connection continues where it stopped; the digest below still covers the whole file
+    let mut tries = 0;
+    while (matches!(r, Err(FetchError::Connect)) || (r.is_ok() && got.get() < f.size))
+        && got.get() > 0
+        && tries < RESUME_TRIES
+    {
+        let at = got.get();
+        for _ in 0..tries * 20 {
+            if cancel.load(Ordering::SeqCst) {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(100));
+        }
+        if cancel.load(Ordering::SeqCst) {
+            break;
+        }
+        match fetch.resume(f.url, at, f.size - at, cancel, &mut on) {
+            Some(x) => r = x,
+            None => break,
+        }
+        tries = if got.get() > at { 1 } else { tries + 1 };
+    }
     let flushed = out.flush().is_ok();
     drop(out);
     let fail = |e: InstallError| {
@@ -494,4 +544,102 @@ pub fn stt_paths(s: &Store, it: &Item) -> Option<[PathBuf; 3]> {
         p("-decoder.int8.onnx")?,
         p("-tokens.txt")?,
     ])
+}
+
+#[cfg(all(test, windows))]
+mod resume_tests {
+    use super::*;
+    use crate::win::hash::Hasher;
+
+    /// Breaks off after every `step` bytes; after `dead` bytes it delivers nothing more.
+    struct Flaky {
+        data: Vec<u8>,
+        step: usize,
+        dead: usize,
+    }
+    impl Flaky {
+        fn send(&self, from: usize, on: &mut dyn FnMut(&[u8]) -> bool) -> Result<(), FetchError> {
+            let end = (from + self.step).min(self.data.len()).min(self.dead);
+            if end > from {
+                on(&self.data[from..end]);
+            }
+            if end == self.data.len() {
+                Ok(())
+            } else {
+                Err(FetchError::Connect)
+            }
+        }
+    }
+    impl Fetch for Flaky {
+        fn get(
+            &self,
+            _: &str,
+            _: u64,
+            _: &Arc<AtomicBool>,
+            on: &mut dyn FnMut(&[u8]) -> bool,
+        ) -> Result<(), FetchError> {
+            self.send(0, on)
+        }
+        fn resume(
+            &self,
+            _: &str,
+            from: u64,
+            _: u64,
+            _: &Arc<AtomicBool>,
+            on: &mut dyn FnMut(&[u8]) -> bool,
+        ) -> Option<Result<(), FetchError>> {
+            Some(self.send(from as usize, on))
+        }
+    }
+
+    fn run(data: Vec<u8>, expect: &[u8], dead: usize, cancel: bool) -> Result<(), InstallError> {
+        let mut h = Hasher::sha256().unwrap();
+        assert!(h.update(expect));
+        let f = File {
+            name: "x.bin",
+            url: "https://example.invalid/x",
+            size: expect.len() as u64,
+            digest: Digest::Sha256(Box::leak(h.hex().unwrap().into_boxed_str())),
+            archive: false,
+        };
+        let path = std::env::temp_dir().join(format!(
+            "s-test-resume-{}-{dead}-{cancel}-{}",
+            std::process::id(),
+            data[1500]
+        ));
+        let c = Arc::new(AtomicBool::new(false));
+        let flaky = Flaky {
+            data,
+            step: 1000,
+            dead,
+        };
+        let r = download(&f, &path, &flaky, &c, &mut |_, _| {
+            c.store(cancel, Ordering::SeqCst)
+        });
+        assert_eq!(path.exists(), r.is_ok(), "a failed file is removed");
+        let _ = std::fs::remove_file(&path);
+        r
+    }
+
+    #[test]
+    fn a_broken_transfer_continues_and_is_still_verified_as_a_whole() {
+        let good: Vec<u8> = (0..3500u32).map(|i| (i % 251) as u8).collect();
+        assert_eq!(run(good.clone(), &good, usize::MAX, false), Ok(()));
+        // a wrong byte in a resumed part is caught
+        let mut bad = good.clone();
+        bad[1500] ^= 1;
+        assert_eq!(
+            run(bad, &good, usize::MAX, false),
+            Err(InstallError::Integrity)
+        );
+    }
+
+    #[test]
+    fn a_dead_connection_is_given_up() {
+        let good: Vec<u8> = (0..3500u32).map(|i| (i % 251) as u8).collect();
+        assert_eq!(
+            run(good.clone(), &good, 2000, false),
+            Err(InstallError::Fetch(FetchError::Connect))
+        );
+    }
 }

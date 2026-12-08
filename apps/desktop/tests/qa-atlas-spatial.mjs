@@ -57,7 +57,7 @@ try {
   // ═════ 1. IPC contract + negative inputs ═════
   group = "ipc";
   let v = await graph(page);
-  check("atlas_get_graph answers a bounded view with 8 layer states", Array.isArray(v.nodes) && Array.isArray(v.edges) && v.layers.length === 8 && v.nodes.length <= 400, `${v.nodes.length} nodes · ${v.edges.length} edges`);
+  check("atlas_get_graph answers a bounded view with 9 layer states (Phase 19: + personal)", Array.isArray(v.nodes) && Array.isArray(v.edges) && v.layers.length === 9 && v.layers.some((l) => l.layer === "personal") && v.nodes.length <= 400, `${v.nodes.length} nodes · ${v.edges.length} edges`);
   check("computer node is the anchor", v.nodes.some((n) => n.id === "pc" && n.kind === "computer"));
   const bad = async (name, cmd, args) => { const r = await invokeErr(page, cmd, args); check(name, r.startsWith("REJECTED"), r); };
   await bad("limit 100000 rejected", "atlas_get_graph", { query: Q({ limit: 100000 }) });

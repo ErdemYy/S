@@ -100,6 +100,17 @@ pub enum Input {
     FullscreenOff,
 }
 
+/// The fullscreen input for the Island. While the user's own voice session has the microphone open (never the wake word
+/// listener) the Island stays visible in its small form even over a fullscreen window, so an open microphone is always
+/// shown; it hides again when the microphone closes.
+pub fn fullscreen_input(hide: bool, mic: bool) -> Input {
+    if hide && !mic {
+        Input::FullscreenOn
+    } else {
+        Input::FullscreenOff
+    }
+}
+
 /// Pure transition function. A hidden Island stays hidden through fullscreen changes (only a user action shows it).
 pub fn step(s: Surface, i: Input) -> Surface {
     use Input as I;

@@ -18,6 +18,9 @@ import { onKnowledge, knowledgeState, fmtDate as knDate } from "../knowledge/liv
 import { onAuto, autoState } from "../automation/live";
 import { onWorkspaces, workspacesState, currentWs, favorites, activate as activateWs, running } from "../workspaces/live";
 import { commands, type Plan_Serialize as Plan } from "../ipc/bindings";
+import "../core/i18n-uni";
+import { context, onContext } from "../core/context";
+import { voiceButton, bindVoice } from "../components/voice-entry";
 
 // ── Phase 12F (native): the approved Home with real data only. The browser prototype keeps its labelled demo. ──
 const dayKey = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -29,8 +32,12 @@ function todayHtml() {
   if (!todayPlans.length) return `<li class="muted">${esc(t("home.today.empty"))} <a href="#/focus">${esc(t("home.today.plan"))}</a></li>`;
   return todayPlans.slice(0, 5).map((p) => `<li data-state="${esc(p.state)}"><a href="#/focus">${esc(p.title)}</a><span class="meta">${esc(String(p.plannedMin))} ${esc(t("home.plan.min"))}</span></li>`).join("");
 }
+/** Phase 19: the active project is the shared context's one rule (Focus → active workspace → last used, ADR-0029);
+ *  until the context has loaded, the same "last used" rule runs on the project list. */
 function recentProject() {
   const st = projectsState(); if (!st.loaded) return null;
+  const a = context()?.activeProject;
+  if (a) { const p = st.projects.find((x) => x.id === a.id && !x.hidden); if (p) return p; }
   return st.projects.filter((p) => !p.hidden && !p.archived && p.status === "available" && p.lastInteraction).sort((a, b) => (b.lastInteraction ?? 0) - (a.lastInteraction ?? 0))[0] ?? null;
 }
 function liveHero() {
@@ -41,7 +48,24 @@ function liveHero() {
   return `<a class="hero hero--live" href="#/projects/${esc(encodeURIComponent(p.id))}" aria-label="${esc(t("home.hero.open"))}: ${esc(p.name)}"><span class="hero__mono" aria-hidden="true">${esc((p.name[0] ?? "?").toLocaleUpperCase("tr-TR"))}</span>
     <div class="hero__body"><p class="hero__kicker">${esc(t("home.hero.kicker"))}</p><h2 class="hero__title">${esc(p.name)}</h2>
       <p class="hero__tag">${esc(stackOf(p.techs).slice(0, 4).map((x) => TECH_LABEL[x]).join(" · ") || t("hp.unknown"))}</p>
-      <div class="hero__actions"><span class="btn btn--primary btn--lg">${esc(t("home.hero.open"))}</span><span class="hero__meta">${esc(ago(min))}</span></div></div></a>`;
+      <div class="hero__actions"><span class="btn btn--primary btn--lg">${esc(t("home.hero.open"))}</span><span class="hero__meta">${esc(basis(p.id) ?? ago(min))}</span></div></div></a>`;
+}
+/** Why this project is the active one (shown, never hidden); null = the plain "last used" time is clearer. */
+function basis(id: string): string | null {
+  const a = context()?.activeProject; return a && a.id === id && a.basis !== "recent" ? t(`uni.ctx.basis.${a.basis}`) : null;
+}
+/** Phase 19: the shared status strip — pending approvals, running / to-review AI tasks, unread activity, alerts.
+ *  Counts only, from the shared context; each opens the screen that owns it. */
+function uniStrip(): string {
+  const c = context(); if (!c) return "";
+  const items: string[] = [];
+  const a = (href: string, k: string, n: number) => { if (n > 0) items.push(`<li><a href="${href}">${esc(t(k, { n }))}</a></li>`); };
+  a("#/center/approvals", "uni.home.approvals", c.approvals);
+  a("#/ai/tasks", "uni.home.aiRunning", c.aiRunning);
+  a("#/ai/review", "uni.home.review", c.aiReview);
+  a("#/center/activity", "uni.home.unread", c.unread);
+  a("#/system", "uni.home.alerts", c.alerts.length);
+  return items.length ? `<ul class="uni-strip" aria-label="${esc(t("uni.home.strip"))}">${items.join("")}</ul>` : `<p class="uni-strip__quiet">${esc(t("uni.home.quiet"))}</p>`;
 }
 /** The Home mode is the user's choice, not an observation: no live dot, no invented counts. */
 function nativeCtx(state: HomeState) {
@@ -225,13 +249,16 @@ export function mountHome(view: HTMLElement) {
       <div class="home__left">
         <p class="home__greet">${esc(t(`home.greet.${greetKey(d.getHours())}`))} · <span class="home__date">${esc(date)}</span></p>
         <p class="clock" id="clock" aria-label="${esc(d.toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" }))}">${clock()}</p>
-        <p class="home__ctx">${isNative ? esc(nativeCtx(state)) : `${state !== "neutral" ? '<span class="live-dot" aria-hidden="true"></span>' : ""}${esc(t(`home.ctx.${state}`, { project: heroP?.name ?? "" }))}`}</p>${focusChip()}${isNative ? `<div class="hws" id="home-ws" aria-label="${esc(t("wh.title"))}">${wsLine()}</div><div class="hws" id="home-st" aria-label="${esc(t("sl.home.title"))}">${stLine()}</div><div class="hws" id="home-ai" aria-label="${esc(t("ail.home.title"))}">${aiLine()}</div><div class="hws" id="home-kn" aria-label="${esc(t("kl.home.title"))}">${knLine()}</div><div class="hws" id="home-au" aria-label="${esc(t("au.home.title"))}">${auLine()}</div><div class="hws" id="home-ctl" aria-label="${esc(t("nav.control"))}"></div>` : ""}
-        <button type="button" class="home__quick" data-quick><svg class="i" aria-hidden="true"><use href="#i-search"/></svg><span>${esc(t("home.quick").replace(" Ctrl K", ""))}</span><kbd>Ctrl</kbd><kbd>K</kbd></button>${isNative ? `<a class="home__quick home__ask" href="#/assistant" data-tip="${esc(t("ask.assistantTip"))}"><svg class="i" aria-hidden="true"><use href="#i-assistant"/></svg><span>${esc(t("ask.assistant"))}</span></a>` : ""}
+        <p class="home__ctx">${isNative ? esc(nativeCtx(state)) : `${state !== "neutral" ? '<span class="live-dot" aria-hidden="true"></span>' : ""}${esc(t(`home.ctx.${state}`, { project: heroP?.name ?? "" }))}`}</p>${focusChip()}${isNative ? `<div id="home-uni" aria-live="off">${uniStrip()}</div><div class="hws" id="home-ws" aria-label="${esc(t("wh.title"))}">${wsLine()}</div><div class="hws" id="home-st" aria-label="${esc(t("sl.home.title"))}">${stLine()}</div><div class="hws" id="home-ai" aria-label="${esc(t("ail.home.title"))}">${aiLine()}</div><div class="hws" id="home-kn" aria-label="${esc(t("kl.home.title"))}">${knLine()}</div><div class="hws" id="home-au" aria-label="${esc(t("au.home.title"))}">${auLine()}</div><div class="hws" id="home-ctl" aria-label="${esc(t("nav.control"))}"></div>` : ""}
+        <button type="button" class="home__quick" data-quick><svg class="i" aria-hidden="true"><use href="#i-search"/></svg><span>${esc(t("home.quick").replace(" Ctrl K", ""))}</span><kbd>Ctrl</kbd><kbd>K</kbd></button>${isNative ? `<a class="home__quick home__ask" href="#/assistant" data-tip="${esc(t("ask.assistantTip"))}"><svg class="i" aria-hidden="true"><use href="#i-assistant"/></svg><span>${esc(t("ask.assistant"))}</span></a>${voiceButton("home__quick home__ask")}` : ""}
         <section class="today" aria-labelledby="today-h"><p class="overline" id="today-h">${esc(t("home.today"))}</p>
           ${isNative ? `<ol id="home-today" class="today__live">${todayHtml()}</ol>` : `<ol>${TODAY[state].map((x, i) => `<li><input type="checkbox" id="td-${i}"><label for="td-${i}">${esc(x[s.lang])}</label><span class="meta">${esc(x.meta)}</span></li>`).join("")}</ol>`}</section>
+        ${isNative ? `<div class="hi" id="home-intel" hidden aria-label="${esc(t("nav.intelligence"))}"></div>` : ""}
       </div>
       <div class="home__right">${rightPane(state)}${continuing(state)}</div>
       ${sysline(state)}</div>`;
+    // Phase 18: Living Home cards (lazy chunk; nothing is shown when Personal Intelligence is off)
+    if (isNative) { const hi = view.querySelector<HTMLElement>("#home-intel"); if (hi) void import("./home-intel").then((m) => m.paintHomeIntel(hi)).catch(() => {}); }
   };
   render();
   let dead = false;
@@ -246,6 +273,15 @@ export function mountHome(view: HTMLElement) {
   const offTasks = isNative ? onTasks(() => { const h = $("#home-ai", view); if (h) h.innerHTML = aiLine(); }) : () => {};
   const offKn = isNative ? onKnowledge(() => { const h = $("#home-kn", view); if (h) h.innerHTML = knLine(); }) : () => {};
   const offAu = isNative ? onAuto(() => { const h = $("#home-au", view); if (h) h.innerHTML = auLine(); }) : () => {};
+  // Phase 19: one shared context → status strip + the hero follows the one active-project rule
+  let lastActive = "";
+  const offCtx = isNative ? onContext((c) => {
+    if (dead) return;
+    const h = $("#home-uni", view); if (h) h.innerHTML = uniStrip();
+    const key = `${c?.activeProject?.id ?? ""}|${c?.activeProject?.basis ?? ""}`;
+    if (key !== lastActive) { lastActive = key; const hero = $(".hero--live", view); if (hero) hero.outerHTML = liveHero(); const cx = $(".home__ctx", view); if (cx) cx.textContent = nativeCtx(store.get().homeState); }
+  }) : () => {};
+  const offVoice = isNative ? bindVoice(view) : () => {};
   // Phase 14: one read when Home opens (no polling): output device and active power plan, with a Control Center link
   if (isNative) void Promise.all([commands.controlGetAudio().catch(() => null), commands.controlGetStatus().catch(() => null)]).then(([a, c]) => {
     const h = $("#home-ctl", view); if (dead || !h) return;
@@ -296,5 +332,5 @@ export function mountHome(view: HTMLElement) {
     const ring = $(".focus__ring", view); if (ring) { ring.setAttribute("aria-valuenow", String(Math.round(f.progress * 100))); (ring.firstElementChild as HTMLElement).style.setProperty("--p", `${f.progress * 100}%`); }
     const tb = $('[data-f="toggle"]', view); if (tb) tb.textContent = t(f.running ? "home.focus.pause" : f.left < f.total ? "home.focus.resume" : "home.focus.start");
   });
-  return () => { dead = true; clearTimeout(clockTimer); view.removeEventListener("click", onClick); view.removeEventListener("keydown", onKey); offStore(); offFocus(); offSys(); offProj(); offWs(); offSt(); offAi(); offTasks(); offKn(); offAu(); delete root.dataset.home; };
+  return () => { dead = true; clearTimeout(clockTimer); view.removeEventListener("click", onClick); view.removeEventListener("keydown", onKey); offStore(); offFocus(); offSys(); offProj(); offWs(); offSt(); offAi(); offTasks(); offKn(); offAu(); offCtx(); offVoice(); delete root.dataset.home; };
 }

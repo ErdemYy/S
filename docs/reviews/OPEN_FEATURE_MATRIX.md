@@ -1,0 +1,46 @@
+# Açık Özellik Matrisi (Phase 19 sonu, 2026-12-07)
+
+Her özellik tek bir durum taşır. Durumların anlamı:
+
+- **Uygulandı ve doğrulandı**: otomatik testle, son release üzerinde.
+- **Manuel QA gerekli**: kod var, gerçek donanım, hesap veya göz gerekiyor.
+- **Kısmi**
+- **Uygulanmadı**
+- **Desteklenmiyor**: gerekçe arayüzde yazılı.
+- **Güvenlik için kapalı**
+- **Ertelenmiş revizyon**: Phase 20.
+
+Ayrıntılı maddeler `docs/QA_OPEN_ITEMS.md` dosyasındadır; birleştirilmiş liste `docs/reviews/PRODUCT_REVISION_BACKLOG.md` dosyasındadır.
+
+| Özellik | Durum | Madde / kanıt |
+|---|---|---|
+| Tek aktif proje kuralı (Home, Island, Command, Assistant) | Uygulandı ve doğrulandı | qa-unified "context" |
+| Etkinlik Merkezi | Uygulandı ve doğrulandı | qa-unified; uzun dönem gerçek veri UNI-05 |
+| Onay Merkezi (dizin, jetonsuz, toplu onay yok) | Uygulandı ve doğrulandı | qa-unified, unit/unified |
+| Gizlilik Merkezi (11 kategori) | Uygulandı ve doğrulandı | qa-unified |
+| Çalışma planları (5 taslak) | Kısmi (bilinçli: yalnız bağlantı) | UNI-07 |
+| S Command: bütün modüller, Merkez, kişisel arama | Uygulandı ve doğrulandı | qa-unified |
+| In-app Dock + G-kısayolları (Kontrol, Kişisel Zekâ, Merkez) | Uygulandı ve doğrulandı | unit/unified |
+| Native S Dock'ta yeni 5 modül | Manuel QA gerekli | UNI-04 |
+| Island Assistant oturumu (taslak, takip, "S'de devam et") | Uygulandı ve doğrulandı | qa-unified, qa-desktop-island |
+| Island Kişisel sekmesi (yalnız sayılar) | Uygulandı ve doğrulandı | PI-02 kapandı |
+| Atlas kişisel katmanı | Uygulandı ve doğrulandı | PI-04 kapandı |
+| Project Details devam kartı | Uygulandı ve doğrulandı | PI-09 kapandı |
+| `MemoryPatch` projeyi temizleme | Uygulandı ve doğrulandı | PI-05 kapandı |
+| Home canlı şerit + sesli sor | Uygulandı ve doğrulandı (şerit) / Manuel QA gerekli (ses) | UNI-02 |
+| AI Center ve Otomasyon sesli giriş | Manuel QA gerekli | UNI-02, VOI-01 |
+| Ayarlar: native'de gerçek arka uç veya gerekçe | Uygulandı ve doğrulandı | qa-unified |
+| "Performans › Azaltılmış" | Desteklenmiyor | UNI-03 |
+| Native demo kalıntılarının temizlenmesi | Uygulandı ve doğrulandı | qa-unified, unit/unified |
+| TR/EN (yeni metinler) | Uygulandı ve doğrulandı (anahtar eşitliği) | unit/unified |
+| Ekran okuyucu | Manuel QA gerekli | UNI-08, A11Y-01 |
+| Yeni ekranların görsel kabulü | Manuel QA gerekli | UNI-01 |
+| Uzak erişim / mobil / uzak onay | Güvenlik için kapalı | REM-01…12 (Phase 17 doğrulanmadı) |
+| Kişisel öneri eşiklerinin gerçek veriyle kalitesi | Manuel QA gerekli | PI-01 |
+| Kişisel arama "tüm sözcükler" kipi | Uygulanmadı | PI-06 |
+| Hafıza şifreleme / fiziksel silme | Ertelenmiş revizyon | PI-03, KN-06, KN-11 |
+| Anlık transkript, ducking, bulut ses | Ertelenmiş revizyon | VOI-05, VOI-08, VOI-09 |
+| Gerçek Claude/Codex orkestrasyonu | Manuel QA gerekli | ORC-*, AI-* |
+| Codex otomatik görevi | Güvenlik için kapalı | ORC-03 |
+| Atlas oda geçişi kalıcılığı | Ertelenmiş revizyon | ATL-07 |
+| Installer, imzalama, otomatik güncelleme | Uygulanmadı (Phase 20G) | ROADMAP |

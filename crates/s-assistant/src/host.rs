@@ -10,6 +10,8 @@ use serde_json::Value;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum HostError {
     NotFound,
+    /// several different things match; S does not pick one
+    Ambiguous,
     Forbidden,
     Unavailable,
     Busy,
@@ -22,6 +24,7 @@ impl HostError {
     pub fn key(self) -> &'static str {
         match self {
             HostError::NotFound => "asl.err.notFound",
+            HostError::Ambiguous => "asl.err.ambiguous",
             HostError::Forbidden => "asl.err.forbidden",
             HostError::Unavailable => "asl.err.unavailable",
             HostError::Busy => "asl.err.busy",
@@ -82,6 +85,10 @@ pub trait AssistantHost: Send + Sync {
     /// The workspace stated as belonging to a project (Phase 05 project link), if exactly one.
     fn workspace_for_project(&self, _project_id: &str) -> Option<String> {
         None
+    }
+    /// Phase 18: the user's approved memories matching their words (id + short excerpt), for "forget …".
+    fn find_memories(&self, _query: &str) -> Vec<Named> {
+        Vec::new()
     }
     /// Informational hardware facts for local-model guidance.
     fn hardware(&self) -> Option<crate::model::HardwareHint> {

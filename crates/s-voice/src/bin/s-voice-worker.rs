@@ -10,7 +10,33 @@ use s_voice::pcm;
 use s_voice::sherpa::{Engine, Kws, KwsFiles, Vad, Whisper, WhisperFiles};
 use s_voice::worker::{Ev, Req, b64_to_pcm};
 use std::io::{BufRead, Write};
+use std::sync::mpsc::{Receiver, TryRecvError, channel};
 use std::time::Instant;
+
+/// Seconds of new speech between two interim recognitions.
+const PARTIAL_EVERY: f32 = 1.0;
+
+/// Requests are read on their own thread. Loading a model takes seconds: without this the pipe would fill up, S's
+/// microphone thread would wait on it and the first words of the user would be lost.
+fn requests() -> Receiver<Option<Req>> {
+    let (tx, rx) = channel();
+    std::thread::spawn(move || {
+        let stdin = std::io::stdin();
+        let mut r = stdin.lock();
+        let mut line = String::new();
+        loop {
+            line.clear();
+            match std::io::Read::take(&mut r, MAX_LINE as u64).read_line(&mut line) {
+                Ok(0) | Err(_) => return,
+                Ok(_) => {}
+            }
+            if tx.send(serde_json::from_str(line.trim()).ok()).is_err() {
+                return;
+            }
+        }
+    });
+    rx
+}
 
 /// Longest request line (audio chunks are ~2 KB).
 const MAX_LINE: usize = 1024 * 1024;
@@ -36,6 +62,12 @@ struct Utter {
     fixture: Option<String>,
     /// speech collected for recognition (VAD segments, or everything when there is no VAD)
     speech: Vec<f32>,
+    /// everything since shortly before speech began. This is what is recognised when a VAD model decides: its own
+    /// segments stop at the last loud sample, and Whisper then loses the end of short sentences.
+    raw: Vec<f32>,
+    /// `raw` length at the last interim recognition, and how long that took (s)
+    partial_at: usize,
+    partial_cost: f32,
     speaking: bool,
     heard: bool,
     silence: f32,
@@ -47,8 +79,34 @@ struct Utter {
 impl Utter {
     fn wipe(&mut self) {
         pcm::wipe(&mut self.speech);
+        pcm::wipe(&mut self.raw);
+    }
+    /// The recording for the final recognition: without the long silence that ended it, with a short tail.
+    fn utterance(&self, vad: bool, silence_s: f32) -> &[f32] {
+        if !vad {
+            return &self.speech;
+        }
+        let rest = if self.ended && !self.speaking {
+            ((silence_s - TAIL_S).max(0.0) * pcm::STT_RATE as f32) as usize
+        } else {
+            0
+        };
+        &self.raw[..self.raw.len().saturating_sub(rest)]
+    }
+    /// Interim recognition is worth it: enough new speech, inside one window, and the machine keeps up.
+    fn partial_due(&self) -> bool {
+        let rate = pcm::STT_RATE as f32;
+        self.heard
+            && !self.ended
+            && self.raw.len() <= pcm::WINDOW_S * pcm::STT_RATE as usize
+            && (self.raw.len() - self.partial_at.min(self.raw.len())) as f32 / rate
+                >= PARTIAL_EVERY.max(self.partial_cost * 2.0)
     }
 }
+
+/// Silence kept before and after the speech that is recognised (measured with the real model, Phase 20A).
+const LEAD_S: f32 = 0.6;
+const TAIL_S: f32 = 0.5;
 
 struct Limits {
     silence_s: f32,
@@ -67,19 +125,21 @@ fn main() {
         max_s: 30.0,
     };
     let mut loaded = false;
+    let mut partials = false;
     let mut u: Option<Utter> = None;
     let mut wake_hot = 0u32;
 
-    let stdin = std::io::stdin();
-    let mut r = stdin.lock();
-    let mut line = String::new();
+    let rx = requests();
+    let mut next: Option<Option<Req>> = None;
     loop {
-        line.clear();
-        match std::io::Read::take(&mut r, MAX_LINE as u64).read_line(&mut line) {
-            Ok(0) | Err(_) => break,
-            Ok(_) => {}
-        }
-        let Ok(req) = serde_json::from_str::<Req>(line.trim()) else {
+        let msg = match next.take() {
+            Some(m) => m,
+            None => {
+                let Ok(m) = rx.recv() else { break };
+                m
+            }
+        };
+        let Some(req) = msg else {
             err(None, "voi.w.badRequest");
             continue;
         };
@@ -94,7 +154,9 @@ fn main() {
                     lang,
                     silence_s,
                     max_s,
+                    partial,
                 } = *spec;
+                partials = partial && !fixture;
                 let t0 = Instant::now();
                 lim = Limits {
                     silence_s: silence_s.clamp(0.4, 5.0),
@@ -194,6 +256,9 @@ fn main() {
                     // the transcript stand-in is honoured only by the fixture engine
                     fixture: if fixture { text } else { None },
                     speech: Vec::new(),
+                    raw: Vec::new(),
+                    partial_at: 0,
+                    partial_cost: 0.0,
                     speaking: false,
                     heard: false,
                     silence: 0.0,
@@ -215,6 +280,15 @@ fn main() {
                 }
                 let dt = x.len() as f32 / pcm::STT_RATE as f32;
                 cur.blocks += 1;
+                if partials || vad.is_some() {
+                    cur.raw.extend_from_slice(&x);
+                    let lead = (pcm::STT_RATE as f32 * LEAD_S) as usize;
+                    if !cur.heard && cur.raw.len() > lead + pcm::STT_RATE as usize / 10 {
+                        let drop = cur.raw.len() - lead;
+                        cur.raw[..drop].fill(0.0);
+                        cur.raw.drain(..drop);
+                    }
+                }
                 match &vad {
                     Some(v) if !fixture => {
                         v.accept(&x);
@@ -259,9 +333,33 @@ fn main() {
                         }
                     }
                 }
-                if cur.speech.len() as f32 / pcm::STT_RATE as f32 >= lim.max_s && !cur.ended {
+                if cur.speech.len().max(cur.raw.len()) as f32 / pcm::STT_RATE as f32
+                    >= lim.max_s + LEAD_S
+                    && !cur.ended
+                {
                     cur.ended = true;
                     emit(&Ev::EndOfSpeech { id });
+                }
+                // interim text only when nothing is waiting: it never delays audio, the end or a cancel in the queue
+                if partials
+                    && cur.partial_due()
+                    && let Some(w) = &whisper
+                {
+                    match rx.try_recv() {
+                        Ok(m) => next = Some(m),
+                        Err(TryRecvError::Disconnected) => break,
+                        Err(TryRecvError::Empty) => {
+                            let t0 = Instant::now();
+                            cur.partial_at = cur.raw.len();
+                            if let Some(j) = w.recognise(&cur.raw) {
+                                let (text, _) = parse_result(&j);
+                                if !text.is_empty() {
+                                    emit(&Ev::Partial { id, text });
+                                }
+                            }
+                            cur.partial_cost = t0.elapsed().as_secs_f32();
+                        }
+                    }
                 }
             }
             Req::End { id } => {
@@ -286,12 +384,28 @@ fn main() {
                         Some(cur.lang.clone()),
                     )
                 } else if let Some(w) = &whisper {
-                    match w.recognise(&cur.speech) {
-                        Some(j) => parse_result(&j),
-                        None => {
-                            err(Some(id), "voi.w.recognise");
-                            (String::new(), None)
+                    let mut text = String::new();
+                    let mut lang = None;
+                    let mut failed = false;
+                    for part in pcm::windows(cur.utterance(vad.is_some(), lim.silence_s)) {
+                        match w.recognise(part) {
+                            Some(j) => {
+                                let (t, l) = parse_result(&j);
+                                if !text.is_empty() && !t.is_empty() {
+                                    text.push(' ');
+                                }
+                                text.push_str(&t);
+                                lang = lang.or(l);
+                            }
+                            None => failed = true,
                         }
+                    }
+                    if failed {
+                        // part of what was said is missing: never hand over a truncated request
+                        err(Some(id), "voi.w.recognise");
+                        (String::new(), None)
+                    } else {
+                        (text, lang)
                     }
                 } else {
                     err(Some(id), "voi.w.noStt");

@@ -76,6 +76,7 @@
 /* infra */
 .infra__head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; font-size: 13px; }
 .infra__head .btn { margin-left: auto; }
+.dockview > .infra__head, .dockview > .lstate, .dockview > p { grid-column: 1 / -1; }
 .netview--live section + section { margin-top: 18px; }
 .netview--live .netpath { flex-wrap: wrap; row-gap: 14px; }
 .netnode__d { font-size: 11px; max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

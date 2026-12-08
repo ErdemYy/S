@@ -1,6 +1,6 @@
 //! Devices through WinRT device enumeration (documented AQS properties only): paired Bluetooth devices (their
-//! device nodes — instant, no radio inquiry; connection state unknown at this level) plus present keyboards and
-//! mice. Raw Windows device ids are hashed (`short_id`), never sent or stored. Device files are never scanned.
+//! device nodes — instant, no radio inquiry) plus present keyboards and mice. Whether a classic Bluetooth device is
+//! connected comes from `BluetoothFindFirstDevice` without an inquiry; Bluetooth LE devices stay unknown. Raw Windows device ids are hashed (`short_id`), never sent or stored. Device files are never scanned.
 //! Battery levels of Bluetooth devices have no general documented API: they are reported as unknown (None).
 use crate::model::*;
 use windows::Devices::Enumeration::{DeviceInformation, DeviceInformationKind};
@@ -36,8 +36,8 @@ fn find(aqs: &str, kind: DeviceInformationKind) -> Vec<DeviceInformation> {
 
 pub fn devices() -> Devices {
     let mut list: Vec<Device> = Vec::new();
-    // paired Bluetooth devices: their device nodes (instant; no radio inquiry). Connection state is not part of
-    // the node, so it stays unknown here (the audio endpoint list shows whether a headset is the active output).
+    // paired Bluetooth devices: their device nodes (instant; no radio inquiry)
+    let classic = classic();
     for d in find(BT_CLASS, DeviceInformationKind::Device) {
         let Ok(raw) = d.Id() else { continue };
         let raw = raw.to_string();
@@ -53,13 +53,17 @@ pub fn devices() -> Devices {
         if list.iter().any(|x| x.id == id) {
             continue;
         }
+        let seen = address(&up).and_then(|a| classic.iter().find(|c| c.0 == a));
         list.push(Device {
             id,
-            kind: name_kind(&name),
+            kind: match name_kind(&name) {
+                DeviceKind::Other => seen.map_or(DeviceKind::Other, |c| class_kind(c.2)),
+                k => k,
+            },
             name,
             bus: Bus::Bluetooth,
             paired: true,
-            connected: None,
+            connected: seen.map(|c| c.1),
             battery: None,
         });
     }
@@ -104,6 +108,61 @@ pub fn devices() -> Devices {
     }
 }
 
+/// Address part of a classic device node (`BTHENUM\DEV_<12 hex>\…`); None for Bluetooth LE.
+fn address(up: &str) -> Option<u64> {
+    let hex = up.strip_prefix(r"BTHENUM\DEV_")?.get(..12)?;
+    u64::from_str_radix(hex, 16).ok()
+}
+
+/// (address, connected now, class of device) of the devices Windows remembers. No inquiry: the radio is not used.
+fn classic() -> Vec<(u64, bool, u32)> {
+    use windows::Win32::Devices::Bluetooth::*;
+    let p = BLUETOOTH_DEVICE_SEARCH_PARAMS {
+        dwSize: size_of::<BLUETOOTH_DEVICE_SEARCH_PARAMS>() as u32,
+        fReturnAuthenticated: true.into(),
+        fReturnRemembered: true.into(),
+        fReturnConnected: true.into(),
+        ..Default::default()
+    };
+    let mut d = BLUETOOTH_DEVICE_INFO {
+        dwSize: size_of::<BLUETOOTH_DEVICE_INFO>() as u32,
+        ..Default::default()
+    };
+    let mut out = Vec::new();
+    // SAFETY: both structs are initialised with their size and outlive the calls; the handle is closed once
+    unsafe {
+        let Ok(h) = BluetoothFindFirstDevice(&p, &mut d) else {
+            return out; // no radio, or nothing remembered
+        };
+        while out.len() < 256 {
+            out.push((
+                d.Address.Anonymous.ullLong & 0xffff_ffff_ffff,
+                d.fConnected.as_bool(),
+                d.ulClassofDevice,
+            ));
+            if BluetoothFindNextDevice(h, &mut d).is_err() {
+                break;
+            }
+        }
+        let _ = BluetoothFindDeviceClose(h);
+    }
+    out
+}
+
+/// Bluetooth SIG class of device: major class in bits 8–12, minor class in bits 2–7.
+fn class_kind(cod: u32) -> DeviceKind {
+    let minor = (cod >> 2) & 0x3f;
+    match (cod >> 8) & 0x1f {
+        2 => DeviceKind::Phone,
+        4 if [1, 2, 6].contains(&minor) => DeviceKind::Headset,
+        4 if [5, 7, 10].contains(&minor) => DeviceKind::Speaker,
+        5 if minor & 0x30 == 0x10 => DeviceKind::Keyboard,
+        5 if minor & 0x30 == 0x20 => DeviceKind::Mouse,
+        5 if minor & 0x0f == 2 => DeviceKind::Controller,
+        _ => DeviceKind::Other,
+    }
+}
+
 /// Bluetooth device nodes carry no Class-of-Device; the kind is only taken from unambiguous words in the name
 /// Windows shows (otherwise `other` — never guessed further).
 fn name_kind(name: &str) -> DeviceKind {
@@ -123,5 +182,35 @@ fn name_kind(name: &str) -> DeviceKind {
         DeviceKind::Phone
     } else {
         DeviceKind::Other
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn classic_address_and_class() {
+        assert_eq!(
+            address(r"BTHENUM\DEV_0011AABBCCDD\8&1&0&BLUETOOTHDEVICE"),
+            Some(0x0011_AABB_CCDD)
+        );
+        // Bluetooth LE and malformed nodes stay unknown
+        assert_eq!(address(r"BTHLE\DEV_0011AABBCCDD\8&1"), None);
+        assert_eq!(address(r"BTHENUM\DEV_00"), None);
+        assert_eq!(address(r"BTHENUM\DEV_ZZ11AABBCCDD\8"), None);
+        assert_eq!(class_kind(0x24_0404), DeviceKind::Headset);
+        assert_eq!(class_kind(0x00_2580), DeviceKind::Mouse);
+        assert_eq!(class_kind(0x00_2540), DeviceKind::Keyboard);
+        assert_eq!(class_kind(0x5a_020c), DeviceKind::Phone);
+        assert_eq!(class_kind(0), DeviceKind::Other);
+    }
+
+    #[test]
+    fn reading_remembered_devices_does_not_start_an_inquiry() {
+        let t = std::time::Instant::now();
+        let n = classic().len();
+        // an inquiry takes at least 1.28 s per step (default 10 s)
+        assert!(t.elapsed().as_millis() < 1200, "{n} in {:?}", t.elapsed());
     }
 }
