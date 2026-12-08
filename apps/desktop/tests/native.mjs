@@ -88,6 +88,17 @@ export function launch({ debugPort = 0, env = {} } = {}) {
   return { proc, pid: proc.pid, t0 };
 }
 
+/** Phase 21: S restarts itself to apply a restore. Returns the pid of the new test instance, or 0. Accepted only when
+ *  the instance this run started is gone, exactly one S.exe exists, it runs this run's EXE and was started by the old
+ *  pid — an S the user opens meanwhile (from Explorer or the Start menu) is never adopted. */
+export function adoptRestarted(oldPid) {
+  if (!launched.has(oldPid)) return 0;
+  const out = ps(`@(Get-CimInstance Win32_Process -Filter "Name='S.exe'" | ForEach-Object { "$($_.ProcessId)|$($_.ParentProcessId)|$($_.ExecutablePath)" }) -join [char]10; exit 0`);
+  const l = out.split("\n").filter(Boolean).map((x) => x.trim().split("|"));
+  if (l.length !== 1 || Number(l[0][0]) === oldPid || Number(l[0][1]) !== oldPid || resolve(l[0][2]).toLowerCase() !== resolve(EXE).toLowerCase()) return 0;
+  launched.add(Number(l[0][0])); return Number(l[0][0]);
+}
+
 /** Phase 13: the main window by title among ALL top-level windows of the S process (the Island / Dock are visible,
  *  unowned windows too, so .NET's `MainWindowHandle` / `MainWindowTitle` may pick them). Read-only. */
 const MAINWIN_CS = `Add-Type -TypeDefinition @"

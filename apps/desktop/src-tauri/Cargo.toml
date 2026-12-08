@@ -53,6 +53,8 @@ s-orchestrator.workspace = true
 s-voice.workspace = true
 s-remote.workspace = true
 s-intelligence.workspace = true
+s-backup.workspace = true
+s-modules.workspace = true
 # already in the tree through Tauri (MIT): the 250 ms coalescing delay for `ai://changed`
 tokio = { version = "1", default-features = false, features = ["time"] }
 

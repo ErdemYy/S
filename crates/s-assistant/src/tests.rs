@@ -742,8 +742,8 @@ fn tool_schema_validation_and_allowlist() {
     }
     assert_eq!(
         crate::tools::model_tools().count(),
-        crate::tools::TOOLS.len() - 3 - 6,
-        "apply/execute, the AI task cancel and the six Phase 18 personal tools are user-only"
+        crate::tools::TOOLS.len() - 3 - 6 - 1,
+        "apply/execute, the AI task cancel, the six Phase 18 personal tools and the Phase 21 backup status are user-only"
     );
 }
 
@@ -2837,6 +2837,7 @@ fn phase18_personal_intents_tr_en_and_no_guessing() {
     assert!(!intent::is_personal("Focus başlat 25 dakika"));
     // the model can never call a personal tool
     for n in [
+        "get_backup_status",
         "get_personal_briefing",
         "get_project_continuity",
         "recall_memories",
@@ -2850,6 +2851,48 @@ fn phase18_personal_intents_tr_en_and_no_guessing() {
             "{n}"
         );
     }
+}
+
+#[test]
+fn phase21_backup_questions_open_a_view_and_never_act() {
+    let none = Catalog {
+        projects: &[],
+        workspaces: &[],
+        workflows: &[],
+        apps: &[],
+        context_project: None,
+    };
+    for (text, view) in [
+        ("Son yedeğim ne zaman alındı?", "overview"),
+        ("Yedeklerimi göster", "library"),
+        ("S verilerimi yedeklemek için plan hazırla", "create"),
+        ("Yedeklerimin durumunu kontrol et", "overview"),
+        ("Son yedeği geri yükle", "restore"),
+        ("When was my last backup?", "overview"),
+        ("Show my backups", "library"),
+        ("Restore my backup now", "restore"),
+        ("Create a backup", "create"),
+    ] {
+        assert_eq!(
+            intent::resolve(text, &none),
+            Resolution::Intent(Intent::Backup { view }),
+            "{text}"
+        );
+        assert!(intent::is_personal(text), "{text}: answered locally");
+    }
+    for other in ["Projeyi yedekle", "Back up my disk", "Depolama durumu"] {
+        assert!(!matches!(
+            intent::resolve(other, &none),
+            Resolution::Intent(Intent::Backup { .. })
+        ));
+    }
+    // there is no tool that creates, removes or restores a backup
+    assert!(
+        crate::tools::TOOLS
+            .iter()
+            .filter(|t| t.name.contains("backup") || t.name.contains("restore"))
+            .all(|t| t.name == "get_backup_status")
+    );
 }
 
 #[test]

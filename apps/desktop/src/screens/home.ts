@@ -20,6 +20,8 @@ import { onWorkspaces, workspacesState, currentWs, favorites, activate as activa
 import { commands, type Plan_Serialize as Plan } from "../ipc/bindings";
 import "../core/i18n-uni";
 import { context, onContext } from "../core/context";
+import "../core/i18n-bkp-core";
+import { backupStatus, onBackup } from "../core/backup";
 import { voiceButton, bindVoice } from "../components/voice-entry";
 
 // ── Phase 12F (native): the approved Home with real data only. The browser prototype keeps its labelled demo. ──
@@ -65,6 +67,13 @@ function uniStrip(): string {
   a("#/ai/review", "uni.home.review", c.aiReview);
   a("#/center/activity", "uni.home.unread", c.unread);
   a("#/system", "uni.home.alerts", c.alerts.length);
+  // Phase 21: last backup or what needs attention
+  const b = backupStatus();
+  if (b) {
+    const bad = b.pending?.state === "recoveryRequired" ? t("bkc.home.recovery") : b.op ? t("bkc.home.running") : b.last?.state === "failed" || b.last?.state === "interrupted" ? t("bkc.home.failed") : b.missed ? t("bkc.home.missed", { n: b.missed }) : "";
+    const txt = bad || (b.lastBackupAt ? t("bkc.home.last", { t: new Date(b.lastBackupAt).toLocaleDateString(locale(), { day: "numeric", month: "short" }) }) : t("bkc.home.none"));
+    items.push(`<li><a href="#/backup${b.pending ? "/restore" : ""}" data-backup>${esc(txt)}</a></li>`);
+  }
   return items.length ? `<ul class="uni-strip" aria-label="${esc(t("uni.home.strip"))}">${items.join("")}</ul>` : `<p class="uni-strip__quiet">${esc(t("uni.home.quiet"))}</p>`;
 }
 /** The Home mode is the user's choice, not an observation: no live dot, no invented counts. */
@@ -275,6 +284,7 @@ export function mountHome(view: HTMLElement) {
   const offAu = isNative ? onAuto(() => { const h = $("#home-au", view); if (h) h.innerHTML = auLine(); }) : () => {};
   // Phase 19: one shared context → status strip + the hero follows the one active-project rule
   let lastActive = "";
+  const offBkp = isNative ? onBackup(() => { if (dead) return; const h = $("#home-uni", view); if (h) h.innerHTML = uniStrip(); }) : () => {};
   const offCtx = isNative ? onContext((c) => {
     if (dead) return;
     const h = $("#home-uni", view); if (h) h.innerHTML = uniStrip();
@@ -332,5 +342,5 @@ export function mountHome(view: HTMLElement) {
     const ring = $(".focus__ring", view); if (ring) { ring.setAttribute("aria-valuenow", String(Math.round(f.progress * 100))); (ring.firstElementChild as HTMLElement).style.setProperty("--p", `${f.progress * 100}%`); }
     const tb = $('[data-f="toggle"]', view); if (tb) tb.textContent = t(f.running ? "home.focus.pause" : f.left < f.total ? "home.focus.resume" : "home.focus.start");
   });
-  return () => { dead = true; clearTimeout(clockTimer); view.removeEventListener("click", onClick); view.removeEventListener("keydown", onKey); offStore(); offFocus(); offSys(); offProj(); offWs(); offSt(); offAi(); offTasks(); offKn(); offAu(); offCtx(); offVoice(); delete root.dataset.home; };
+  return () => { dead = true; clearTimeout(clockTimer); view.removeEventListener("click", onClick); view.removeEventListener("keydown", onKey); offStore(); offFocus(); offSys(); offProj(); offWs(); offSt(); offAi(); offTasks(); offKn(); offAu(); offCtx(); offBkp(); offVoice(); delete root.dataset.home; };
 }

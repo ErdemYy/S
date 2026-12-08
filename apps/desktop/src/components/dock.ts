@@ -2,6 +2,7 @@ import { store } from "../core/store";
 import { t } from "../core/i18n";
 import { router } from "../core/router";
 import { $, $$, esc } from "../core/dom";
+import { moduleOff } from "../core/modules";
 import { animate } from "../core/motion";
 import { logoSvg, openMenu, toast } from "./ui";
 
@@ -19,7 +20,7 @@ function activeId() {
 
 function items() {
   const { order, pinned } = store.get().dock;
-  return order.filter((id) => pinned.includes(id) && modules[id]);
+  return order.filter((id) => pinned.includes(id) && modules[id] && !moduleOff(id));
 }
 /** Overflow: pinned items that do not fit (small windows, left dock) + unpinned navigation modules. */
 let overflow: string[] = [];
@@ -27,7 +28,7 @@ function fit(ids: string[]) {
   const d = store.get().dock; const vertical = d.position === "left"; const slot = (d.compact ? 40 : 48) + 4;
   const avail = (vertical ? window.innerHeight - 48 : window.innerWidth - 64) / (parseFloat(getComputedStyle(root).getPropertyValue("--ui-scale")) || 1);
   const max = Math.max(4, Math.floor((avail - 3 * slot - 24) / slot));
-  const unpinnedRoutes = d.order.filter((id) => modules[id]?.route && !d.pinned.includes(id));
+  const unpinnedRoutes = d.order.filter((id) => modules[id]?.route && !d.pinned.includes(id) && !moduleOff(id));
   if (ids.length <= max) { overflow = unpinnedRoutes; return ids; }
   // keep the active module visible
   const act = activeId(); let shown = ids.slice(0, max);

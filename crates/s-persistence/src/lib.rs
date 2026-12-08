@@ -6,6 +6,7 @@ pub mod activity;
 pub mod ai;
 pub mod assistant;
 pub mod automation;
+pub mod backup;
 mod error;
 pub mod intel;
 pub mod knowledge;
@@ -366,5 +367,7 @@ pub struct AuditRow {
     pub detail: String,
 }
 
+#[cfg(test)]
+mod backup_tests;
 #[cfg(test)]
 mod tests;

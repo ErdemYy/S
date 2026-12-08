@@ -62,6 +62,10 @@ pub struct AppState {
     pub remote: Arc<s_remote::Remote>,
     /// Phase 18: Personal Intelligence (profile, memories, goals; derived views on request). None without a database
     pub intel: Option<Arc<s_intelligence::Intel>>,
+    /// Phase 21: S Backup (None only in unit tests)
+    pub backup: Option<Arc<s_backup::Engine>>,
+    /// Phase 21: module registry (what exists, what is on)
+    pub modules: Arc<crate::modules_cmd::Modules>,
     pub audit: s_security::audit::Audit,
     pub db_info: DbInfo,
     pub prefs: Mutex<Value>,
@@ -77,6 +81,19 @@ pub struct AppState {
     /// WebView2 profile override (test isolation only); None = Tauri default under %LOCALAPPDATA%
     pub webview_dir: Option<std::path::PathBuf>,
     pub started: Instant,
+}
+
+impl AppState {
+    /// Personal Intelligence, unless its module is off. In-process readers use this, never the field.
+    pub fn intel(&self) -> Option<&Arc<s_intelligence::Intel>> {
+        self.intel
+            .as_ref()
+            .filter(|_| self.modules.usable("intelligence"))
+    }
+    /// Storage, unless its module is off.
+    pub fn storage(&self) -> Option<&Arc<s_storage::engine::Engine>> {
+        self.modules.usable("storage").then_some(&self.storage)
+    }
 }
 
 /// Lock helper: a poisoned mutex only means a panic happened elsewhere; the data is still usable.

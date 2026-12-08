@@ -12,7 +12,9 @@ import * as focus from "./core/focus";
 import { transition } from "./core/motion";
 import { esc } from "./core/dom";
 import { installSprite, installTooltips, logoSvg, menuOpen } from "./components/ui";
-import { mountDock, registerModules } from "./components/dock";
+import { mountDock, registerModules, renderDock } from "./components/dock";
+import { loadModules, moduleOff, onModules } from "./core/modules";
+import "./core/i18n-bkp-core";
 import { mountIsland, toggleIsland } from "./components/island";
 import { openCommand, closeCommand, commandOpen } from "./components/command";
 import { mountHome } from "./screens/home";
@@ -71,16 +73,21 @@ registerModules([
   ...(isNative ? [{ id: "intelligence", icon: "memory", label: () => t("nav.intelligence"), route: "#/intelligence", kbd: "G M" }] : []),
   // Phase 19: the unified Center (Activity · Approvals · Privacy · Work plans) — desktop only (real records)
   ...(isNative ? [{ id: "center", icon: "list", label: () => t("nav.center"), route: "#/center", kbd: "G E" }] : []),
+  // Phase 21: S Backup — desktop only
+  ...(isNative ? [{ id: "backup", icon: "backup", label: () => t("nav.backup"), route: "#/backup", kbd: "G B" }] : []),
   { id: "command", icon: "command", label: () => t("nav.command"), run: () => openCommand(), kbd: "Ctrl K" },
   { id: "island", icon: "island", label: () => t("nav.island"), run: () => (isNative ? void import("./ipc/bindings").then((m) => m.commands.desktopIslandInput("toggle")).catch(() => {}) : toggleIsland()) },
 ]);
 mountDock();
+// Phase 21: a module that is off disappears from the Dock; its open screen says so
+onModules(() => { renderDock(); const r = router.current(); if (r && (moduleOff(r.name) || !mounted)) show(r); });
+void loadModules();
 store.subscribe((s, ch) => { if (ch.some((k) => k === "theme" || k === "motion" || k === "lang" || k === "prefs")) applyPrefs(s); if (ch.includes("lang")) { renderChrome(); setTitle(router.current()); } });
 
 // ── screens ──
 type Handle = { update?: (r: Route) => void; destroy: () => void };
 let handle: Handle | null = null; let firstShow = true; let mounted: Route["name"] | null = null;
-const TITLES: Record<Route["name"], string> = { home: "nav.home", projects: "nav.projects", project: "nav.projects", workspaces: "nav.workspaces", system: "nav.system", storage: "nav.storage", ai: "nav.ai", knowledge: "nav.knowledge", atlas: "nav.atlas", automations: "nav.automations", timeline: "nav.timeline", focus: "nav.focus", assistant: "nav.assistant", settings: "nav.settings", control: "nav.control", intelligence: "nav.intelligence", center: "nav.center" };
+const TITLES: Record<Route["name"], string> = { home: "nav.home", projects: "nav.projects", project: "nav.projects", workspaces: "nav.workspaces", system: "nav.system", storage: "nav.storage", ai: "nav.ai", knowledge: "nav.knowledge", atlas: "nav.atlas", automations: "nav.automations", timeline: "nav.timeline", focus: "nav.focus", assistant: "nav.assistant", settings: "nav.settings", control: "nav.control", intelligence: "nav.intelligence", center: "nav.center", backup: "nav.backup" };
 // Productivity screens are lazy chunks (loaded on first visit; prefetched when the pointer reaches the Dock item).
 type Mount = (v: HTMLElement, r: Route) => Handle;
 const LAZY: Record<ProdName, () => Promise<Mount>> = {
@@ -96,6 +103,8 @@ const LAZY: Record<ProdName, () => Promise<Mount>> = {
   // Phase 18: Personal Intelligence Center (desktop app only)
   intelligence: () => import("./screens/intelligence-live").then((m) => m.mountIntelligenceLive as unknown as Mount),
   center: () => import("./screens/center").then((m) => m.mountCenter as unknown as Mount),
+  // Phase 21: S Backup (desktop app only)
+  backup: () => import("./screens/backup").then((m) => m.mountBackup as unknown as Mount),
 };
 const LIVE_SYSTEM = () => import("./screens/system/index").then((m) => m.mountSystemLive);
 // Phase 04: real projects (native only); the browser prototype keeps the labelled demo gallery
@@ -107,7 +116,7 @@ const LIVE_STORAGE = () => import("./screens/storage-live/index").then((m) => m.
 // Phase 08: real knowledge (native only); the browser prototype keeps the labelled demo Knowledge Universe
 const LIVE_KNOWLEDGE = () => import("./screens/knowledge-live/index").then((m) => m.mountKnowledgeLive);
 const LIVE_AI = () => import("./screens/ai-live/index").then((m) => m.mountAiLive);
-const SCREEN_DATA: Record<Route["name"], "live" | "mixed" | "demo"> = { home: "live", projects: "live", project: "live", workspaces: "live", system: "live", storage: "live", ai: "live", knowledge: "live", atlas: "live", automations: "live", timeline: "live", focus: "live", assistant: "live", settings: "live", control: "live", intelligence: "live", center: "live" };
+const SCREEN_DATA: Record<Route["name"], "live" | "mixed" | "demo"> = { home: "live", projects: "live", project: "live", workspaces: "live", system: "live", storage: "live", ai: "live", knowledge: "live", atlas: "live", automations: "live", timeline: "live", focus: "live", assistant: "live", settings: "live", control: "live", intelligence: "live", center: "live", backup: "live" };
 const LIVE_ATLAS = () => import("./screens/atlas-live/index").then((m) => m.mountAtlasLive);
 let navToken = 0;
 function mountLazy(name: ProdName, r: Route, load: () => Promise<Mount> = LAZY[name as keyof typeof LAZY]): Handle {
@@ -134,6 +143,11 @@ function show(r: Route) {
   if (handle && mounted === r.name && handle.update) { handle.update(r); return; }
   handle?.destroy(); handle = null; mounted = r.name;
   view.innerHTML = "";
+  if (moduleOff(r.name)) {
+    mounted = null;
+    view.innerHTML = `<div class="lstate" role="status"><h1>${esc(t("bkc.off.t"))}</h1><p>${esc(t("bkc.off.d", { m: t(TITLES[r.name]) }))}</p><a class="btn" href="#/settings/modules">${esc(t("bkc.off.b"))}</a></div>`;
+    return;
+  }
   if (r.name === "home") { const off = mountHome(view); handle = { destroy: off }; }
   else if (r.name === "projects") { if (isNative) handle = mountLazy("projects" as ProdName, r, LIVE_PROJECTS); else { const off = mountProjects(view); handle = { destroy: off }; } }
   else if (r.name === "project") handle = isNative ? mountLazy("project" as ProdName, r, LIVE_PROJECT) : mountProject(view, r);

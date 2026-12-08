@@ -169,6 +169,7 @@ pub fn timeline(
                 IngestKind::ControlAction => ("controlAction", Some("#/control/history".into())),
                 IngestKind::AiTask => ("aiTask", Some("#/ai".into())),
                 IngestKind::VoiceSession => ("voiceSession", Some("#/assistant".into())),
+                IngestKind::Backup => ("backupCreated", Some("#/backup".into())),
             };
             out.push(ev(
                 format!("ev:{}", r.id),

@@ -69,3 +69,6 @@ design/studio/tests/qa-results.json
 
 # Phase 18: Personal Intelligence exports (user memory)
 s-personal-intelligence-*.json
+
+# Phase 21: S backups (user data) and their working files never enter Git
+*.sbackup

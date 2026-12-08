@@ -377,6 +377,35 @@ export const commands = {
 	intelDeleteGoal: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("intel_delete_goal", { id }, options),
 	intelPlanClear: (input: IntClearInput_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<IntClearPlan>("intel_plan_clear", { input }, options),
 	intelExecuteClear: (token: string, options?: InvokeOptions) => __TAURI_INVOKE<number>("intel_execute_clear", { token }, options),
+	backupGetStatus: (options?: InvokeOptions) => __TAURI_INVOKE<BackupStatus_Serialize>("backup_get_status", undefined, options),
+	backupList: (options?: InvokeOptions) => __TAURI_INVOKE<BackupItem_Serialize[]>("backup_list", undefined, options),
+	backupGetHistory: (options?: InvokeOptions) => __TAURI_INVOKE<BackupHistoryRow_Serialize[]>("backup_get_history", undefined, options),
+	backupEstimate: (options?: InvokeOptions) => __TAURI_INVOKE<BackupEstimate[]>("backup_estimate", undefined, options),
+	backupPlanRemove: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<BackupRemovePlan>("backup_plan_remove", { id }, options),
+	/**  Native folder dialog; `Ok(None)` = cancelled. */
+	backupPickTarget: (options?: InvokeOptions) => __TAURI_INVOKE<string | null>("backup_pick_target", undefined, options),
+	/**  Add a `.sbackup` file from elsewhere to the list (native dialog); returns its id. */
+	backupAddFile: (options?: InvokeOptions) => __TAURI_INVOKE<string | null>("backup_add_file", undefined, options),
+	backupSetSettings: (settings: BackupSettings, options?: InvokeOptions) => __TAURI_INVOKE<null>("backup_set_settings", { settings }, options),
+	backupCreate: (request: BackupRequest_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<null>("backup_create", { request }, options),
+	backupCancel: (options?: InvokeOptions) => __TAURI_INVOKE<boolean>("backup_cancel", undefined, options),
+	backupVerify: (id: string, password: string | null, options?: InvokeOptions) => __TAURI_INVOKE<null>("backup_verify", { id, password }, options),
+	/**  Show the file in File Explorer. */
+	backupReveal: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("backup_reveal", { id }, options),
+	/**  Verify and rebuild a backup in staging and work out the differences. Changes nothing in S's data. */
+	backupPrepareRestore: (id: string, password: string | null, options?: InvokeOptions) => __TAURI_INVOKE<null>("backup_prepare_restore", { id, password }, options),
+	backupDiscardRestore: (options?: InvokeOptions) => __TAURI_INVOKE<null>("backup_discard_restore", undefined, options),
+	backupExecuteRemove: (token: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("backup_execute_remove", { token }, options),
+	/**  The user confirmed the previewed restore: safety backup, then armed for the next start. */
+	backupExecuteRestore: (token: string, categories: BackupCategory[], options?: InvokeOptions) => __TAURI_INVOKE<null>("backup_execute_restore", { token, categories }, options),
+	/**
+	 *  Restart S to apply an armed restore. `retry` re-arms an interrupted one first (the user's explicit decision).
+	 *  Refused when nothing is armed: this is not a general restart command.
+	 */
+	backupExecuteRestart: (retry: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("backup_execute_restart", { retry }, options),
+	modulesList: (options?: InvokeOptions) => __TAURI_INVOKE<ModuleInfo_Serialize[]>("modules_list", undefined, options),
+	/**  Turn an optional module on or off. Its data and settings are kept. */
+	modulesSetEnabled: (id: string, enabled: boolean, options?: InvokeOptions) => __TAURI_INVOKE<ModuleInfo_Serialize[]>("modules_set_enabled", { id, enabled }, options),
 	unifiedGetContext: (options?: InvokeOptions) => __TAURI_INVOKE<UniContext_Serialize>("unified_get_context", undefined, options),
 	unifiedListActivity: (category: string | null, days: number, limit: number, options?: InvokeOptions) => __TAURI_INVOKE<UniActivityPage_Serialize>("unified_list_activity", { category, days, limit }, options),
 	unifiedMarkActivitySeen: (until: number | null, options?: InvokeOptions) => __TAURI_INVOKE<number | null>("unified_mark_activity_seen", { until }, options),
@@ -2506,6 +2535,274 @@ export type Avail = "available" |
 "unavailable";
 
 export type Availability<T> = { state: "available"; value: T } | { state: "unknown"; reason: string } | { state: "unavailable"; reason: string } | { state: "permissionRequired"; permission: string };
+
+export type BackupCategory = "settings" | "appearance" | "dock" | "island" | "control" | "projects" | "workspaces" | "automations" | "focus" | "timeline" | "assistantPrefs" | "chats" | "aiTasks" | "profile" | "memory" | "goals" | "knowledgeSources" | "notes";
+
+export type BackupCompat = "same" | 
+/**  older schema: S upgrades a staging copy first */
+"older" | 
+/**  made by a newer S: cannot be restored here */
+"newer" | "unknown";
+
+export type BackupDiff = {
+	category: BackupCategory,
+	strategy: BackupStrategy,
+	current: number,
+	backup: number,
+	add: number,
+	change: number,
+	remove: number,
+};
+
+export type BackupEstimate = {
+	category: BackupCategory,
+	records: number,
+	bytes: number | null,
+	sensitive: boolean,
+	config: boolean,
+	strategy: BackupStrategy,
+};
+
+export type BackupEvery = "daily" | "weekly" | "days";
+
+export type BackupHistoryRow = BackupHistoryRow_Serialize | BackupHistoryRow_Deserialize;
+
+export type BackupHistoryRow_Deserialize = {
+	at: number | null,
+	kind: BackupOpKind,
+	state: BackupOpState,
+	backupKind?: BackupKind | null,
+	backupId?: string | null,
+	/**  i18n key of the reason (never a path or content) */
+	reason?: string | null,
+	count: number,
+};
+
+export type BackupHistoryRow_Serialize = {
+	at: number | null,
+	kind: BackupOpKind,
+	state: BackupOpState,
+	backupKind: BackupKind | null,
+	backupId: string | null,
+	/**  i18n key of the reason (never a path or content) */
+	reason: string | null,
+	count: number,
+};
+
+export type BackupIntegrity = 
+/**  opened, authenticated (or checksummed) and unpacked completely */
+"verified" | 
+/**  the checksum is right; the content was not opened (password not given) */
+"checksumOnly" | "damaged" | 
+/**  never checked on this computer */
+"unchecked";
+
+export type BackupItem = BackupItem_Serialize | BackupItem_Deserialize;
+
+export type BackupItem_Deserialize = {
+	missing: boolean,
+	compat: BackupCompat,
+} & BackupRecord_Deserialize;
+
+export type BackupItem_Serialize = {
+	missing: boolean,
+	compat: BackupCompat,
+} & BackupRecord_Serialize;
+
+export type BackupKind = "manual" | "scheduled" | "preRestore" | 
+/**  the copy S makes of its database file before a schema upgrade (kept next to the database, not an archive) */
+"preMigration";
+
+export type BackupOpKind = "create" | "verify" | "prepareRestore" | "restore" | "remove" | "retention" | "schedule";
+
+export type BackupOpState = "planned" | "running" | "verifying" | "completed" | "cancelled" | "failed" | "interrupted" | "recoveryRequired" | 
+/**  a scheduled time passed while S was closed or the computer slept */
+"missed";
+
+export type BackupPending = BackupPending_Serialize | BackupPending_Deserialize;
+
+export type BackupPending_Deserialize = {
+	/**  `planned` = applied at the next start of S; `recoveryRequired` = interrupted, the user decides */
+	state: BackupOpState,
+	categories: BackupCategory[],
+	expiresAt: number | null,
+	safetyId?: string | null,
+};
+
+export type BackupPending_Serialize = {
+	/**  `planned` = applied at the next start of S; `recoveryRequired` = interrupted, the user decides */
+	state: BackupOpState,
+	categories: BackupCategory[],
+	expiresAt: number | null,
+	safetyId: string | null,
+};
+
+export type BackupPhase = "preparing" | "snapshot" | "writing" | "checking" | "reading" | "importing" | "safety";
+
+export type BackupProgress = {
+	kind: BackupOpKind,
+	state: BackupOpState,
+	phase: BackupPhase,
+	done: number | null,
+	/**  0 = not known */
+	total: number | null,
+	estimate: number | null,
+	startedAt: number | null,
+};
+
+export type BackupProtection = 
+/**  this Windows account on this computer (DPAPI) */
+"account" | 
+/**  opens on any computer with the password */
+"password" | 
+/**  readable by anyone who has the file */
+"none";
+
+export type BackupRecord = BackupRecord_Serialize | BackupRecord_Deserialize;
+
+export type BackupRecord_Deserialize = {
+	id: string,
+	kind: BackupKind,
+	createdAt: number | null,
+	size: number | null,
+	path: string,
+	protection: BackupProtection,
+	/**  empty = not known yet (an encrypted file added from elsewhere) */
+	categories: BackupCategory[],
+	partial: boolean,
+	appVersion?: string | null,
+	schemaVersion?: number | null,
+	integrity: BackupIntegrity,
+	checkedAt?: number | null,
+	/**  written by this S; a file the user added is never deleted by S */
+	own: boolean,
+};
+
+export type BackupRecord_Serialize = {
+	id: string,
+	kind: BackupKind,
+	createdAt: number | null,
+	size: number | null,
+	path: string,
+	protection: BackupProtection,
+	/**  empty = not known yet (an encrypted file added from elsewhere) */
+	categories: BackupCategory[],
+	partial: boolean,
+	appVersion: string | null,
+	schemaVersion: number | null,
+	integrity: BackupIntegrity,
+	checkedAt: number | null,
+	/**  written by this S; a file the user added is never deleted by S */
+	own: boolean,
+};
+
+export type BackupRemovePlan = {
+	token: string,
+	/**  true: the file goes to the Recycle Bin; false: only the list entry is removed */
+	deletesFile: boolean,
+};
+
+export type BackupRequest = BackupRequest_Serialize | BackupRequest_Deserialize;
+
+export type BackupRequest_Deserialize = {
+	categories: BackupCategory[],
+	/**  conversation ids; null = all */
+	chats?: string[] | null,
+	/**  note ids; null = all */
+	notes?: number[] | null,
+	protection: BackupProtection,
+	password?: string | null,
+	/**  the user's explicit choice to write personal data without encryption */
+	plainAck: boolean,
+};
+
+export type BackupRequest_Serialize = {
+	categories: BackupCategory[],
+	/**  conversation ids; null = all */
+	chats: string[] | null,
+	/**  note ids; null = all */
+	notes: number[] | null,
+	protection: BackupProtection,
+	password: string | null,
+	/**  the user's explicit choice to write personal data without encryption */
+	plainAck: boolean,
+};
+
+/**  A verified backup waiting for the user's decision. Nothing in S's data has changed yet. */
+export type BackupRestorePlan = {
+	token: string,
+	backupId: string,
+	createdAt: number | null,
+	appVersion: string,
+	schemaVersion: number,
+	compat: BackupCompat,
+	partial: boolean,
+	diffs: BackupDiff[],
+	/**  false: S's current database cannot be read; it will be set aside (never deleted) and a new one created */
+	liveOk: boolean,
+	expiresAt: number | null,
+};
+
+export type BackupSchedule = {
+	enabled: boolean,
+	every: BackupEvery,
+	/**  ISO weekday 1 (Monday) … 7, for `weekly` */
+	weekday: number,
+	/**  2 … 30, for `days` */
+	days: number,
+	hour: number,
+	minute: number,
+};
+
+export type BackupSettings = {
+	/**  off by default. Scheduled backups are always protected by the Windows account: S keeps no password. */
+	schedule: BackupSchedule,
+	categories: BackupCategory[],
+	/**  scheduled backups kept (older verified ones made by S are removed) */
+	keep: number,
+	/**  short Island notice when a backup finished or failed */
+	notify: boolean,
+	/**  write "backup created" (time only) to the Timeline */
+	timeline: boolean,
+};
+
+export type BackupStatus = BackupStatus_Serialize | BackupStatus_Deserialize;
+
+export type BackupStatus_Deserialize = {
+	settings: BackupSettings,
+	target?: string | null,
+	nextDue?: number | null,
+	missed: number,
+	lastMissed?: number | null,
+	op?: BackupProgress | null,
+	plan?: BackupRestorePlan | null,
+	pending?: BackupPending_Deserialize | null,
+	/**  last finished create / restore / schedule entry */
+	last?: BackupHistoryRow_Deserialize | null,
+	lastBackupAt?: number | null,
+	backups: number,
+	/**  the stored backup list was unreadable and was set aside */
+	stateReset: boolean,
+};
+
+export type BackupStatus_Serialize = {
+	settings: BackupSettings,
+	target: string | null,
+	nextDue: number | null,
+	missed: number,
+	lastMissed: number | null,
+	op: BackupProgress | null,
+	plan: BackupRestorePlan | null,
+	pending: BackupPending_Serialize | null,
+	/**  last finished create / restore / schedule entry */
+	last: BackupHistoryRow_Serialize | null,
+	lastBackupAt: number | null,
+	backups: number,
+	/**  the stored backup list was unreadable and was set aside */
+	stateReset: boolean,
+};
+
+export type BackupStrategy = "replace" | "addMissing" | "merge";
 
 export type Battery = Battery_Serialize | Battery_Deserialize;
 
@@ -6456,6 +6753,125 @@ export type Metric_Serialize = {
 
 export type Mode = "pomodoro" | "deep" | "extended" | "custom" | "open";
 
+/**  Declared limits (docs/PERFORMANCE_BUDGET.md). Metadata: measured by QA, not enforced by the OS. */
+export type ModuleBudget = {
+	/**  extra memory while the module is in use, MB */
+	activeMb: number,
+	/**  extra memory while it is not in use, MB */
+	idleMb: number,
+	/**  helper processes it may start, only after a user action */
+	processes: number,
+};
+
+export type ModuleConsent = "none" | 
+/**  the user turns it on once */
+"optIn" | 
+/**  asked every time */
+"eachTime";
+
+export type ModuleDependency = {
+	id: string,
+	minVersion: string,
+	/**  works without it (a missing / disabled optional dependency only removes a feature) */
+	optional: boolean,
+};
+
+/**  Typed events a module can subscribe to. Closed list: no free-form event names, no payload beyond the kind. */
+export type ModuleEvent = "moduleStateChanged" | "activeProjectChanged" | "focusChanged" | "backupFinished" | "preferencesChanged";
+
+export type ModuleInfo = ModuleInfo_Serialize | ModuleInfo_Deserialize;
+
+export type ModuleInfo_Deserialize = {
+	manifest: ModuleManifest,
+	state: ModuleState,
+	why?: ModuleWhy | null,
+	/**  the user can switch it (its policy allows it and no enabled module needs it) */
+	canToggle: boolean,
+	neededBy: string[],
+};
+
+export type ModuleInfo_Serialize = {
+	manifest: ModuleManifest,
+	state: ModuleState,
+	why: ModuleWhy | null,
+	/**  the user can switch it (its policy allows it and no enabled module needs it) */
+	canToggle: boolean,
+	neededBy: string[],
+};
+
+export type ModuleManifest = {
+	id: string,
+	/**  i18n key */
+	name: string,
+	version: string,
+	requiresS: string,
+	dependencies: ModuleDependency[],
+	provides: string[],
+	permissions: ModulePermission[],
+	/**  navigation contribution: in-app routes (`#/…`) */
+	routes: string[],
+	settings: string[],
+	events: ModuleEvent[],
+	/**  optional helpers / models, by name only (never a path) */
+	resources: string[],
+	policy: ModulePolicy,
+	budget: ModuleBudget,
+	platforms: ModulePlatform[],
+};
+
+export type ModulePermission = {
+	/**  capability identity, `<module>.<name>` (must be in the host's catalog) */
+	capability: string,
+	risk: ModuleRisk,
+	scope: ModuleScope,
+	consent: ModuleConsent,
+};
+
+export type ModulePlatform = "windows";
+
+export type ModulePolicy = 
+/**  part of S; has no off switch */
+"core" | 
+/**  the user can turn it off */
+"optional" | 
+/**  held off by the host until verified; nobody can turn it on from the UI */
+"locked";
+
+export type ModuleRisk = 
+/**  reads S's own or local state */
+"read" | 
+/**  changes something reversible */
+"low" | 
+/**  needs a plan and the user's confirmation each time */
+"confirm";
+
+/**  What a permission applies to. There is no "everything" scope. */
+export type ModuleScope = 
+/**  S's own records */
+"ownData" | 
+/**  folders / files the user granted in the native dialog */
+"grantedPaths" | 
+/**  registered projects */
+"projects" | 
+/**  local Windows state */
+"windows" | "microphone" | 
+/**  network endpoints the user configured */
+"network";
+
+export type ModuleState = 
+/**  known, dependencies not resolved yet */
+"registered" | 
+/**  can run, not started (nothing allocated) */
+"available" | 
+/**  turned off by the user, held by the host, or a required dependency is off */
+"disabled" | "initializing" | 
+/**  started, not in use */
+"ready" | "active" | "suspended" | "failed" | 
+/**  final */
+"disposed";
+
+export type ModuleWhy = "user" | "locked" | "dependency" | "version" | "platform" | "cycle" | "error";
+
 export type Monitor = {
 	/**  stable-per-session device key (e.g. `\\.\DISPLAY1`); used to recognise a saved monitor */
 	key: string,
@@ -6652,7 +7068,7 @@ export type NoteSummary_Serialize = {
 
 export type Notice = Notice_Serialize | Notice_Deserialize;
 
-export type NoticeKind = "focusDone" | "breakDone" | "automationDone" | "automationFailed" | "approval" | "aiDone" | "aiFailed" | "aiWaiting" | "systemAlert" | "batteryCharging" | "batteryUnplugged" | "batteryFull" | "batteryLow" | "deviceConnected" | "deviceRemoved" | "defaultDevice" | "volume" | "brightness" | "screenshot" | "powerPending" | "networkChanged" | "displayPending" | "controlDone" | "remotePairing" | "remoteConnected" | "remoteApproval" | "remoteDone" | "remoteRevoked";
+export type NoticeKind = "focusDone" | "breakDone" | "automationDone" | "automationFailed" | "approval" | "aiDone" | "aiFailed" | "aiWaiting" | "systemAlert" | "batteryCharging" | "batteryUnplugged" | "batteryFull" | "batteryLow" | "deviceConnected" | "deviceRemoved" | "defaultDevice" | "volume" | "brightness" | "screenshot" | "powerPending" | "networkChanged" | "displayPending" | "controlDone" | "remotePairing" | "remoteConnected" | "remoteApproval" | "remoteDone" | "remoteRevoked" | "backupDone" | "backupFailed" | "backupAttention";
 
 export type Notice_Deserialize = {
 	id: number,

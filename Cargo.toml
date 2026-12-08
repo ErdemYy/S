@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["apps/desktop/src-tauri", "crates/s-core", "crates/s-persistence", "crates/s-security", "crates/s-system", "crates/s-projects", "crates/s-window", "crates/s-workspaces", "crates/s-storage", "crates/s-ai", "crates/s-knowledge", "crates/s-knowledge-parse", "crates/s-automation", "crates/s-activity", "crates/s-assistant", "crates/s-atlas", "crates/s-island", "crates/s-desk", "crates/s-control", "crates/s-orchestrator", "crates/s-voice", "crates/s-remote", "crates/s-intelligence"]
+members = ["apps/desktop/src-tauri", "crates/s-core", "crates/s-persistence", "crates/s-security", "crates/s-system", "crates/s-projects", "crates/s-window", "crates/s-workspaces", "crates/s-storage", "crates/s-ai", "crates/s-knowledge", "crates/s-knowledge-parse", "crates/s-automation", "crates/s-activity", "crates/s-assistant", "crates/s-atlas", "crates/s-island", "crates/s-desk", "crates/s-control", "crates/s-orchestrator", "crates/s-voice", "crates/s-remote", "crates/s-intelligence", "crates/s-backup", "crates/s-modules"]
 
 [workspace.package]
 # Single source of truth for the S version; apps/desktop/package.json must match
@@ -39,6 +39,8 @@ s-orchestrator = { path = "crates/s-orchestrator" }
 s-voice = { path = "crates/s-voice" }
 s-remote = { path = "crates/s-remote" }
 s-intelligence = { path = "crates/s-intelligence" }
+s-backup = { path = "crates/s-backup" }
+s-modules = { path = "crates/s-modules" }
 # Read-only registry access (Microsoft windows-rs family, MIT/Apache-2.0); already used by the shell.
 windows-registry = "0.6"
 # Microsoft windows-rs (MIT/Apache-2.0). Same version Tauri already pulls in; features are opted in per crate.

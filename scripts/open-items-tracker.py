@@ -33,9 +33,13 @@ if errors:
     sys.exit("\n".join(errors))
 count = collections.Counter(r[1] for r in rows)
 new = [r for r in rows if r[0].startswith("20A-")]
+later = [r for r in rows if r[0].startswith("BKP-")]  # Phase 21: counted apart, the Phase 20A numbers stay comparable
+base = [r for r in rows if r not in later]
+closed = lambda v: sum(r[1] == "FIXED / VERIFIED" for r in v)
 out = ["# Kapsamlı Açık Madde İzleyicisi (Phase 20A)", "",
        "Üretilmiştir: `python scripts/open-items-tracker.py`. Elle düzenlenmez. Değerlendirme kaynağı `docs/reviews/open-items.tsv`, madde metni `docs/QA_OPEN_ITEMS.md`.", "",
-       f"Başlangıç: **{len(rows) - len(new)}** · 20A'da yeni bulunan: **{len(new)}** · kapatılan: **{count['FIXED / VERIFIED']}** · kalan: **{len(rows) - count['FIXED / VERIFIED']}**", "",
+       f"Başlangıç: **{len(base) - len(new)}** · 20A'da yeni bulunan: **{len(new)}** · kapatılan: **{closed(base)}** · kalan: **{len(base) - closed(base)}**", "",
+       f"Phase 21'de eklenen: **{len(later)}** · kapatılan: **{closed(later)}** (aşağıdaki durum tablosu hepsini içerir)", "",
        "| Durum | Sayı |", "|---|---|"] + [f"| {s} | {count[s]} |" for s in STATUS] + ["",
        "Güvenlik / UX: Y = yüksek, O = orta, D = düşük, - = yok.", "",
        "| ID | Faz | Modül | Açıklama | Durum | Güv. | UX | Gerekli geliştirme | Gerekli test | Gerçek ortam | Kapanış kanıtı | İlişkili |",

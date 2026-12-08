@@ -4,17 +4,19 @@
 
 Başlangıç: **167** · 20A'da yeni bulunan: **19** · kapatılan: **32** · kalan: **154**
 
+Phase 21'de eklenen: **9** · kapatılan: **0** (aşağıdaki durum tablosu hepsini içerir)
+
 | Durum | Sayı |
 |---|---|
-| OPEN | 87 |
+| OPEN | 90 |
 | IN PROGRESS | 27 |
 | FIXED / VERIFIED | 32 |
-| IMPLEMENTED / MANUAL REQUIRED | 6 |
-| BLOCKED BY HARDWARE | 3 |
+| IMPLEMENTED / MANUAL REQUIRED | 10 |
+| BLOCKED BY HARDWARE | 4 |
 | BLOCKED BY EXTERNAL PROVIDER | 1 |
 | BLOCKED BY PERMISSION | 3 |
 | UNSUPPORTED WITH EVIDENCE | 19 |
-| USER REVIEW REQUIRED | 8 |
+| USER REVIEW REQUIRED | 9 |
 
 Güvenlik / UX: Y = yüksek, O = orta, D = düşük, - = yok.
 
@@ -206,3 +208,12 @@ Güvenlik / UX: Y = yüksek, O = orta, D = düşük, - = yok.
 | 20A-17 | Phase 20A | Ses | Ses: model yüklenirken söylenenler kaybolabilir, yükleme süresi sessizlik sayılırdı | FIXED / VERIFIED | - | Y | Ses: model yüklenirken söylenenler kaybolabilir, yükleme süresi sessizlik sayılırdı | qa-voice-real | İzole fikstür | qa-voice-real 2026-12-08, Whisper small, Windows Türkçe sesi (sentetik konuşma, mikrofon değil): model yüklenirken söylenen cümle eksiksiz tanındı | - |
 | 20A-18 | Phase 20A | Ses | Model indirmesi bağlantı kopunca baştan başlıyordu | FIXED / VERIFIED | - | O | - | - | İzole fikstür | Range ile devam, bütün dosyanın özeti denetlenir; rs `resume_tests` | - |
 | 20A-19 | Phase 20A | Asistan / Ses / Island | Çok hızlı yerel yanıtta Asistan "çalışıyor"da, ses oturumu "düşünüyor"da, Island hızlı sorusu "meşgul"de takılabiliyordu (olay, gönderme çağrısından önce geliyordu) | FIXED / VERIFIED | - | Y | - | - | İzole fikstür | qa-voice 82/82 (2026-12-07); Island tarafı 20A.9 koşusunda | - |
+| BKP-01 | Phase 21 | Backup | Gerçek kullanıcı verisiyle yedek alma ve geri yükleme denenmedi | IMPLEMENTED / MANUAL REQUIRED | O | Y | - | Kullanıcı: yedek al, doğrula, farkları incele | Gerçek S verisi | - | - |
+| BKP-02 | Phase 21 | Backup | Parolalı yedeğin başka bir bilgisayarda açılması denenmedi | BLOCKED BY HARDWARE | - | Y | - | İkinci Windows bilgisayarda geri yükleme | İkinci bilgisayar | - | - |
+| BKP-03 | Phase 21 | Backup | Windows hesabına bağlı yedeğin başka bir gerçek Windows hesabında reddedildiği denenmedi | IMPLEMENTED / MANUAL REQUIRED | O | O | - | İkinci Windows hesabıyla açma | İkinci Windows hesabı | - | - |
+| BKP-04 | Phase 21 | Backup | USB bellek ve ikinci disk: çıkarma, dolma ve Geri Dönüşüm Kutusu olmayan sürücü denenmedi | IMPLEMENTED / MANUAL REQUIRED | - | O | - | USB belleğe yedek, yazarken çıkarma | USB bellek | - | - |
+| BKP-05 | Phase 21 | Backup | Zamanlama: gerçek uyku, uyanma ve yaz saati geçişi denenmedi | IMPLEMENTED / MANUAL REQUIRED | - | O | - | Bilgisayarı uyutup uyandırma | Gerçek uyku | - | - |
+| BKP-06 | Phase 21 | Güvenlik | Geri yükleme hazırlanırken yedeğin içeriği S'nin klasöründe geçici olarak şifresiz durur; silme fiziksel silme değildir | OPEN | O | - | Veritabanı şifrelemesi kararıyla birlikte | Yeni tasarıma göre | - | - | KN-06, KN-11 |
+| BKP-07 | Phase 21 | Arayüz | S Backup ve Modüller ekranlarının görsel kabulü, ekran okuyucu ve %125–200 ölçek denetimi yapılmadı | USER REVIEW REQUIRED | - | O | - | Kullanıcı incelemesi, Narrator | Göz ve ekran okuyucu | - | - |
+| BKP-08 | Phase 21 | Performans | Ses servisi, ses kapalıyken de 100 ms'lik denetim iş parçacığı tutuyor | OPEN | - | D | Ses kapalıyken iş parçacığını başlatmamak | qa-voice, boşta CPU ölçümü | - | - | - |
+| BKP-09 | Phase 21 | Modüller | Modül sisteminde üçüncü taraf eklenti, paket kurma ve izin isteme ekranı yok | OPEN | O | D | İleriki Plugin Studio fazı | Yeni tasarıma göre | - | - | - |

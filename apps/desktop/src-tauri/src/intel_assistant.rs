@@ -58,7 +58,7 @@ pub fn is_intel(call: &ToolCall) -> bool {
 
 fn engine(app: &AppHandle) -> Result<Arc<Intel>, HostError> {
     let st = app.try_state::<AppState>().ok_or(HostError::Unavailable)?;
-    let i = st.intel.clone().ok_or(HostError::Unavailable)?;
+    let i = st.intel().cloned().ok_or(HostError::Unavailable)?;
     if !i.active() {
         return Err(HostError::Unavailable);
     }

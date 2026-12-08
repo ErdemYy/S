@@ -85,7 +85,7 @@ impl AtlasSource for ShellAtlasSource {
 /// suggested and disabled records never enter the graph; a change to them drops the cached snapshot at once.
 fn personal(st: &AppState, b: &mut Builder) {
     use Module::Intelligence as M;
-    let Some(intel) = &st.intel else {
+    let Some(intel) = st.intel() else {
         b.layer(
             Layer::Personal,
             LayerState::Unavailable,
@@ -929,7 +929,7 @@ fn workspaces(st: &AppState, b: &mut Builder, starts: &Starts) {
 
 fn storage(st: &AppState, b: &mut Builder) {
     use Module::Storage as M;
-    let Ok(rows) = st.storage.project_storage() else {
+    let Some(Ok(rows)) = st.storage().map(|s| s.project_storage()) else {
         return;
     };
     for r in rows {

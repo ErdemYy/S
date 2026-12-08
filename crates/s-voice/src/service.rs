@@ -260,6 +260,8 @@ pub struct Service {
     me: Weak<Service>,
     level_gen: AtomicU32,
     stopped: AtomicBool,
+    /// the Voice module is turned off (Phase 21): no start, no wake word, no speech — the user's settings are kept
+    suspended: AtomicBool,
 }
 
 fn lk<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -305,6 +307,7 @@ impl Service {
             me: me.clone(),
             level_gen: AtomicU32::new(0),
             stopped: AtomicBool::new(false),
+            suspended: AtomicBool::new(false),
         });
         // one housekeeping thread: session timers, wake word (re)arming, idle unload
         let w = Arc::downgrade(&svc);
@@ -378,7 +381,11 @@ impl Service {
         let snap = g.m.snapshot();
         let w = g.worker.as_ref();
         Status {
-            state: snap.state,
+            state: if self.suspended.load(Ordering::SeqCst) {
+                VoiceState::Disabled
+            } else {
+                snap.state
+            },
             session: snap.session,
             origin: snap.origin,
             turn: snap.turn,
@@ -475,7 +482,7 @@ impl Service {
     /// Start listening (button / shortcut / wake word / mic test).
     pub fn start(&self, origin: Origin) -> Result<Status, StartRefusal> {
         let mut g = lk(&self.inner);
-        if !g.s.enabled {
+        if !g.s.enabled || self.suspended.load(Ordering::SeqCst) {
             return Err(StartRefusal::Disabled);
         }
         if g.m.state().busy() {
@@ -697,7 +704,7 @@ impl Service {
     /// Speak the Assistant's reply for session `id` (`0` = a test outside a session). Plain text only.
     pub fn speak(&self, id: u32, text: &str, lang: &str) -> Result<Status, String> {
         let mut g = lk(&self.inner);
-        if !g.s.enabled {
+        if !g.s.enabled || self.suspended.load(Ordering::SeqCst) {
             return Err("voi.e.disabled".into());
         }
         if id != 0 {
@@ -912,6 +919,17 @@ impl Service {
         let _ = g.m.idle(false);
         self.drop_worker(&mut g);
         self.emit(&g);
+    }
+
+    /// Turn the whole module off or on again. Off: the session, the microphone, speech and the helper end now.
+    pub fn set_suspended(&self, off: bool) {
+        self.suspended.store(off, Ordering::SeqCst);
+        if off {
+            self.stop_speaking();
+            self.unload();
+        } else {
+            self.notify();
+        }
     }
 
     /// S exits: release everything.
@@ -1293,6 +1311,9 @@ impl Service {
 
     /// Timers: longest utterance, no speech, wake word arming, idle unload.
     fn tick(&self) {
+        if self.suspended.load(Ordering::SeqCst) {
+            return;
+        }
         let mut g = lk(&self.inner);
         let snap = g.m.snapshot();
         if snap.state == VoiceState::Listening

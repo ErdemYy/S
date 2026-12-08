@@ -1,0 +1,29 @@
+[package]
+name = "s-backup"
+description = "S Backup (Phase 21, ADR-0030): versioned .sbackup archives of S's own data — consistent snapshot, authenticated encryption (Windows account or password), verification, staged transactional restore, schedule, retention, recovery journal."
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+specta.workspace = true
+s-persistence.workspace = true
+s-security.workspace = true
+# RustCrypto (MIT/Apache-2.0): XChaCha20-Poly1305 (NCC Group audited), the STREAM construction for chunked data and
+# Argon2id (RFC 9106). S implements no cryptographic primitive of its own.
+chacha20poly1305 = { version = "0.11", default-features = false, features = ["alloc", "zeroize"] }
+aead-stream = { version = "0.6", default-features = false, features = ["alloc"] }
+argon2 = { version = "0.6", default-features = false, features = ["alloc", "zeroize"] }
+zeroize = "1"
+# already in the tree (MIT/Apache-2.0)
+sha2 = "0.10"
+flate2 = "1.1"
+
+[target.'cfg(windows)'.dependencies]
+# DPAPI (CryptProtectData), free space, Recycle Bin
+windows = { workspace = true }

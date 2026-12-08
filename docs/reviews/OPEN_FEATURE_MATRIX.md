@@ -44,3 +44,17 @@ Ayrıntılı maddeler `docs/QA_OPEN_ITEMS.md` dosyasındadır; birleştirilmiş 
 | Codex otomatik görevi | Güvenlik için kapalı | ORC-03 |
 | Atlas oda geçişi kalıcılığı | Ertelenmiş revizyon | ATL-07 |
 | Installer, imzalama, otomatik güncelleme | Uygulanmadı (Phase 20G) | ROADMAP |
+
+## Phase 21 (2026-12-08)
+| Özellik | Durum | Madde / kanıt |
+|---|---|---|
+| Yedek oluşturma, kapsam seçimi, baştan sona doğrulama | Uygulandı ve doğrulandı (sentetik veri) | qa-backup; gerçek veri BKP-01 |
+| Windows hesabı ve parola koruması | Uygulandı ve doğrulandı (aynı bilgisayar) | BKP-02, BKP-03 |
+| Geri yükleme: farklar, güvenlik yedeği, yeniden başlatmada tek işlem | Uygulandı ve doğrulandı (sentetik veri) | qa-backup; BKP-01 |
+| Yarıda kalan işlem: yinelenmez, karar kullanıcının | Uygulandı ve doğrulandı | qa-backup "interrupted restore" |
+| Zamanlama ve saklama (varsayılan kapalı) | Uygulandı ve doğrulandı / uyku için Manuel QA gerekli | BKP-05 |
+| USB bellek ve ikinci disk | Manuel QA gerekli | BKP-04 |
+| Modül kaydı ve Ayarlar › Modüller | Uygulandı ve doğrulandı | qa-backup "modules" |
+| Üçüncü taraf eklenti | Uygulanmadı (faz sınırı) | BKP-09 |
+| Bulut yedeği | Uygulanmadı (faz sınırı) | `docs/FUTURE_BACKLOG.md` |
+| Uzaktan erişim | Güvenlik için kapalı | REM-07…12, Phase 33 |

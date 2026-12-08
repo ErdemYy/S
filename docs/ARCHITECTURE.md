@@ -199,3 +199,10 @@ apps/desktop/src/screens/system   React 19 canlı System ekranı (index, Hardwar
 - **Ön yüz:** tek bağlam deposu `core/context.ts` (olaylarla debounce, görünmezken iş yok). Yeni ekran `screens/center.ts` (`#/center/{activity|approvals|privacy|plans}`), proje devam kartı `ProjectResume.tsx` ve sesli giriş bileşeni `components/voice-entry.ts`.
 - **Island:** Assistant oturumu Hub belleğinde tutulur. "Kişisel" sekmesi yalnız sayıları gösterir.
 - **Atlas:** `Layer::Personal`.
+
+## 15. Phase 21 gerçekleşen yapı (2026-12-08, ADR-0030, ADR-0031)
+- **`s-backup`:** kap, şifreleme, motor, günlük, zamanlama, saklama. SQL `s-persistence::backup` içindedir. Durum `<veri>/backup/` altında, veritabanının dışındadır; şema v12 değişmedi.
+- **Açılış sırası:** `s_backup::boot()` → `Db::open` → motorlar. Onaylanmış geri yükleme yalnız burada uygulanır.
+- **`s-modules`:** saf modül kaydı. Kabuktaki `modules_cmd.rs` yerleşik 19 modülü tanımlar ve IPC girişinde kapalı modülün komutlarını reddeder.
+- **Zamanlayıcı:** yeni iş parçacığı yok; Automation koordinatörü bir ek zamanlayıcıya hizmet eder (`set_timer`, `wake`).
+- **Ön yüz:** `screens/backup.ts`, `screens/settings-modules.ts` (tembel parçalar), `core/backup.ts`, `core/modules.ts`.

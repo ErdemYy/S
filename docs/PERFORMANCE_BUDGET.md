@@ -104,3 +104,16 @@ Ortam: release `S.exe` (9 271 296 bayt), WebView2, RTX 4050 + Radeon iGPU, Ryzen
 - **Tepsi RAM yorumu:** Phase 02'deki 3,7–4,6 MB değeri yalnız çalışma kümesiydi. Phase 03'te S.exe tepside **commit 26,2 MB** (gerçek özel bellek); sampler iş parçacıkları ve önceki oturumdan kalan collector'lar (60 sn sonra serbest) içinde. PB-06 hedefi (≤ 40 MB) commit ile de karşılanıyor.
 - **Collector maliyeti (tek tur):** CPU 0,5–2,7 ms, bellek 0,2–0,5 ms, GPU 1–8 ms (motor örneği sayısına bağlı), disk 0,2 ms, ağ 1,3–2,5 ms, süreç listesi 8–12 ms, portlar 1,4 ms, servisler 9–17 ms, Docker 210–290 ms (yavaş iş parçacığı), WSL 77 ms.
 - **Gözlem:** bir ölçüm anında örnekleyici durumu `minimized` raporladı; ayrı tanı koşusunda yeniden üretilemedi (pencere ölçüm sırasında masaüstünde etkileşime girmiş olabilir). Geri yüklemede 1 sn örnekleme native QA'da doğrulandı.
+
+## 9. Global performans mimarisi (Phase 21+; bütün modüller için bağlayıcı)
+1. **Kullanılmayan modül çalışmaz.** Açılışta iş parçacığı, süreç, WebView, model veya zamanlayıcı başlatılmaz; ilk kullanımda başlatılır.
+2. **Tembel yükleme.** Her ekran kendi parçasıdır; ana pakete yalnız gezinme metni girer.
+3. **Olayla güncelleme.** Yoklama yerine motor olayı. Zorunlu zamanlama mevcut Automation koordinatörünü kullanır.
+4. **Sınırlı bellek.** Her önbelleğin, kuyruğun ve listenin sabit üst sınırı vardır. Büyük veri akışla işlenir.
+5. **Görünmezken çizim yok.** Gizli, küçültülmüş veya örtülü yüzey kare üretmez.
+6. **Kaynak bırakma.** Ekran kapanınca dinleyici, zamanlayıcı ve WebGL bağlamı; modül boşta kalınca yardımcı süreç ve model bırakılır.
+7. **Bağımsız yaşam döngüsü.** Bir modülün hatası veya kapanması diğerini durdurmaz (`EXTENSION_FOUNDATION.md`).
+8. **Bildirilen bütçe.** Her modül bellek ve süreç bütçesini manifestinde yazar; faz raporu ölçülen değeri yanına koyar.
+9. **Az bağımlılık.** Yeni paket gerekçe, lisans ve boyut notu ister.
+
+Bilinen eski istisna: ses servisi açılıştan itibaren 100 ms'lik bir denetim iş parçacığı tutar (Phase 16). Phase 21'de değiştirilmedi; BKP-08 olarak izlenir.

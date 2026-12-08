@@ -127,6 +127,17 @@ pub fn hide_main(app: &AppHandle) {
 }
 
 pub fn quit(app: &AppHandle) {
+    prepare_exit(app);
+    app.exit(0);
+}
+
+/// Quit and start again (S Backup: a confirmed restore is applied at the next start).
+pub fn restart(app: &AppHandle) {
+    prepare_exit(app);
+    app.request_restart();
+}
+
+fn prepare_exit(app: &AppHandle) {
     let st = app.state::<AppState>();
     st.quitting.store(true, Ordering::SeqCst);
     if let Some(w) = app.get_webview_window(MAIN) {
@@ -137,7 +148,6 @@ pub fn quit(app: &AppHandle) {
     }
     st.remote.shutdown();
     st.system.shutdown();
-    app.exit(0);
 }
 
 /// Tray › Quit: give the frontend a moment to flush pending writes, then exit regardless.

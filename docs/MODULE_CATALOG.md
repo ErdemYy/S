@@ -39,10 +39,10 @@ Assistant Phase 11'de kendi crate'idir (`s-assistant`, ADR-0021). Eski not ("s-a
 
 ```
 Katman 0  s-core
-Katman 1  s-persistence
+Katman 1  s-persistence · s-modules
 Katman 2  s-security
 Katman 3  s-system · s-process · s-window
-Katman 4  s-projects · s-storage · s-knowledge · s-ai · s-activity · s-island · s-intelligence
+Katman 4  s-projects · s-storage · s-knowledge · s-ai · s-activity · s-island · s-intelligence · s-backup
 Katman 5  s-workspaces · s-automation · s-assistant · s-atlas · s-desk · s-control · s-orchestrator · s-voice
 Katman 6  apps/desktop/src-tauri  (IPC kabuğu: komut kaydı, state, pencereler)
 ```
@@ -81,3 +81,8 @@ Engine'ler birbirine doğrudan çağrı yerine gerektiğinde tipli **domain olay
 - **Yeni engine yok.** `s-intelligence::unified` modülü saf kuralları taşır (katman 4, bağımlılık değişmedi).
 - **Yeni yüzey Merkez (`center`):** Etkinlik, Onaylar, Gizlilik, Çalışma planları. Yalnız gösterir; kararları sahip ekrana bırakır.
 - **Sınır kuralı:** Kişisel veri, Kişisel Zekâ ekranları dışında yalnız sayı veya kategori etiketi olarak görünür. Island, Atlas, Home şeridi ve S Command bu kurala uyar.
+
+## Phase 21 — S Backup ve modül temeli (2026-12-08, ADR-0030, ADR-0031)
+- **`s-backup` (katman 4):** yedek, doğrulama, geri yükleme, zamanlama, saklama. Bağımlılıkları: persistence, security. Automation'a bağımlı değildir; kabuk zamanlayıcıyı bağlar.
+- **`s-modules` (katman 1, saf):** manifest, bağımlılık, yaşam döngüsü, izin. S crate'lerine bağımlı değildir.
+- **Yeni yüzeyler:** `backup` (`#/backup`) ve Ayarlar › Modüller, Ayarlar › Yedekleme.

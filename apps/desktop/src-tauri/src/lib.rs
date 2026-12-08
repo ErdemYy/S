@@ -5,6 +5,7 @@ mod ai_cmd;
 mod assistant_cmd;
 mod atlas_cmd;
 mod automation_cmd;
+mod backup_cmd;
 mod commands;
 mod control_assistant;
 mod control_cmd;
@@ -16,6 +17,7 @@ mod intel_cmd;
 mod keys;
 mod knowledge_cmd;
 mod lifecycle;
+mod modules_cmd;
 mod navguard;
 mod orch_assistant;
 mod orchestrator_cmd;
@@ -275,6 +277,25 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             intel_cmd::intel_delete_goal,
             intel_cmd::intel_plan_clear,
             intel_cmd::intel_execute_clear,
+            backup_cmd::backup_get_status,
+            backup_cmd::backup_list,
+            backup_cmd::backup_get_history,
+            backup_cmd::backup_estimate,
+            backup_cmd::backup_plan_remove,
+            backup_cmd::backup_pick_target,
+            backup_cmd::backup_add_file,
+            backup_cmd::backup_set_settings,
+            backup_cmd::backup_create,
+            backup_cmd::backup_cancel,
+            backup_cmd::backup_verify,
+            backup_cmd::backup_reveal,
+            backup_cmd::backup_prepare_restore,
+            backup_cmd::backup_discard_restore,
+            backup_cmd::backup_execute_remove,
+            backup_cmd::backup_execute_restore,
+            backup_cmd::backup_execute_restart,
+            modules_cmd::modules_list,
+            modules_cmd::modules_set_enabled,
             unified_cmd::unified_get_context,
             unified_cmd::unified_list_activity,
             unified_cmd::unified_mark_activity_seen,
@@ -424,6 +445,9 @@ fn setup(app: &mut tauri::App, started: Instant) -> Result<(), Box<dyn std::erro
         None => app.path().app_data_dir()?,
     };
     std::fs::create_dir_all(&dir)?;
+    // Phase 21: a confirmed restore is applied here, before anything opens the database; an interrupted operation is
+    // settled. Without a journal file this is one failed file open.
+    let boot = s_backup::boot(&dir, &version, s_persistence::now_ms() as f64);
     let (db, db_info) = match Db::open(&dir.join("s.db"), &version) {
         Ok((db, rep)) => (Some(Arc::new(db)), DbInfo::Ready(rep)),
         Err(e) => {
@@ -535,7 +559,12 @@ fn setup(app: &mut tauri::App, started: Instant) -> Result<(), Box<dyn std::erro
     ) {
         remote.unlock_for_verification();
     }
+    // Phase 21: a small JSON file; no thread, no database access, no backup at start-up
+    let backup = backup_cmd::build(app.handle(), &dir, &version, test_mode);
+    let modules = Arc::new(modules_cmd::Modules::load(db.as_deref()));
     app.manage(AppState {
+        backup: Some(backup),
+        modules,
         desktop,
         voice,
         remote,
@@ -572,6 +601,7 @@ fn setup(app: &mut tauri::App, started: Instant) -> Result<(), Box<dyn std::erro
         webview_dir: test_dir.map(|d| d.join("EBWebView")),
         started,
     });
+    modules_cmd::apply(&app.state::<AppState>());
     automation.set_host(automation_host);
     automation.start();
     {
@@ -606,6 +636,7 @@ fn setup(app: &mut tauri::App, started: Instant) -> Result<(), Box<dyn std::erro
     }
     desktop_cmd::start(app.handle(), !autostart || ds.startup.island);
     app.state::<AppState>().remote.boot();
+    backup_cmd::start(app.handle(), boot);
     Ok(())
 }
 
@@ -665,12 +696,25 @@ fn start_bridge(ai: Arc<s_ai::Engine>, test: bool, helper: Option<std::path::Pat
 pub fn run() {
     let started = Instant::now();
     let builder = specta_builder();
+    let handler = builder.invoke_handler();
     let app = tauri::Builder::default()
         // must be the first plugin: a second launch only focuses the running S and exits (argv is ignored)
         .plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| {
             lifecycle::show_main(app, None)
         }))
-        .invoke_handler(builder.invoke_handler())
+        // Phase 21: a command of a module that is off never reaches its engine
+        .invoke_handler(move |invoke| {
+            let off = invoke
+                .message
+                .webview_ref()
+                .try_state::<AppState>()
+                .is_some_and(|st| st.modules.blocked(invoke.message.command()));
+            if off {
+                invoke.resolver.reject(modules_cmd::off_error());
+                return true;
+            }
+            handler(invoke)
+        })
         .setup(move |app| {
             builder.mount_events(app);
             setup(app, started)
@@ -691,6 +735,10 @@ pub fn run() {
             app.state::<AppState>().remote.shutdown();
             // stop sampler threads and flush the open history buckets
             app.state::<AppState>().system.shutdown();
+            // a running backup is cancelled and removes its unfinished file
+            if let Some(b) = &app.state::<AppState>().backup {
+                b.shutdown();
+            }
             // open automation runs are recorded as interrupted (never resumed after a restart)
             app.state::<AppState>().automation.shutdown();
             // an open Focus work block ends as interrupted; S's coverage row is closed

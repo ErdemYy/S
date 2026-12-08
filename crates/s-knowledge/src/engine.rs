@@ -198,8 +198,14 @@ impl Engine {
             Ok(fresh) => {
                 *k = Kx::Ready;
                 drop(k);
-                if fresh {
+                // a restore (S Backup) changed note rows while the index was not open
+                let dirty = s_persistence::backup::NOTES_DIRTY;
+                let restored = db.meta_get(dirty).ok().flatten().is_some_and(|v| v == "1");
+                if fresh || restored {
                     self.reindex_notes();
+                }
+                if restored {
+                    let _ = db.meta_set(dirty, "0");
                 }
                 Ok(db)
             }

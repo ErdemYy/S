@@ -562,6 +562,16 @@ pub(crate) fn migrate(
     run(conn, path, existed, app_version, MIGRATIONS)
 }
 
+/// Bring a staging database (S Backup) to exactly `version` with S's own steps. No file backup: it is S's own copy.
+pub(crate) fn create_at(
+    conn: &Connection,
+    version: i64,
+    app_version: &str,
+) -> Result<(), PersistError> {
+    let steps: &[(i64, &str)] = &MIGRATIONS[..version.clamp(0, LATEST_VERSION) as usize];
+    run(conn, Path::new(":memory:"), false, app_version, steps).map(|_| ())
+}
+
 pub(crate) fn run(
     conn: &Connection,
     path: &Path,

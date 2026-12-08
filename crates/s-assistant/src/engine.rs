@@ -1468,6 +1468,18 @@ impl Assistant {
                         answer.params.insert("view".into(), format!("uni.v.{view}"));
                         ("openCenter", "asl.a.openCenter")
                     }
+                    Intent::Backup { view } => {
+                        reads.push(ToolCall::GetBackupStatus);
+                        link = Some(("asl.l.backup", format!("#/backup/{view}")));
+                        (
+                            "backup",
+                            match *view {
+                                "create" => "asl.a.backupCreate",
+                                "restore" => "asl.a.backupRestore",
+                                _ => "asl.a.backup",
+                            },
+                        )
+                    }
                     Intent::SystemStatus => {
                         reads.push(ToolCall::GetSystemSummary);
                         link = Some(("asl.l.system", Screen::System.href()));

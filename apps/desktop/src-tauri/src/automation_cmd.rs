@@ -408,8 +408,9 @@ impl Probe for ShellHost {
                 }
                 Err(_) => (Readiness::Unknown, None, None),
             },
-            Spec::StorageScan { root_id } => match st.storage.roots() {
-                Ok(roots) => match roots.into_iter().find(|r| r.id == *root_id) {
+            Spec::StorageScan { root_id } => match st.storage().map(|s| s.roots()) {
+                None => (Readiness::Missing, None, Some("au.note.unavailable")),
+                Some(Ok(roots)) => match roots.into_iter().find(|r| r.id == *root_id) {
                     Some(r) if r.available => (Readiness::Ready, Some(r.label), None),
                     Some(r) => (
                         Readiness::Missing,
@@ -418,7 +419,7 @@ impl Probe for ShellHost {
                     ),
                     None => (Readiness::Missing, None, Some("au.note.missing")),
                 },
-                Err(_) => (Readiness::Unknown, None, None),
+                Some(Err(_)) => (Readiness::Unknown, None, None),
             },
             Spec::Notify { .. }
             | Spec::OpenScreen { .. }
@@ -500,8 +501,8 @@ impl Host for ShellHost {
                 Ok("knowledge")
             }
             Spec::StorageScan { root_id } => {
-                let root = st
-                    .storage
+                let storage = st.storage().ok_or(ActError::Unavailable)?;
+                let root = storage
                     .roots()
                     .map_err(|_| ActError::Unavailable)?
                     .into_iter()
@@ -515,7 +516,7 @@ impl Host for ShellHost {
                     })
                     .flatten()
                     .and_then(|v| Some((v.total? as u64, (v.total? - v.free?).max(0.0) as u64)));
-                st.storage
+                storage
                     .start_scan(
                         i64::from(*root_id),
                         vol,

@@ -944,6 +944,9 @@ pub fn on_hotkey(app: &AppHandle) {
     let Some(st) = app.try_state::<AppState>() else {
         return;
     };
+    if !st.modules.usable("voice") {
+        return;
+    }
     let v = st.voice.clone();
     let s = v.svc.settings();
     let status = v.svc.status();

@@ -115,7 +115,7 @@ fn build_context(st: &AppState) -> u::Context {
         Some(sval(&f.state)).filter(|s| matches!(s.as_str(), "running" | "paused" | "break"));
     let (ai_running, ai_awaiting, ai_review, ai_tasks) = u::ai_counts(&tasks(st));
     let approvals = approvals(st);
-    let personal = match &st.intel {
+    let personal = match st.intel() {
         Some(i) => i.personal_ctx(),
         None => u::PersonalCtx {
             enabled: false,
@@ -159,6 +159,30 @@ fn build_context(st: &AppState) -> u::Context {
     }
 }
 
+/// One S Backup result → a feed line: outcome and time only (never a path, a name or content).
+fn backup_line(h: &s_backup::model::BackupHistoryRow) -> Option<RawActivity> {
+    use s_backup::model::{BackupOpKind as K, BackupOpState as S};
+    let (event, view) = match (h.kind, h.state) {
+        (K::Create, S::Completed) => ("created", "library"),
+        (K::Create | K::Schedule, S::Failed | S::Interrupted) => ("failed", "history"),
+        (K::Schedule, S::Missed) => ("missed", "schedule"),
+        (K::Restore, S::Completed) => ("restored", "history"),
+        (K::Restore, S::RecoveryRequired) => ("recovery", "restore"),
+        (K::Restore, S::Failed | S::Interrupted) => ("restoreFailed", "history"),
+        _ => return None,
+    };
+    Some(RawActivity {
+        category: "system".into(),
+        event: format!("uni.ev.backup.{event}"),
+        subject: String::new(),
+        at: h.at,
+        state: None,
+        href: format!("#/backup/{view}"),
+        project_id: None,
+        id: format!("backup-{event}-{}", h.at as i64),
+    })
+}
+
 // ── activity ──────────────────────────────────────────────────────────────
 
 /// Timeline events (S's own records) + pending approvals + cached alerts → raw feed lines. App observation stays
@@ -184,6 +208,8 @@ fn raw_activity(st: &AppState, from: f64, pending: &[Approval]) -> Vec<RawActivi
                     cat = "control";
                     href = "#/control".into();
                 }
+                // S Backup's own history below has the same backup and its failures too
+                "backupCreated" => continue,
                 "voiceSession" => {
                     cat = "voice";
                     href = "#/assistant".into();
@@ -202,6 +228,14 @@ fn raw_activity(st: &AppState, from: f64, pending: &[Approval]) -> Vec<RawActivi
                 id: e.id,
             });
         }
+    }
+    if let Some(b) = &st.backup {
+        out.extend(
+            b.history()
+                .iter()
+                .filter(|h| h.at >= from)
+                .filter_map(backup_line),
+        );
     }
     for a in pending {
         out.push(RawActivity {
@@ -230,7 +264,7 @@ fn raw_activity(st: &AppState, from: f64, pending: &[Approval]) -> Vec<RawActivi
             });
         }
     }
-    if let Some(i) = &st.intel {
+    if let Some(i) = st.intel() {
         let s = i.settings();
         if s.enabled && s.recommendations {
             for r in i.recommendations().into_iter().take(5) {
@@ -382,7 +416,7 @@ fn privacy(st: &AppState) -> Vec<u::PrivacyState> {
         }
     };
     let mut out = Vec::new();
-    match &st.intel {
+    match st.intel() {
         Some(i) => {
             let s = i.settings();
             let ov = i.overview();
@@ -553,7 +587,7 @@ pub fn island_personal(st: &AppState) -> IslandPersonal {
         suggestions: None,
         ai_awaiting: 0,
     };
-    let Some(i) = &st.intel else { return off };
+    let Some(i) = st.intel() else { return off };
     let s = i.settings();
     if !s.enabled || !s.island {
         return off;
@@ -729,7 +763,7 @@ pub async fn unified_search_personal(
 ) -> Result<Vec<u::SearchHit>, SError> {
     only(&window, &[MAIN])?;
     let q = check_search(&query, limit)?;
-    let Some(i) = state.intel.clone() else {
+    let Some(i) = state.intel().cloned() else {
         return Ok(vec![]);
     };
     tauri::async_runtime::spawn_blocking(move || i.search_personal(&q, limit as usize))

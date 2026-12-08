@@ -150,7 +150,12 @@ pub struct Engine {
     st: Mutex<State>,
     cv: Condvar,
     clock: fn() -> f64,
+    /// Phase 21: another engine's schedule (S Backup) served by this coordinator instead of a thread of its own
+    timer: OnceLock<Timer>,
 }
+
+/// Called with the current time; returns when it wants to be called again.
+pub type Timer = Box<dyn Fn(f64) -> Option<f64> + Send + Sync>;
 
 enum Stop {
     Cancelled,
@@ -182,6 +187,7 @@ impl Engine {
             st: Mutex::new(State::default()),
             cv: Condvar::new(),
             clock,
+            timer: OnceLock::new(),
         })
     }
     pub fn set_host(&self, h: Arc<dyn Host>) {
@@ -835,10 +841,25 @@ impl Engine {
 
     // ── coordinator ──
 
+    /// Serve one more schedule. Not affected by the automation pause switch.
+    pub fn set_timer(&self, t: Timer) {
+        let _ = self.timer.set(t);
+    }
+    /// The other schedule changed: ask it again now.
+    pub fn wake(&self) {
+        self.lock().rearm = true;
+        self.cv.notify_all();
+    }
+
     fn coordinator(self: Arc<Self>) {
         loop {
-            let wake = self.tick(self.now());
+            let mut wake = self.tick(self.now());
             self.pump();
+            if let Some(t) = self.timer.get()
+                && let Some(next) = t(self.now())
+            {
+                wake = wake.min(next);
+            }
             let mut s = self.lock();
             if s.shutdown {
                 break;

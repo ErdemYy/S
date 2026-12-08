@@ -185,3 +185,12 @@ UNI-09	OPEN	-	O	Bellek optimizasyonu	PB-05 resmî yöntemi	Gerçek S.exe	-	AI-11
 20A-17	FIXED / VERIFIED	-	Y	Ses: model yüklenirken söylenenler kaybolabilir, yükleme süresi sessizlik sayılırdı	qa-voice-real	İzole fikstür	qa-voice-real 2026-12-08, Whisper small, Windows Türkçe sesi (sentetik konuşma, mikrofon değil): model yüklenirken söylenen cümle eksiksiz tanındı	-
 20A-18	FIXED / VERIFIED	-	O	-	-	İzole fikstür	Range ile devam, bütün dosyanın özeti denetlenir; rs `resume_tests`	-
 20A-19	FIXED / VERIFIED	-	Y	-	-	İzole fikstür	qa-voice 82/82 (2026-12-07); Island tarafı 20A.9 koşusunda	-
+BKP-01	IMPLEMENTED / MANUAL REQUIRED	O	Y	-	Kullanıcı: yedek al, doğrula, farkları incele	Gerçek S verisi	-	-
+BKP-02	BLOCKED BY HARDWARE	-	Y	-	İkinci Windows bilgisayarda geri yükleme	İkinci bilgisayar	-	-
+BKP-03	IMPLEMENTED / MANUAL REQUIRED	O	O	-	İkinci Windows hesabıyla açma	İkinci Windows hesabı	-	-
+BKP-04	IMPLEMENTED / MANUAL REQUIRED	-	O	-	USB belleğe yedek, yazarken çıkarma	USB bellek	-	-
+BKP-05	IMPLEMENTED / MANUAL REQUIRED	-	O	-	Bilgisayarı uyutup uyandırma	Gerçek uyku	-	-
+BKP-06	OPEN	O	-	Veritabanı şifrelemesi kararıyla birlikte	Yeni tasarıma göre	-	-	KN-06, KN-11
+BKP-07	USER REVIEW REQUIRED	-	O	-	Kullanıcı incelemesi, Narrator	Göz ve ekran okuyucu	-	-
+BKP-08	OPEN	-	D	Ses kapalıyken iş parçacığını başlatmamak	qa-voice, boşta CPU ölçümü	-	-	-
+BKP-09	OPEN	O	D	İleriki Plugin Studio fazı	Yeni tasarıma göre	-	-	-

@@ -39,6 +39,10 @@ pub enum NoticeKind {
     RemoteApproval,
     RemoteDone,
     RemoteRevoked,
+    // Phase 21 — S Backup (result only; never a path, a password or archive content)
+    BackupDone,
+    BackupFailed,
+    BackupAttention,
 }
 
 impl NoticeKind {
@@ -61,6 +65,8 @@ impl NoticeKind {
             K::RemotePairing | K::RemoteConnected | K::RemoteRevoked => s.devices,
             K::RemoteApproval => s.approval,
             K::RemoteDone => s.control,
+            // S Backup has its own switch (Backup › Settings)
+            K::BackupDone | K::BackupFailed | K::BackupAttention => true,
         }
     }
     /// Always shown even in quiet hours (the user must act).

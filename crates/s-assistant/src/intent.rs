@@ -18,7 +18,8 @@ pub fn is_personal(text: &str) -> bool {
         apps: &[],
         context_project: None,
     };
-    !ws.is_empty() && personal::resolve(text, &f, &ws, &cat).is_some()
+    // Phase 21: backup questions are answered from S's own records as well
+    !ws.is_empty() && (backup(&ws).is_some() || personal::resolve(text, &f, &ws, &cat).is_some())
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -26,6 +27,11 @@ pub enum Intent {
     /// Phase 19: open one of S's unified centres (a link only; nothing happens on its own)
     OpenCenter {
         /// approvals | activity | privacy | plans
+        view: &'static str,
+    },
+    /// Phase 21: S Backup — status rows and a link. No wording creates, removes or restores a backup.
+    Backup {
+        /// overview | create | library | restore
         view: &'static str,
     },
     SystemStatus,
@@ -214,6 +220,43 @@ fn words(f: &str) -> Vec<&str> {
 
 /// any word starts with one of the stems (Turkish suffixes: "projemin", "belgelerde", "durumu")
 /// "onay merkezi", "bekleyen onaylar", "approval center", "etkinlik merkezi", "gizlilik merkezi", "çalışma planları"
+/// Phase 21: anything about S's backups. "geri yükle" / "restore" only opens the Restore view.
+fn backup(ws: &[&str]) -> Option<&'static str> {
+    if !has(ws, &["yedek", "yedeg", "yedegi", "backup"]) {
+        return None;
+    }
+    // "back up my project" is not something S does: only S's own data, or no object at all
+    if has(
+        ws,
+        &[
+            "proje",
+            "project",
+            "disk",
+            "bilgisayar",
+            "computer",
+            "klasor",
+            "folder",
+        ],
+    ) {
+        return None;
+    }
+    Some(if has(ws, &["geri", "restore"]) {
+        "restore"
+    } else if has(ws, &["goster", "listele", "show", "list"]) {
+        "library"
+    } else if has(
+        ws,
+        &[
+            "hazirla", "olustur", "yedekle", "plan", "create", "make", "prepare",
+        ],
+    ) && !has(ws, &["durum", "status", "zaman", "when"])
+    {
+        "create"
+    } else {
+        "overview"
+    })
+}
+
 fn center(f: &str) -> Option<&'static str> {
     // word-start match: "onay merkezini", "approval centre(s)" (Turkish suffixes follow the stem)
     let stem = |f: &str, ps: &[&str]| {
@@ -962,6 +1005,10 @@ pub fn resolve(text: &str, cat: &Catalog<'_>) -> Resolution {
     // ── Phase 18: Personal Intelligence (explicit wording only; before everything else) ──
     if let Some(r) = personal::resolve(text, &f, &ws, cat) {
         return r;
+    }
+    // ── Phase 21: S Backup ──
+    if let Some(view) = backup(&ws) {
+        return Resolution::Intent(Intent::Backup { view });
     }
     // ── Phase 19: S's unified centres (explicit names only) ──
     if let Some(view) = center(&f) {

@@ -55,6 +55,7 @@ pub enum ToolId {
     // Phase 20A — a disabled automation from one of S's own templates (AS-07)
     DraftAutomation,
     // Phase 18 — Personal Intelligence (Local Intelligence only: never offered to or callable by a model)
+    GetBackupStatus,
     GetPersonalBriefing,
     GetProjectContinuity,
     RecallMemories,
@@ -817,6 +818,20 @@ pub static TOOLS: &[ToolSpec] = &[
         "approval card"
     ),
     spec!(
+        GetBackupStatus,
+        "get_backup_status",
+        "State of S's own backups: last backup, how many, schedule, problems. No paths or content. Local only.",
+        Read,
+        false,
+        false,
+        "backup.read",
+        Activity,
+        1500,
+        NONE,
+        ERR_READ,
+        "{backup}"
+    ),
+    spec!(
         GetPersonalBriefing,
         "get_personal_briefing",
         "Today's local briefing from S's own records: the user's day plan, AI tasks waiting, goals, resume cards. Local only.",
@@ -1094,6 +1109,7 @@ pub enum ToolCall {
     CancelAiTask {
         task_id: Option<String>,
     },
+    GetBackupStatus,
     GetPersonalBriefing,
     /// None: the recent projects' resume cards
     GetProjectContinuity {
@@ -1225,6 +1241,7 @@ impl ToolCall {
             C::DraftAutomation { .. } => ToolId::DraftAutomation,
             C::DraftAiTask { .. } => ToolId::DraftAiTask,
             C::CancelAiTask { .. } => ToolId::CancelAiTask,
+            C::GetBackupStatus => ToolId::GetBackupStatus,
             C::GetPersonalBriefing => ToolId::GetPersonalBriefing,
             C::GetProjectContinuity { .. } => ToolId::GetProjectContinuity,
             C::RecallMemories { .. } => ToolId::RecallMemories,
@@ -1465,6 +1482,7 @@ impl ToolCall {
             T::ApplyApprovedWorkspacePlan
             | T::ExecuteApprovedAutomation
             | T::CancelAiTask
+            | T::GetBackupStatus
             | T::GetPersonalBriefing
             | T::GetProjectContinuity
             | T::RecallMemories

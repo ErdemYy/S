@@ -278,7 +278,7 @@ try {
     check("Privacy Center shows it", (await invoke(page, "unified_get_privacy")).find((x) => x.id === "voiceExternal")?.state === "on");
     await set({ cloudStt: false });
     await invoke(page, "assistant_delete_key", { provider: "openai" });
-    check("off again; the key is not in S's database", (await status(page)).cloud === false && !dbRows("SELECT value FROM meta").some((r) => String(r.value).includes(STT_KEY)));
+    check("off again; the key is not in S's database", (await status(page)).cloud === false && !dbRows("SELECT value FROM app_meta").some((r) => String(r.value).includes(STT_KEY)));
   }
 
   group = "timeline (opt-in)";

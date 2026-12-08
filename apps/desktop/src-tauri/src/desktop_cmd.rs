@@ -1022,7 +1022,7 @@ impl Worker {
             project_id: last.map(|p| p.id),
         };
         // Phase 19: the user turned the Island personal layer on (counts are read only when its tab is opened)
-        let personal = st.intel.as_ref().is_some_and(|i| {
+        let personal = st.intel().is_some_and(|i| {
             let s = i.settings();
             s.enabled && s.island
         });
@@ -1583,6 +1583,9 @@ fn notice_key(k: NoticeKind) -> &'static str {
         K::RemoteApproval => "isl.n.remoteApproval",
         K::RemoteDone => "isl.n.remoteDone",
         K::RemoteRevoked => "isl.n.remoteRevoked",
+        K::BackupDone => "isl.n.backupDone",
+        K::BackupFailed => "isl.n.backupFailed",
+        K::BackupAttention => "isl.n.backupAttention",
     }
 }
 

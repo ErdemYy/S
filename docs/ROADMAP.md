@@ -197,3 +197,48 @@ Revize edilmiş alt fazlar (2026-12-06). Her alt faz ayrı rapor ve kullanıcı 
 | **20G** | Installer & Stable Release | MSI/NSIS, kod imzalama kararı, imzalı güncelleme, SBOM, kullanıcı dokümantasyonu, sürüm notları, `v1.0.0`. |
 
 - **Kabul:** bütçe tablosundaki tüm satırlar ölçülmüş (PASS/FAIL gerekçeli). **`v1.0.0` stable yalnız 20G'de ve kullanıcının bütün uygulama için nihai onayıyla** oluşturulur.
+
+---
+
+## Yol haritası revizyonu 2 (2026-12-08, kullanıcı kararı)
+Phase 20A kapsamlı tamamlama **PARTIAL** olarak durduruldu. Önce yeni ürün modülleri geliştirilir, sonra bütün açık işler tek seferde ele alınır. Eski 20B–20G alt fazlarının kapsamı Phase 33–37'ye taşındı. Yukarıda "Phase 20" ile ertelenen maddeler bu fazlarda okunur.
+
+| Faz | Ad | Durum |
+|---|---|---|
+| 20A | Comprehensive Completion | **PARTIAL** (135 açık madde korunuyor) |
+| 21 | S Backup & Extension Foundation | Teknik kapsam kabul edildi (2026-12-08); ürün incelemesi Phase 34 |
+| 22 | S Developer Hub & Terminal | Planlandı |
+| 23 | S Vision | Planlandı |
+| 24 | S Browser | Planlandı |
+| 25 | S Web Intelligence | Planlandı |
+| 26 | S Session | Planlandı |
+| 27 | S Note Studio | Planlandı |
+| 28 | S Life | Planlandı |
+| 29 | S Proactive | Planlandı |
+| 30 | S Plugin Studio | Planlandı |
+| 31 | S Avatar | Planlandı |
+| 32 | S 3D World | Planlandı |
+| 33 | Comprehensive Completion & Recovery | Planlandı |
+| 34 | Detailed User Inspection | Planlandı |
+| 35 | Visual & Functional Revision | Planlandı |
+| 36 | Final Performance & Security Verification | Planlandı |
+| 37 | Installer & Stable Release | Planlandı (`v1.0.0` yalnız burada) |
+
+- Fazlar sırayla ve kullanıcının vereceği ayrıntılı promptla başlar. Onay olmadan sonraki faza geçilmez.
+- **Phase 33** şunları yeniden ele alır: 135 açık madde, 19 "desteklenmiyor" maddesi ve Phase 21–32'den kalanlar (Phase 21 ile toplam 144 açık). Durum kaynağı `docs/reviews/open-items.tsv`.
+- Uzak dinleyicinin kilidi Phase 33 doğrulamasından önce kaldırılmaz.
+- Phase 21–32 modülleri `docs/EXTENSION_FOUNDATION.md` sözleşmesini ve `docs/PERFORMANCE_BUDGET.md` §9 kurallarını uygular.
+- Etkin olmayan gelecek özellikler: `docs/FUTURE_BACKLOG.md`.
+
+## Phase 21 — S Backup & Extension Foundation
+- **Amaç:** S verisinin güvenli yedeği ve geri yüklenmesi; Phase 22–32 modülleri için ortak kayıt, izin ve yaşam döngüsü.
+- **ADR:** 0030 (yedek), 0031 (modüller), teknik kapsamıyla kabul edildi.
+- **Durum (2026-12-08):** teknik kapsam kullanıcı tarafından kabul edildi, yalnız yerel commit; rapor `docs/reports/PHASE_21_REPORT.md`. Nihai ürün kabulü değildir. BKP-01…09 açık. Push ve sürüm yok.
+
+## Phase 24 — S Browser (yalnız gereksinim; başlatılmadı)
+- Düşük bellek: uyuyan sekmeler, bellek tasarrufu, sekmelerin tembel geri yüklenmesi, güvenli askıya alma (form, medya, indirme ve görüşme korunur).
+- Sekme başına süreç ve bellek izleme.
+- AI kenar paneli yalnız istenince yüklenir.
+- Tarayıcı kapalıyken S'ye en az ek maliyet; tarayıcının yaşam döngüsü S'den ayrıdır.
+- Chrome, Edge ve Firefox ile aynı koşullarda karşılaştırma: aynı sayfalar, aynı süre, aynı makine. Ölçülmeden üstünlük iddiası yok.
+- Sandbox ve site yalıtımı bellek için kapatılmaz.

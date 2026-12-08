@@ -4,6 +4,10 @@
 import { addDict } from "./i18n";
 
 const TR: Record<string, string> = {
+  "asl.l.backup": "S Backup'ı aç", "asl.a.backup": "Yedeklerinizin durumu:", "asl.a.backupCreate": "Yedeği ben başlatmam: kapsamı, klasörü ve korumayı S Backup'ta siz seçersiniz. Şu anki durum:",
+  "asl.a.backupRestore": "Geri yükleme sohbetten başlatılamaz. S Backup'ta yedeği seçin, farkları görün ve orada onaylayın. Şu anki durum:",
+  "asl.r.backupLast": "Son yedek", "asl.r.backupCount": "Kayıtlı yedek", "asl.r.backupNext": "Sıradaki zamanlanmış yedek", "asl.r.backupProblems": "Eksik veya hasarlı yedek",
+  "asl.r.backupFailed": "Son işlem başarısız oldu", "asl.r.backupMissed": "S kapalıyken kaçırılan",
   "asl.q.storage": "Depolama durumum nasıl, en çok yer kaplayan projeler hangileri?", "asl.q.automation": "Otomasyonlarım son zamanlarda nasıl çalıştı?", "asl.q.activity": "Bu hafta zamanımı nasıl kullandım?",
   "asl.kicker": "Asistan · yerel zekâ, isteğe bağlı model",
   "asl.sub": "S'nin kendi verisini tipli araçlarla okur, açıklar ve onaylayabileceğin eylem kartları önerir. Bir model bağlamazsan yerel kurallarla çalışır; hiçbir eylem onayın olmadan yapılmaz.",
@@ -206,6 +210,10 @@ const TR: Record<string, string> = {
 };
 
 const EN: Record<string, string> = {
+  "asl.l.backup": "Open S Backup", "asl.a.backup": "State of your backups:", "asl.a.backupCreate": "I do not start a backup: you choose the scope, folder and protection in S Backup. Current state:",
+  "asl.a.backupRestore": "A restore cannot be started from a chat. Choose the backup in S Backup, see the differences and confirm there. Current state:",
+  "asl.r.backupLast": "Last backup", "asl.r.backupCount": "Recorded backups", "asl.r.backupNext": "Next scheduled backup", "asl.r.backupProblems": "Missing or damaged backups",
+  "asl.r.backupFailed": "The last operation failed", "asl.r.backupMissed": "Missed while S was closed",
   "asl.q.storage": "How is my storage, which projects take the most space?", "asl.q.automation": "How have my automations been running lately?", "asl.q.activity": "How did I spend my time this week?",
   "asl.kicker": "Assistant · local intelligence, optional model",
   "asl.sub": "Reads S's own data through typed tools, explains it and proposes action cards you can approve. Without a model it works with local rules; no action happens without your approval.",

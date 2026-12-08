@@ -5,6 +5,8 @@ import "../core/i18n-se";
 import "../styles/settings.css";
 import { store, DEFAULT_PREFS, GO_DEFAULT, loadReport, type Prefs, type State } from "../core/store";
 import { t, lang } from "../core/i18n";
+import "../core/i18n-bkp-core";
+import { moduleOff } from "../core/modules";
 import { esc, $, $$ } from "../core/dom";
 import { router, type Route } from "../core/router";
 import { live } from "../core/live";
@@ -23,11 +25,11 @@ import "../core/i18n-storage";
 import "../core/i18n-knowledge-core";
 import { commands } from "../ipc/bindings";
 
-const SECTIONS = ["general", "appearance", "dock", "island", "keyboard", "voice", "remote", "performance", "system", "privacy", "providers", "about"] as const;
+const SECTIONS = ["general", "appearance", "dock", "island", "keyboard", "voice", "remote", "performance", "system", "privacy", "providers", "modules", "backup", "about"] as const;
 type Section = (typeof SECTIONS)[number];
-const ICON: Record<Section, string> = { general: "settings", appearance: "eye", dock: "grid", island: "island", keyboard: "command", voice: "mic", remote: "permission", performance: "sparkline", system: "system", privacy: "permission", providers: "ai", about: "info" };
+const ICON: Record<Section, string> = { general: "settings", appearance: "eye", dock: "grid", island: "island", keyboard: "command", voice: "mic", remote: "permission", performance: "sparkline", system: "system", privacy: "permission", providers: "ai", modules: "grid", backup: "backup", about: "info" };
 const MODS = ["home", "projects", "workspaces", "system", "storage", "ai", "knowledge", "atlas", "automations", "timeline", "focus", "assistant", "command", "island"];
-const ICONS: Record<string, string> = { home: "home", projects: "projects", workspaces: "workspaces", system: "system", storage: "storage", ai: "ai", knowledge: "knowledge", atlas: "atlas", automations: "automations", timeline: "timeline", focus: "focus", assistant: "assistant", control: "control", intelligence: "memory", center: "list", command: "command", island: "island", settings: "settings" };
+const ICONS: Record<string, string> = { home: "home", projects: "projects", workspaces: "workspaces", system: "system", storage: "storage", ai: "ai", knowledge: "knowledge", atlas: "atlas", automations: "automations", timeline: "timeline", focus: "focus", assistant: "assistant", control: "control", intelligence: "memory", center: "list", backup: "backup", command: "command", island: "island", settings: "settings" };
 const PROVIDERS = [["claude", "Claude"], ["codex", "Codex"], ["chatgpt", "ChatGPT"], ["gemini", "Gemini"], ["deepseek", "DeepSeek"], ["local", "Local AI"]] as const;
 export const BUILD = { version: __S_VERSION__, mode: import.meta.env.MODE };
 
@@ -95,6 +97,8 @@ export function mountSettings(view: HTMLElement, route: Route) {
       // Phase 16: S Voice (native only; nothing loads until the user turns voice on)
       case "voice": return h + (isNative ? `<div id="voi-set" aria-busy="true"></div>` : `<p class="se-note">${esc(t("nat.desktopOnly"))}</p>`);
       // Phase 17: Remote Access (native only; off by default, loopback listener only while on)
+      case "modules": return h + (isNative ? `<div id="mod-set" aria-busy="true"></div>` : `<p class="se-note">${esc(t("nat.desktopOnly"))}</p>`);
+      case "backup": return h + (isNative ? group(t("nav.backup"), (["create", "library", "restore", "schedule", "settings"] as const).map((v) => row(t(`bkc.se.${v}`), t(`bkc.se.${v}D`), elsewhere(`#/backup/${v}`, t("bkc.se.open")))).join("")) : `<p class="se-note">${esc(t("nat.desktopOnly"))}</p>`);
       case "remote": return h + (isNative ? `<div id="rmt-set" aria-busy="true"></div>` : `<p class="se-note">${esc(t("nat.desktopOnly"))}</p>`);
       case "island": {
         // Phase 13: in the desktop app this section is the real Desktop Integration panel (settings-desktop.ts)
@@ -197,7 +201,9 @@ export function mountSettings(view: HTMLElement, route: Route) {
   let fillToken = 0;
   async function fillSystem() {
     if (sec === "island" && isNative) { const el = $("#dk-desk", view); if (el) void import("./settings-desktop").then((m) => m.fillDesktop(el)); return; }
+    if (sec === "voice" && moduleOff("voice")) { const el = $("#voi-set", view); if (el) { el.removeAttribute("aria-busy"); el.innerHTML = `<p class="se-note">${esc(t("bkc.off.d", { m: t("se.s.voice") }))}</p><a class="btn btn--sm" href="#/settings/modules">${esc(t("bkc.off.b"))}</a>`; } return; }
     if (sec === "voice" && isNative) { const el = $("#voi-set", view); if (el) void import("./settings-voice").then((m) => m.fillVoice(el)); return; }
+    if (sec === "modules" && isNative) { const el = $("#mod-set", view); if (el) void import("./settings-modules").then((m) => m.fillModules(el)); return; }
     if (sec === "remote" && isNative) { const el = $("#rmt-set", view); if (el) void import("./settings-remote").then((m) => m.fillRemote(el)); return; }
     if (sec === "privacy" && isNative) { const el = $("#act-priv", view); if (el) void import("./settings-activity").then((m) => m.fillActivity(el)); return; }
     if (sec !== "system" || !isNative) return;

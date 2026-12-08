@@ -17,6 +17,8 @@ import { autoState, reload as reloadAuto, runWorkflow } from "../automation/live
 import { toast } from "./ui";
 import * as focus from "../core/focus";
 import "../core/i18n-uni";
+import "../core/i18n-bkp-core";
+import { moduleOff } from "../core/modules";
 import { context as uniContext } from "../core/context";
 
 interface Cmd { id: string; group: string; icon: string; label: string; sub?: string; hint?: string; proto?: boolean; risky?: boolean; run?: () => void; keywords?: string }
@@ -44,6 +46,7 @@ function commands(): Cmd[] {
     ...(isNative ? [
       { id: "nav.control", group: "cmd.group.nav", icon: "control", label: t("nav.control"), hint: "G C", keywords: "windows kontrol control ses parlaklik", run: () => router.go("#/control") },
       { id: "nav.intelligence", group: "cmd.group.nav", icon: "memory", label: t("nav.intelligence"), hint: "G M", keywords: "kisisel zeka personal intelligence hafiza memory hedef goal", run: () => router.go("#/intelligence") },
+      { id: "nav.backup", group: "cmd.group.nav", icon: "backup", label: t("nav.backup"), hint: "G B", keywords: "yedek backup geri yukle restore", run: () => router.go("#/backup") },
       { id: "nav.center", group: "cmd.group.nav", icon: "list", label: t("nav.center"), hint: "G E", keywords: "merkez center etkinlik activity onay approval gizlilik privacy", run: () => router.go("#/center") },
     ] as Cmd[] : []),
   ];
@@ -135,7 +138,19 @@ function commands(): Cmd[] {
       run: () => void import("../ipc/bindings").then((m) => m.commands.controlDirect({ kind: "openSettings", page: p })).catch(() => {}),
     })),
   ];
-  return [...nav, ...prod, ...wss, ...rooms, ...projs, ...intel, ...(isNative ? centerCmds() : []), ...ctl, ...(isNative ? [] : files), ...actions];
+  // Phase 21: nothing that leads into a module the user turned off
+  const off = (c: Cmd) => (c.id.startsWith("nav.") && moduleOff(c.id.slice(4))) || (c.id.startsWith("pi.") && moduleOff("intelligence"));
+  return [...nav, ...prod, ...wss, ...rooms, ...projs, ...intel, ...(isNative ? [...centerCmds(), ...backupCmds()] : []), ...ctl, ...(isNative ? [] : files), ...actions].filter((c) => !off(c));
+}
+
+/** Phase 21: S Backup — links only; creating and restoring are decided on its own screen. */
+function backupCmds(): Cmd[] {
+  const c = (id: string, href: string, keywords: string): Cmd => ({ id: `bk.${id}`, group: "cmd.group.backup", icon: "backup", label: t(`bkc.cmd.${id}`), keywords, run: () => router.go(href) });
+  return [
+    c("create", "#/backup/create", "yedek backup olustur create kaydet save"), c("library", "#/backup/library", "yedek backup liste list dogrula verify"),
+    c("restore", "#/backup/restore", "yedek backup geri yukle restore kurtar recover"), c("schedule", "#/backup/schedule", "yedek backup zamanla schedule otomatik automatic"),
+    c("modules", "#/settings/modules", "modul module eklenti extension ac kapat enable disable"),
+  ];
 }
 
 /** Phase 19: the unified Center, Personal Intelligence entries (PI-09) and work plans. Counts come from the shared

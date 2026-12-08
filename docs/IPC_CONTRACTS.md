@@ -413,3 +413,18 @@ Risk etiketi `commands.rs` `COMMAND_RISK` içinde. Pencere kısıtı `desktop_cm
 | `desktop_island_session_get` / `desktop_island_session_set(session)` | island | READ_ONLY / LOW_RISK | Taslak ≤ 4000 karakter, sohbet kimliği biçim denetimli; yalnız bellekte |
 
 `desktop_open("assistantSession")` kapalı `Route` enum'u ile çalışır. Taslak yüzde-kodlanır ve gönderilmez. Testler: `island_hand_off_is_a_typed_route_and_never_carries_markup_or_paths`, `deep_links_accept_only_s_routes`.
+
+## 26. Phase 21 — S Backup ve modül komutları (gerçek durum, 2026-12-08, ADR-0030, ADR-0031)
+Hepsi yalnız ana pencereden çağrılabilir. Kimlikler ve jetonlar biçim denetiminden geçer; bilinmeyen alan reddedilir.
+
+| Komut | Risk | Not |
+|---|---|---|
+| `backup_get_status`, `backup_list`, `backup_get_history`, `backup_estimate`, `backup_plan_remove` | READ_ONLY | |
+| `backup_pick_target`, `backup_add_file` | LOW_RISK | Yol native dialogdan gelir |
+| `backup_set_settings`, `backup_create`, `backup_cancel`, `backup_verify`, `backup_reveal` | LOW_RISK | Parola yalnız `create` / `verify` / `prepare_restore` çağrısında |
+| `backup_prepare_restore`, `backup_discard_restore` | LOW_RISK | Canlı veriyi değiştirmez |
+| `backup_execute_remove`, `backup_execute_restore`, `backup_execute_restart` | CONFIRMATION_REQUIRED | Tek kullanımlık jeton veya onaylanmış bekleyen geri yükleme |
+| `modules_list` | READ_ONLY | |
+| `modules_set_enabled` | LOW_RISK | Yalnız isteğe bağlı modüller |
+
+Olaylar (verisiz): `backup://changed` (200 ms'de en çok bir), `modules://changed`. Kapalı modülün her komutu `errors.module.off` döndürür.

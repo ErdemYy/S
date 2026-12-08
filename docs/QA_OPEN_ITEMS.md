@@ -385,3 +385,16 @@ Kapanan: PI-02, PI-04, PI-05, PI-09 (yukarıda, kanıtla). Phase 17 maddeleri (R
 | 20A-19 | Çok hızlı yerel yanıtta Asistan "çalışıyor"da, ses oturumu "düşünüyor"da, Island hızlı sorusu "meşgul"de takılabiliyordu (olay, gönderme çağrısından önce geliyordu) | Asistan / Ses / Island | KAPANDI (Phase 20A) | Asistan ve ses: qa-voice önce 77/82 (sohbet modu takıldı), düzeltmeden sonra 82/82. Island tarafı kodda düzeltildi; native koşusu 20A.9'da |
 
 **Phase 20A durdu (2026-12-08, kullanıcı kararı): PARTIAL.** 135 madde açık; gruplu liste `docs/reports/PHASE_20A_REPORT.md` §5, güncel durum kaynağı `docs/reviews/open-items.tsv`.
+
+## Phase 21 — S Backup & Extension Foundation (2026-12-08)
+| ID | Konu | Alan | Durum | Not |
+|---|---|---|---|---|
+| BKP-01 | Gerçek kullanıcı verisiyle yedek alma ve geri yükleme denenmedi | Backup | MANUAL | Bilinçli: testler yalnız sentetik veriyle yapıldı. İlk gerçek geri yüklemeyi kullanıcı başlatmalı. |
+| BKP-02 | Parolalı yedeğin başka bir bilgisayarda açılması denenmedi | Backup | BLOCKED (donanım) | Aynı bilgisayarda boş bir S veritabanına geri yükleme testi var. |
+| BKP-03 | Windows hesabına bağlı yedeğin başka bir gerçek Windows hesabında reddedildiği denenmedi | Backup | MANUAL | Anahtarı açılamayan yedek birim testiyle reddediliyor. |
+| BKP-04 | USB bellek ve ikinci disk: çıkarma, dolma ve Geri Dönüşüm Kutusu olmayan sürücü denenmedi | Backup | MANUAL | Yetersiz alan ve eksik dosya benzetimle test edildi. |
+| BKP-05 | Zamanlama: gerçek uyku, uyanma ve yaz saati geçişi denenmedi | Backup | MANUAL | S kapalıyken kaçırılan zaman ve vaktinde çalışma test edildi. |
+| BKP-06 | Geri yükleme hazırlanırken yedeğin içeriği S'nin klasöründe geçici olarak şifresiz durur; silme fiziksel silme değildir | Güvenlik | AÇIK | İşlem bitince ve her açılışta temizlenir. Canlı veritabanı da şifresizdir (KN-11 ile aynı sınır). |
+| BKP-07 | S Backup ve Modüller ekranlarının görsel kabulü, ekran okuyucu ve %125–200 ölçek denetimi yapılmadı | Arayüz | KULLANICI İNCELEMESİ | TR/EN, açık/koyu, ad ve taşma denetimi otomatik geçti. |
+| BKP-08 | Ses servisi, ses kapalıyken de 100 ms'lik denetim iş parçacığı tutuyor | Performans | AÇIK | Phase 16'dan kalma; Phase 21'de değiştirilmedi (PERFORMANCE_BUDGET §9). |
+| BKP-09 | Modül sisteminde üçüncü taraf eklenti, paket kurma ve izin isteme ekranı yok | Modüller | AÇIK | Faz sınırı gereği. 19 yerleşik modül kayıtlı; dördü kapatılabilir. |

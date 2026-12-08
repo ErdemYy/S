@@ -16,6 +16,12 @@ pub const TEST_DOC_ENV: &str = "S_TEST_PICK_DOC";
 enum Filter {
     Exe,
     Document,
+    Backup,
+}
+
+/// Native "open file" dialog for one S backup (Phase 21). The file is untrusted: `s-backup` vets it.
+pub fn pick_backup(owner: Option<isize>, title: &str) -> Result<Option<PathBuf>, ()> {
+    pick_one(owner, title, Filter::Backup)
 }
 
 /// Native "open file" dialog limited to executables (Phase 05: user-selected workspace apps). Shortcuts are not
@@ -46,6 +52,10 @@ pub fn pick_exe(owner: Option<isize>, title: &str) -> Result<Option<PathBuf>, ()
 /// Native "open file" dialog for one document (Phase 08 knowledge source). The returned file is vetted by the
 /// knowledge engine (supported type, not a sensitive name, not in a forbidden location). `Ok(None)` = cancelled.
 pub fn pick_document(owner: Option<isize>, title: &str) -> Result<Option<PathBuf>, ()> {
+    pick_one(owner, title, Filter::Document)
+}
+
+fn pick_one(owner: Option<isize>, title: &str, filter: Filter) -> Result<Option<PathBuf>, ()> {
     if crate::datadir::test_data_dir().is_some() {
         return Ok(std::env::var_os(TEST_DOC_ENV)
             .map(PathBuf::from)
@@ -58,7 +68,7 @@ pub fn pick_document(owner: Option<isize>, title: &str) -> Result<Option<PathBuf
     let title: Vec<u16> = title.encode_utf16().chain(std::iter::once(0)).collect();
     std::thread::Builder::new()
         .name("s-doc-picker".into())
-        .spawn(move || file_dialog(owner, &title, Filter::Document))
+        .spawn(move || file_dialog(owner, &title, filter))
         .map_err(|_| ())?
         .join()
         .map_err(|_| ())?
@@ -94,6 +104,10 @@ fn file_dialog(owner: Option<isize>, title: &[u16], filter: Filter) -> Result<Op
                 Filter::Exe => COMDLG_FILTERSPEC {
                     pszName: w!("Programs (*.exe)"),
                     pszSpec: w!("*.exe"),
+                },
+                Filter::Backup => COMDLG_FILTERSPEC {
+                    pszName: w!("S Backup (*.sbackup)"),
+                    pszSpec: w!("*.sbackup"),
                 },
                 Filter::Document => COMDLG_FILTERSPEC {
                     pszName: w!("Documents (md, txt, pdf, docx, pptx, xlsx)"),

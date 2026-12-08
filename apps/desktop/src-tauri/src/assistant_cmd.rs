@@ -112,6 +112,7 @@ pub fn assistant_set_key(
         provider.as_str(),
         if r.is_ok() { "stored" } else { "refused" },
     );
+    state.voice.svc.notify(); // Settings › Voice shows whether a key is stored
     r
 }
 
@@ -127,6 +128,7 @@ pub fn assistant_delete_key(
         provider.as_str(),
         if r.is_ok() { "deleted" } else { "refused" },
     );
+    state.voice.svc.notify(); // Settings › Voice shows whether a key is stored
     r
 }
 
@@ -247,7 +249,7 @@ impl ShellAssistantHost {
     }
 }
 
-fn row(k: &str, v: impl Into<String>) -> Row {
+pub(crate) fn row(k: &str, v: impl Into<String>) -> Row {
     Row {
         k: k.into(),
         v: v.into(),
@@ -339,6 +341,20 @@ impl ShellAssistantHost {
             .map(|p| p.name)
     }
 
+    /// The Assistant calls engines directly, not through IPC: a module the user turned off is refused here too.
+    fn module_on(&self, call: &ToolCall) -> Result<(), HostError> {
+        let id = match call {
+            ToolCall::GetStorageSummary | ToolCall::PrepareStorageScan { .. } => "storage",
+            ToolCall::GetAtlasRelationships { .. } => "atlas",
+            c if crate::intel_assistant::is_intel(c) => "intelligence",
+            _ => return Ok(()),
+        };
+        if self.st()?.modules.usable(id) {
+            Ok(())
+        } else {
+            Err(HostError::Unavailable)
+        }
+    }
     fn read_inner(&self, call: &ToolCall) -> Result<ToolData, HostError> {
         let st = self.st()?;
         let data = |value: Value, rows: Vec<Row>, category: ContextKind| ToolData {
@@ -568,12 +584,16 @@ impl ShellAssistantHost {
                     .collect();
                 Ok(d)
             }
+            ToolCall::GetBackupStatus => crate::backup_cmd::assistant(&st),
             ToolCall::GetStorageSummary => {
                 let vols: Vec<_> = crate::storage_cmd::volumes()
                     .into_iter()
                     .filter(|v| v.kind == "fixed")
                     .collect();
-                let mut projects = st.storage.project_storage().unwrap_or_default();
+                let mut projects = st
+                    .storage()
+                    .and_then(|s| s.project_storage().ok())
+                    .unwrap_or_default();
                 projects.sort_by(|a, b| b.total.logical.total_cmp(&a.total.logical));
                 projects.truncate(5);
                 let mut rows: Vec<Row> = vols
@@ -790,7 +810,10 @@ impl ShellAssistantHost {
                 let projects = st.projects.list().map_err(proj_err)?;
                 let wss = st.workspaces.list().unwrap_or_default();
                 let wfs = st.automation.list();
-                let sizes = st.storage.project_storage().unwrap_or_default();
+                let sizes = st
+                    .storage()
+                    .and_then(|s| s.project_storage().ok())
+                    .unwrap_or_default();
                 let sel: Vec<_> = projects
                     .iter()
                     .filter(|p| !p.hidden && project_id.as_ref().is_none_or(|id| &p.id == id))
@@ -835,6 +858,7 @@ impl ShellAssistantHost {
 
 impl AssistantHost for ShellAssistantHost {
     fn read(&self, call: &ToolCall) -> Result<ToolData, HostError> {
+        self.module_on(call)?;
         if let Some(r) = crate::control_assistant::read(&self.app, call) {
             return r;
         }
@@ -848,6 +872,7 @@ impl AssistantHost for ShellAssistantHost {
     }
 
     fn prepare(&self, call: &ToolCall) -> Result<Prepared, HostError> {
+        self.module_on(call)?;
         // Phase 18: remember / forget one Personal Intelligence record (no engine token)
         if crate::intel_assistant::is_intel(call) {
             let (title, rows, warnings) = crate::intel_assistant::prepare(&self.app, call)?;
@@ -1111,7 +1136,8 @@ impl AssistantHost for ShellAssistantHost {
             }
             ToolCall::PrepareStorageScan { root_id } => {
                 let r = st
-                    .storage
+                    .storage()
+                    .ok_or(HostError::Unavailable)?
                     .roots()
                     .map_err(|_| HostError::Unavailable)?
                     .into_iter()
@@ -1133,6 +1159,7 @@ impl AssistantHost for ShellAssistantHost {
 
     fn apply(&self, p: &Prepared) -> Result<Vec<Row>, HostError> {
         use s_automation::model::Spec;
+        self.module_on(&p.call)?;
         if crate::intel_assistant::is_intel(&p.call) {
             return crate::intel_assistant::apply(&self.app, &p.call);
         }

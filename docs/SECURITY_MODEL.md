@@ -314,3 +314,15 @@ Her engine işlemi derleme zamanında bir risk seviyesiyle etiketlenir (`#[s_com
 - **Dış konuşma tanıma:** kapalı gelir, ayrı onay jetonu ister, yalnız ana pencereden açılır ve Gizlilik Merkezi'nde görünür. Ses yalnız bellekte tutulur; istek gövdesi gönderimden sonra sıfırlanır. Sağlayıcının hata metni gösterilmez ve loglanmaz (ADR-0026 ekleri).
 - **Asistan:** `draft_automation` yalnız S'nin kendi şablonlarından, onay kartıyla ve **kapalı** otomasyon oluşturur. Sorulan soruya verilen kısa yanıt 120 saniye ve aynı sohbetle sınırlıdır; hafıza silmede kullanılmaz.
 - **Uygulama seçimi:** pencere komutu birden fazla farklı programla eşleşirse S tahmin etmez, reddeder.
+
+## 32. Phase 21 uygulaması — S Backup ve modüller (2026-12-08, ADR-0030, ADR-0031)
+- **Yedek dosyası güvenilmez girdidir.** Girdi adı yol değildir ve izin listesindedir. Boyut, oran, süre ve manifest sınırları açarken uygulanır. İçindeki veritabanı sertleştirilmiş bağlantıyla okunur ve canlı veritabanına hiçbir zaman bağlanmaz.
+- **Sırlar yedeğe girmez:** API anahtarı, parola, oturum jetonu, uzak cihaz kaydı, sağlayıcı kimlik dosyası. Dışa aktarma izin listesiyle çalışır.
+- **Parola** tek çağrıyla gelir; saklanmaz, loglanmaz, geri döndürülmez. Anahtarlar bellekten silinir.
+- **Yollar ön yüzden gelmez:** hedef ve eklenen dosya native dialogdan seçilir, gerisi yedek kimliğiyle adreslenir.
+- **Geri yükleme:** hazırla → tek kullanımlık jeton → güvenlik yedeği → yeniden başlatma → tek işlem. Assistant, S Command, Automation, Island ve uzak yüzeyin onay yolu yoktur.
+- **Geri yüklenen veri yetki taşımaz:** otomasyonlar kapalı gelir, uygulama onayları sıfırlanır, dış gönderim onayı geri gelmez.
+- **Kaldırma** yalnız S'nin oluşturduğu ve değişmemiş dosyayı Geri Dönüşüm Kutusu'na taşır. Kullanıcının eklediği dosya yalnız listeden çıkar.
+- **Modül kapısı:** kapalı modülün komutu IPC girişinde reddedilir. Manifest yetki vermez, izin devralınmaz, kod yüklenmez.
+- **Uzak dinleyici** kilitli kalır; modül ekranından açılamaz.
+- **Kalan risk:** hazırlanan geri yükleme ve `s.vN.bak` kopyaları kullanıcının profilinde şifresizdir (canlı veritabanıyla aynı koruma düzeyi).

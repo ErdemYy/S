@@ -79,3 +79,9 @@ apps/desktop/dist/
 
 # Phase 18: Personal Intelligence exports (user memory) are never scanned
 s-personal-intelligence-*.json
+
+# Phase 21: S backups, databases and their working files (user data) are never scanned
+*.sbackup
+*.db
+*.db-wal
+*.db-shm
