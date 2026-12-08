@@ -32,7 +32,7 @@ const TERMINAL = new Set(["completed", "partiallyCompleted", "failed", "cancelle
 const MAX_NODES = 48;
 
 interface Work { id: string | null; version: number | null; name: string; description: string; enabled: boolean; template: string | null; damaged: boolean; graph: Graph; policy: Policy }
-interface Refs { projects: { v: string; l: string }[]; workspaces: { v: string; l: string }[]; apps: { v: string; l: string }[]; roots: { v: string; l: string }[] }
+interface Refs { projects: { v: string; l: string }[]; workspaces: { v: string; l: string }[]; apps: { v: string; l: string }[]; roots: { v: string; l: string }[]; profiles: { v: string; l: string }[] }
 
 // module cache (survives screen changes; the engine is the source of truth)
 let catalog: SpecInfo[] = [];
@@ -47,7 +47,7 @@ const riskOf = (n: GNode): AuRisk => info(n.spec.type)?.risk ?? "read";
 const RISKS: AuRisk[] = ["read", "low", "confirm"];
 const maxRisk = (g: Graph): AuRisk => g.nodes.reduce<AuRisk>((m, n) => (RISKS.indexOf(riskOf(n)) > RISKS.indexOf(m) ? riskOf(n) : m), "read");
 const when = (ms: number | null | undefined, o: Intl.DateTimeFormatOptions = { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) => (ms ? new Date(ms).toLocaleString(locale(), o) : "—");
-const EV = new Set(["user", "clock", "ui", "history", "workspaces", "projects", "apps", "knowledge", "storage", "test", "hook", "system:cache", "ai:hook", "focus:ui", "projects:git", "projects:runtime"]);
+const EV = new Set(["user", "clock", "ui", "history", "workspaces", "projects", "apps", "knowledge", "storage", "test", "hook", "system:cache", "ai:hook", "focus:ui", "developer", "projects:git", "projects:runtime"]);
 /** Evidence is a short source code from the engine; known ones are translated, anything else is shown escaped. */
 const ev = (x: string | null | undefined) => (x ? (EV.has(x) ? t(`au.ev.${x.replace(":", "_")}`) : x) : "");
 const key = (k: string | null | undefined, ns: string) => (k && /^[a-zA-Z.]+$/.test(k) ? (k.startsWith("au.") ? t(k) : t(`${ns}.${k}`)) : esc(k ?? ""));
@@ -58,11 +58,12 @@ async function loadStatic() {
 }
 async function loadRefs(): Promise<Refs> {
   if (refs) return refs;
-  const r: Refs = { projects: [], workspaces: [], apps: [], roots: [] };
+  const r: Refs = { projects: [], workspaces: [], apps: [], roots: [], profiles: [] };
   await Promise.all([
     commands.projectsList().then((x) => { r.projects = x.filter((p) => !p.archived).map((p) => ({ v: p.id, l: p.name })); }).catch(() => {}),
     commands.workspacesList().then((x) => { r.workspaces = x.filter((w) => !w.archived).map((w) => ({ v: w.id, l: w.name })); }).catch(() => {}),
     commands.workspacesListApps().then((x) => { r.apps = x.filter((a) => !a.ai && a.status === "available").map((a) => ({ v: a.app.kind === "known" ? `k:${a.app.id}` : a.app.id, l: a.label })); }).catch(() => {}),
+    commands.developerListRuns(null).then((x) => { r.profiles = x.profiles.filter((p) => p.approved).map((p) => ({ v: p.id, l: p.name })); }).catch(() => {}),
     commands.storageGetOverview().then((x) => { r.roots = x.roots.map((s) => ({ v: String(s.id), l: s.label })); }).catch(() => {}),
   ]);
   refs = r; return r;

@@ -117,3 +117,10 @@ Ortam: release `S.exe` (9 271 296 bayt), WebView2, RTX 4050 + Radeon iGPU, Ryzen
 9. **Az bağımlılık.** Yeni paket gerekçe, lisans ve boyut notu ister.
 
 Bilinen eski istisna: ses servisi açılıştan itibaren 100 ms'lik bir denetim iş parçacığı tutar (Phase 16). Phase 21'de değiştirilmedi; BKP-08 olarak izlenir.
+
+### Performans backlog'u (Phase 33 ve 36'da ele alınır)
+| Konu | Ölçüm (Phase 22, tek koşu) | Bilinmeyen |
+|---|---|---|
+| Geliştirici Merkezi'nden çıkınca WebView2 belleği geri verilmiyor | S ağacı 141 MB (Home) → 213 MB; çıkıştan sonra 15 sn içinde 213 MB kaldı | Bellek baskısı altında veya daha uzun sürede geri verilip verilmediği |
+| Boşta CPU koşudan koşuya değişiyor | Bir çekirdeğin %0,4–4'ü; iki eski koşuda açılıştan hemen sonra %10–12 | Kaynağı ayrıştırılmadı (WebView2, ses denetim iş parçacığı BKP-08, sistem yükü) |
+| Büyük gerçek depo ve gerçek Docker | Ölçülmedi | DEV-02 |

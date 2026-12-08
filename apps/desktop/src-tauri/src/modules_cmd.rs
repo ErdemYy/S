@@ -38,6 +38,12 @@ const CATALOG: Catalog = &[
     ("remote.listen", R::Confirm, C::OptIn),
     ("backup.create", R::Low, C::EachTime),
     ("backup.restore", R::Confirm, C::EachTime),
+    ("developer.read", R::Read, C::None),
+    ("developer.git-write", R::Confirm, C::EachTime),
+    ("developer.run", R::Confirm, C::EachTime),
+    ("developer.docker", R::Confirm, C::EachTime),
+    ("developer.github", R::Low, C::OptIn),
+    ("terminal.interactive", R::Low, C::EachTime),
 ];
 
 struct Def {
@@ -227,6 +233,33 @@ const BUILT_IN: &[Def] = &[
         ..D
     },
     Def {
+        id: "developer",
+        policy: P::Optional,
+        deps: (&["projects", "system"], &[]),
+        perms: &[
+            ("developer.read", R::Read, S::Projects, C::None),
+            ("developer.git-write", R::Confirm, S::Projects, C::EachTime),
+            ("developer.run", R::Confirm, S::Projects, C::EachTime),
+            ("developer.docker", R::Confirm, S::Windows, C::EachTime),
+            ("developer.github", R::Low, S::Network, C::OptIn),
+        ],
+        routes: &["#/developer"],
+        commands: &["developer_"],
+        // what the user's own programs need is not part of S's budget
+        budget: (60, 0, 0),
+        ..D
+    },
+    Def {
+        id: "terminal",
+        policy: P::Optional,
+        deps: (&["projects"], &[]),
+        // granted to the terminal window only; no other module can declare it
+        perms: &[("terminal.interactive", R::Low, S::Windows, C::EachTime)],
+        commands: &["terminal_"],
+        budget: (120, 0, 0),
+        ..D
+    },
+    Def {
         id: "settings",
         routes: &["#/settings"],
         settings: &["modules"],
@@ -375,6 +408,12 @@ fn list(st: &AppState) -> Vec<ModuleInfo> {
         let v = st.voice.svc.status();
         m.mark("voice", v.mic_open || v.speaking || v.worker.running);
     }
+    if m.usable("developer") {
+        m.mark("developer", st.developer.running() > 0);
+    }
+    if m.usable("terminal") {
+        m.mark("terminal", st.terminal.sessions.running() > 0);
+    }
     if let Some(b) = &st.backup {
         m.mark("backup", b.status().op.is_some());
     }
@@ -412,6 +451,18 @@ pub fn modules_set_enabled(
     enabled: bool,
 ) -> Result<Vec<ModuleInfo>, SError> {
     only(&window, &[MAIN])?;
+    // a running program is never ended as a side effect of a switch
+    let busy = match id.as_str() {
+        "developer" => state.developer.running() > 0,
+        "terminal" => state.terminal.sessions.running() > 0,
+        _ => false,
+    };
+    if busy && !enabled {
+        return Err(SError::unavailable("errors.module.busy"));
+    }
+    if id == "terminal" && !enabled {
+        crate::terminal_cmd::release(&app);
+    }
     let off = state
         .modules
         .lock()

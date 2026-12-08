@@ -1,0 +1,27 @@
+[package]
+name = "s-developer"
+description = "Developer Hub engine (MODULE_CATALOG layer 5, ADR-0033): development tool inventory, project environments read from manifests as data, Git Center and GitHub reads, approved run profiles with bounded output and parsed test results, Docker Engine control by typed requests, Graphify summaries, terminal start specifications. Nothing runs, scans or connects until the user opens or asks for it."
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+specta.workspace = true
+s-core.workspace = true
+s-persistence.workspace = true
+s-security.workspace = true
+s-terminal.workspace = true
+s-system.workspace = true
+s-projects.workspace = true
+# already in the dependency graph (s-backup); binds an approval to the exact program, arguments and script
+sha2 = "0.10"
+# Cargo.toml / pyproject.toml / lock files as data. Already in the lock file through Tauri's build tools (MIT/Apache-2.0)
+toml = { version = "1", default-features = false, features = ["parse", "serde", "std"] }
+
+[target.'cfg(windows)'.dependencies]
+windows-registry.workspace = true

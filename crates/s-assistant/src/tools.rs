@@ -56,6 +56,9 @@ pub enum ToolId {
     DraftAutomation,
     // Phase 18 — Personal Intelligence (Local Intelligence only: never offered to or callable by a model)
     GetBackupStatus,
+    GetDeveloperStatus,
+    OpenTerminal,
+    RunDevProfile,
     GetPersonalBriefing,
     GetProjectContinuity,
     RecallMemories,
@@ -818,6 +821,48 @@ pub static TOOLS: &[ToolSpec] = &[
         "approval card"
     ),
     spec!(
+        GetDeveloperStatus,
+        "get_developer_status",
+        "Development tools, listening ports, Docker containers or the last builds and tests S ran. No output, path or command line. Local only.",
+        Read,
+        false,
+        false,
+        "developer.read",
+        Projects,
+        15000,
+        NONE,
+        ERR_READ,
+        "{developer}"
+    ),
+    spec!(
+        OpenTerminal,
+        "open_terminal",
+        "Open an empty terminal, optionally in a registered project. Nothing is typed into it. User-only.",
+        Low,
+        false,
+        true,
+        "terminal.interactive",
+        Projects,
+        5000,
+        "opens a terminal window",
+        ERR_ACT,
+        "approval card"
+    ),
+    spec!(
+        RunDevProfile,
+        "run_dev_profile",
+        "Start a run profile the user has already confirmed in the Developer Hub. Takes no command. User-only.",
+        Confirm,
+        false,
+        true,
+        "developer.run",
+        Projects,
+        5000,
+        "runs a program of the project",
+        ERR_ACT,
+        "approval card"
+    ),
+    spec!(
         GetBackupStatus,
         "get_backup_status",
         "State of S's own backups: last backup, how many, schedule, problems. No paths or content. Local only.",
@@ -1110,6 +1155,18 @@ pub enum ToolCall {
         task_id: Option<String>,
     },
     GetBackupStatus,
+    /// tools | ports | docker | runs
+    GetDeveloperStatus {
+        topic: &'static str,
+    },
+    OpenTerminal {
+        project_id: Option<String>,
+    },
+    RunDevProfile {
+        project_id: String,
+        /// test | build | service
+        kind: &'static str,
+    },
     GetPersonalBriefing,
     /// None: the recent projects' resume cards
     GetProjectContinuity {
@@ -1242,6 +1299,9 @@ impl ToolCall {
             C::DraftAiTask { .. } => ToolId::DraftAiTask,
             C::CancelAiTask { .. } => ToolId::CancelAiTask,
             C::GetBackupStatus => ToolId::GetBackupStatus,
+            C::GetDeveloperStatus { .. } => ToolId::GetDeveloperStatus,
+            C::OpenTerminal { .. } => ToolId::OpenTerminal,
+            C::RunDevProfile { .. } => ToolId::RunDevProfile,
             C::GetPersonalBriefing => ToolId::GetPersonalBriefing,
             C::GetProjectContinuity { .. } => ToolId::GetProjectContinuity,
             C::RecallMemories { .. } => ToolId::RecallMemories,
@@ -1483,6 +1543,9 @@ impl ToolCall {
             | T::ExecuteApprovedAutomation
             | T::CancelAiTask
             | T::GetBackupStatus
+            | T::GetDeveloperStatus
+            | T::OpenTerminal
+            | T::RunDevProfile
             | T::GetPersonalBriefing
             | T::GetProjectContinuity
             | T::RecallMemories

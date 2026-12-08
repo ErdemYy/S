@@ -377,6 +377,69 @@ export const commands = {
 	intelDeleteGoal: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("intel_delete_goal", { id }, options),
 	intelPlanClear: (input: IntClearInput_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<IntClearPlan>("intel_plan_clear", { input }, options),
 	intelExecuteClear: (token: string, options?: InvokeOptions) => __TAURI_INVOKE<number>("intel_execute_clear", { token }, options),
+	developerListTools: (refresh: boolean, options?: InvokeOptions) => __TAURI_INVOKE<DevToolRow_Serialize[]>("developer_list_tools", { refresh }, options),
+	developerOpenSite: (tool: DevTool, options?: InvokeOptions) => __TAURI_INVOKE<null>("developer_open_site", { tool }, options),
+	developerGetEnvironment: (project: string, options?: InvokeOptions) => __TAURI_INVOKE<DevProjectEnv_Serialize>("developer_get_environment", { project }, options),
+	developerListDependencies: (project: string, options?: InvokeOptions) => __TAURI_INVOKE<DevDependency_Serialize[]>("developer_list_dependencies", { project }, options),
+	developerGetGraph: (project: string, options?: InvokeOptions) => __TAURI_INVOKE<DevGraphInfo_Serialize>("developer_get_graph", { project }, options),
+	developerGetPrefs: (options?: InvokeOptions) => __TAURI_INVOKE<DevPrefs_Serialize>("developer_get_prefs", undefined, options),
+	developerSetPrefs: (prefs: DevPrefs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<null>("developer_set_prefs", { prefs }, options),
+	developerGitOverview: (project: string, options?: InvokeOptions) => __TAURI_INVOKE<GitOverview_Serialize>("developer_git_overview", { project }, options),
+	developerGitDiff: (project: string, staged: boolean, path: string | null, options?: InvokeOptions) => __TAURI_INVOKE<GitPatch>("developer_git_diff", { project, staged, path }, options),
+	developerGitCommit: (project: string, commit: string, options?: InvokeOptions) => __TAURI_INVOKE<CommitDetail_Serialize>("developer_git_commit", { project, commit }, options),
+	developerPlanGit: (project: string, change: GitChange, options?: InvokeOptions) => __TAURI_INVOKE<GitPlan>("developer_plan_git", { project, change }, options),
+	developerExecuteGit: (token: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("developer_execute_git", { token }, options),
+	developerGithubState: (project: string | null, options?: InvokeOptions) => __TAURI_INVOKE<GithubState_Serialize>("developer_github_state", { project }, options),
+	developerGithubAccount: (options?: InvokeOptions) => __TAURI_INVOKE<boolean | null>("developer_github_account", undefined, options),
+	developerGithubOverview: (project: string, options?: InvokeOptions) => __TAURI_INVOKE<GhOverview_Serialize>("developer_github_overview", { project }, options),
+	developerGithubRun: (project: string, run: string, options?: InvokeOptions) => __TAURI_INVOKE<GhJob[]>("developer_github_run", { project, run }, options),
+	developerOpenGithub: (url: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("developer_open_github", { url }, options),
+	developerListRuns: (project: string | null, options?: InvokeOptions) => __TAURI_INVOKE<DevRunList_Serialize>("developer_list_runs", { project }, options),
+	developerRunOutput: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<DevRunOutput>("developer_run_output", { id }, options),
+	developerSaveProfile: (id: string | null, project: string, input: DevProfileInput_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<DevProfile_Serialize>("developer_save_profile", { id, project, input }, options),
+	developerDeleteProfile: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("developer_delete_profile", { id }, options),
+	developerPlanRun: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<DevRunPlan_Serialize>("developer_plan_run", { id }, options),
+	developerExecuteRun: (token: string, options?: InvokeOptions) => __TAURI_INVOKE<DevRunInfo_Serialize>("developer_execute_run", { token }, options),
+	developerStopRun: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<DevStopResult_Serialize>("developer_stop_run", { id }, options),
+	developerExecuteKill: (token: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("developer_execute_kill", { token }, options),
+	developerListPorts: (options?: InvokeOptions) => __TAURI_INVOKE<DevLocalPort_Serialize[]>("developer_list_ports", undefined, options),
+	developerCheckPort: (port: number, options?: InvokeOptions) => __TAURI_INVOKE<DevPortCheck_Serialize>("developer_check_port", { port }, options),
+	developerOpenPort: (port: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("developer_open_port", { port }, options),
+	developerGetDocker: (options?: InvokeOptions) => __TAURI_INVOKE<DockerOverview_Serialize>("developer_get_docker", undefined, options),
+	developerDockerStats: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<DockerStats_Serialize>("developer_docker_stats", { id }, options),
+	developerDockerLogs: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("developer_docker_logs", { id }, options),
+	developerPlanDocker: (id: string, action: DockerAction, options?: InvokeOptions) => __TAURI_INVOKE<DockerPlan>("developer_plan_docker", { id, action }, options),
+	developerExecuteDocker: (token: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("developer_execute_docker", { token }, options),
+	developerGetWsl: (options?: InvokeOptions) => __TAURI_INVOKE<WslFrame_Serialize>("developer_get_wsl", undefined, options),
+	terminalListShells: (options?: InvokeOptions) => __TAURI_INVOKE<TermShells_Serialize>("terminal_list_shells", undefined, options),
+	terminalList: (options?: InvokeOptions) => __TAURI_INVOKE<TermInfo_Serialize[]>("terminal_list", undefined, options),
+	terminalOpen: (request: ShellRequest_Deserialize, cols: number, rows: number, options?: InvokeOptions) => __TAURI_INVOKE<TermInfo_Serialize>("terminal_open", { request, cols, rows }, options),
+	terminalShow: (id: string | null, options?: InvokeOptions) => __TAURI_INVOKE<null>("terminal_show", { id }, options),
+	terminalRename: (id: string, title: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("terminal_rename", { id, title }, options),
+	/**  Close a session the normal way (programs get the "console is closing" signal and a few seconds). */
+	terminalClose: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<TermClose_Serialize>("terminal_close", { id }, options),
+	terminalExecuteKill: (token: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("terminal_execute_kill", { token }, options),
+	terminalGetSettings: (options?: InvokeOptions) => __TAURI_INVOKE<TermSettings_Serialize>("terminal_get_settings", undefined, options),
+	terminalSetSettings: (settings: TermSettings_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<TermSettings_Serialize>("terminal_set_settings", { settings }, options),
+	terminalBoot: (options?: InvokeOptions) => __TAURI_INVOKE<TermBoot_Serialize>("terminal_boot", undefined, options),
+	terminalAttach: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<TermAttach_Serialize>("terminal_attach", { id }, options),
+	terminalDetach: (id: string, lease: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("terminal_detach", { id, lease }, options),
+	terminalRead: (id: string, lease: string, options?: InvokeOptions) => __TAURI_INVOKE<TermRead>("terminal_read", { id, lease }, options),
+	/**  Keyboard input of the user. This is the only function in S that writes to a terminal. */
+	terminalWrite: (id: string, lease: string, data: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("terminal_write", { id, lease, data }, options),
+	terminalResize: (id: string, lease: string, cols: number, rows: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("terminal_resize", { id, lease, cols, rows }, options),
+	/**
+	 *  Answer to the close question. `end`: every session is closed the normal way first; one that does not end keeps the
+	 *  window open (`false`).
+	 */
+	terminalCloseWindow: (end: boolean, options?: InvokeOptions) => __TAURI_INVOKE<boolean>("terminal_close_window", { end }, options),
+	/**
+	 *  Text the user selected and chose to pass on. It waits in memory as an Assistant *draft*: nothing is sent, and the
+	 *  existing preview and consent apply when the user sends it.
+	 */
+	terminalShare: (text: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("terminal_share", { text }, options),
+	/**  One-time pick-up by the Assistant screen. */
+	terminalTakeShare: (options?: InvokeOptions) => __TAURI_INVOKE<string | null>("terminal_take_share", undefined, options),
 	backupGetStatus: (options?: InvokeOptions) => __TAURI_INVOKE<BackupStatus_Serialize>("backup_get_status", undefined, options),
 	backupList: (options?: InvokeOptions) => __TAURI_INVOKE<BackupItem_Serialize[]>("backup_list", undefined, options),
 	backupGetHistory: (options?: InvokeOptions) => __TAURI_INVOKE<BackupHistoryRow_Serialize[]>("backup_get_history", undefined, options),
@@ -3132,6 +3195,42 @@ export type Cmp = { op: "eq"; value: Val } | { op: "ne"; value: Val } | { op: "g
 /**  text fields only, case-insensitive */
 { op: "contains"; text: string } | { op: "isAvailable" } | { op: "isUnavailable" };
 
+export type CommitDetail = CommitDetail_Serialize | CommitDetail_Deserialize;
+
+export type CommitDetail_Deserialize = {
+	id: string,
+	time?: number | null,
+	author: string,
+	message: string,
+	files: CommitFile_Deserialize[],
+	patch: GitPatch,
+};
+
+export type CommitDetail_Serialize = {
+	id: string,
+	time: number | null,
+	author: string,
+	message: string,
+	files: CommitFile_Serialize[],
+	patch: GitPatch,
+};
+
+export type CommitFile = CommitFile_Serialize | CommitFile_Deserialize;
+
+export type CommitFile_Deserialize = {
+	path: string,
+	/**  `None` for binary files */
+	added?: number | null,
+	removed?: number | null,
+};
+
+export type CommitFile_Serialize = {
+	path: string,
+	/**  `None` for binary files */
+	added: number | null,
+	removed: number | null,
+};
+
 export type Comparison = Comparison_Serialize | Comparison_Deserialize;
 
 export type Comparison_Deserialize = {
@@ -3156,6 +3255,12 @@ export type Comparison_Serialize = {
 export type Component = {
 	path: string,
 	techs: Tech[],
+};
+
+export type ComposeProject = {
+	name: string,
+	running: number,
+	total: number,
 };
 
 export type ComputerInfo = ComputerInfo_Serialize | ComputerInfo_Deserialize;
@@ -4479,6 +4584,466 @@ export type DeskVoiceBrief = {
 	speaking: boolean,
 };
 
+export type DevCounts = {
+	passed: number,
+	failed: number,
+	skipped: number,
+};
+
+export type DevDepKind = "runtime" | "dev" | "build" | "optional" | "peer";
+
+export type DevDependency = DevDependency_Serialize | DevDependency_Deserialize;
+
+export type DevDependency_Deserialize = {
+	name: string,
+	kind: DevDepKind,
+	/**  version or range as written; `None` when the manifest gives none (path, git, workspace) */
+	declared?: string | null,
+	/**  from the lock file; `None` = no lock file, or the entry is not clear */
+	locked?: string | null,
+	manifest: string,
+	/**  npm · cargo · python · go · nuget */
+	ecosystem: string,
+};
+
+export type DevDependency_Serialize = {
+	name: string,
+	kind: DevDepKind,
+	/**  version or range as written; `None` when the manifest gives none (path, git, workspace) */
+	declared: string | null,
+	/**  from the lock file; `None` = no lock file, or the entry is not clear */
+	locked: string | null,
+	manifest: string,
+	/**  npm · cargo · python · go · nuget */
+	ecosystem: string,
+};
+
+export type DevEnvVar = {
+	name: string,
+	value: string,
+};
+
+export type DevGraphInfo = DevGraphInfo_Serialize | DevGraphInfo_Deserialize;
+
+export type DevGraphInfo_Deserialize = {
+	present: boolean,
+	/**  time of graph.json */
+	updatedAt?: number | null,
+	graphBytes?: number | null,
+	nodes?: number | null,
+	edges?: number | null,
+	communities?: number | null,
+	/**  commit the graph was built from, when the report names it */
+	commit?: string | null,
+	cycleCount?: number | null,
+	/**  the first cycles as listed */
+	cycles: string[],
+};
+
+export type DevGraphInfo_Serialize = {
+	present: boolean,
+	/**  time of graph.json */
+	updatedAt: number | null,
+	graphBytes: number | null,
+	nodes: number | null,
+	edges: number | null,
+	communities: number | null,
+	/**  commit the graph was built from, when the report names it */
+	commit: string | null,
+	cycleCount: number | null,
+	/**  the first cycles as listed */
+	cycles: string[],
+};
+
+export type DevLocalPort = DevLocalPort_Serialize | DevLocalPort_Deserialize;
+
+export type DevLocalPort_Deserialize = {
+	port: number,
+	proto: string,
+	/**  loopback · all · specific */
+	bind: string,
+	address: string,
+	pid: number,
+	/**  file name of the owning program; `None` when Windows does not tell */
+	process?: string | null,
+	connections: number,
+	/**  started by S: a run or a terminal session */
+	runId?: string | null,
+	terminalId?: string | null,
+	/**  project of that run / terminal, or the project the program file itself belongs to */
+	projectId?: string | null,
+	/**  registered on a run profile, so it may be checked */
+	registered: boolean,
+};
+
+export type DevLocalPort_Serialize = {
+	port: number,
+	proto: string,
+	/**  loopback · all · specific */
+	bind: string,
+	address: string,
+	pid: number,
+	/**  file name of the owning program; `None` when Windows does not tell */
+	process: string | null,
+	connections: number,
+	/**  started by S: a run or a terminal session */
+	runId: string | null,
+	terminalId: string | null,
+	/**  project of that run / terminal, or the project the program file itself belongs to */
+	projectId: string | null,
+	/**  registered on a run profile, so it may be checked */
+	registered: boolean,
+};
+
+export type DevManifest = {
+	/**  relative to the project, `/` separated */
+	path: string,
+	/**  `package.json`, `Cargo.toml`, … */
+	kind: string,
+	/**  the file exists but could not be read as its format */
+	unreadable: boolean,
+};
+
+export type DevOrigin = "user" | "assistant" | "automation";
+
+export type DevParser = 
+/**  no test result expected (services, builds, formatters) */
+"none" | "cargoTest" | "pytest" | 
+/**  Vitest and Jest summaries */
+"vitest" | "nodeTest" | "playwright" | "goTest" | "dotnetTest";
+
+export type DevPortCheck = DevPortCheck_Serialize | DevPortCheck_Deserialize;
+
+export type DevPortCheck_Deserialize = {
+	open: boolean,
+	/**  status of `HEAD /` when the program speaks HTTP */
+	http?: number | null,
+	ms: number,
+};
+
+export type DevPortCheck_Serialize = {
+	open: boolean,
+	/**  status of `HEAD /` when the program speaks HTTP */
+	http: number | null,
+	ms: number,
+};
+
+export type DevPrefs = DevPrefs_Serialize | DevPrefs_Deserialize;
+
+export type DevPrefs_Deserialize = {
+	/**  the user allowed S to ask github.com through `gh` */
+	github?: boolean,
+	/**  the Island may say that a test, a build or a service ended (name only) */
+	notify?: boolean,
+};
+
+export type DevPrefs_Serialize = {
+	/**  the user allowed S to ask github.com through `gh` */
+	github: boolean,
+	/**  the Island may say that a test, a build or a service ended (name only) */
+	notify: boolean,
+};
+
+export type DevProfile = DevProfile_Serialize | DevProfile_Deserialize;
+
+/**  What the user edits. */
+export type DevProfileInput = DevProfileInput_Serialize | DevProfileInput_Deserialize;
+
+/**  What the user edits. */
+export type DevProfileInput_Deserialize = {
+	name: string,
+	kind: DevRunKind,
+	tool: DevTool,
+	/**  Python only: use the interpreter of this environment folder of the project */
+	venv?: string | null,
+	args: string[],
+	/**  relative to the project, "" = the project folder */
+	dir: string,
+	env: DevEnvVar[],
+	ports: number[],
+	parser: DevParser,
+	/**  0 = no limit (services only) */
+	timeoutSecs: number,
+};
+
+/**  What the user edits. */
+export type DevProfileInput_Serialize = {
+	name: string,
+	kind: DevRunKind,
+	tool: DevTool,
+	/**  Python only: use the interpreter of this environment folder of the project */
+	venv: string | null,
+	args: string[],
+	/**  relative to the project, "" = the project folder */
+	dir: string,
+	env: DevEnvVar[],
+	ports: number[],
+	parser: DevParser,
+	/**  0 = no limit (services only) */
+	timeoutSecs: number,
+};
+
+export type DevProfile_Deserialize = {
+	id: string,
+	projectId: string,
+	/**  fingerprint the user approved */
+	approved?: string | null,
+	approvedAt?: number | null,
+	createdAt: number | null,
+} & DevProfileInput_Deserialize;
+
+export type DevProfile_Serialize = {
+	id: string,
+	projectId: string,
+	/**  fingerprint the user approved */
+	approved: string | null,
+	approvedAt: number | null,
+	createdAt: number | null,
+} & DevProfileInput_Serialize;
+
+export type DevProjectEnv = DevProjectEnv_Serialize | DevProjectEnv_Deserialize;
+
+export type DevProjectEnv_Deserialize = {
+	technologies: string[],
+	managers: string[],
+	testFrameworks: string[],
+	manifests: DevManifest[],
+	requirements: DevRequirement_Deserialize[],
+	scripts: DevScript[],
+	venvs: DevVenv_Deserialize[],
+	/**  names of environment files that exist; S does not read their values */
+	envFiles: string[],
+	/**  more manifests or folders exist than S reads */
+	truncated: boolean,
+	dependencyCount: number,
+};
+
+export type DevProjectEnv_Serialize = {
+	technologies: string[],
+	managers: string[],
+	testFrameworks: string[],
+	manifests: DevManifest[],
+	requirements: DevRequirement_Serialize[],
+	scripts: DevScript[],
+	venvs: DevVenv_Serialize[],
+	/**  names of environment files that exist; S does not read their values */
+	envFiles: string[],
+	/**  more manifests or folders exist than S reads */
+	truncated: boolean,
+	dependencyCount: number,
+};
+
+export type DevRequirement = DevRequirement_Serialize | DevRequirement_Deserialize;
+
+export type DevRequirement_Deserialize = {
+	tool: DevTool,
+	/**  as written in the project; `None` = any version */
+	want?: string | null,
+	source: string,
+	installed: boolean,
+};
+
+export type DevRequirement_Serialize = {
+	tool: DevTool,
+	/**  as written in the project; `None` = any version */
+	want: string | null,
+	source: string,
+	installed: boolean,
+};
+
+export type DevRunInfo = DevRunInfo_Serialize | DevRunInfo_Deserialize;
+
+export type DevRunInfo_Deserialize = {
+	id: string,
+	profileId: string,
+	projectId: string,
+	name: string,
+	kind: DevRunKind,
+	origin: DevOrigin,
+	state: DevRunState,
+	exitCode?: number | null,
+	counts?: DevCounts | null,
+	/**  repository state when it started; `None` = not a repository S reads */
+	commit?: string | null,
+	dirty?: boolean | null,
+	ports: number[],
+	queuedAt: number | null,
+	startedAt?: number | null,
+	endedAt?: number | null,
+};
+
+export type DevRunInfo_Serialize = {
+	id: string,
+	profileId: string,
+	projectId: string,
+	name: string,
+	kind: DevRunKind,
+	origin: DevOrigin,
+	state: DevRunState,
+	exitCode: number | null,
+	counts: DevCounts | null,
+	/**  repository state when it started; `None` = not a repository S reads */
+	commit: string | null,
+	dirty: boolean | null,
+	ports: number[],
+	queuedAt: number | null,
+	startedAt: number | null,
+	endedAt: number | null,
+};
+
+export type DevRunKind = 
+/**  runs until it is stopped */
+"service" | "test" | "build" | "task";
+
+export type DevRunList = DevRunList_Serialize | DevRunList_Deserialize;
+
+export type DevRunList_Deserialize = {
+	profiles: DevProfile_Deserialize[],
+	/**  running and queued */
+	live: DevRunInfo_Deserialize[],
+	/**  ended, newest first */
+	results: DevRunInfo_Deserialize[],
+};
+
+export type DevRunList_Serialize = {
+	profiles: DevProfile_Serialize[],
+	/**  running and queued */
+	live: DevRunInfo_Serialize[],
+	/**  ended, newest first */
+	results: DevRunInfo_Serialize[],
+};
+
+export type DevRunOutput = {
+	text: string,
+	/**  the beginning is no longer kept */
+	cut: boolean,
+	/**  output of this run is not in memory (S was restarted, or many runs followed) */
+	gone: boolean,
+};
+
+export type DevRunPlan = DevRunPlan_Serialize | DevRunPlan_Deserialize;
+
+export type DevRunPlan_Deserialize = {
+	token: string,
+	/**  this exact start was approved before; the screen may continue without asking again */
+	approved: boolean,
+	name: string,
+	project: string,
+	program: string,
+	args: string[],
+	folder: string,
+	env: string[],
+	/**  text of the manifest script this starts */
+	script?: string | null,
+	timeoutSecs: number,
+	warnings: string[],
+	/**  expected ports something else already listens on */
+	busyPorts: number[],
+};
+
+export type DevRunPlan_Serialize = {
+	token: string,
+	/**  this exact start was approved before; the screen may continue without asking again */
+	approved: boolean,
+	name: string,
+	project: string,
+	program: string,
+	args: string[],
+	folder: string,
+	env: string[],
+	/**  text of the manifest script this starts */
+	script: string | null,
+	timeoutSecs: number,
+	warnings: string[],
+	/**  expected ports something else already listens on */
+	busyPorts: number[],
+};
+
+export type DevRunState = "queued" | "running" | 
+/**  Ctrl+C was sent */
+"stopping" | 
+/**  tests: a summary was read and nothing failed · builds and tasks: exit code 0 */
+"passed" | "failed" | 
+/**  a test program ended with 0 but gave no summary S can read */
+"finished" | "cancelled" | "timedOut" | 
+/**  S ended while it ran */
+"interrupted";
+
+/**  A script a manifest defines. Untrusted text: shown, never run without an approved profile. */
+export type DevScript = {
+	manifest: string,
+	/**  folder of the manifest, relative to the project ("" = the project itself) */
+	dir: string,
+	name: string,
+	text: string,
+};
+
+export type DevStopResult = DevStopResult_Serialize | DevStopResult_Deserialize;
+
+export type DevStopResult_Deserialize = {
+	ended: boolean,
+	/**  present when the program ignored the request: confirms ending it by force, once */
+	forceToken?: string | null,
+};
+
+export type DevStopResult_Serialize = {
+	ended: boolean,
+	/**  present when the program ignored the request: confirms ending it by force, once */
+	forceToken: string | null,
+};
+
+export type DevTool = "git" | "gh" | "node" | "npm" | "pnpm" | "python" | "pip" | "uv" | "rustc" | "cargo" | "docker" | "compose" | "wsl" | "powerShell" | "pwsh" | "vsCode" | "visualStudio" | "java" | "dotnet" | "go" | "cmake" | "claude" | "codex" | "antigravity" | "graphify" | "ollama" | "arduinoCli" | "unity";
+
+export type DevToolRow = DevToolRow_Serialize | DevToolRow_Deserialize;
+
+export type DevToolRow_Deserialize = {
+	id: DevTool,
+	name: string,
+	state: DevToolState,
+	/**  `None`: not checked yet, or the tool did not report one */
+	version?: string | null,
+	/**  location with the user folder shortened */
+	path?: string | null,
+	/**  what S can do with it: `run` (run profiles) · `terminal` · `read` · `launch` · `info` */
+	capability: string,
+	/**  official download page; S never installs */
+	site: string,
+	/**  when the version was read; `None` = only the location was checked */
+	checkedAt?: number | null,
+};
+
+export type DevToolRow_Serialize = {
+	id: DevTool,
+	name: string,
+	state: DevToolState,
+	/**  `None`: not checked yet, or the tool did not report one */
+	version: string | null,
+	/**  location with the user folder shortened */
+	path: string | null,
+	/**  what S can do with it: `run` (run profiles) · `terminal` · `read` · `launch` · `info` */
+	capability: string,
+	/**  official download page; S never installs */
+	site: string,
+	/**  when the version was read; `None` = only the location was checked */
+	checkedAt: number | null,
+};
+
+export type DevToolState = "installed" | "missing" | 
+/**  something with this name exists, but only as a script S does not run */
+"unusable";
+
+export type DevVenv = DevVenv_Serialize | DevVenv_Deserialize;
+
+export type DevVenv_Deserialize = {
+	dir: string,
+	version?: string | null,
+};
+
+export type DevVenv_Serialize = {
+	dir: string,
+	version: string | null,
+};
+
 export type DeviceBus = "bluetooth" | "usb" | "internal" | "unknown";
 
 export type DeviceKind = "speakers" | "headphones" | "headset" | "hdmi" | "spdif" | "lineOut" | "other";
@@ -4717,6 +5282,8 @@ export type DockEdge = "bottom" | "left" | "right";
 
 export type DockModule = "home" | "projects" | "workspaces" | "system" | "ai" | "assistant" | "focus" | "settings" | "control" | "intelligence" | "knowledge" | "atlas" | "center";
 
+export type DockerAction = "start" | "stop" | "restart";
+
 export type DockerFrame = DockerFrame_Serialize | DockerFrame_Deserialize;
 
 export type DockerFrame_Deserialize = {
@@ -4750,6 +5317,67 @@ export type DockerFrame_Serialize = {
 export type DockerImage = {
 	tags: string[],
 	size: number | null,
+};
+
+export type DockerNetwork = {
+	name: string,
+	driver: string,
+	scope: string,
+};
+
+export type DockerOverview = DockerOverview_Serialize | DockerOverview_Deserialize;
+
+export type DockerOverview_Deserialize = {
+	/**  running · notRunning · denied · error */
+	state: string,
+	installed: boolean,
+	version?: string | null,
+	/**  DOCKER_HOST / DOCKER_CONTEXT point elsewhere; S still uses only the local engine */
+	externalContext: boolean,
+	containers: Container_Deserialize[],
+	images: DockerImage[],
+	volumes: DockerVolume[],
+	networks: DockerNetwork[],
+	compose: ComposeProject[],
+	at: number | null,
+};
+
+export type DockerOverview_Serialize = {
+	/**  running · notRunning · denied · error */
+	state: string,
+	installed: boolean,
+	version: string | null,
+	/**  DOCKER_HOST / DOCKER_CONTEXT point elsewhere; S still uses only the local engine */
+	externalContext: boolean,
+	containers: Container_Serialize[],
+	images: DockerImage[],
+	volumes: DockerVolume[],
+	networks: DockerNetwork[],
+	compose: ComposeProject[],
+	at: number | null,
+};
+
+export type DockerPlan = {
+	token: string,
+	action: DockerAction,
+	name: string,
+	state: string,
+};
+
+export type DockerStats = DockerStats_Serialize | DockerStats_Deserialize;
+
+export type DockerStats_Deserialize = {
+	cpuPercent?: number | null,
+	memoryBytes?: number | null,
+	memoryLimit?: number | null,
+	processes?: number | null,
+};
+
+export type DockerStats_Serialize = {
+	cpuPercent: number | null,
+	memoryBytes: number | null,
+	memoryLimit: number | null,
+	processes: number | null,
 };
 
 export type DockerVolume = {
@@ -5126,6 +5754,88 @@ export type Frame_Serialize = {
 
 export type FullscreenNotify = "suppress" | "show";
 
+export type GhItem = {
+	number: number,
+	title: string,
+	author: string,
+	state: string,
+	updated: string,
+	url: string,
+	draft: boolean,
+};
+
+export type GhJob = {
+	name: string,
+	conclusion: string,
+	failedSteps: string[],
+};
+
+export type GhOverview = GhOverview_Serialize | GhOverview_Deserialize;
+
+export type GhOverview_Deserialize = {
+	repo: GhRepo_Deserialize,
+	pulls?: GhItem[] | null,
+	issues?: GhItem[] | null,
+	runs?: GhRun[] | null,
+	releases?: GhRelease[] | null,
+	at: number | null,
+};
+
+export type GhOverview_Serialize = {
+	repo: GhRepo_Serialize,
+	pulls: GhItem[] | null,
+	issues: GhItem[] | null,
+	runs: GhRun[] | null,
+	releases: GhRelease[] | null,
+	at: number | null,
+};
+
+export type GhRelease = {
+	tag: string,
+	name: string,
+	published: string,
+	prerelease: boolean,
+	draft: boolean,
+};
+
+export type GhRepo = GhRepo_Serialize | GhRepo_Deserialize;
+
+export type GhRepo_Deserialize = {
+	name: string,
+	description: string,
+	visibility: string,
+	defaultBranch: string,
+	stars: number,
+	url: string,
+	/**  `None`: not readable with this account */
+	protected?: boolean | null,
+};
+
+export type GhRepo_Serialize = {
+	name: string,
+	description: string,
+	visibility: string,
+	defaultBranch: string,
+	stars: number,
+	url: string,
+	/**  `None`: not readable with this account */
+	protected: boolean | null,
+};
+
+export type GhRun = {
+	id: string,
+	workflow: string,
+	title: string,
+	branch: string,
+	event: string,
+	/**  queued · in_progress · completed … */
+	status: string,
+	/**  success · failure · cancelled … ; empty while running */
+	conclusion: string,
+	created: string,
+	url: string,
+};
+
 export type GitAvailability = "available" | "notRepository" | 
 /**  git.exe not installed: file-based facts only, counts unknown */
 "gitNotInstalled" | 
@@ -5136,6 +5846,35 @@ export type GitAvailability = "available" | "notRepository" |
  *  there; file-based facts only, counts and last commit unavailable
  */
 "restricted" | "error";
+
+/**  What the user asks for; S turns it into a plan. */
+export type GitChange = { op: "createBranch"; name: string } | { op: "switch"; name: string } | { op: "stage"; paths: string[] } | { op: "unstage"; paths: string[] } | { op: "commit"; message: string };
+
+export type GitCommit = GitCommit_Serialize | GitCommit_Deserialize;
+
+export type GitCommit_Deserialize = {
+	id: string,
+	time?: number | null,
+	author: string,
+	subject: string,
+	merge: boolean,
+};
+
+export type GitCommit_Serialize = {
+	id: string,
+	time: number | null,
+	author: string,
+	subject: string,
+	merge: boolean,
+};
+
+export type GitFile = {
+	path: string,
+	/**  status letter in the index / in the working tree (" " = unchanged, "?" = untracked) */
+	index: string,
+	work: string,
+	conflicted: boolean,
+};
 
 export type GitInfo = GitInfo_Serialize | GitInfo_Deserialize;
 
@@ -5189,6 +5928,87 @@ export type GitInfo_Serialize = {
 	at: number | null,
 };
 
+export type GitOverview = GitOverview_Serialize | GitOverview_Deserialize;
+
+export type GitOverview_Deserialize = {
+	head?: string | null,
+	branch?: string | null,
+	refs: GitRef_Deserialize[],
+	files: GitFile[],
+	commits: GitCommit_Deserialize[],
+	worktrees: GitWorktree_Deserialize[],
+	/**  merge · rebase · cherryPick · revert · bisect in progress */
+	operation?: string | null,
+	/**  another git program left or holds the index lock */
+	indexLocked: boolean,
+	looseObjects?: number | null,
+	packBytes?: number | null,
+	/**  lists that were longer than S shows */
+	truncated: boolean,
+};
+
+export type GitOverview_Serialize = {
+	head: string | null,
+	branch: string | null,
+	refs: GitRef_Serialize[],
+	files: GitFile[],
+	commits: GitCommit_Serialize[],
+	worktrees: GitWorktree_Serialize[],
+	/**  merge · rebase · cherryPick · revert · bisect in progress */
+	operation: string | null,
+	/**  another git program left or holds the index lock */
+	indexLocked: boolean,
+	looseObjects: number | null,
+	packBytes: number | null,
+	/**  lists that were longer than S shows */
+	truncated: boolean,
+};
+
+export type GitPatch = {
+	text: string,
+	cut: boolean,
+};
+
+export type GitPlan = {
+	token: string,
+	project: string,
+	repository: string,
+	/**  git's exact arguments */
+	command: string[],
+	/**  files this touches (for a commit: the staged files) */
+	files: string[],
+	/**  i18n keys: `dev.gitw.hooks`, `dev.gitw.signing`, `dev.gitw.dirty`, … */
+	warnings: string[],
+};
+
+export type GitRef = GitRef_Serialize | GitRef_Deserialize;
+
+export type GitRef_Deserialize = {
+	name: string,
+	/**  branch · remote · tag */
+	kind: string,
+	commit: string,
+	time?: number | null,
+	current: boolean,
+	upstream?: string | null,
+	/**  "ahead 1, behind 2" / "gone"; from local refs only */
+	track?: string | null,
+	subject: string,
+};
+
+export type GitRef_Serialize = {
+	name: string,
+	/**  branch · remote · tag */
+	kind: string,
+	commit: string,
+	time: number | null,
+	current: boolean,
+	upstream: string | null,
+	/**  "ahead 1, behind 2" / "gone"; from local refs only */
+	track: string | null,
+	subject: string,
+};
+
 export type GitState = "clean" | "modified" | 
 /**  the last read failed or timed out */
 "unknown" | 
@@ -5211,6 +6031,40 @@ export type GitSummary_Serialize = {
 	changes: number | null,
 	/**  when S read it (ms) */
 	at: number | null,
+};
+
+export type GitWorktree = GitWorktree_Serialize | GitWorktree_Deserialize;
+
+export type GitWorktree_Deserialize = {
+	path: string,
+	branch?: string | null,
+	head?: string | null,
+	locked: boolean,
+	prunable: boolean,
+};
+
+export type GitWorktree_Serialize = {
+	path: string,
+	branch: string | null,
+	head: string | null,
+	locked: boolean,
+	prunable: boolean,
+};
+
+export type GithubState = GithubState_Serialize | GithubState_Deserialize;
+
+export type GithubState_Deserialize = {
+	installed: boolean,
+	allowed: boolean,
+	/**  owner/name from the project's remotes, when one is on github.com */
+	repository?: string | null,
+};
+
+export type GithubState_Serialize = {
+	installed: boolean,
+	allowed: boolean,
+	/**  owner/name from the project's remotes, when one is on github.com */
+	repository: string | null,
 };
 
 export type GpuFrame = GpuFrame_Serialize | GpuFrame_Deserialize;
@@ -7068,7 +7922,7 @@ export type NoteSummary_Serialize = {
 
 export type Notice = Notice_Serialize | Notice_Deserialize;
 
-export type NoticeKind = "focusDone" | "breakDone" | "automationDone" | "automationFailed" | "approval" | "aiDone" | "aiFailed" | "aiWaiting" | "systemAlert" | "batteryCharging" | "batteryUnplugged" | "batteryFull" | "batteryLow" | "deviceConnected" | "deviceRemoved" | "defaultDevice" | "volume" | "brightness" | "screenshot" | "powerPending" | "networkChanged" | "displayPending" | "controlDone" | "remotePairing" | "remoteConnected" | "remoteApproval" | "remoteDone" | "remoteRevoked" | "backupDone" | "backupFailed" | "backupAttention";
+export type NoticeKind = "focusDone" | "breakDone" | "automationDone" | "automationFailed" | "approval" | "aiDone" | "aiFailed" | "aiWaiting" | "systemAlert" | "batteryCharging" | "batteryUnplugged" | "batteryFull" | "batteryLow" | "deviceConnected" | "deviceRemoved" | "defaultDevice" | "volume" | "brightness" | "screenshot" | "powerPending" | "networkChanged" | "displayPending" | "controlDone" | "remotePairing" | "remoteConnected" | "remoteApproval" | "remoteDone" | "remoteRevoked" | "backupDone" | "backupFailed" | "backupAttention" | "devDone" | "devFailed" | "devStopped";
 
 export type Notice_Deserialize = {
 	id: number,
@@ -8595,6 +9449,53 @@ export type Share = {
 	ms: number | null,
 };
 
+export type ShellKind = "powerShell" | "pwsh" | "cmd" | "gitBash" | "wsl" | 
+/**  an official AI CLI the user opened for themselves; not an AI task of S */
+"claudeCli" | "codexCli" | 
+/**  the official `gh auth login` conversation */
+"githubLogin";
+
+export type ShellOption = ShellOption_Serialize | ShellOption_Deserialize;
+
+export type ShellOption_Deserialize = {
+	shell: ShellKind,
+	available: boolean,
+	/**  i18n key when not available */
+	reason?: string | null,
+	needsProject: boolean,
+};
+
+export type ShellOption_Serialize = {
+	shell: ShellKind,
+	available: boolean,
+	/**  i18n key when not available */
+	reason: string | null,
+	needsProject: boolean,
+};
+
+/**  Request to open a terminal. */
+export type ShellRequest = ShellRequest_Serialize | ShellRequest_Deserialize;
+
+/**  Request to open a terminal. */
+export type ShellRequest_Deserialize = {
+	shell: ShellKind,
+	projectId?: string | null,
+	/**  WSL only: a distribution name exactly as registered */
+	distro?: string | null,
+	/**  a virtual environment folder of the project, as listed in its environment */
+	venv?: string | null,
+};
+
+/**  Request to open a terminal. */
+export type ShellRequest_Serialize = {
+	shell: ShellKind,
+	projectId: string | null,
+	/**  WSL only: a distribution name exactly as registered */
+	distro: string | null,
+	/**  a virtual environment folder of the project, as listed in its environment */
+	venv: string | null,
+};
+
 export type ShortcutAction = "command" | "assistant" | "island" | "main" | "voice";
 
 export type Sizes = Sizes_Serialize | Sizes_Deserialize;
@@ -8808,7 +9709,11 @@ maxPerDay: number } | { type: "cpuHigh"; pct: number; minutes: number } | { type
 /**  0 = decide now; otherwise re-check every 5 s until true or this many seconds passed (≤ 600) */
 waitS: number; onUnknown: OnUnknown } | { type: "delay"; seconds: number } | { type: "approval" } | { type: "success" } | { type: "failure" } | { type: "end" } | { type: "notify"; text: string } | { type: "activityLog"; text: string } | { type: "openScreen"; screen: Screen } | { type: "openProject"; projectId: string } | { type: "openProjectFolder"; projectId: string } | { type: "openIde"; projectId: string; tool: Ide } | { type: "openApp"; 
 /**  registered application key: `k:<known app>` or `c` + 16 hex */
-appKey: string } | { type: "workspacePrepare"; workspaceId: string } | { type: "workspaceApply"; workspaceId: string } | { type: "focusStart"; preset: FocusPreset } | { type: "focusStop" } | { type: "openKnowledgeDoc"; docId: number } | { type: "storageScan"; rootId: number } | { type: "systemSummary" } | { type: "storageSummary" } | { type: "setVolume"; percent: number } | { type: "pauseMedia" } | { type: "setBrightness"; percent: number } | 
+appKey: string } | { type: "workspacePrepare"; workspaceId: string } | { type: "workspaceApply"; workspaceId: string } | { type: "focusStart"; preset: FocusPreset } | { type: "focusStop" } | { type: "openKnowledgeDoc"; docId: number } | { type: "storageScan"; rootId: number } | 
+/**  Phase 22: start a run profile the user has already confirmed in the Developer Hub (id only, no command) */
+{ type: "runProfile"; 
+/**  `rp` + 16 hex */
+profileId: string } | { type: "systemSummary" } | { type: "storageSummary" } | { type: "setVolume"; percent: number } | { type: "pauseMedia" } | { type: "setBrightness"; percent: number } | 
 /**
  *  locks the session. All four Windows-control actions change something outside S and need the run's own
  *  approval every time (ADR-0019).
@@ -8835,7 +9740,11 @@ maxPerDay: number } | { type: "cpuHigh"; pct: number; minutes: number } | { type
 /**  0 = decide now; otherwise re-check every 5 s until true or this many seconds passed (≤ 600) */
 waitS: number; onUnknown: OnUnknown } | { type: "delay"; seconds: number } | { type: "approval" } | { type: "success" } | { type: "failure" } | { type: "end" } | { type: "notify"; text: string } | { type: "activityLog"; text: string } | { type: "openScreen"; screen: Screen } | { type: "openProject"; projectId: string } | { type: "openProjectFolder"; projectId: string } | { type: "openIde"; projectId: string; tool: Ide } | { type: "openApp"; 
 /**  registered application key: `k:<known app>` or `c` + 16 hex */
-appKey: string } | { type: "workspacePrepare"; workspaceId: string } | { type: "workspaceApply"; workspaceId: string } | { type: "focusStart"; preset: FocusPreset } | { type: "focusStop" } | { type: "openKnowledgeDoc"; docId: number } | { type: "storageScan"; rootId: number } | { type: "systemSummary" } | { type: "storageSummary" } | { type: "setVolume"; percent: number } | { type: "pauseMedia" } | { type: "setBrightness"; percent: number } | 
+appKey: string } | { type: "workspacePrepare"; workspaceId: string } | { type: "workspaceApply"; workspaceId: string } | { type: "focusStart"; preset: FocusPreset } | { type: "focusStop" } | { type: "openKnowledgeDoc"; docId: number } | { type: "storageScan"; rootId: number } | 
+/**  Phase 22: start a run profile the user has already confirmed in the Developer Hub (id only, no command) */
+{ type: "runProfile"; 
+/**  `rp` + 16 hex */
+profileId: string } | { type: "systemSummary" } | { type: "storageSummary" } | { type: "setVolume"; percent: number } | { type: "pauseMedia" } | { type: "setBrightness"; percent: number } | 
 /**
  *  locks the session. All four Windows-control actions change something outside S and need the run's own
  *  approval every time (ADR-0019).
@@ -9146,6 +10055,156 @@ export type Template_Serialize = {
 	apps: TemplateApp[],
 	preset: Preset | null,
 };
+
+export type TermAttach = TermAttach_Serialize | TermAttach_Deserialize;
+
+export type TermAttach_Deserialize = {
+	lease: string,
+	/**  recent output to draw first */
+	replay: string,
+	/**  older output is no longer kept */
+	truncated: boolean,
+	info: TermInfo_Deserialize,
+};
+
+export type TermAttach_Serialize = {
+	lease: string,
+	/**  recent output to draw first */
+	replay: string,
+	/**  older output is no longer kept */
+	truncated: boolean,
+	info: TermInfo_Serialize,
+};
+
+/**  What the window needs before its first paint. */
+export type TermBoot = TermBoot_Serialize | TermBoot_Deserialize;
+
+/**  What the window needs before its first paint. */
+export type TermBoot_Deserialize = {
+	lang: string,
+	dark: boolean,
+	settings: TermSettings_Deserialize,
+	select?: string | null,
+	projects: TermProject[],
+};
+
+/**  What the window needs before its first paint. */
+export type TermBoot_Serialize = {
+	lang: string,
+	dark: boolean,
+	settings: TermSettings_Serialize,
+	select: string | null,
+	projects: TermProject[],
+};
+
+export type TermClose = TermClose_Serialize | TermClose_Deserialize;
+
+export type TermClose_Deserialize = {
+	ended: boolean,
+	/**  present when the program did not end in time: confirms ending it by force, once */
+	forceToken?: string | null,
+};
+
+export type TermClose_Serialize = {
+	ended: boolean,
+	/**  present when the program did not end in time: confirms ending it by force, once */
+	forceToken: string | null,
+};
+
+export type TermColors = 
+/**  follows S's theme */
+"auto" | "dark" | "light";
+
+export type TermInfo = TermInfo_Serialize | TermInfo_Deserialize;
+
+export type TermInfo_Deserialize = {
+	id: string,
+	shell: ShellKind,
+	title: string,
+	projectId?: string | null,
+	pid: number,
+	startedAt: number | null,
+	state: TermState,
+	/**  `None` while running, and when Windows did not report one */
+	exitCode?: number | null,
+	cols: number,
+	rows: number,
+	/**  a terminal window shows this session now */
+	attached: boolean,
+	/**  programs running in this session besides the shell itself (file names) */
+	programs: string[],
+	/**  working set of the session's whole tree; separate from S's own memory */
+	memoryBytes?: number | null,
+};
+
+export type TermInfo_Serialize = {
+	id: string,
+	shell: ShellKind,
+	title: string,
+	projectId: string | null,
+	pid: number,
+	startedAt: number | null,
+	state: TermState,
+	/**  `None` while running, and when Windows did not report one */
+	exitCode: number | null,
+	cols: number,
+	rows: number,
+	/**  a terminal window shows this session now */
+	attached: boolean,
+	/**  programs running in this session besides the shell itself (file names) */
+	programs: string[],
+	/**  working set of the session's whole tree; separate from S's own memory */
+	memoryBytes: number | null,
+};
+
+export type TermProject = {
+	id: string,
+	name: string,
+};
+
+export type TermRead = {
+	data: string,
+	/**  more is waiting right now */
+	more: boolean,
+};
+
+export type TermSettings = TermSettings_Serialize | TermSettings_Deserialize;
+
+export type TermSettings_Deserialize = {
+	fontSize?: number,
+	colors?: TermColors,
+	/**  lines kept in the window */
+	scrollback?: number,
+	/**  ask before S quits while terminals or runs are active; otherwise they are ended without asking */
+	askOnQuit?: boolean,
+};
+
+export type TermSettings_Serialize = {
+	fontSize: number,
+	colors: TermColors,
+	/**  lines kept in the window */
+	scrollback: number,
+	/**  ask before S quits while terminals or runs are active; otherwise they are ended without asking */
+	askOnQuit: boolean,
+};
+
+export type TermShells = TermShells_Serialize | TermShells_Deserialize;
+
+export type TermShells_Deserialize = {
+	shells: ShellOption_Deserialize[],
+	/**  WSL systems a terminal can be opened in */
+	distros: string[],
+};
+
+export type TermShells_Serialize = {
+	shells: ShellOption_Serialize[],
+	/**  WSL systems a terminal can be opened in */
+	distros: string[],
+};
+
+export type TermState = "running" | 
+/**  asked to end; programs have a few seconds to finish */
+"closing" | "exited";
 
 export type TimelineEvent = TimelineEvent_Serialize | TimelineEvent_Deserialize;
 

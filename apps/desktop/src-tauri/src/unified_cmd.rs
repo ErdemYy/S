@@ -183,6 +183,29 @@ fn backup_line(h: &s_backup::model::BackupHistoryRow) -> Option<RawActivity> {
     })
 }
 
+/// One ended Developer Hub run → a feed line: profile name and outcome (never output, an argument or a path).
+fn run_line(r: &s_developer::runs::RunInfo) -> Option<RawActivity> {
+    use s_developer::runs::{RunKind as K, RunState as S};
+    let event = match (r.kind, r.state) {
+        (K::Service, _) => "serviceEnded",
+        (K::Test, S::Passed) => "testPassed",
+        (K::Test, S::Failed | S::TimedOut) => "testFailed",
+        (K::Build, S::Passed | S::Finished) => "buildDone",
+        (K::Build, S::Failed | S::TimedOut) => "buildFailed",
+        _ => "runEnded",
+    };
+    Some(RawActivity {
+        category: "system".into(),
+        event: format!("uni.ev.dev.{event}"),
+        subject: r.name.clone(),
+        at: r.ended_at?,
+        state: None,
+        href: "#/developer/tests".into(),
+        project_id: Some(r.project_id.clone()),
+        id: r.id.clone(),
+    })
+}
+
 // ── activity ──────────────────────────────────────────────────────────────
 
 /// Timeline events (S's own records) + pending approvals + cached alerts → raw feed lines. App observation stays
@@ -235,6 +258,15 @@ fn raw_activity(st: &AppState, from: f64, pending: &[Approval]) -> Vec<RawActivi
                 .iter()
                 .filter(|h| h.at >= from)
                 .filter_map(backup_line),
+        );
+    }
+    if st.modules.usable("developer") {
+        let l = st.developer.runs(None);
+        out.extend(
+            l.results
+                .iter()
+                .filter_map(run_line)
+                .filter(|r| r.at >= from),
         );
     }
     for a in pending {

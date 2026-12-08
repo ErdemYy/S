@@ -347,6 +347,7 @@ impl ShellAssistantHost {
             ToolCall::GetStorageSummary | ToolCall::PrepareStorageScan { .. } => "storage",
             ToolCall::GetAtlasRelationships { .. } => "atlas",
             c if crate::intel_assistant::is_intel(c) => "intelligence",
+            c if crate::dev_assistant::is_dev(c) => crate::dev_assistant::module(c),
             _ => return Ok(()),
         };
         if self.st()?.modules.usable(id) {
@@ -862,6 +863,9 @@ impl AssistantHost for ShellAssistantHost {
         if let Some(r) = crate::control_assistant::read(&self.app, call) {
             return r;
         }
+        if let Some(r) = crate::dev_assistant::read(&self.app, call) {
+            return r;
+        }
         if let Some(r) = crate::orch_assistant::read(&self.app, call) {
             return r;
         }
@@ -882,6 +886,18 @@ impl AssistantHost for ShellAssistantHost {
                 rows,
                 warnings,
                 engine_token: None,
+            });
+        }
+        // Phase 22: an empty terminal, or a run profile the user confirmed before
+        if crate::dev_assistant::is_dev(call) {
+            let (title, rows, warnings, engine_token) =
+                crate::dev_assistant::prepare(&self.app, call)?;
+            return Ok(Prepared {
+                call: call.clone(),
+                title,
+                rows,
+                warnings,
+                engine_token,
             });
         }
         // Phase 15: AI tasks — a draft (creation only) or a graceful cancel; no engine token is involved
@@ -1162,6 +1178,9 @@ impl AssistantHost for ShellAssistantHost {
         self.module_on(&p.call)?;
         if crate::intel_assistant::is_intel(&p.call) {
             return crate::intel_assistant::apply(&self.app, &p.call);
+        }
+        if crate::dev_assistant::is_dev(&p.call) {
+            return crate::dev_assistant::apply(&self.app, &p.call, p.engine_token.as_deref());
         }
         if crate::orch_assistant::is_orch(&p.call) {
             return crate::orch_assistant::apply(&self.app, &p.call);

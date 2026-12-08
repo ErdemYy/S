@@ -9,6 +9,8 @@ export function installSprite() {
   holder.hidden = true; holder.innerHTML = spriteRaw;
   // extra glyphs used only by the prototype (same 20-grid, 1.5 stroke rules)
   holder.querySelector("svg")!.insertAdjacentHTML("beforeend", `
+    <symbol id="i-terminal" viewBox="0 0 20 20"><rect x="3" y="4" width="14" height="12" rx="1.5"/><path d="m6 8 2.4 2L6 12M10.5 12.5H14"/></symbol>
+    <symbol id="i-code" viewBox="0 0 20 20"><path d="M7 5.5 2.8 10 7 14.5M13 5.5l4.2 4.5-4.2 4.5M11.3 4.5 8.7 15.5"/></symbol>
     <symbol id="i-backup" viewBox="0 0 20 20"><path d="M3.5 4h13v3.2h-13zM4.8 7.2v8.6h10.4V7.2M10 9.2v4.2M8.1 11.6l1.9 1.9 1.9-1.9"/></symbol>
     <symbol id="i-star" viewBox="0 0 20 20"><path d="m10 3.2 2 4.3 4.6.5-3.4 3.1.9 4.6L10 13.4l-4.1 2.3.9-4.6L3.4 8l4.6-.5Z"/></symbol>
     <symbol id="i-more" viewBox="0 0 20 20"><path d="M5 10h.01M10 10h.01M15 10h.01" stroke-width="2.4"/></symbol>

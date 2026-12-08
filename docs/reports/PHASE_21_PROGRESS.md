@@ -12,8 +12,8 @@ Sonuçlar ve sayılar: `PHASE_21_REPORT.md`.
 | Ekranlar, TR/EN, entegrasyonlar | Bitti |
 | qa-backup ve etkilenen regresyonlar | Bitti |
 | Belgeler, açık maddeler, son kapılar | Bitti |
-| Kullanıcı incelemesi | **Bekliyor** |
-| Commit | Onaydan sonra |
+| Kullanıcı incelemesi | Teknik kapsam kabul edildi (2026-12-08) |
+| Commit | Yapıldı, yalnız yerel: `2ed7879` |
 
 ## Çalışırken bulunanlar
 - Geri yükleme hazırlığı 150 MB'da 115,7 sn sürüyordu; zaman damgaları önce indeksli geçici tabloya alınınca 2,2 sn.

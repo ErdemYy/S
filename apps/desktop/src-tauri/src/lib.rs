@@ -11,6 +11,8 @@ mod control_assistant;
 mod control_cmd;
 mod datadir;
 mod desktop_cmd;
+mod dev_assistant;
+mod developer_cmd;
 mod geometry;
 mod intel_assistant;
 mod intel_cmd;
@@ -28,6 +30,7 @@ mod remote_gw;
 mod state;
 mod storage_cmd;
 mod system_cmd;
+mod terminal_cmd;
 mod theme;
 mod tray;
 mod unified_cmd;
@@ -277,6 +280,58 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             intel_cmd::intel_delete_goal,
             intel_cmd::intel_plan_clear,
             intel_cmd::intel_execute_clear,
+            developer_cmd::developer_list_tools,
+            developer_cmd::developer_open_site,
+            developer_cmd::developer_get_environment,
+            developer_cmd::developer_list_dependencies,
+            developer_cmd::developer_get_graph,
+            developer_cmd::developer_get_prefs,
+            developer_cmd::developer_set_prefs,
+            developer_cmd::developer_git_overview,
+            developer_cmd::developer_git_diff,
+            developer_cmd::developer_git_commit,
+            developer_cmd::developer_plan_git,
+            developer_cmd::developer_execute_git,
+            developer_cmd::developer_github_state,
+            developer_cmd::developer_github_account,
+            developer_cmd::developer_github_overview,
+            developer_cmd::developer_github_run,
+            developer_cmd::developer_open_github,
+            developer_cmd::developer_list_runs,
+            developer_cmd::developer_run_output,
+            developer_cmd::developer_save_profile,
+            developer_cmd::developer_delete_profile,
+            developer_cmd::developer_plan_run,
+            developer_cmd::developer_execute_run,
+            developer_cmd::developer_stop_run,
+            developer_cmd::developer_execute_kill,
+            developer_cmd::developer_list_ports,
+            developer_cmd::developer_check_port,
+            developer_cmd::developer_open_port,
+            developer_cmd::developer_get_docker,
+            developer_cmd::developer_docker_stats,
+            developer_cmd::developer_docker_logs,
+            developer_cmd::developer_plan_docker,
+            developer_cmd::developer_execute_docker,
+            developer_cmd::developer_get_wsl,
+            terminal_cmd::terminal_list_shells,
+            terminal_cmd::terminal_list,
+            terminal_cmd::terminal_open,
+            terminal_cmd::terminal_show,
+            terminal_cmd::terminal_rename,
+            terminal_cmd::terminal_close,
+            terminal_cmd::terminal_execute_kill,
+            terminal_cmd::terminal_get_settings,
+            terminal_cmd::terminal_set_settings,
+            terminal_cmd::terminal_boot,
+            terminal_cmd::terminal_attach,
+            terminal_cmd::terminal_detach,
+            terminal_cmd::terminal_read,
+            terminal_cmd::terminal_write,
+            terminal_cmd::terminal_resize,
+            terminal_cmd::terminal_close_window,
+            terminal_cmd::terminal_share,
+            terminal_cmd::terminal_take_share,
             backup_cmd::backup_get_status,
             backup_cmd::backup_list,
             backup_cmd::backup_get_history,
@@ -562,7 +617,18 @@ fn setup(app: &mut tauri::App, started: Instant) -> Result<(), Box<dyn std::erro
     // Phase 21: a small JSON file; no thread, no database access, no backup at start-up
     let backup = backup_cmd::build(app.handle(), &dir, &version, test_mode);
     let modules = Arc::new(modules_cmd::Modules::load(db.as_deref()));
+    // Phase 22: both are empty objects until the user opens the Developer Hub or a terminal
+    let developer = developer_cmd::build(
+        app.handle(),
+        db.clone(),
+        projects.clone(),
+        audit.clone(),
+        test_mode,
+    );
+    let terminal = terminal_cmd::build(app.handle(), db.as_deref());
     app.manage(AppState {
+        developer,
+        terminal,
         backup: Some(backup),
         modules,
         desktop,
@@ -728,6 +794,9 @@ pub fn run() {
             app.state::<AppState>()
                 .quitting
                 .store(true, Ordering::SeqCst);
+            // terminals and runs S started end with S (asked before, see terminal_cmd::may_quit)
+            app.state::<AppState>().terminal.sessions.shutdown();
+            app.state::<AppState>().developer.shutdown();
             // Island / Dock windows, shortcuts, WinEvent hooks, media / audio / visualizer threads end here
             app.state::<AppState>().desktop.shutdown();
             // the microphone stream, the speech helper and any spoken reply end here

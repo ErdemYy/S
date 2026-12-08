@@ -398,3 +398,19 @@ Kapanan: PI-02, PI-04, PI-05, PI-09 (yukarıda, kanıtla). Phase 17 maddeleri (R
 | BKP-07 | S Backup ve Modüller ekranlarının görsel kabulü, ekran okuyucu ve %125–200 ölçek denetimi yapılmadı | Arayüz | KULLANICI İNCELEMESİ | TR/EN, açık/koyu, ad ve taşma denetimi otomatik geçti. |
 | BKP-08 | Ses servisi, ses kapalıyken de 100 ms'lik denetim iş parçacığı tutuyor | Performans | AÇIK | Phase 16'dan kalma; Phase 21'de değiştirilmedi (PERFORMANCE_BUDGET §9). |
 | BKP-09 | Modül sisteminde üçüncü taraf eklenti, paket kurma ve izin isteme ekranı yok | Modüller | AÇIK | Faz sınırı gereği. 19 yerleşik modül kayıtlı; dördü kapatılabilir. |
+
+## Phase 22 — S Developer Hub & Terminal (2026-12-08)
+| ID | Konu | Alan | Durum | Not |
+|---|---|---|---|---|
+| TRM-01 | PowerShell 7 ve WSL terminali gerçek kabukla denenmedi | Terminal | MANUAL | Bu bilgisayarda PowerShell 7 yok; WSL'de yalnız docker-desktop var. İkisi de "kullanılamıyor" nedeniyle gösteriliyor. |
+| TRM-02 | Claude Code ve Codex S Terminal içinde gerçek hesapla açılmadı | Terminal | MANUAL | Bilinçli: AI kotası kullanılmadı. |
+| TRM-03 | S çökerse, terminalde konsoldan ayrılarak başlatılmış penceresiz programlar açık kalabilir | Terminal | AÇIK | Normal kapatma ve S'den çıkışta sonlandırılır. Otomatik öldürme, terminalden açılan editörleri de kapatırdı. |
+| TRM-04 | Terminal çıktısını dosyaya kaydetme ve farenin sağ tuşuyla yapıştırma yok | Terminal | AÇIK | Kopyala ve Ctrl+V çalışır. |
+| TRM-05 | Terminal penceresinin görsel kabulü, ekran okuyucu, IME ve %125–200 ölçek denetimi yapılmadı | Arayüz | KULLANICI İNCELEMESİ |  |
+| DEV-01 | Çalıştırma profili yalnız 13 bilinen araçla kurulabiliyor; kullanıcının kendi programı seçilemiyor | Geliştirici Merkezi | AÇIK | Güvenlik için ilk kapsam dışında (ADR-0033). |
+| DEV-02 | Gerçek GitHub hesabı, gerçek Docker container'ı ve gerçek projelerde derleme/test denenmedi | Geliştirici Merkezi | MANUAL | Bilinçli: testler sentetik depo ve sentetik Docker Engine ile yapıldı. |
+| DEV-03 | Çalıştırma profilleri S Backup'a girmiyor | Geliştirici Merkezi | AÇIK | Geri yüklenen profil onaysız gelmelidir. |
+| DEV-04 | S ile yapılan commit'te kancalar çalışmaz ve imza atılmaz | Git Merkezi | AÇIK | Plan ekranı uyarır. Kanca, depodan gelen programdır. |
+| DEV-05 | Bağımlılıklar için çevrimiçi güvenlik uyarısı denetimi yok | Bağımlılıklar | AÇIK | Ekran eski sürümü "güvensiz" diye göstermez. |
+| DEV-06 | Geliştirici Merkezi'nin görsel kabulü ve ekran okuyucu denetimi yapılmadı | Arayüz | KULLANICI İNCELEMESİ |  |
+| DEV-07 | Eski testler geçici klasörde s-test-* artığı bırakıyor | Test altyapısı | AÇIK | İnceleme: PHASE_22_REPORT §Geçici klasörler. Hiçbiri silinmedi. |

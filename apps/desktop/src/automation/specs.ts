@@ -6,7 +6,7 @@ import type { Spec_Deserialize as Spec, Expr_Deserialize as Expr, Field, Cmp } f
 
 export type L = { tr: string; en: string };
 const l = (tr: string, en: string): L => ({ tr, en });
-export type Source = "projects" | "workspaces" | "apps" | "roots";
+export type Source = "projects" | "workspaces" | "apps" | "roots" | "profiles";
 export type ParamType = "text" | "number" | "time" | "date" | "select" | "ref" | "cond";
 export interface ParamSpec { key: string; label: L; type: ParamType; options?: { v: string; l: L }[]; source?: Source; min?: number; max?: number; optional?: boolean }
 export interface UiSpec { id: Spec["type"]; icon: string; label: L; desc: L; params: ParamSpec[]; make: () => Spec }
@@ -66,6 +66,7 @@ export const UI: UiSpec[] = [
   { id: "focusStop", icon: "pause", label: l("Focus durdur", "Stop Focus"), desc: l("Çalışan Focus oturumunu bitirir.", "Ends the running Focus session."), params: [], make: () => ({ type: "focusStop" }) },
   { id: "openKnowledgeDoc", icon: "knowledge", label: l("Knowledge belgesini aç", "Open Knowledge document"), desc: l("Yetkilendirilmiş kaynaktaki belgeyi kimliğiyle açar; onay ister.", "Opens a document from an authorised source by id; asks for approval."), params: [P("docId", "Belge kimliği", "Document id", "number", { min: 1, max: 4294967295 })], make: () => ({ type: "openKnowledgeDoc", docId: 0 }) },
   { id: "storageScan", icon: "storage", label: l("Depolama taraması", "Storage scan"), desc: l("İzinli kökte salt okunur tarama; onay ister. Silme yok.", "Read-only scan of a granted root; asks for approval. No deletion."), params: [P("rootId", "Kök", "Root", "ref", { source: "roots" })], make: () => ({ type: "storageScan", rootId: 0 }) },
+  { id: "runProfile", icon: "terminal", label: l("Çalıştırma profilini başlat", "Start run profile"), desc: l("Geliştirici Merkezi'nde onayladığınız profili başlatır; her çalıştırmada onay ister.", "Starts a profile you confirmed in the Developer Hub; asks for approval on every run."), params: [P("profileId", "Profil", "Profile", "ref", { source: "profiles" })], make: () => ({ type: "runProfile", profileId: "" }) },
   { id: "systemSummary", icon: "system", label: l("Sistem özeti", "System summary"), desc: l("Önbellekteki CPU/RAM ve en çok bellek kullananları bildirir. İşlem kapatmaz.", "Reports cached CPU/RAM and top memory users. Ends no process."), params: [], make: () => ({ type: "systemSummary" }) },
   { id: "storageSummary", icon: "storage", label: l("Depolama özeti", "Storage summary"), desc: l("Sabit sürücülerin boş alanını bildirir.", "Reports free space of fixed drives."), params: [], make: () => ({ type: "storageSummary" }) },
   // Phase 14 — Windows Control Engine

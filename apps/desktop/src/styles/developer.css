@@ -1,0 +1,77 @@
+/* Phase 22 — Developer Hub. Token-based; reuses the Center tabs, tables and dialogs. Signal Orange only on the single
+   primary action and focus. No gradients, no glass, no ambient motion. */
+.dv { max-width: 1240px; }
+.dv .uni-body { display: grid; gap: 18px; }
+.dv .uni-body > * { min-width: 0; }
+.dv-pick { display: inline-flex; align-items: center; gap: 10px; margin: 0 0 16px; font-size: 13px; color: var(--s-text-secondary); }
+.dv select, .dv-dlg select, .dv input:not([type="checkbox"]), .dv-dlg input:not([type="checkbox"]), .dv textarea, .dv-dlg textarea { min-height: 34px; padding: 6px 10px; border: 0; border-radius: 8px; font: inherit; font-size: 13.5px; color: var(--s-text-primary); background: var(--s-bg-primary); box-shadow: inset 0 0 0 1px var(--s-border-strong); }
+.dv textarea, .dv-dlg textarea { width: 100%; resize: vertical; line-height: 1.5; }
+.dv option, .dv-dlg option { background: var(--s-surface-elevated); color: var(--s-text-primary); }
+.dv .mono, .dv-dlg .mono, .dv code { font-family: var(--s-font-mono); font-size: 12.5px; }
+.dv :is(select, input, textarea, a, summary, .tblwrap):focus-visible, .dv-dlg :is(select, input, textarea, pre):focus-visible { outline: 2px solid var(--s-focus-ring); outline-offset: 2px; }
+.dv-lede { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; justify-content: space-between; }
+.dv-lede p { flex: 1 1 420px; margin: 0; max-width: 82ch; font-size: 13.5px; line-height: 1.55; color: var(--s-text-secondary); }
+.dv-first { margin: 0 0 8px; }
+.dv-sec { display: grid; gap: 10px; min-width: 0; }
+.dv-sec > header { display: flex; gap: 12px; align-items: center; justify-content: space-between; }
+.dv-sec h2 { margin: 0; font-size: 15px; font-weight: 600; }
+.dv-acts { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.dv-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; margin: 0; }
+.dv-facts > div { padding: 12px 14px; min-width: 0; border-radius: 12px; background: var(--s-surface-raised); box-shadow: inset 0 0 0 1px var(--s-border-subtle); }
+.dv-facts dt { font-size: 12.5px; color: var(--s-text-muted); }
+.dv-facts dd { margin: 4px 0 0; font-size: 14px; line-height: 1.45; overflow-wrap: anywhere; }
+.dv-facts a { color: inherit; text-decoration: underline; text-decoration-color: var(--s-border-strong); text-underline-offset: 3px; }
+.dv-facts a:hover { text-decoration-color: currentColor; }
+.dv-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(340px, 100%), 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
+.dv-cards > li { display: grid; gap: 8px; align-content: start; padding: 14px 16px; min-width: 0; border-radius: 14px; background: var(--s-surface-raised); box-shadow: inset 0 0 0 1px var(--s-border-subtle); }
+.dv-cards header { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.dv-cards h3 { margin: 0; font-size: 14.5px; font-weight: 600; overflow-wrap: anywhere; }
+.dv-cards p { margin: 0; overflow-wrap: anywhere; }
+.dv-cards .dv-acts { margin-top: 4px; }
+.dv-cmd { display: block; overflow-wrap: anywhere; color: var(--s-text-secondary); }
+.dv-rows, .dv-files { display: grid; margin: 0; padding: 0; list-style: none; font-size: 13.5px; }
+.dv-rows li, .dv-files li { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: center; min-height: 38px; padding: 5px 0; border-bottom: 1px solid var(--s-border-subtle); }
+.dv-rows li > * { min-width: 0; overflow-wrap: anywhere; }
+.dv-rows li > :nth-child(2) { flex: 1 1 200px; }
+.dv-rows li > .btn { margin-left: auto; }
+.dv-files label { display: flex; gap: 10px; align-items: center; flex: 1; min-width: 0; min-height: 28px; }
+.dv-files label span { overflow-wrap: anywhere; }
+.dv-files b { width: 1.2em; text-align: center; color: var(--s-text-secondary); }
+.dv-link { padding: 4px 0; border: 0; background: none; color: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; font: inherit; }
+.dv-inline { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; }
+.dv-inline label, .dv-commit label, .dv-dlg label { display: grid; gap: 4px; font-size: 12.5px; color: var(--s-text-secondary); }
+.dv-inline label { min-width: 180px; }
+.dv-commit { display: grid; gap: 10px; }
+.dv-chk, .dv-dlg label.dv-chk { display: flex; gap: 10px; align-items: center; font-size: 13.5px; color: var(--s-text-primary); }
+.dv-chk small, .dv-dlg small { display: block; font-size: 12px; color: var(--s-text-muted); }
+.dv-more summary { cursor: pointer; min-height: 32px; font-size: 13.5px; }
+.dv-st { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--s-text-secondary); white-space: nowrap; }
+.dv-st::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--s-text-muted); }
+.dv-st:is([data-s="passed"], [data-s="running"])::before { background: var(--s-success); }
+.dv-st[data-s="failed"]::before { background: var(--s-error); }
+.dv-st:is([data-s="timedOut"], [data-s="stopping"], [data-s="interrupted"])::before { background: var(--s-warning); }
+.dv-warn { margin: 0; padding: 10px 14px; border-radius: 10px; font-size: 13.5px; line-height: 1.5; background: var(--s-surface-raised); box-shadow: inset 0 0 0 1px var(--s-border-default), inset 2px 0 0 var(--s-warning); }
+.dv-err { margin: 0; min-height: 1.4em; font-size: 13px; color: var(--s-error); }
+.dv-path { max-width: 340px; overflow-wrap: anywhere; }
+.dv-tall { max-height: 62vh; }
+.dv .lstate { min-height: 220px; }
+.dv .lstate h2 { margin: 0; font: 500 20px/1.2 var(--s-font-display); }
+.dv-plan { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 14px; margin: 0 0 12px; font-size: 13px; }
+.dv-plan dt { color: var(--s-text-muted); }
+.dv-plan dd { margin: 0; max-height: 30vh; overflow: auto; overflow-wrap: anywhere; }
+.dv-plan code { font-family: var(--s-font-mono); font-size: 12.5px; padding: 1px 5px; border-radius: 5px; background: var(--s-hover-overlay); }
+.dlg .dv-warn { margin: 0 0 8px; }
+.dv-dlg { width: min(620px, 94vw); max-height: 90vh; padding: 22px; border: 0; border-radius: 16px; color: var(--s-text-primary); background: var(--s-surface-elevated); box-shadow: 0 0 0 1px var(--s-border-default); }
+.dv-dlg::backdrop { background: var(--s-surface-scrim); }
+.dv-dlg form { display: grid; gap: 14px; }
+.dv-dlg h2 { margin: 0; font-size: 17px; font-weight: 600; overflow-wrap: anywhere; }
+.dv-dlg form .dv-acts { justify-content: flex-end; }
+.dv-two { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; align-items: start; }
+.dv-dlg--text { width: min(1000px, 94vw); }
+.dv-dlg--text header { display: flex; gap: 16px; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+.dv-dlg--text pre { margin: 12px 0 0; max-height: 64vh; overflow: auto; padding: 12px 14px; border-radius: 10px; background: var(--s-bg-primary); font: 12.5px/1.55 var(--s-font-mono); white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
+.dv-dlg--text .is-add { background: var(--s-success-subtle); }
+.dv-dlg--text .is-del { background: var(--s-error-subtle); }
+.dv-dlg--text .is-hunk { color: var(--s-text-muted); }
+.dv-msg { white-space: pre-wrap; margin: 0 0 6px; }
+@media (max-width: 720px) { .dv-two { grid-template-columns: 1fr; } }

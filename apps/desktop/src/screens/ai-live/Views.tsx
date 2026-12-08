@@ -3,7 +3,9 @@
 import { useEffect, useState } from "react";
 import { commands, type AiOverview_Serialize as Overview, type AiSession_Serialize as Session, type AiEvent_Serialize as AiEvent, type AiBridgeStatus_Serialize as BridgeS, type ProviderInfo_Serialize as Provider, type HookPlan, type HookAction, type ProviderId, type AiSessionState } from "../../ipc/bindings";
 import { t } from "../../core/i18n";
+import "../../core/i18n-dev-core";
 import { toast } from "../../components/ui";
+import { moduleOff } from "../../core/modules";
 import { reload, errKey, shortId, providerName } from "../../ai/live";
 import { projectsState } from "../../projects/live";
 import { Modal } from "../workspaces-live/Modal";
@@ -80,6 +82,7 @@ export function ProvidersView({ ov }: { ov: Overview }) {
   const preview = (id: ProviderId, a: HookAction) => run(async () => setPlan(await commands.aiPlanHooks(id, a)));
   return <>
     <ul className="provs ail-provs">{ov.providers.map((p) => <ProviderCard key={p.id} p={p} busy={busy} run={run} preview={preview} />)}</ul>
+    {!moduleOff("developer") && !moduleOff("terminal") && <p className="muted"><a href="#/developer/terminal">{t("dvc.ai.t")}</a> — {t("dvc.ai.d")}</p>}
     {plan && <HookDialog plan={plan} onClose={() => { void commands.aiDiscardPlan(plan.token).catch(() => {}); setPlan(null); }} onDone={() => setPlan(null)} />}
   </>;
 }

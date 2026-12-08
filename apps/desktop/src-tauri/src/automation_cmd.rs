@@ -421,6 +421,20 @@ impl Probe for ShellHost {
                 },
                 Some(Err(_)) => (Readiness::Unknown, None, None),
             },
+            Spec::RunProfile { .. } if !st.modules.usable("developer") => {
+                (Readiness::Missing, None, Some("au.note.unavailable"))
+            }
+            Spec::RunProfile { profile_id } => match st.developer.profile(profile_id) {
+                Err(_) => (Readiness::Missing, None, Some("au.note.missing")),
+                Ok(p) if st.developer.ready(profile_id).is_ok() => {
+                    (Readiness::Ready, Some(p.input.name), None)
+                }
+                Ok(p) => (
+                    Readiness::Forbidden,
+                    Some(p.input.name),
+                    Some("au.note.notConfirmed"),
+                ),
+            },
             Spec::Notify { .. }
             | Spec::OpenScreen { .. }
             | Spec::SystemSummary
@@ -528,6 +542,20 @@ impl Host for ShellHost {
                         _ => ActError::Unavailable,
                     })?;
                 Ok("storage")
+            }
+            // Phase 22: the engine checks again that this exact start was confirmed by the user
+            Spec::RunProfile { profile_id } => {
+                if !st.modules.usable("developer") {
+                    return Err(ActError::Unavailable);
+                }
+                st.developer
+                    .run_approved(profile_id, s_developer::runs::Origin::Automation)
+                    .map_err(|e| match e.code {
+                        s_core::ErrorCode::NotFound => ActError::NotFound,
+                        s_core::ErrorCode::Forbidden => ActError::Changed,
+                        _ => ActError::Unavailable,
+                    })?;
+                Ok("developer")
             }
             // Phase 14: Windows control through the engine (Origin::Automation: it refuses power-off, restart,
             // sleep, disconnects, file moves and display changes for workflows outright)

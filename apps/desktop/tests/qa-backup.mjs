@@ -250,7 +250,7 @@ try {
 
   group = "modules";
   const mods = await invoke(page, "modules_list"); const M = (id) => mods.find((m) => m.manifest.id === id);
-  check("19 built-in modules, no future module listed", mods.length === 19 && !mods.some((m) => /browser|vision|terminal|session|avatar|life|plugin/.test(m.manifest.id)), mods.length);
+  check("21 built-in modules (Phase 22: +developer, +terminal), no future module listed", mods.length === 21 && ["developer", "terminal"].every((x) => mods.some((m) => m.manifest.id === x)) && !mods.some((m) => /browser|vision|session|avatar|life|plugin/.test(m.manifest.id)), mods.length);
   check("core has no switch, Remote is locked", !M("projects").canToggle && M("remote").state === "disabled" && M("remote").why === "locked" && (await invokeErr(page, "modules_set_enabled", { id: "projects", enabled: false })).endsWith("noSwitch") && (await invokeErr(page, "modules_set_enabled", { id: "remote", enabled: true })).endsWith("noSwitch"));
   check("unknown module refused", (await invokeErr(page, "modules_set_enabled", { id: "../x", enabled: true })).startsWith("REJECTED"));
   for (const [id, cmd, args] of [["storage", "storage_get_overview", {}], ["intelligence", "intel_get_overview", {}], ["voice", "voice_get_status", {}], ["atlas", "atlas_get_graph", { query: {} }]]) {

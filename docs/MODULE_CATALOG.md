@@ -41,9 +41,9 @@ Assistant Phase 11'de kendi crate'idir (`s-assistant`, ADR-0021). Eski not ("s-a
 Katman 0  s-core
 Katman 1  s-persistence · s-modules
 Katman 2  s-security
-Katman 3  s-system · s-process · s-window
+Katman 3  s-system · s-process · s-window · s-terminal
 Katman 4  s-projects · s-storage · s-knowledge · s-ai · s-activity · s-island · s-intelligence · s-backup
-Katman 5  s-workspaces · s-automation · s-assistant · s-atlas · s-desk · s-control · s-orchestrator · s-voice
+Katman 5  s-workspaces · s-automation · s-assistant · s-atlas · s-desk · s-control · s-orchestrator · s-voice · s-developer
 Katman 6  apps/desktop/src-tauri  (IPC kabuğu: komut kaydı, state, pencereler)
 ```
 
@@ -86,3 +86,10 @@ Engine'ler birbirine doğrudan çağrı yerine gerektiğinde tipli **domain olay
 - **`s-backup` (katman 4):** yedek, doğrulama, geri yükleme, zamanlama, saklama. Bağımlılıkları: persistence, security. Automation'a bağımlı değildir; kabuk zamanlayıcıyı bağlar.
 - **`s-modules` (katman 1, saf):** manifest, bağımlılık, yaşam döngüsü, izin. S crate'lerine bağımlı değildir.
 - **Yeni yüzeyler:** `backup` (`#/backup`) ve Ayarlar › Modüller, Ayarlar › Yedekleme.
+
+## Phase 22 — Geliştirici Merkezi ve S Terminal (2026-12-08, ADR-0032, ADR-0033)
+- **`s-terminal` (katman 3):** ConPTY oturumları, süreç başlatma, sınırlı çıktı, kira. Bağımlılığı: security. Proje, Asistan ve otomasyon bilmez.
+- **`s-developer` (katman 5):** araç envanteri, proje ortamı, Git, GitHub, çalıştırma profilleri, test sonucu, portlar, Docker, WSL, Graphify özeti. Bağımlılıkları: persistence, security, system, projects, terminal. Komut satırı alan işlevi yoktur.
+- **`s-security`:** `console` (Job Object ve Ctrl+C; `s-orchestrator`'dan taşındı) ve `git_hub` (Git Merkezi'nin kapalı okuma/yazma listesi).
+- **Yeni yüzeyler:** `developer` (`#/developer`) ve ayrı `terminal` penceresi.
+- **Modül kaydı:** 21 yerleşik modül; `developer` ve `terminal` kapatılabilir.

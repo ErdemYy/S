@@ -520,6 +520,9 @@ pub fn backup_execute_restart(
     if st.op.is_some() || !armed {
         return Err(map(Fail::NotFound));
     }
+    if crate::terminal_cmd::active_work(&state) > 0 {
+        return Err(SError::unavailable("dev.err.workActive"));
+    }
     state.audit.record("backup.restore", "restart", "");
     crate::lifecycle::restart(&app);
     Ok(())

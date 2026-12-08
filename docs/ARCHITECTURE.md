@@ -206,3 +206,9 @@ apps/desktop/src/screens/system   React 19 canlı System ekranı (index, Hardwar
 - **`s-modules`:** saf modül kaydı. Kabuktaki `modules_cmd.rs` yerleşik 19 modülü tanımlar ve IPC girişinde kapalı modülün komutlarını reddeder.
 - **Zamanlayıcı:** yeni iş parçacığı yok; Automation koordinatörü bir ek zamanlayıcıya hizmet eder (`set_timer`, `wake`).
 - **Ön yüz:** `screens/backup.ts`, `screens/settings-modules.ts` (tembel parçalar), `core/backup.ts`, `core/modules.ts`.
+
+## 16. Phase 22 gerçekleşen yapı (2026-12-08, ADR-0032, ADR-0033)
+- **`s-terminal`, `s-developer`:** `docs/DEVELOPER_HUB_ARCHITECTURE.md`. Şema v12 değişmedi; kayıtlar `app_meta` içindedir.
+- **Pencere:** `terminal` ilk kullanımda oluşturulur, kapanınca yok edilir; ayrı `terminal.html` sayfası ve `capabilities/terminal.json`.
+- **Çıkış sırası:** çalışan iş varsa soru → profiller ve konsollar kapatılır → diğer motorlar.
+- **Ön yüz:** `screens/developer/` (tembel parça), `src/terminal/`, `core/developer.ts`.

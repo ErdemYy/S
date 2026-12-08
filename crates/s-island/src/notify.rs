@@ -43,6 +43,10 @@ pub enum NoticeKind {
     BackupDone,
     BackupFailed,
     BackupAttention,
+    // Phase 22 — Developer Hub (profile name only; never output)
+    DevDone,
+    DevFailed,
+    DevStopped,
 }
 
 impl NoticeKind {
@@ -67,6 +71,8 @@ impl NoticeKind {
             K::RemoteDone => s.control,
             // S Backup has its own switch (Backup › Settings)
             K::BackupDone | K::BackupFailed | K::BackupAttention => true,
+            // so has the Developer Hub (off until the user turns it on)
+            K::DevDone | K::DevFailed | K::DevStopped => true,
         }
     }
     /// Always shown even in quiet hours (the user must act).

@@ -1480,6 +1480,40 @@ impl Assistant {
                             },
                         )
                     }
+                    Intent::Developer { topic } => {
+                        reads.push(ToolCall::GetDeveloperStatus { topic });
+                        let view = match *topic {
+                            "ports" => "services",
+                            "docker" => "docker",
+                            "runs" => "tests",
+                            _ => "tools",
+                        };
+                        link = Some(("asl.l.developer", format!("#/developer/{view}")));
+                        (
+                            "developer",
+                            match *topic {
+                                "ports" => "asl.a.devPorts",
+                                "docker" => "asl.a.devDocker",
+                                "runs" => "asl.a.devRuns",
+                                _ => "asl.a.devTools",
+                            },
+                        )
+                    }
+                    Intent::OpenTerminal { project } => {
+                        action = Some(ToolCall::OpenTerminal {
+                            project_id: project.clone(),
+                        });
+                        link = Some(("asl.l.developer", "#/developer/terminal".into()));
+                        ("openTerminal", "asl.a.openTerminal")
+                    }
+                    Intent::RunDevProfile { project, kind } => {
+                        action = Some(ToolCall::RunDevProfile {
+                            project_id: project.clone(),
+                            kind,
+                        });
+                        link = Some(("asl.l.developer", "#/developer/runs".into()));
+                        ("runDevProfile", "asl.a.runDevProfile")
+                    }
                     Intent::SystemStatus => {
                         reads.push(ToolCall::GetSystemSummary);
                         link = Some(("asl.l.system", Screen::System.href()));

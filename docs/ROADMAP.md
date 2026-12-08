@@ -207,7 +207,7 @@ Phase 20A kapsamlı tamamlama **PARTIAL** olarak durduruldu. Önce yeni ürün m
 |---|---|---|
 | 20A | Comprehensive Completion | **PARTIAL** (135 açık madde korunuyor) |
 | 21 | S Backup & Extension Foundation | Teknik kapsam kabul edildi (2026-12-08); ürün incelemesi Phase 34 |
-| 22 | S Developer Hub & Terminal | Planlandı |
+| 22 | S Developer Hub & Terminal | Teknik kapsam kabul edildi (2026-12-08); ürün incelemesi Phase 34 |
 | 23 | S Vision | Planlandı |
 | 24 | S Browser | Planlandı |
 | 25 | S Web Intelligence | Planlandı |
@@ -225,7 +225,7 @@ Phase 20A kapsamlı tamamlama **PARTIAL** olarak durduruldu. Önce yeni ürün m
 | 37 | Installer & Stable Release | Planlandı (`v1.0.0` yalnız burada) |
 
 - Fazlar sırayla ve kullanıcının vereceği ayrıntılı promptla başlar. Onay olmadan sonraki faza geçilmez.
-- **Phase 33** şunları yeniden ele alır: 135 açık madde, 19 "desteklenmiyor" maddesi ve Phase 21–32'den kalanlar (Phase 21 ile toplam 144 açık). Durum kaynağı `docs/reviews/open-items.tsv`.
+- **Phase 33** şunları yeniden ele alır: 135 açık madde, 19 "desteklenmiyor" maddesi ve Phase 21–32'den kalanlar (Phase 21 ile 144, Phase 22 ile toplam 156 açık). Durum kaynağı `docs/reviews/open-items.tsv`.
 - Uzak dinleyicinin kilidi Phase 33 doğrulamasından önce kaldırılmaz.
 - Phase 21–32 modülleri `docs/EXTENSION_FOUNDATION.md` sözleşmesini ve `docs/PERFORMANCE_BUDGET.md` §9 kurallarını uygular.
 - Etkin olmayan gelecek özellikler: `docs/FUTURE_BACKLOG.md`.
@@ -234,6 +234,11 @@ Phase 20A kapsamlı tamamlama **PARTIAL** olarak durduruldu. Önce yeni ürün m
 - **Amaç:** S verisinin güvenli yedeği ve geri yüklenmesi; Phase 22–32 modülleri için ortak kayıt, izin ve yaşam döngüsü.
 - **ADR:** 0030 (yedek), 0031 (modüller), teknik kapsamıyla kabul edildi.
 - **Durum (2026-12-08):** teknik kapsam kullanıcı tarafından kabul edildi, yalnız yerel commit; rapor `docs/reports/PHASE_21_REPORT.md`. Nihai ürün kabulü değildir. BKP-01…09 açık. Push ve sürüm yok.
+
+## Phase 22 — S Developer Hub & Native Terminal
+- **Amaç:** kayıtlı projelerin araç, Git, servis, test ve container durumunu tek yerde göstermek; gerçek bir Windows terminali.
+- **ADR:** 0032 (terminal), 0033 (Geliştirici Merkezi), teknik kapsamıyla kabul edildi.
+- **Durum (2026-12-08):** teknik kapsam kullanıcı tarafından kabul edildi, yalnız yerel commit; nihai ürün kabulü değildir. Push ve sürüm yok. Rapor `docs/reports/PHASE_22_REPORT.md`. Açık: TRM-01…05, DEV-01…07.
 
 ## Phase 24 — S Browser (yalnız gereksinim; başlatılmadı)
 - Düşük bellek: uyuyan sekmeler, bellek tasarrufu, sekmelerin tembel geri yüklenmesi, güvenli askıya alma (form, medya, indirme ve görüşme korunur).

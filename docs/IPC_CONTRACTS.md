@@ -428,3 +428,25 @@ Hepsi yalnız ana pencereden çağrılabilir. Kimlikler ve jetonlar biçim denet
 | `modules_set_enabled` | LOW_RISK | Yalnız isteğe bağlı modüller |
 
 Olaylar (verisiz): `backup://changed` (200 ms'de en çok bir), `modules://changed`. Kapalı modülün her komutu `errors.module.off` döndürür.
+
+## 27. Phase 22 — Geliştirici Merkezi ve terminal komutları (gerçek durum, 2026-12-08, ADR-0032, ADR-0033)
+**`developer_*`: yalnız ana pencere.** Hiçbiri komut satırı, program yolu veya klasör yolu almaz; proje kimliği, profil kimliği ve kapalı enum alır.
+
+| Komut | Risk | Not |
+|---|---|---|
+| `developer_list_tools`, `get_environment`, `list_dependencies`, `get_graph`, `get_prefs`, `git_overview`, `git_diff`, `git_commit`, `github_state`, `list_runs`, `run_output`, `list_ports`, `get_docker`, `docker_stats`, `docker_logs`, `get_wsl` | READ_ONLY | `git_commit` bir commit'in ayrıntısını okur |
+| `developer_github_account`, `github_overview`, `github_run` | READ_ONLY, ağ | Yalnız GitHub izni açıkken ve kullanıcı isteyince |
+| `developer_set_prefs`, `save_profile`, `delete_profile`, `stop_run`, `check_port`, `open_port`, `open_site`, `open_github` | LOW_RISK | `check_port` yalnız kayıtlı loopback portu |
+| `developer_plan_git`, `plan_run`, `plan_docker` | READ_ONLY | Tek kullanımlık jeton üretir |
+| `developer_execute_git`, `execute_run`, `execute_docker`, `execute_kill` | CONFIRMATION_REQUIRED | Jeton, planın gösterdiği duruma bağlı |
+
+**`terminal_*`**
+
+| Komut | Pencere | Risk |
+|---|---|---|
+| `terminal_attach`, `detach`, `read`, `write`, `resize`, `boot`, `close_window`, `share` | Yalnız `terminal` | Kullanıcı girişi; oturum kirası ister |
+| `terminal_list_shells`, `list`, `open`, `rename`, `close`, `get_settings`, `set_settings` | `main`, `terminal` | LOW_RISK; `open` komut taşımaz |
+| `terminal_execute_kill` | `main`, `terminal` | CONFIRMATION_REQUIRED |
+| `terminal_show`, `take_share` | Yalnız `main` | LOW_RISK |
+
+Olaylar: `developer://changed`, `terminal://changed` (verisiz); `terminal://data` yalnız oturum kimliği taşır, çıktı `terminal_read` ile alınır.

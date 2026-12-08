@@ -22,6 +22,8 @@ import "../core/i18n-uni";
 import { context, onContext } from "../core/context";
 import "../core/i18n-bkp-core";
 import { backupStatus, onBackup } from "../core/backup";
+import "../core/i18n-dev-core";
+import { devState, onDev } from "../core/developer";
 import { voiceButton, bindVoice } from "../components/voice-entry";
 
 // ── Phase 12F (native): the approved Home with real data only. The browser prototype keeps its labelled demo. ──
@@ -73,6 +75,13 @@ function uniStrip(): string {
     const bad = b.pending?.state === "recoveryRequired" ? t("bkc.home.recovery") : b.op ? t("bkc.home.running") : b.last?.state === "failed" || b.last?.state === "interrupted" ? t("bkc.home.failed") : b.missed ? t("bkc.home.missed", { n: b.missed }) : "";
     const txt = bad || (b.lastBackupAt ? t("bkc.home.last", { t: new Date(b.lastBackupAt).toLocaleDateString(locale(), { day: "numeric", month: "short" }) }) : t("bkc.home.none"));
     items.push(`<li><a href="#/backup${b.pending ? "/restore" : ""}" data-backup>${esc(txt)}</a></li>`);
+  }
+  // Phase 22: what is active now, and the latest result when it failed
+  const d = devState();
+  if (d) {
+    a("#/developer/tests", "dvc.home.runs", d.runs.live.length);
+    a("#/developer/terminal", "dvc.home.terms", d.terms.filter((x) => x.state !== "exited").length);
+    const last = d.runs.results[0]; if (last?.state === "failed") items.push(`<li><a href="#/developer/tests">${esc(t("dvc.home.failed", { m: last.name }))}</a></li>`);
   }
   return items.length ? `<ul class="uni-strip" aria-label="${esc(t("uni.home.strip"))}">${items.join("")}</ul>` : `<p class="uni-strip__quiet">${esc(t("uni.home.quiet"))}</p>`;
 }
@@ -284,6 +293,7 @@ export function mountHome(view: HTMLElement) {
   const offAu = isNative ? onAuto(() => { const h = $("#home-au", view); if (h) h.innerHTML = auLine(); }) : () => {};
   // Phase 19: one shared context → status strip + the hero follows the one active-project rule
   let lastActive = "";
+  const offDev = isNative ? onDev(() => { if (dead) return; const h = $("#home-uni", view); if (h) h.innerHTML = uniStrip(); }) : () => {};
   const offBkp = isNative ? onBackup(() => { if (dead) return; const h = $("#home-uni", view); if (h) h.innerHTML = uniStrip(); }) : () => {};
   const offCtx = isNative ? onContext((c) => {
     if (dead) return;
@@ -342,5 +352,5 @@ export function mountHome(view: HTMLElement) {
     const ring = $(".focus__ring", view); if (ring) { ring.setAttribute("aria-valuenow", String(Math.round(f.progress * 100))); (ring.firstElementChild as HTMLElement).style.setProperty("--p", `${f.progress * 100}%`); }
     const tb = $('[data-f="toggle"]', view); if (tb) tb.textContent = t(f.running ? "home.focus.pause" : f.left < f.total ? "home.focus.resume" : "home.focus.start");
   });
-  return () => { dead = true; clearTimeout(clockTimer); view.removeEventListener("click", onClick); view.removeEventListener("keydown", onKey); offStore(); offFocus(); offSys(); offProj(); offWs(); offSt(); offAi(); offTasks(); offKn(); offAu(); offCtx(); offBkp(); offVoice(); delete root.dataset.home; };
+  return () => { dead = true; clearTimeout(clockTimer); view.removeEventListener("click", onClick); view.removeEventListener("keydown", onKey); offStore(); offFocus(); offSys(); offProj(); offWs(); offSt(); offAi(); offTasks(); offKn(); offAu(); offCtx(); offBkp(); offDev(); offVoice(); delete root.dataset.home; };
 }

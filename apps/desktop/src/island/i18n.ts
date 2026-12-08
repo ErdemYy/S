@@ -37,6 +37,8 @@ const TR: Record<string, string> = {
   "nisl.err": "İşlem yapılamadı", "nisl.err.stale": "Bu medya oturumu artık yok", "nisl.err.unsupported": "Bu oturum bu kontrolü desteklemiyor",
   "nisl.fallback": "Seçili monitör bulunamadı; birincil monitör kullanılıyor",
   // notices (keys from the Rust hub)
+  "dev.runw.projectCode": "Proje klasöründeki kod sizin Windows haklarınızla çalışır. Yalnız güvendiğiniz projelerde onaylayın.",
+  "isl.n.devDone": "Geliştirme işlemi bitti", "isl.n.devFailed": "Geliştirme işlemi başarısız", "isl.n.devStopped": "Servis durdu", "asl.plan.open_terminal": "Terminal aç", "asl.plan.run_dev_profile": "Çalıştırma profilini başlat", "asl.w.terminal": "Terminal sizin Windows haklarınızla çalışır; içine yalnız siz yazarsınız.",
   "isl.n.focusDone": "Focus tamamlandı", "isl.n.breakDone": "Mola bitti", "isl.n.autoDone": "Otomasyon tamamlandı", "isl.n.autoFailed": "Otomasyon başarısız",
   "isl.n.approval": "Onay bekleyen işlem var", "isl.n.aiDone": "AI oturumu tamamlandı", "isl.n.aiFailed": "AI oturumu hata bildirdi", "isl.n.aiWaiting": "AI senin yanıtını bekliyor",
   "isl.n.alert": "Sistem uyarısı", "isl.n.charging": "Şarj başladı", "isl.n.unplugged": "Şarj kablosu çıkarıldı", "isl.n.batteryFull": "Pil doldu", "isl.n.batteryLow": "Pil azaldı",
@@ -87,6 +89,8 @@ const EN: Record<string, string> = {
   "nisl.notif.label": "Notifications", "nisl.notif.note": "Notifications appear on this Island only; nothing is sent to the Windows notification center.",
   "nisl.err": "The action failed", "nisl.err.stale": "This media session is gone", "nisl.err.unsupported": "This session does not support that control",
   "nisl.fallback": "The chosen monitor is not available; using the primary monitor",
+  "dev.runw.projectCode": "Code in the project folder runs with your Windows rights. Confirm only for projects you trust.",
+  "isl.n.devDone": "Development run finished", "isl.n.devFailed": "Development run failed", "isl.n.devStopped": "Service stopped", "asl.plan.open_terminal": "Open a terminal", "asl.plan.run_dev_profile": "Start the run profile", "asl.w.terminal": "A terminal runs with your Windows rights; only you type into it.",
   "isl.n.focusDone": "Focus complete", "isl.n.breakDone": "Break over", "isl.n.autoDone": "Automation completed", "isl.n.autoFailed": "Automation failed",
   "isl.n.approval": "Something is waiting for approval", "isl.n.aiDone": "AI session completed", "isl.n.aiFailed": "AI session reported a failure", "isl.n.aiWaiting": "AI is waiting for you",
   "isl.n.alert": "System alert", "isl.n.charging": "Charging started", "isl.n.unplugged": "Charger unplugged", "isl.n.batteryFull": "Battery full", "isl.n.batteryLow": "Battery low",

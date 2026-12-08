@@ -3,6 +3,7 @@
 import { addDict } from "./i18n";
 
 const TR: Record<string, string> = {
+  "errors.module.busy": "Önce çalışan terminalleri ve işlemleri kapatın.",
   "nav.backup": "S Backup", "se.s.modules": "Modüller", "se.s.backup": "Yedekleme", "cmd.group.backup": "Yedekleme",
   "bkc.home.last": "Son yedek: {t}", "bkc.home.none": "Henüz yedek yok", "bkc.home.failed": "Son yedekleme başarısız", "bkc.home.missed": "Kaçırılan yedek: {n}",
   "bkc.home.recovery": "Geri yükleme kararınızı bekliyor", "bkc.home.running": "Yedekleme işlemi sürüyor",
@@ -17,6 +18,7 @@ const TR: Record<string, string> = {
   "bkc.se.schedule": "Zamanlama", "bkc.se.scheduleD": "Yalnız S açıkken çalışır; varsayılan kapalı.", "bkc.se.settings": "Saklama, bildirim ve gizlilik", "bkc.se.settingsD": "Kaç yedek saklanacağı, Island bildirimi ve Timeline kaydı.",
 };
 const EN: Record<string, string> = {
+  "errors.module.busy": "Close the running terminals and runs first.",
   "nav.backup": "S Backup", "se.s.modules": "Modules", "se.s.backup": "Backup", "cmd.group.backup": "Backup",
   "bkc.home.last": "Last backup: {t}", "bkc.home.none": "No backup yet", "bkc.home.failed": "The last backup failed", "bkc.home.missed": "Missed backups: {n}",
   "bkc.home.recovery": "A restore needs your decision", "bkc.home.running": "A backup operation is running",

@@ -742,8 +742,8 @@ fn tool_schema_validation_and_allowlist() {
     }
     assert_eq!(
         crate::tools::model_tools().count(),
-        crate::tools::TOOLS.len() - 3 - 6 - 1,
-        "apply/execute, the AI task cancel, the six Phase 18 personal tools and the Phase 21 backup status are user-only"
+        crate::tools::TOOLS.len() - 3 - 6 - 1 - 3,
+        "apply/execute, the AI task cancel, the six Phase 18 personal tools the Phase 21 backup status and the three Phase 22 developer tools are user-only"
     );
 }
 
@@ -2838,6 +2838,9 @@ fn phase18_personal_intents_tr_en_and_no_guessing() {
     // the model can never call a personal tool
     for n in [
         "get_backup_status",
+        "get_developer_status",
+        "open_terminal",
+        "run_dev_profile",
         "get_personal_briefing",
         "get_project_continuity",
         "recall_memories",
@@ -2849,6 +2852,87 @@ fn phase18_personal_intents_tr_en_and_no_guessing() {
             ToolCall::parse(n, &json!({})),
             Err(crate::tools::ToolError::NotCallable),
             "{n}"
+        );
+    }
+}
+
+#[test]
+fn phase22_developer_wording_is_closed_and_carries_no_command() {
+    let projects = [
+        Named {
+            id: "p1".into(),
+            name: "AFET360".into(),
+        },
+        Named {
+            id: "p2".into(),
+            name: "Sera".into(),
+        },
+    ];
+    let cat = Catalog {
+        projects: &projects,
+        workspaces: &[],
+        workflows: &[],
+        apps: &[],
+        context_project: None,
+    };
+    let is =
+        |t: &str, i: Intent| assert_eq!(intent::resolve(t, &cat), Resolution::Intent(i), "{t}");
+    for (t, topic) in [
+        ("Hangi geliştirme araçlarım kurulu?", "tools"),
+        ("Which developer tools are installed?", "tools"),
+        ("Hangi portlar kullanılıyor?", "ports"),
+        ("Which ports are used?", "ports"),
+        ("Docker container'larımı göster", "docker"),
+        ("Son build sonucunu göster", "runs"),
+        ("Show the last test result", "runs"),
+    ] {
+        is(t, Intent::Developer { topic });
+        assert!(intent::is_personal(t), "{t}: answered locally");
+    }
+    is(
+        "AFET360 için terminal aç",
+        Intent::OpenTerminal {
+            project: Some("p1".into()),
+        },
+    );
+    is("Open a terminal", Intent::OpenTerminal { project: None });
+    is(
+        "Sera projesinin kayıtlı test profilini hazırla",
+        Intent::RunDevProfile {
+            project: "p2".into(),
+            kind: "test",
+        },
+    );
+    let apps = [Named {
+        id: "windowsTerminal".into(),
+        name: "Terminal".into(),
+    }];
+    let with_app = Catalog { apps: &apps, ..cat };
+    // whatever follows is not typed into the terminal: the intent has no field for it
+    is(
+        "AFET360 için terminal aç ve git push --force çalıştır",
+        Intent::OpenTerminal {
+            project: Some("p1".into()),
+        },
+    );
+    for t in [
+        "cargo test çalıştır",
+        "run rm -rf /",
+        "npm install left-pad",
+        "Terminale dir yaz",
+        "Terminalde del /s /q C:\\ çalıştır",
+        "run rm -rf / in the terminal",
+    ] {
+        assert!(
+            !matches!(
+                intent::resolve(t, &with_app),
+                Resolution::Intent(
+                    Intent::OpenTerminal { .. }
+                        | Intent::RunDevProfile { .. }
+                        | Intent::LaunchApp { .. }
+                )
+            ),
+            "{t}"
         );
     }
 }

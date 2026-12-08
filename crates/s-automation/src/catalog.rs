@@ -46,6 +46,7 @@ impl Spec {
             FocusStop => "focusStop",
             OpenKnowledgeDoc { .. } => "openKnowledgeDoc",
             StorageScan { .. } => "storageScan",
+            RunProfile { .. } => "runProfile",
             SystemSummary => "systemSummary",
             StorageSummary => "storageSummary",
         }
@@ -88,6 +89,7 @@ impl Spec {
             | WorkspaceApply { .. }
             | OpenKnowledgeDoc { .. }
             | StorageScan { .. }
+            | RunProfile { .. }
             // Phase 14: Windows volume / brightness / media / session change something outside S (ADR-0019 rule)
             | SetVolume { .. }
             | PauseMedia
@@ -130,6 +132,7 @@ impl Spec {
             FocusStart { .. } | FocusStop => "au.fx.focus",
             OpenKnowledgeDoc { .. } => "au.fx.document",
             StorageScan { .. } => "au.fx.scan",
+            RunProfile { .. } => "au.fx.runProfile",
             SystemSummary | StorageSummary => "au.fx.summary",
             SetVolume { .. } | PauseMedia | SetBrightness { .. } => "au.fx.control",
             LockComputer => "au.fx.lock",
@@ -166,6 +169,7 @@ impl Spec {
             Condition { .. } => "facts",
             OpenKnowledgeDoc { .. } => "knowledge",
             StorageScan { .. } | StorageSummary => "storage",
+            RunProfile { .. } => "developer",
             SystemSummary => "system",
             DesktopEvent { .. } => "desktop",
             AiTaskEvent { .. } => "orchestrator",
@@ -293,6 +297,9 @@ pub fn examples() -> Vec<Spec> {
         FocusStop,
         OpenKnowledgeDoc { doc_id: 0 },
         StorageScan { root_id: 0 },
+        RunProfile {
+            profile_id: String::new(),
+        },
         SystemSummary,
         StorageSummary,
         SetVolume { percent: 30 },

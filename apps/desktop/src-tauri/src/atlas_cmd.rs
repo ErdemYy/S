@@ -67,6 +67,7 @@ impl AtlasSource for ShellAtlasSource {
         let starts = system(&st, b, now);
         let projects = projects(&st, b, &starts);
         workspaces(&st, b, &starts);
+        dev_runs(&st, b, &starts);
         storage(&st, b);
         ai(&st, b, &projects);
         ai_tasks(&st, b, &projects);
@@ -924,6 +925,46 @@ fn workspaces(st: &AppState, b: &mut Builder, starts: &Starts) {
             )
             .at(at),
         );
+    }
+}
+
+/// Phase 22: processes of a run profile S itself started belong to that profile's project (S owns the process tree).
+/// Only processes the system snapshot already knows; nothing new is collected.
+fn dev_runs(st: &AppState, b: &mut Builder, starts: &Starts) {
+    if !st.modules.usable("developer") {
+        return;
+    }
+    for o in st.developer.owned() {
+        let Some(project) = o.project_id.filter(|p| st.projects.get(p).is_ok()) else {
+            continue;
+        };
+        for pid in o.pids.into_iter().take(20) {
+            let Some((start, name)) = starts.get(&pid) else {
+                continue;
+            };
+            let id = ids::process(pid, *start);
+            b.node(
+                NodeIn::new(
+                    &id,
+                    NodeKind::Process,
+                    &format!("{name} · {pid}"),
+                    Module::System,
+                )
+                .project(Some(&project))
+                .href("#/developer/runs"),
+            );
+            b.edge(
+                EdgeIn::new(
+                    Rel::Runs,
+                    ids::project(&project),
+                    id,
+                    Evidence::Observed,
+                    Module::Projects,
+                    "atl.b.devRun",
+                )
+                .confidence(Confidence::Certain),
+            );
+        }
     }
 }
 

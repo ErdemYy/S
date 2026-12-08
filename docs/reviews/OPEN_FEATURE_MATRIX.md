@@ -58,3 +58,20 @@ Ayrıntılı maddeler `docs/QA_OPEN_ITEMS.md` dosyasındadır; birleştirilmiş 
 | Üçüncü taraf eklenti | Uygulanmadı (faz sınırı) | BKP-09 |
 | Bulut yedeği | Uygulanmadı (faz sınırı) | `docs/FUTURE_BACKLOG.md` |
 | Uzaktan erişim | Güvenlik için kapalı | REM-07…12, Phase 33 |
+
+## Phase 22 (2026-12-08)
+| Özellik | Durum | Madde / kanıt |
+|---|---|---|
+| Terminal: CMD, PowerShell, Git Bash | Uygulandı; gerçek kabukla test | qa-terminal |
+| Terminal: PowerShell 7, WSL | Uygulandı; Manuel QA gerekli | TRM-01 |
+| Claude Code / Codex terminali | Uygulandı; Manuel QA gerekli | TRM-02 |
+| Terminal çıktısını dosyaya kaydetme, menüden yapıştırma | Uygulanmadı | TRM-04 |
+| Araç envanteri, proje ortamı, bağımlılıklar | Uygulandı | qa-developer-hub; çevrimiçi uyarı yok (DEV-05) |
+| Git Merkezi (okuma + beş onaylı yazma) | Uygulandı; yalnız sentetik depo | qa-developer-hub; DEV-04 |
+| GitHub Merkezi (salt okuma) | Uygulandı; Manuel QA gerekli | DEV-02 |
+| Çalıştırma profilleri, test ve derleme sonuçları | Uygulandı; sentetik proje | qa-developer-hub; DEV-01, DEV-03 |
+| Yerel servisler ve portlar | Uygulandı | qa-developer-hub |
+| Docker Merkezi | Uygulandı; sentetik Engine | DEV-02 |
+| WSL Merkezi | Uygulandı; salt okuma | TRM-01 |
+| Graphify özeti | Uygulandı; ücretli analiz yok | qa-developer-hub |
+| Uzaktan terminal | Yok (güvenlik kararı) | `docs/TERMINAL_SECURITY_MODEL.md` |

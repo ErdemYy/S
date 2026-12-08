@@ -85,3 +85,6 @@ s-personal-intelligence-*.json
 *.db
 *.db-wal
 *.db-shm
+
+# Phase 22: saved terminal captures are never scanned (env and key files are excluded above)
+*.transcript

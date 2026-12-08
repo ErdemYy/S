@@ -29,7 +29,7 @@ const SECTIONS = ["general", "appearance", "dock", "island", "keyboard", "voice"
 type Section = (typeof SECTIONS)[number];
 const ICON: Record<Section, string> = { general: "settings", appearance: "eye", dock: "grid", island: "island", keyboard: "command", voice: "mic", remote: "permission", performance: "sparkline", system: "system", privacy: "permission", providers: "ai", modules: "grid", backup: "backup", about: "info" };
 const MODS = ["home", "projects", "workspaces", "system", "storage", "ai", "knowledge", "atlas", "automations", "timeline", "focus", "assistant", "command", "island"];
-const ICONS: Record<string, string> = { home: "home", projects: "projects", workspaces: "workspaces", system: "system", storage: "storage", ai: "ai", knowledge: "knowledge", atlas: "atlas", automations: "automations", timeline: "timeline", focus: "focus", assistant: "assistant", control: "control", intelligence: "memory", center: "list", backup: "backup", command: "command", island: "island", settings: "settings" };
+const ICONS: Record<string, string> = { home: "home", projects: "projects", workspaces: "workspaces", system: "system", storage: "storage", ai: "ai", knowledge: "knowledge", atlas: "atlas", automations: "automations", timeline: "timeline", focus: "focus", assistant: "assistant", control: "control", intelligence: "memory", center: "list", backup: "backup", developer: "code", command: "command", island: "island", settings: "settings" };
 const PROVIDERS = [["claude", "Claude"], ["codex", "Codex"], ["chatgpt", "ChatGPT"], ["gemini", "Gemini"], ["deepseek", "DeepSeek"], ["local", "Local AI"]] as const;
 export const BUILD = { version: __S_VERSION__, mode: import.meta.env.MODE };
 

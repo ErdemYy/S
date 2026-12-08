@@ -20,11 +20,14 @@ The S logo, brand marks, icon set (`design/brand/`), the procedural 3D scenes (`
 concept images (`*/public/concepts/*.webp`, produced by `design/experience/tests/render-concepts.mjs`) were created for this
 project. They are covered by Apache-2.0 as source files; the name and logo are not licensed as trademarks (see `NOTICE`).
 
-## npm packages shipped in the frontend bundle (5)
+## npm packages shipped in the frontend bundle (8)
 
 | Package | Version | License | Homepage |
 |---|---|---|---|
 | @tauri-apps/api | 2.13.0 | Apache-2.0 OR MIT | https://github.com/tauri-apps/tauri#readme |
+| @xterm/addon-fit | 0.11.0 | MIT | https://github.com/xtermjs/xterm.js/tree/master#readme |
+| @xterm/addon-search | 0.16.0 | MIT | https://github.com/xtermjs/xterm.js/tree/master#readme |
+| @xterm/xterm | 6.0.0 | MIT | https://github.com/xtermjs/xterm.js#readme |
 | react | 19.3.1 | MIT | https://react.dev/ |
 | react-dom | 19.3.1 | MIT | https://react.dev/ |
 | scheduler | 0.28.0 | MIT | https://react.dev/ |

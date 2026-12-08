@@ -35,3 +35,5 @@ Biçim: Bağlam → Karar → Sonuçlar → Değerlendirilen alternatifler. Yeni
 | [0029](0029-phase19-unified-experience.md) | Phase 19 Unified Experience | Önerildi |
 | [0030](0030-phase21-backup.md) | Phase 21 S Backup: `s-backup`, satır düzeyinde tutarlı dışa aktarma, `.sbackup` kabı, XChaCha20-Poly1305 STREAM + DPAPI / Argon2id, yeniden başlatmada tek işlemde geri yükleme | Kabul edildi (teknik kapsam, 2026-12-08) |
 | [0031](0031-phase21-module-foundation.md) | Phase 21 modül temeli: saf `s-modules`, yetki vermeyen manifest, IPC girişinde kapalı modül reddi, üçüncü taraf kod yok | Kabul edildi (teknik kapsam, 2026-12-08) |
+| [0032](0032-phase22-native-terminal.md) | Phase 22 S Terminal: `s-terminal`, ConPTY + Job Object, ayrı pencere ve capability, oturum kirası, çıktı yalnız bellekte | Kabul edildi (teknik kapsam, 2026-12-08) |
+| [0033](0033-phase22-developer-hub.md) | Phase 22 Geliştirici Merkezi: `s-developer`, manifest veridir, onaya bağlı çalıştırma profilleri, beş Git yazması, tipli Docker istekleri, `gh` ile salt okuma | Kabul edildi (teknik kapsam, 2026-12-08) |

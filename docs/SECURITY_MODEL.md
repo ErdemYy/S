@@ -326,3 +326,14 @@ Her engine işlemi derleme zamanında bir risk seviyesiyle etiketlenir (`#[s_com
 - **Modül kapısı:** kapalı modülün komutu IPC girişinde reddedilir. Manifest yetki vermez, izin devralınmaz, kod yüklenmez.
 - **Uzak dinleyici** kilitli kalır; modül ekranından açılamaz.
 - **Kalan risk:** hazırlanan geri yükleme ve `s.vN.bak` kopyaları kullanıcının profilinde şifresizdir (canlı veritabanıyla aynı koruma düzeyi).
+
+## 33. Phase 22 uygulaması — Geliştirici Merkezi ve S Terminal (2026-12-08, ADR-0032, ADR-0033)
+Ayrıntı ve tehdit tablosu: `docs/TERMINAL_SECURITY_MODEL.md`.
+- **§4 ile ilişki:** S'nin kendisi serbest komut çalıştırmaz; bu kural değişmedi. Terminal, kullanıcının kendi yazdığı kabuktur ve S'nin hiçbir modülüne giriş vermez.
+- **Terminal girişi** yalnız `terminal` penceresinden, geçerli oturum kirasıyla kabul edilir.
+- **Proje dosyaları güvenilmez girdidir.** Manifest ve betikler veri olarak okunur. Çalıştırma, kullanıcının tam program + parametre + klasör onayına bağlıdır; biri değişirse onay düşer.
+- **Git:** beş yazma işlemi, plana ve depo durumuna bağlı jeton. Geçmişi veya uzak depoyu değiştiren işlem türü yoktur.
+- **GitHub:** resmî `gh`, varsayılan kapalı, salt okuma. Jeton ve kimlik dosyası okunmaz.
+- **Docker:** yerel Engine'e kapalı istek listesi; üç onaylı eylem. Container ortam değişkenleri ön yüze gitmez.
+- **Asistan, otomasyon, uzak cihaz:** dil modeli üç yeni aracı görmez; otomasyon yalnız onaylanmış profil kimliği taşır; uzak cihazın bu araçlara kapsamı yoktur.
+- **Kalan risk:** onaylanan profil ve terminaldeki programlar kullanıcının Windows haklarıyla çalışır; S bunları yalıtmaz.

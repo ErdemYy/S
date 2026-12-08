@@ -64,6 +64,10 @@ pub struct AppState {
     pub intel: Option<Arc<s_intelligence::Intel>>,
     /// Phase 21: S Backup (None only in unit tests)
     pub backup: Option<Arc<s_backup::Engine>>,
+    /// Phase 22: Developer Hub (no thread, process or scan until something is asked for)
+    pub developer: Arc<s_developer::engine::Developer>,
+    /// Phase 22: S Terminal sessions (none until the user opens one)
+    pub terminal: crate::terminal_cmd::Term,
     /// Phase 21: module registry (what exists, what is on)
     pub modules: Arc<crate::modules_cmd::Modules>,
     pub audit: s_security::audit::Audit,

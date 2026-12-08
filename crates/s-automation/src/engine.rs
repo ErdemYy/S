@@ -2065,6 +2065,7 @@ fn perform(
         | Spec::OpenApp { .. }
         | Spec::OpenKnowledgeDoc { .. }
         | Spec::StorageScan { .. }
+        | Spec::RunProfile { .. }
         | Spec::SetVolume { .. }
         | Spec::PauseMedia
         | Spec::SetBrightness { .. }

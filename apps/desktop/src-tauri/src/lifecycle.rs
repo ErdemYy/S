@@ -126,7 +126,14 @@ pub fn hide_main(app: &AppHandle) {
         .set_visibility(s_system::sampler::Visibility::Hidden);
 }
 
+/// Quit, unless terminals or development runs are active and the user wants to be asked first.
 pub fn quit(app: &AppHandle) {
+    if crate::terminal_cmd::may_quit(app) {
+        quit_now(app);
+    }
+}
+
+pub fn quit_now(app: &AppHandle) {
     prepare_exit(app);
     app.exit(0);
 }
@@ -166,6 +173,10 @@ pub fn request_quit(app: &AppHandle) {
 }
 
 pub fn on_window_event(w: &tauri::Window, ev: &WindowEvent) {
+    if w.label() == crate::terminal_cmd::TERMINAL {
+        crate::terminal_cmd::on_window_event(w, ev);
+        return;
+    }
     if w.label() != MAIN {
         crate::desktop_cmd::on_window_event(w, ev);
         return;

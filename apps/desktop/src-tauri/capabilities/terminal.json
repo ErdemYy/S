@@ -1,0 +1,28 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "terminal",
+  "description": "Phase 22 S Terminal window only (ADR-0032). The single place where terminal input is accepted: attach / read / write / resize are granted to no other window, and each call also needs the lease of the session. It can open a shell by kind (never with a command), manage its own sessions and pass a text the user selected to the Assistant as a draft. No project, file, control, assistant, shell, fs, sql, http, opener or process permission.",
+  "windows": [
+    "terminal"
+  ],
+  "permissions": [
+    "core:event:allow-listen",
+    "core:event:allow-unlisten",
+    "allow-terminal-list-shells",
+    "allow-terminal-list",
+    "allow-terminal-open",
+    "allow-terminal-rename",
+    "allow-terminal-close",
+    "allow-terminal-execute-kill",
+    "allow-terminal-get-settings",
+    "allow-terminal-set-settings",
+    "allow-terminal-boot",
+    "allow-terminal-attach",
+    "allow-terminal-detach",
+    "allow-terminal-read",
+    "allow-terminal-write",
+    "allow-terminal-resize",
+    "allow-terminal-close-window",
+    "allow-terminal-share"
+  ]
+}

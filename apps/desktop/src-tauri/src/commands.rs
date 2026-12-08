@@ -260,6 +260,60 @@ pub const COMMAND_RISK: &[(&str, Risk)] = &[
     ("intel_execute_clear", Risk::ConfirmationRequired),
     // Phase 19 Unified Experience: read-only views over the engines; the read mark is S's own record
     // Phase 21: creating writes one new file in the folder the user chose; preparing a restore changes nothing
+    // Phase 22 Developer Hub: plans change nothing; a run profile is data until the user confirms the resolved start
+    ("developer_list_tools", Risk::ReadOnly),
+    ("developer_open_site", Risk::LowRisk),
+    ("developer_get_environment", Risk::ReadOnly),
+    ("developer_list_dependencies", Risk::ReadOnly),
+    ("developer_get_graph", Risk::ReadOnly),
+    ("developer_get_prefs", Risk::ReadOnly),
+    ("developer_set_prefs", Risk::LowRisk),
+    ("developer_git_overview", Risk::ReadOnly),
+    ("developer_git_diff", Risk::ReadOnly),
+    ("developer_git_commit", Risk::ReadOnly),
+    ("developer_plan_git", Risk::ReadOnly),
+    ("developer_execute_git", Risk::ConfirmationRequired),
+    ("developer_github_state", Risk::ReadOnly),
+    ("developer_github_account", Risk::ReadOnly),
+    ("developer_github_overview", Risk::ReadOnly),
+    ("developer_github_run", Risk::ReadOnly),
+    ("developer_open_github", Risk::LowRisk),
+    ("developer_list_runs", Risk::ReadOnly),
+    ("developer_run_output", Risk::ReadOnly),
+    ("developer_save_profile", Risk::LowRisk),
+    ("developer_delete_profile", Risk::LowRisk),
+    ("developer_plan_run", Risk::ReadOnly),
+    ("developer_execute_run", Risk::ConfirmationRequired),
+    ("developer_stop_run", Risk::LowRisk),
+    ("developer_execute_kill", Risk::ConfirmationRequired),
+    ("developer_list_ports", Risk::ReadOnly),
+    ("developer_check_port", Risk::ReadOnly),
+    ("developer_open_port", Risk::LowRisk),
+    ("developer_get_docker", Risk::ReadOnly),
+    ("developer_docker_stats", Risk::ReadOnly),
+    ("developer_docker_logs", Risk::ReadOnly),
+    ("developer_plan_docker", Risk::ReadOnly),
+    ("developer_execute_docker", Risk::ConfirmationRequired),
+    ("developer_get_wsl", Risk::ReadOnly),
+    // Phase 22 S Terminal: the user types into their own shell with their own rights (TERMINAL_SECURITY_MODEL)
+    ("terminal_list_shells", Risk::ReadOnly),
+    ("terminal_list", Risk::ReadOnly),
+    ("terminal_open", Risk::LowRisk),
+    ("terminal_show", Risk::LowRisk),
+    ("terminal_rename", Risk::LowRisk),
+    ("terminal_close", Risk::LowRisk),
+    ("terminal_execute_kill", Risk::ConfirmationRequired),
+    ("terminal_get_settings", Risk::ReadOnly),
+    ("terminal_set_settings", Risk::LowRisk),
+    ("terminal_boot", Risk::ReadOnly),
+    ("terminal_attach", Risk::LowRisk),
+    ("terminal_detach", Risk::LowRisk),
+    ("terminal_read", Risk::ReadOnly),
+    ("terminal_write", Risk::LowRisk),
+    ("terminal_resize", Risk::LowRisk),
+    ("terminal_close_window", Risk::LowRisk),
+    ("terminal_share", Risk::LowRisk),
+    ("terminal_take_share", Risk::LowRisk),
     ("backup_get_status", Risk::ReadOnly),
     ("backup_list", Risk::ReadOnly),
     ("backup_get_history", Risk::ReadOnly),
@@ -751,6 +805,13 @@ pub fn settings_set(
     document: PrefsDocument,
 ) -> Result<SettingsSnapshot, SError> {
     let (snap, lang_changed) = apply_settings(&state, &document.0)?;
+    // an open terminal window follows theme and language
+    let _ = tauri::Emitter::emit_to(
+        &app,
+        crate::terminal_cmd::TERMINAL,
+        crate::terminal_cmd::EV_CHANGED,
+        (),
+    );
     if lang_changed {
         tray::refresh(&app);
     }
@@ -894,6 +955,14 @@ mod tests {
             remote: crate::remote_gw::inert(),
             intel: None,
             backup: None,
+            developer: std::sync::Arc::new(s_developer::engine::Developer::new(
+                db.clone(),
+                projects.clone(),
+                audit.clone(),
+                Some(r"\\.\pipe\s-test-none".into()),
+                std::sync::Arc::new(|_| {}),
+            )),
+            terminal: crate::terminal_cmd::Term::inert(),
             modules: std::sync::Arc::new(crate::modules_cmd::Modules::new(&[])),
             projects,
             system: s_system::sampler::Engine::start(sp, db.clone(), audit.clone()),
@@ -929,6 +998,7 @@ mod tests {
         let mut granted = grants(include_str!("../capabilities/main.json"));
         granted.extend(grants(include_str!("../capabilities/island.json")));
         granted.extend(grants(include_str!("../capabilities/dock.json")));
+        granted.extend(grants(include_str!("../capabilities/terminal.json")));
         let labelled: Vec<&str> = COMMAND_RISK.iter().map(|(n, _)| *n).collect();
         for g in &granted {
             assert!(
@@ -947,6 +1017,7 @@ mod tests {
             include_str!("../capabilities/main.json"),
             include_str!("../capabilities/island.json"),
             include_str!("../capabilities/dock.json"),
+            include_str!("../capabilities/terminal.json"),
         ] {
             for banned in ["shell:", "fs:", "sql:", "http:", "opener:", "process:"] {
                 assert!(!raw.contains(banned), "{banned} must not be granted");
@@ -1077,6 +1148,38 @@ mod tests {
                 !p.iter().any(|x| x == not_main),
                 "{not_main} is not a main-window command"
             );
+        }
+    }
+
+    /// Phase 22: terminal input has exactly one window, and that window has nothing else.
+    #[test]
+    fn terminal_input_is_granted_to_the_terminal_window_only() {
+        let t = include_str!("../capabilities/terminal.json");
+        let cap: Value = serde_json::from_str(t).unwrap();
+        assert_eq!(cap["windows"], json!(["terminal"]));
+        for p in cap["permissions"].as_array().unwrap() {
+            let p = p.as_str().unwrap();
+            assert!(
+                p.starts_with("allow-terminal-") || p.starts_with("core:event:"),
+                "{p} does not belong to the terminal window"
+            );
+        }
+        for c in ["attach", "read", "write", "resize", "detach", "share"] {
+            let c = format!("\"allow-terminal-{c}\"");
+            assert!(t.contains(&c), "{c}");
+            for other in [
+                include_str!("../capabilities/main.json"),
+                include_str!("../capabilities/island.json"),
+                include_str!("../capabilities/dock.json"),
+            ] {
+                assert!(!other.contains(&c), "{c} outside the terminal window");
+            }
+        }
+        for other in [
+            include_str!("../capabilities/island.json"),
+            include_str!("../capabilities/dock.json"),
+        ] {
+            assert!(!other.contains("allow-terminal-") && !other.contains("allow-developer-"));
         }
     }
 

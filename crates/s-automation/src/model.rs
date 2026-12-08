@@ -388,6 +388,12 @@ pub enum Spec {
     StorageScan {
         root_id: u32,
     },
+    /// Phase 22: start a run profile the user has already confirmed in the Developer Hub (id only, no command)
+    #[serde(rename_all = "camelCase")]
+    RunProfile {
+        /// `rp` + 16 hex
+        profile_id: String,
+    },
     SystemSummary,
     StorageSummary,
     // Phase 14 — Windows Control Engine actions (typed; Origin::Automation in s-control)

@@ -19,7 +19,10 @@ pub fn is_personal(text: &str) -> bool {
         context_project: None,
     };
     // Phase 21: backup questions are answered from S's own records as well
-    !ws.is_empty() && (backup(&ws).is_some() || personal::resolve(text, &f, &ws, &cat).is_some())
+    !ws.is_empty()
+        && (backup(&ws).is_some()
+            || developer(&f, &ws, &cat).is_some()
+            || personal::resolve(text, &f, &ws, &cat).is_some())
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -33,6 +36,19 @@ pub enum Intent {
     Backup {
         /// overview | create | library | restore
         view: &'static str,
+    },
+    /// Phase 22: Developer Hub — a summary, an empty terminal, or a run profile the user already confirmed
+    Developer {
+        /// tools | ports | docker | runs
+        topic: &'static str,
+    },
+    OpenTerminal {
+        project: Option<String>,
+    },
+    RunDevProfile {
+        project: String,
+        /// test | build | service
+        kind: &'static str,
     },
     SystemStatus,
     ResourceUsage,
@@ -255,6 +271,109 @@ fn backup(ws: &[&str]) -> Option<&'static str> {
     } else {
         "overview"
     })
+}
+
+/// Phase 22: explicit developer wording only. No wording carries a command, a program or an argument.
+fn developer(f: &str, ws: &[&str], cat: &Catalog<'_>) -> Option<Resolution> {
+    let is = |i: Intent| Some(Resolution::Intent(i));
+    // "give Codex a task to fix the tests" belongs to AI tasks
+    if has(ws, &["claude", "codex", "gorev", "task"]) {
+        return None;
+    }
+    let ambiguous = |intent, c| {
+        Some(Resolution::NeedsEntity {
+            intent,
+            entity: "project",
+            candidates: c,
+        })
+    };
+    let target = match_entity(f, cat.projects);
+    let ask = has(
+        ws,
+        &[
+            "goster", "listele", "show", "list", "durum", "status", "hangi", "which", "what",
+        ],
+    );
+    if has(ws, &["terminal"])
+        && ws.iter().any(|w| ["ac", "acar", "open"].contains(w))
+        && !phrase(f, &["windows terminal"])
+    {
+        return match target {
+            EntityMatch::One(p) => is(Intent::OpenTerminal { project: Some(p) }),
+            EntityMatch::Ambiguous(c) => ambiguous("openTerminal", c),
+            EntityMatch::None => is(Intent::OpenTerminal {
+                project: cat.context_project.map(str::to_owned),
+            }),
+        };
+    }
+    // "run … in the terminal" / "terminalde … çalıştır": S types nothing into a terminal, and offering to start the
+    // Windows Terminal app instead would look as if it did
+    if !phrase(f, &["windows terminal"])
+        && (has(ws, &["terminalde", "terminale", "terminalin"])
+            || phrase(f, &["in the terminal", "in terminal", "in a terminal"]))
+        && has(
+            ws,
+            &[
+                "calistir", "yaz", "run", "type", "execute", "start", "baslat",
+            ],
+        )
+    {
+        return Some(Resolution::Unknown);
+    }
+    let kind = if has(ws, &["test"]) {
+        Some("test")
+    } else if has(ws, &["build", "derleme"]) {
+        Some("build")
+    } else if has(ws, &["servis", "service", "sunucu", "server"]) {
+        Some("service")
+    } else {
+        None
+    };
+    if let Some(kind) = kind
+        && has(ws, &["profil"])
+        && has(
+            ws,
+            &["hazirla", "calistir", "baslat", "run", "start", "prepare"],
+        )
+    {
+        return match (target, cat.context_project) {
+            (EntityMatch::One(project), _) => is(Intent::RunDevProfile { project, kind }),
+            (EntityMatch::Ambiguous(c), _) => ambiguous("runDevProfile", c),
+            (EntityMatch::None, Some(p)) => is(Intent::RunDevProfile {
+                project: p.to_owned(),
+                kind,
+            }),
+            _ => ambiguous(
+                "runDevProfile",
+                cat.projects.iter().take(8).cloned().collect(),
+            ),
+        };
+    }
+    let topic = if has(
+        ws,
+        &["gelistirme", "gelistirici", "developer", "development"],
+    ) && has(ws, &["arac", "tool"])
+    {
+        "tools"
+    } else if ask && has(ws, &["docker"]) && !has(ws, &["nasil", "how"]) {
+        "docker"
+    } else if ws
+        .iter()
+        .any(|w| ["portlar", "portlari", "ports", "port"].contains(w))
+        && (ask || has(ws, &["kullanil", "used"]))
+        && matches!(target, EntityMatch::None)
+        && !has(ws, &["proje", "project"])
+    {
+        "ports"
+    } else if matches!(kind, Some("test" | "build"))
+        && has(ws, &["son", "last", "latest"])
+        && has(ws, &["sonuc", "sonucu", "result"])
+    {
+        "runs"
+    } else {
+        return None;
+    };
+    is(Intent::Developer { topic })
 }
 
 fn center(f: &str) -> Option<&'static str> {
@@ -1009,6 +1128,10 @@ pub fn resolve(text: &str, cat: &Catalog<'_>) -> Resolution {
     // ── Phase 21: S Backup ──
     if let Some(view) = backup(&ws) {
         return Resolution::Intent(Intent::Backup { view });
+    }
+    // ── Phase 22: Developer Hub ──
+    if let Some(r) = developer(&f, &ws, cat) {
+        return r;
     }
     // ── Phase 19: S's unified centres (explicit names only) ──
     if let Some(view) = center(&f) {

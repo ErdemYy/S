@@ -980,3 +980,38 @@ impl Gateway for ShellGateway {
         crate::desktop_cmd::minute_of_day(s_persistence::now_ms() as f64) as u16
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Phase 22: a paired device with every scope still has no way to a terminal, a run profile or the approval that an
+    /// automation step waits for on this computer.
+    #[test]
+    fn no_scope_reaches_terminals_or_run_profiles() {
+        let who = Caller {
+            device_id: "d".into(),
+            device_name: "d".into(),
+            session_id: "s".into(),
+            scopes: Scope::ALL.into_iter().collect(),
+        };
+        let t = assistant_tools(&who);
+        assert!(t.contains(&ToolId::GetProjectGitStatus));
+        for id in [
+            ToolId::GetDeveloperStatus,
+            ToolId::OpenTerminal,
+            ToolId::RunDevProfile,
+        ] {
+            assert!(!t.contains(&id), "{id:?}");
+        }
+        let src = include_str!("remote_gw.rs");
+        for part in ["terminal", "developer", "automation"] {
+            let call = match part {
+                "automation" => concat!(".automation", ".approve("),
+                "terminal" => concat!("st.", "terminal"),
+                _ => concat!("st.", "developer"),
+            };
+            assert!(!src.contains(call), "{call}");
+        }
+    }
+}

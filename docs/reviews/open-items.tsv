@@ -194,3 +194,15 @@ BKP-06	OPEN	O	-	Veritabanı şifrelemesi kararıyla birlikte	Yeni tasarıma gör
 BKP-07	USER REVIEW REQUIRED	-	O	-	Kullanıcı incelemesi, Narrator	Göz ve ekran okuyucu	-	-
 BKP-08	OPEN	-	D	Ses kapalıyken iş parçacığını başlatmamak	qa-voice, boşta CPU ölçümü	-	-	-
 BKP-09	OPEN	O	D	İleriki Plugin Studio fazı	Yeni tasarıma göre	-	-	-
+TRM-01	IMPLEMENTED / MANUAL REQUIRED	-	O	-	Kabuk kurulu bilgisayarda açma, Türkçe karakter, Ctrl+C	PowerShell 7 ve bir WSL dağıtımı	-	-
+TRM-02	IMPLEMENTED / MANUAL REQUIRED	-	O	-	Kullanıcının kendi oturumuyla açıp kapatması	Claude / Codex hesabı	-	AI-01, ORC-03
+TRM-03	OPEN	D	D	Açılışta önceki oturumdan kalan süreçleri bildirmek	Çökme sonrası kalan süreç testi	-	-	-
+TRM-04	OPEN	-	D	Kaydetme dialogu; menüden yapıştırma	qa-terminal	-	-	-
+TRM-05	USER REVIEW REQUIRED	-	O	-	Kullanıcı incelemesi, Narrator	Göz ve ekran okuyucu	-	BKP-07
+DEV-01	OPEN	O	O	Native dialogla program seçimi ve dosya kimliğine bağlı onay	Değişen program reddi	-	-	-
+DEV-02	IMPLEMENTED / MANUAL REQUIRED	D	O	-	Kullanıcının kendi projesinde okuma ve onaylı bir çalıştırma	gh oturumu, çalışan Docker Desktop	-	-
+DEV-03	OPEN	D	D	Yedek kategorisi ve onayı sıfırlama	qa-backup	-	-	-
+DEV-04	OPEN	D	D	İmzalama için ayrı onay tasarımı	Sentetik depo	-	-	-
+DEV-05	OPEN	D	O	Resmî kaynak ve açık kullanıcı isteğiyle sorgu	Yerel sahte sunucu	-	-	-
+DEV-06	USER REVIEW REQUIRED	-	O	-	Kullanıcı incelemesi, Narrator	Göz ve ekran okuyucu	-	TRM-05
+DEV-07	OPEN	-	D	Testlerin kendi klasörünü silmesi; eski artıklar için kullanıcı onayı	Koşu öncesi ve sonrası sayım	-	-	-

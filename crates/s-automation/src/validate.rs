@@ -130,6 +130,7 @@ fn texts_ok(s: &Spec) -> bool {
         | Spec::OpenProjectFolder { project_id }
         | Spec::OpenIde { project_id, .. } => project_id.len() <= MAX_ID,
         Spec::OpenApp { app_key } => app_key.len() <= 40,
+        Spec::RunProfile { profile_id } => profile_id.len() <= 40,
         Spec::WorkspacePrepare { workspace_id } | Spec::WorkspaceApply { workspace_id } => {
             workspace_id.len() <= MAX_ID
         }
@@ -388,6 +389,14 @@ fn params(s: &Spec, id: &str, pol: &Policy, o: &mut Out) {
                 n,
                 None,
             )
+        }
+        Spec::RunProfile { profile_id } => {
+            let hex = |r: &str| r.len() == 16 && r.bytes().all(|b| b.is_ascii_hexdigit());
+            if profile_id.is_empty() {
+                o.err("needTarget", n, None)
+            } else if !profile_id.strip_prefix("rp").is_some_and(hex) {
+                o.err("badRef", n, None)
+            }
         }
         Spec::OpenApp { app_key } => {
             if app_key.is_empty() {

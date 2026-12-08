@@ -4,19 +4,19 @@
 
 Başlangıç: **167** · 20A'da yeni bulunan: **19** · kapatılan: **32** · kalan: **154**
 
-Phase 21'de eklenen: **9** · kapatılan: **0** (aşağıdaki durum tablosu hepsini içerir)
+Phase 21'de eklenen: **9** · kapatılan: **0** · Phase 22'de eklenen: **12** · kapatılan: **0** (aşağıdaki durum tablosu hepsini içerir)
 
 | Durum | Sayı |
 |---|---|
-| OPEN | 90 |
+| OPEN | 97 |
 | IN PROGRESS | 27 |
 | FIXED / VERIFIED | 32 |
-| IMPLEMENTED / MANUAL REQUIRED | 10 |
+| IMPLEMENTED / MANUAL REQUIRED | 13 |
 | BLOCKED BY HARDWARE | 4 |
 | BLOCKED BY EXTERNAL PROVIDER | 1 |
 | BLOCKED BY PERMISSION | 3 |
 | UNSUPPORTED WITH EVIDENCE | 19 |
-| USER REVIEW REQUIRED | 9 |
+| USER REVIEW REQUIRED | 11 |
 
 Güvenlik / UX: Y = yüksek, O = orta, D = düşük, - = yok.
 
@@ -217,3 +217,15 @@ Güvenlik / UX: Y = yüksek, O = orta, D = düşük, - = yok.
 | BKP-07 | Phase 21 | Arayüz | S Backup ve Modüller ekranlarının görsel kabulü, ekran okuyucu ve %125–200 ölçek denetimi yapılmadı | USER REVIEW REQUIRED | - | O | - | Kullanıcı incelemesi, Narrator | Göz ve ekran okuyucu | - | - |
 | BKP-08 | Phase 21 | Performans | Ses servisi, ses kapalıyken de 100 ms'lik denetim iş parçacığı tutuyor | OPEN | - | D | Ses kapalıyken iş parçacığını başlatmamak | qa-voice, boşta CPU ölçümü | - | - | - |
 | BKP-09 | Phase 21 | Modüller | Modül sisteminde üçüncü taraf eklenti, paket kurma ve izin isteme ekranı yok | OPEN | O | D | İleriki Plugin Studio fazı | Yeni tasarıma göre | - | - | - |
+| TRM-01 | Phase 22 | Terminal | PowerShell 7 ve WSL terminali gerçek kabukla denenmedi | IMPLEMENTED / MANUAL REQUIRED | - | O | - | Kabuk kurulu bilgisayarda açma, Türkçe karakter, Ctrl+C | PowerShell 7 ve bir WSL dağıtımı | - | - |
+| TRM-02 | Phase 22 | Terminal | Claude Code ve Codex S Terminal içinde gerçek hesapla açılmadı | IMPLEMENTED / MANUAL REQUIRED | - | O | - | Kullanıcının kendi oturumuyla açıp kapatması | Claude / Codex hesabı | - | AI-01, ORC-03 |
+| TRM-03 | Phase 22 | Terminal | S çökerse, terminalde konsoldan ayrılarak başlatılmış penceresiz programlar açık kalabilir | OPEN | D | D | Açılışta önceki oturumdan kalan süreçleri bildirmek | Çökme sonrası kalan süreç testi | - | - | - |
+| TRM-04 | Phase 22 | Terminal | Terminal çıktısını dosyaya kaydetme ve farenin sağ tuşuyla yapıştırma yok | OPEN | - | D | Kaydetme dialogu; menüden yapıştırma | qa-terminal | - | - | - |
+| TRM-05 | Phase 22 | Arayüz | Terminal penceresinin görsel kabulü, ekran okuyucu, IME ve %125–200 ölçek denetimi yapılmadı | USER REVIEW REQUIRED | - | O | - | Kullanıcı incelemesi, Narrator | Göz ve ekran okuyucu | - | BKP-07 |
+| DEV-01 | Phase 22 | Geliştirici Merkezi | Çalıştırma profili yalnız 13 bilinen araçla kurulabiliyor; kullanıcının kendi programı seçilemiyor | OPEN | O | O | Native dialogla program seçimi ve dosya kimliğine bağlı onay | Değişen program reddi | - | - | - |
+| DEV-02 | Phase 22 | Geliştirici Merkezi | Gerçek GitHub hesabı, gerçek Docker container'ı ve gerçek projelerde derleme/test denenmedi | IMPLEMENTED / MANUAL REQUIRED | D | O | - | Kullanıcının kendi projesinde okuma ve onaylı bir çalıştırma | gh oturumu, çalışan Docker Desktop | - | - |
+| DEV-03 | Phase 22 | Geliştirici Merkezi | Çalıştırma profilleri S Backup'a girmiyor | OPEN | D | D | Yedek kategorisi ve onayı sıfırlama | qa-backup | - | - | - |
+| DEV-04 | Phase 22 | Git Merkezi | S ile yapılan commit'te kancalar çalışmaz ve imza atılmaz | OPEN | D | D | İmzalama için ayrı onay tasarımı | Sentetik depo | - | - | - |
+| DEV-05 | Phase 22 | Bağımlılıklar | Bağımlılıklar için çevrimiçi güvenlik uyarısı denetimi yok | OPEN | D | O | Resmî kaynak ve açık kullanıcı isteğiyle sorgu | Yerel sahte sunucu | - | - | - |
+| DEV-06 | Phase 22 | Arayüz | Geliştirici Merkezi'nin görsel kabulü ve ekran okuyucu denetimi yapılmadı | USER REVIEW REQUIRED | - | O | - | Kullanıcı incelemesi, Narrator | Göz ve ekran okuyucu | - | TRM-05 |
+| DEV-07 | Phase 22 | Test altyapısı | Eski testler geçici klasörde s-test-* artığı bırakıyor | OPEN | - | D | Testlerin kendi klasörünü silmesi; eski artıklar için kullanıcı onayı | Koşu öncesi ve sonrası sayım | - | - | - |

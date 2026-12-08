@@ -318,6 +318,47 @@ pub fn open_web(url: &str) -> Result<(), LaunchError> {
     if !valid_web_url(url) {
         return Err(LaunchError::BadInput);
     }
+    shell_open(url)
+}
+
+/// `http://localhost:<port>/` in the default browser (Phase 22): the port is the only input.
+pub fn open_local(port: u16) -> Result<(), LaunchError> {
+    if port == 0 {
+        return Err(LaunchError::BadInput);
+    }
+    shell_open(&format!("http://localhost:{port}/"))
+}
+
+/// A page whose address is a constant of S (official download pages of development tools, Phase 22).
+pub fn open_constant(url: &'static str) -> Result<(), LaunchError> {
+    if !url.starts_with("https://") {
+        return Err(LaunchError::BadInput);
+    }
+    shell_open(url)
+}
+
+/// A pull request, issue or workflow run page on github.com (Phase 22): owner, name and a number.
+pub fn open_github_item(url: &str) -> Result<(), LaunchError> {
+    if !valid_github_item(url) {
+        return Err(LaunchError::BadInput);
+    }
+    shell_open(url)
+}
+
+pub fn valid_github_item(url: &str) -> bool {
+    let Some((head, n)) = url.rsplit_once('/') else {
+        return false;
+    };
+    let repo = ["/pull", "/issues", "/actions/runs"]
+        .iter()
+        .find_map(|k| head.strip_suffix(k));
+    (1..=20).contains(&n.len())
+        && n.bytes().all(|b| b.is_ascii_digit())
+        && repo.is_some_and(|r| r.starts_with("https://github.com/") && valid_web_url(r))
+}
+
+/// Callers validated `url` completely; it is always an http(s) address.
+fn shell_open(url: &str) -> Result<(), LaunchError> {
     #[cfg(windows)]
     {
         use windows::Win32::UI::Shell::ShellExecuteW;
@@ -563,6 +604,27 @@ mod tests {
         std::fs::create_dir_all(&d).unwrap();
         let sp = ScopedPath::new(&d, std::slice::from_ref(&d)).unwrap();
         (d, sp)
+    }
+
+    #[test]
+    fn github_items() {
+        for ok in [
+            "https://github.com/o/r/pull/12",
+            "https://github.com/o/r/issues/1",
+            "https://github.com/o/r/actions/runs/123456",
+        ] {
+            assert!(valid_github_item(ok), "{ok}");
+        }
+        for bad in [
+            "https://github.com/o/r",
+            "https://gitlab.com/o/r/issues/1",
+            "https://github.com/o/r/pull/1?x",
+            "https://github.com/o/r/../x/pull/1",
+            "https://github.com/o/r/settings/1",
+            "http://github.com/o/r/pull/1",
+        ] {
+            assert!(!valid_github_item(bad), "{bad}");
+        }
     }
 
     #[test]

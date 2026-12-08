@@ -4,6 +4,8 @@
 import { addDict } from "./i18n";
 
 const TR: Record<string, string> = {
+  // Phase 22
+  "asl.a.devDocker": "Docker container'ları:", "asl.a.devPorts": "Bu bilgisayarda dinleyen TCP portları:", "asl.a.devRuns": "S'nin başlattığı son test, derleme ve servisler:", "asl.a.devTools": "Kurulu geliştirme araçları:", "asl.a.openTerminal": "Onaylarsanız boş bir terminal açılır. Asistan terminale komut yazamaz:", "asl.a.runDevProfile": "Daha önce onayladığınız çalıştırma profili hazır:", "asl.l.developer": "Geliştirici Merkezi'ni aç", "asl.plan.open_terminal": "Terminal aç", "asl.plan.run_dev_profile": "Çalıştırma profilini başlat", "asl.r.devNone": "Kayıt yok", "asl.r.docker": "Docker Engine", "asl.w.terminal": "Terminal sizin Windows haklarınızla çalışır; içine yalnız siz yazarsınız.",
   "asl.l.backup": "S Backup'ı aç", "asl.a.backup": "Yedeklerinizin durumu:", "asl.a.backupCreate": "Yedeği ben başlatmam: kapsamı, klasörü ve korumayı S Backup'ta siz seçersiniz. Şu anki durum:",
   "asl.a.backupRestore": "Geri yükleme sohbetten başlatılamaz. S Backup'ta yedeği seçin, farkları görün ve orada onaylayın. Şu anki durum:",
   "asl.r.backupLast": "Son yedek", "asl.r.backupCount": "Kayıtlı yedek", "asl.r.backupNext": "Sıradaki zamanlanmış yedek", "asl.r.backupProblems": "Eksik veya hasarlı yedek",
@@ -210,6 +212,8 @@ const TR: Record<string, string> = {
 };
 
 const EN: Record<string, string> = {
+  // Phase 22
+  "asl.a.devDocker": "Docker containers:", "asl.a.devPorts": "TCP ports listening on this computer:", "asl.a.devRuns": "Last tests, builds and services S started:", "asl.a.devTools": "Installed development tools:", "asl.a.openTerminal": "If you approve, an empty terminal opens. The Assistant cannot type commands into it:", "asl.a.runDevProfile": "The run profile you confirmed before is ready:", "asl.l.developer": "Open the Developer Hub", "asl.plan.open_terminal": "Open a terminal", "asl.plan.run_dev_profile": "Start the run profile", "asl.r.devNone": "No entries", "asl.r.docker": "Docker Engine", "asl.w.terminal": "A terminal runs with your Windows rights; only you type into it.",
   "asl.l.backup": "Open S Backup", "asl.a.backup": "State of your backups:", "asl.a.backupCreate": "I do not start a backup: you choose the scope, folder and protection in S Backup. Current state:",
   "asl.a.backupRestore": "A restore cannot be started from a chat. Choose the backup in S Backup, see the differences and confirm there. Current state:",
   "asl.r.backupLast": "Last backup", "asl.r.backupCount": "Recorded backups", "asl.r.backupNext": "Next scheduled backup", "asl.r.backupProblems": "Missing or damaged backups",

@@ -1,0 +1,17 @@
+[package]
+name = "s-terminal"
+description = "Native terminal engine (MODULE_CATALOG layer 3, ADR-0032): Windows pseudoconsole (ConPTY) sessions with bounded output, attach leases and owned process trees, plus the process starter used by approved run profiles. No command text is composed here, nothing is written to disk, no elevation."
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[dependencies]
+serde.workspace = true
+specta.workspace = true
+s-security.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows.workspace = true

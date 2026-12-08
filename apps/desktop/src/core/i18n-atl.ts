@@ -4,6 +4,7 @@
 import { addDict } from "./i18n";
 
 const TR: Record<string, string> = {
+  "atl.b.devRun": "S'nin başlattığı çalıştırma profili",
   "atl.title": "Birleşik Sistem Atlası", "atl.kicker": "Sistem Atlası · canlı",
   "atl.sub": "S motorlarının gerçek kayıt ve gözlemlerinden tek bir harita. Her ilişki kaynağını, kanıtını ve güven düzeyini gösterir; doğrulanamayan ilişki çizilmez.",
   "atl.live": "Canlı · bu bilgisayar", "atl.liveTip": "Yalnız bu bilgisayarda S'nin okuduğu veya kaydettiği bilgiler. Demo verisi yok.",
@@ -62,6 +63,7 @@ const TR: Record<string, string> = {
 };
 
 const EN: Record<string, string> = {
+  "atl.b.devRun": "Run profile started by S",
   "atl.title": "Unified System Atlas", "atl.kicker": "System Atlas · live",
   "atl.sub": "One map built from what S's engines really recorded and observed. Every relation shows its source, evidence and confidence; nothing unverifiable is drawn.",
   "atl.live": "Live · this computer", "atl.liveTip": "Only what S read or recorded on this computer. No demo data.",

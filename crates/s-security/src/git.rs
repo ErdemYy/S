@@ -260,7 +260,7 @@ pub fn run(op: GitOp, repo: &ScopedPath, _vetted: &VettedRepo) -> Result<CmdOutp
     run_captured(cmd, Duration::from_secs(6), 512 * 1024)
 }
 
-fn base_cmd(dir: &std::path::Path) -> Result<Command, CmdError> {
+pub(crate) fn base_cmd(dir: &std::path::Path) -> Result<Command, CmdError> {
     let exe = resolve_git().ok_or(CmdError::NotFound)?;
     let mut cmd = Command::new(exe);
     cmd.args(SAFE_OPTS).current_dir(dir);

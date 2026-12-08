@@ -1586,6 +1586,9 @@ fn notice_key(k: NoticeKind) -> &'static str {
         K::BackupDone => "isl.n.backupDone",
         K::BackupFailed => "isl.n.backupFailed",
         K::BackupAttention => "isl.n.backupAttention",
+        K::DevDone => "isl.n.devDone",
+        K::DevFailed => "isl.n.devFailed",
+        K::DevStopped => "isl.n.devStopped",
     }
 }
 

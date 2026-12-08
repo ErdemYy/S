@@ -273,6 +273,10 @@ export function Assistant({ route }: { route: Route }) {
       // Phase 12: "ask about Storage / Automation / Timeline" — preselects that one local context kind and suggests a
       // question; nothing is sent until the user presses Send (external providers still ask for consent)
       setConv(null); setCtxKinds([sel as Kind]); setText(t(`asl.q.${sel}`)); router.go("#/assistant", { replace: true }); requestAnimationFrame(() => taRef.current?.focus());
+    } else if (v === "draft") {
+      // Phase 22: text the user selected in S Terminal and chose to share; it only fills the box, nothing is sent
+      router.go("#/assistant", { replace: true });
+      void commands.terminalTakeShare().then((x) => { if (x) { setConv(null); setText(x.slice(0, MAX_TEXT)); requestAnimationFrame(() => taRef.current?.focus()); } }, () => {});
     } else if (v === "ask" && sel) { setConv(null); setText(sel.slice(0, MAX_TEXT)); router.go("#/assistant", { replace: true }); requestAnimationFrame(() => taRef.current?.focus()); }
   }, [route]);
 

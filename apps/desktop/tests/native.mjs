@@ -165,10 +165,10 @@ exit 3`;
 }
 
 /** Attach to one S WebView2 page. Phase 13: the native Island (island.html) and Dock (dock.html) are separate pages of
- *  the same WebView2 environment — `which` picks the main window ("main", default), "island" or "dock". */
+ *  the same WebView2 environment — `which` picks the main window ("main", default), "island", "dock" or "terminal" (Phase 22). */
 export async function attach(port, timeoutMs = 15000, which = "main") {
   let target; const t = performance.now();
-  const want = (u) => /tauri\.localhost|127\.0\.0\.1:1420/.test(u) && (which === "main" ? !/\/(island|dock)\.html/.test(u) : u.includes(`/${which}.html`));
+  const want = (u) => /tauri\.localhost|127\.0\.0\.1:1420/.test(u) && (which === "main" ? !/\/(island|dock|terminal)\.html/.test(u) : u.includes(`/${which}.html`));
   while (!target && performance.now() - t < timeoutMs) {
     try { target = (await (await fetch(`http://127.0.0.1:${port}/json/list`)).json()).find((x) => x.type === "page" && want(x.url)); } catch { /* not up yet */ }
     if (!target) await sleep(100);

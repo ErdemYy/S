@@ -220,12 +220,11 @@ try {
     check("Home strip Git indicator (modified, from cache)", await page.eval("!!document.querySelector('#home-projects .hgit--modified')"));
   }
 
-  // ═════ Island: shared project context (prototype capsule; native Island is Phase 13) ═════
+  // ═════ Island: shared project context (the native Island window; the in-app prototype is not mounted since Phase 13) ═════
   await go(page, `#/projects/${by("game").id}`); await until(page, "!!document.querySelector('.mission--live #m-title')");
-  await page.eval(`document.querySelector('.island__cap')?.click()`); await sleep(300);
-  await page.eval(`document.querySelector('.island [data-scn="workspace"]')?.click()`); await sleep(400);
-  check("Island workspace capsule shows the project last opened from S", await page.eval(`(document.querySelector('.island__cap')?.getAttribute('aria-label') ?? '').includes('game')`));
-  await page.eval(`document.querySelector('.island [data-scn="idle"]')?.click()`); await page.eval(`document.querySelector('.island__cap')?.click()`); await sleep(200);
+  const isl = await attach(PORT, 15000, "island"); let ictx = null;
+  for (let i = 0; i < 60 && ictx?.projectId !== by("game").id; i++) { ictx = (await invoke(isl, "desktop_get_view").catch(() => null))?.context ?? null; await sleep(100); }
+  check("the Island knows the project last opened from S", ictx?.projectId === by("game").id, JSON.stringify(ictx)); isl.close();
 
   // ═════ launcher refusals (no program is started) ═════
   group = "launch";

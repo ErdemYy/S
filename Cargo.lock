@@ -3412,6 +3412,7 @@ dependencies = [
  "s-control",
  "s-core",
  "s-desk",
+ "s-developer",
  "s-intelligence",
  "s-island",
  "s-knowledge",
@@ -3423,6 +3424,7 @@ dependencies = [
  "s-security",
  "s-storage",
  "s-system",
+ "s-terminal",
  "s-voice",
  "s-window",
  "s-workspaces",
@@ -3436,6 +3438,24 @@ dependencies = [
  "tauri-specta",
  "tokio",
  "windows",
+ "windows-registry",
+]
+
+[[package]]
+name = "s-developer"
+version = "0.9.0-beta.4"
+dependencies = [
+ "s-core",
+ "s-persistence",
+ "s-projects",
+ "s-security",
+ "s-system",
+ "s-terminal",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "specta",
+ "toml",
  "windows-registry",
 ]
 
@@ -3584,6 +3604,16 @@ dependencies = [
  "specta",
  "windows",
  "windows-registry",
+]
+
+[[package]]
+name = "s-terminal"
+version = "0.9.0-beta.4"
+dependencies = [
+ "s-security",
+ "serde",
+ "specta",
+ "windows",
 ]
 
 [[package]]
