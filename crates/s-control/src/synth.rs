@@ -5,7 +5,7 @@
 use crate::action::{Action, CaptureTarget, WinOp};
 use crate::error::CtlError;
 use crate::model::*;
-use crate::os::Os;
+use crate::os::{Frame, FrameTarget, Os};
 use std::collections::HashMap;
 use std::sync::Mutex;
 
@@ -50,6 +50,36 @@ impl Synth {
     /// What the engine asked the OS to do (kinds and non-personal parameters only).
     pub fn log(&self) -> Vec<String> {
         self.st().log.clone()
+    }
+    /// The whole area belongs to S's test window, with nothing in front of it at the probed points.
+    #[cfg(windows)]
+    fn test_area(&self, x: i32, y: i32, w: i32, h: i32) -> bool {
+        use windows::Win32::Foundation::{HWND, POINT};
+        use windows::Win32::UI::WindowsAndMessaging::{GA_ROOT, GetAncestor, WindowFromPoint};
+        let mine: Vec<HWND> = self
+            .real
+            .windows()
+            .iter()
+            .filter(|r| r.app.eq_ignore_ascii_case(TEST_WINDOW_EXE))
+            .filter_map(|r| parse_win_key(&r.key))
+            .map(|k| HWND(k.hwnd as *mut _))
+            .collect();
+        w > 0
+            && h > 0
+            && (0..=16).all(|i| {
+                (0..=16).all(|j| {
+                    let p = POINT {
+                        x: x + (w - 1) * i / 16,
+                        y: y + (h - 1) * j / 16,
+                    };
+                    let top = unsafe { GetAncestor(WindowFromPoint(p), GA_ROOT) };
+                    mine.contains(&top)
+                })
+            })
+    }
+    #[cfg(not(windows))]
+    fn test_area(&self, _: i32, _: i32, _: i32, _: i32) -> bool {
+        false
     }
     fn test_window(&self, key: &s_window::WindowKey) -> bool {
         let k = win_key_text(key);
@@ -211,6 +241,47 @@ impl Os for Synth {
         let png = self.capture(target)?;
         self.rec(format!("clipboardImage {} bytes", png.len()));
         Ok(())
+    }
+    /// Real pixels only from S's own test window; everything else is a drawn pattern of the requested size.
+    fn capture_frame(&self, t: &FrameTarget) -> Result<Frame, CtlError> {
+        let (real, w, h) = match t {
+            FrameTarget::Window(k) => {
+                let key = parse_win_key(k).ok_or(CtlError::Invalid("window".into()))?;
+                self.real.window_fingerprint(&key)?;
+                (self.test_window(&key), 640, 400)
+            }
+            FrameTarget::Display(d) => {
+                let m = s_window::monitors()
+                    .into_iter()
+                    .find(|m| &m.key == d)
+                    .ok_or(CtlError::NotFound)?;
+                (false, m.bounds.w, m.bounds.h)
+            }
+            FrameTarget::Region { x, y, w, h } => (self.test_area(*x, *y, *w, *h), *w, *h),
+        };
+        if real {
+            self.rec("frame (real, test window)".into());
+            return self.real.capture_frame(t);
+        }
+        if w <= 0 || h <= 0 || w > 16384 || h > 16384 {
+            return Err(CtlError::Invalid("region".into()));
+        }
+        self.rec("frame (fixture)".into());
+        let (w, h) = (w as u32, h as u32);
+        let mut bgra = Vec::with_capacity((w * h * 4) as usize);
+        for y in 0..h {
+            for x in 0..w {
+                let v = if (x / 32 + y / 32) % 2 == 0 { 200 } else { 60 };
+                bgra.extend_from_slice(&[v, (x * 255 / w) as u8, (y * 255 / h) as u8, 255]);
+            }
+        }
+        Ok(Frame {
+            w,
+            h,
+            bgra,
+            protected: false,
+            synthetic: true,
+        })
     }
     fn capture(&self, target: &CaptureTarget) -> Result<Vec<u8>, CtlError> {
         match target {

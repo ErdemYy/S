@@ -4,6 +4,7 @@
 // mini preview reuses the Island's own size table, so what is shown is what the Island will use.
 // Two opt-ins ask first: the audio visualizer (system output loopback) and start-up with Windows.
 import "../core/i18n-desk";
+import "../core/i18n-vis-core";
 import {
   commands, type DeskStatus_Serialize as Status, type DeskSettings_Serialize as Settings, type ActivityKind, type QuickCard,
   type ShortcutAction, type DockModule, type RegisteredApp_Serialize as App, type ProjectSummary_Serialize as Project,
@@ -15,7 +16,7 @@ import { toast } from "../components/ui";
 
 const ORDERABLE: ActivityKind[] = ["focus", "automation", "ai", "media"];
 const QUICK: QuickCard[] = ["media", "volume", "brightness", "wifi", "bluetooth", "audioDevice", "screenshot", "focus", "system", "battery", "workspace", "ai", "automation", "assistant", "notifications"];
-const ACTIONS: ShortcutAction[] = ["command", "assistant", "island", "main", "voice"];
+const ACTIONS: ShortcutAction[] = ["command", "assistant", "island", "main", "voice", "visionRegion", "visionOpen", "visionText", "visionAsk"];
 const MODULES: DockModule[] = ["home", "projects", "workspaces", "system", "ai", "assistant", "focus", "settings", "control", "intelligence", "knowledge", "atlas", "center"];
 const NOTIFY = ["focus", "automation", "approval", "ai", "system", "battery", "devices", "volumeHud", "control"] as const;
 const appKey = (a: App) => (a.app.kind === "known" ? `k:${a.app.id}` : a.app.id);

@@ -15,6 +15,8 @@ specta.workspace = true
 s-core.workspace = true
 s-persistence.workspace = true
 s-security.workspace = true
+# already in the dependency graph (Tauri); images in provider request bodies (Phase 23)
+base64 = "0.23"
 
 [target.'cfg(windows)'.dependencies]
 windows.workspace = true

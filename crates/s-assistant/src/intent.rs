@@ -22,6 +22,7 @@ pub fn is_personal(text: &str) -> bool {
     !ws.is_empty()
         && (backup(&ws).is_some()
             || developer(&f, &ws, &cat).is_some()
+            || vision(&f, &ws).is_some()
             || personal::resolve(text, &f, &ws, &cat).is_some())
 }
 
@@ -49,6 +50,11 @@ pub enum Intent {
         project: String,
         /// test | build | service
         kind: &'static str,
+    },
+    /// Phase 23: opens S Vision with a task preselected. A link only: no wording takes a picture or sends one.
+    Vision {
+        /// explain | error | region | translate | ui | summary | ocr
+        task: &'static str,
     },
     SystemStatus,
     ResourceUsage,
@@ -271,6 +277,101 @@ fn backup(ws: &[&str]) -> Option<&'static str> {
     } else {
         "overview"
     })
+}
+
+/// Phase 23: short requests about what is on the screen or in an image.
+fn vision(f: &str, ws: &[&str]) -> Option<Resolution> {
+    // a long text is a question of its own, not a request to look at something
+    if ws.len() > 9 {
+        return None;
+    }
+    let look = has(
+        ws,
+        &[
+            "incele",
+            "acikla",
+            "bak",
+            "analiz",
+            "degerlendir",
+            "yorumla",
+            "look",
+            "explain",
+            "analy",
+            "inspect",
+            "review",
+            "check",
+            "describe",
+        ],
+    );
+    let this = phrase(f, &["bu", "su", "this", "the", "secili", "selected"])
+        || has(ws, &["sectig", "ekranda"]);
+    let sum = has(ws, &["ozetle", "summar"]);
+    let image = has(
+        ws,
+        &[
+            "goruntu",
+            "gorsel",
+            "resm",
+            "resim",
+            "image",
+            "picture",
+            "screenshot",
+        ],
+    );
+    let task = if this
+        && has(ws, &["metn", "metin", "yazi", "text"])
+        && has(ws, &["cevir", "translate"])
+    {
+        "translate"
+    } else if has(ws, &["ekrandaki"])
+        && has(ws, &["metn", "metin", "yazi"])
+        && has(ws, &["oku", "kopyala", "al"])
+        || phrase(
+            f,
+            &[
+                "read the text on my screen",
+                "read the text on the screen",
+                "copy the text on the screen",
+            ],
+        )
+    {
+        "ocr"
+    } else if phrase(
+        f,
+        &[
+            "bu hata nedir",
+            "bu hata ne",
+            "what is this error",
+            "what s this error",
+        ],
+    ) || (look && this && has(ws, &["hata", "error"]))
+    {
+        "error"
+    } else if (look && this && has(ws, &["alan", "bolge", "area", "region"]))
+        || phrase(
+            f,
+            &[
+                "ekran alani sec",
+                "select a screen region",
+                "capture a region",
+            ],
+        )
+    {
+        "region"
+    } else if look && this && (has(ws, &["arayuz", "interface"]) || phrase(f, &["ui"])) {
+        "ui"
+    } else if sum && image && (this || ws.len() <= 2) {
+        "summary"
+    } else if look
+        && (ws.iter().any(|w| ["ekranimi", "ekrani"].contains(w))
+            || phrase(f, &["my screen", "the screen"]))
+        || (look && this && image)
+    {
+        "explain"
+    } else {
+        return None;
+    };
+    Some(Resolution::Intent(Intent::Vision { task }))
 }
 
 /// Phase 22: explicit developer wording only. No wording carries a command, a program or an argument.
@@ -1128,6 +1229,10 @@ pub fn resolve(text: &str, cat: &Catalog<'_>) -> Resolution {
     // ── Phase 21: S Backup ──
     if let Some(view) = backup(&ws) {
         return Resolution::Intent(Intent::Backup { view });
+    }
+    // ── Phase 23: S Vision ──
+    if let Some(r) = vision(&f, &ws) {
+        return r;
     }
     // ── Phase 22: Developer Hub ──
     if let Some(r) = developer(&f, &ws, cat) {

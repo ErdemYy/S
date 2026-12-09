@@ -19,6 +19,7 @@ import * as focus from "../core/focus";
 import "../core/i18n-uni";
 import "../core/i18n-bkp-core";
 import "../core/i18n-dev-core";
+import "../core/i18n-vis-core";
 import { moduleOff } from "../core/modules";
 import { context as uniContext } from "../core/context";
 
@@ -47,6 +48,7 @@ function commands(): Cmd[] {
     ...(isNative ? [
       { id: "nav.control", group: "cmd.group.nav", icon: "control", label: t("nav.control"), hint: "G C", keywords: "windows kontrol control ses parlaklik", run: () => router.go("#/control") },
       { id: "nav.intelligence", group: "cmd.group.nav", icon: "memory", label: t("nav.intelligence"), hint: "G M", keywords: "kisisel zeka personal intelligence hafiza memory hedef goal", run: () => router.go("#/intelligence") },
+      { id: "nav.vision", group: "cmd.group.nav", icon: "eye", label: t("nav.vision"), hint: "G N", keywords: "vision ekran goruntu screen image ocr metin text cevir translate", run: () => router.go("#/vision") },
       { id: "nav.backup", group: "cmd.group.nav", icon: "backup", label: t("nav.backup"), hint: "G B", keywords: "yedek backup geri yukle restore", run: () => router.go("#/backup") },
       { id: "nav.developer", group: "cmd.group.nav", icon: "code", label: t("nav.developer"), hint: "G V", keywords: "gelistirici developer git docker wsl test build", run: () => router.go("#/developer") },
       { id: "nav.center", group: "cmd.group.nav", icon: "list", label: t("nav.center"), hint: "G E", keywords: "merkez center etkinlik activity onay approval gizlilik privacy", run: () => router.go("#/center") },
@@ -141,8 +143,8 @@ function commands(): Cmd[] {
     })),
   ];
   // Phase 21: nothing that leads into a module the user turned off
-  const off = (c: Cmd) => (c.id.startsWith("nav.") && moduleOff(c.id.slice(4))) || (c.id.startsWith("pi.") && moduleOff("intelligence")) || (c.id.startsWith("dv.") && moduleOff(c.id === "dv.termShow" ? "terminal" : "developer"));
-  return [...nav, ...prod, ...wss, ...rooms, ...projs, ...intel, ...(isNative ? [...centerCmds(), ...backupCmds(), ...devCmds()] : []), ...ctl, ...(isNative ? [] : files), ...actions].filter((c) => !off(c));
+  const off = (c: Cmd) => (c.id.startsWith("nav.") && moduleOff(c.id.slice(4))) || (c.id.startsWith("pi.") && moduleOff("intelligence")) || (c.id.startsWith("dv.") && moduleOff(c.id === "dv.termShow" ? "terminal" : "developer")) || (c.id.startsWith("vs.") && moduleOff("vision"));
+  return [...nav, ...prod, ...wss, ...rooms, ...projs, ...intel, ...(isNative ? [...centerCmds(), ...backupCmds(), ...devCmds(), ...visCmds()] : []), ...ctl, ...(isNative ? [] : files), ...actions].filter((c) => !off(c));
 }
 
 /** Phase 22: Developer Hub — links, and the terminal window. Nothing here runs a program. */
@@ -153,6 +155,15 @@ function devCmds(): Cmd[] {
     { id: "dv.termShow", group: "cmd.group.developer", icon: "terminal", label: t("dvc.cmd.termShow"), keywords: "terminal pencere window goster show", run: () => void import("../ipc/bindings").then((m) => m.commands.terminalShow(null)).catch(() => {}) },
     c("git", "git", "git dal branch commit degisiklik"), c("services", "services", "port localhost servis service"), c("runs", "runs", "calistir run profil profile"),
     c("tests", "tests", "test build derleme sonuc result"), c("docker", "docker", "docker container imaj image"), c("tools", "tools", "arac tool surum version kurulu"),
+  ];
+}
+
+/** Phase 23: S Vision — each one opens a visible step; nothing is captured or sent from here. */
+function visCmds(): Cmd[] {
+  const c = (id: string, href: string, keywords: string): Cmd => ({ id: `vs.${id}`, group: "cmd.group.vision", icon: "eye", label: t(`visc.cmd.${id}`), keywords, run: () => router.go(href) });
+  return [
+    c("region", "#/vision/capture", "alan sec region select ekran screen yakala capture"), c("studio", "#/vision", "vision studio goruntu image"),
+    c("text", "#/vision/capture/ocr", "ocr metin text oku read"), c("file", "#/vision/capture", "dosya file goruntu image png jpeg"), c("history", "#/vision/history", "gecmis history analiz"),
   ];
 }
 

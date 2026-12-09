@@ -75,3 +75,19 @@ Ayrıntılı maddeler `docs/QA_OPEN_ITEMS.md` dosyasındadır; birleştirilmiş 
 | WSL Merkezi | Uygulandı; salt okuma | TRM-01 |
 | Graphify özeti | Uygulandı; ücretli analiz yok | qa-developer-hub |
 | Uzaktan terminal | Yok (güvenlik kararı) | `docs/TERMINAL_SECURITY_MODEL.md` |
+
+## Phase 23 (2026-12-09)
+| Özellik | Durum | Madde / kanıt |
+|---|---|---|
+| Ekran, pencere, dosya yakalama (tek kare) | Uygulandı; gerçek piksel yalnız S test penceresinde | qa-vision; VIS23-06 |
+| Alan seçici | Uygulandı; Manuel QA gerekli | qa-vision (açılma, iptal); VIS23-02, VIS23-03 |
+| Korumalı içerik reddi | Uygulandı; test penceresiyle | qa-vision; VIS23-10 |
+| Yerel metin tanıma (Windows OCR) | Uygulandı; Türkçe gerçek ölçüm | qa-vision; VIS23-01, VIS23-05 |
+| Düzenleme, gizleme, meta verisiz kopya | Uygulandı ve doğrulandı | qa-vision, s-vision birim testleri |
+| Görüntülü model isteği ve onay | Uygulandı; yalnız sentetik sağlayıcı | qa-vision; VIS23-04 |
+| Kod, Arayüz, Çeviri görünümleri | Uygulandı; sentetik sağlayıcı | qa-vision |
+| Ses + Vision, Island Vision durumu | Uygulandı | unit/vision, s-island testleri |
+| Geçmiş (varsayılan kapalı) | Uygulandı; şifresiz | qa-vision; VIS23-07 |
+| Yerel görüntü modeli | Desteklenir, indirilmez; ölçülmedi | VIS23-11 |
+| PDF girişi, serbest çizim | Uygulanmadı | VIS23-12 |
+| Uzaktan görüntü / izleme | Yok (güvenlik kararı) | `docs/VISION_PRIVACY_MODEL.md` |

@@ -17,6 +17,12 @@ enum Filter {
     Exe,
     Document,
     Backup,
+    Image,
+}
+
+/// Native "open file" dialog for one image (Phase 23). The file is untrusted: only its content decides what it is.
+pub fn pick_image(owner: Option<isize>, title: &str) -> Result<Option<PathBuf>, ()> {
+    pick_one(owner, title, Filter::Image)
 }
 
 /// Native "open file" dialog for one S backup (Phase 21). The file is untrusted: `s-backup` vets it.
@@ -108,6 +114,10 @@ fn file_dialog(owner: Option<isize>, title: &[u16], filter: Filter) -> Result<Op
                 Filter::Backup => COMDLG_FILTERSPEC {
                     pszName: w!("S Backup (*.sbackup)"),
                     pszSpec: w!("*.sbackup"),
+                },
+                Filter::Image => COMDLG_FILTERSPEC {
+                    pszName: w!("Images (png, jpg, webp, bmp)"),
+                    pszSpec: w!("*.png;*.jpg;*.jpeg;*.webp;*.bmp"),
                 },
                 Filter::Document => COMDLG_FILTERSPEC {
                     pszName: w!("Documents (md, txt, pdf, docx, pptx, xlsx)"),

@@ -450,3 +450,15 @@ Olaylar (verisiz): `backup://changed` (200 ms'de en çok bir), `modules://change
 | `terminal_show`, `take_share` | Yalnız `main` | LOW_RISK |
 
 Olaylar: `developer://changed`, `terminal://changed` (verisiz); `terminal://data` yalnız oturum kimliği taşır, çıktı `terminal_read` ile alınır.
+
+## 28. Phase 23 — S Vision komutları (2026-12-09, ADR-0034, ADR-0035)
+**`vision_*`: yalnız ana pencere**, iki istisna dışında: `vision_select_region` ve `vision_cancel` Island'dan da çağrılabilir. Hiçbiri dosya yolu almaz; dosya ve kayıt konumu Windows iletişim kutusundan gelir. Kapalıyken her komut `errors.vision.off`, modül kapalıyken `errors.module.off` döndürür.
+
+| Komut | Risk | Not |
+|---|---|---|
+| `vision_get_status`, `list_sources`, `get_view`, `get_payload`, `get_support`, `list_records`, `get_record_image` | READ_ONLY | Pencereler yalnız program adıyla; kayıt kimliği 32 onaltılık karakter |
+| `vision_plan_analysis`, `plan_clear` | READ_ONLY | Hiçbir şey göndermez; tek kullanımlık jeton |
+| `vision_set_settings`, `visit`, `capture`, `select_region`, `open_file`, `edit`, `undo`, `redo`, `export`, `discard`, `read_text`, `cancel`, `check_model`, `delete_record`, `link_record` | LOW_RISK | `capture` kapalı enum (`display`/`window` + anahtar); alan yalnız görünür seçiciyle; `check_model` yalnız model adını yerel Ollama'ya sorar |
+| `vision_execute_analysis`, `execute_clear` | CONFIRMATION_REQUIRED | Jeton sağlayıcı, model, uç nokta, istem ve görüntü SHA-256'sına bağlı |
+
+Olaylar: `vision://changed` (verisiz), `vision://error` (yalnız i18n anahtarı). Uzak geçitte Vision yolu yoktur.

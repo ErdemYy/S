@@ -206,3 +206,15 @@ DEV-04	OPEN	D	D	İmzalama için ayrı onay tasarımı	Sentetik depo	-	-	-
 DEV-05	OPEN	D	O	Resmî kaynak ve açık kullanıcı isteğiyle sorgu	Yerel sahte sunucu	-	-	-
 DEV-06	USER REVIEW REQUIRED	-	O	-	Kullanıcı incelemesi, Narrator	Göz ve ekran okuyucu	-	TRM-05
 DEV-07	OPEN	-	D	Testlerin kendi klasörünü silmesi; eski artıklar için kullanıcı onayı	Koşu öncesi ve sonrası sayım	-	-	-
+VIS23-01	IMPLEMENTED / MANUAL REQUIRED	-	O	-	EN tanıyıcıyla testwin örnek satırları	İngilizce dil paketi	-	-
+VIS23-02	IMPLEMENTED / MANUAL REQUIRED	-	Y	-	Fareyle çizim, Esc, 125/150/200 %	İnsan, ölçekli ekran	-	-
+VIS23-03	BLOCKED BY HARDWARE	-	O	-	İki ekranda alan ve ekran yakalama	İkinci monitör	-	-
+VIS23-04	BLOCKED BY EXTERNAL PROVIDER	O	O	-	Her sağlayıcıda onaylı tek istek	API anahtarı, görüntü modeli	-	-
+VIS23-05	OPEN	-	O	Gerekirse paket kimliği veya başka tanıyıcı	Windows güncellemesinden sonra yeniden deneme	-	-	-
+VIS23-06	OPEN	O	O	WGC ile tek pencere karesi	Örtüşen pencere ile karşılaştırma	-	-	-
+VIS23-07	OPEN	O	D	Şifreli saklama	Şifreli kayıt okuma	-	-	-
+VIS23-08	OPEN	O	O	-	-	-	-	-
+VIS23-09	USER REVIEW REQUIRED	-	O	-	Kullanıcı incelemesi, Narrator	Göz ve ekran okuyucu	-	-
+VIS23-10	IMPLEMENTED / MANUAL REQUIRED	Y	D	-	DRM'li oynatıcı ve UAC sırasında yakalama	DRM içerik	-	-
+VIS23-11	BLOCKED BY EXTERNAL PROVIDER	-	O	-	Per-process bellek ve süre	Ollama + görüntü modeli	-	-
+VIS23-12	OPEN	-	D	PDF sayfası görüntüleme (ayrı yardımcı)	-	-	-	-

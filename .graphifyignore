@@ -88,3 +88,11 @@ s-personal-intelligence-*.json
 
 # Phase 22: saved terminal captures are never scanned (env and key files are excluded above)
 *.transcript
+
+# Phase 23: S Vision history, captures, OCR text, AI payloads and local model files are never scanned
+vision/
+s-vision-*.png
+s-test-vis*/
+*.gguf
+*.safetensors
+*.onnx

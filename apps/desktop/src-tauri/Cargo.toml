@@ -58,6 +58,8 @@ s-modules.workspace = true
 # Phase 22: Developer Hub engine and native terminal (ConPTY through windows-rs)
 s-developer.workspace = true
 s-terminal.workspace = true
+# Phase 23: S Vision
+s-vision.workspace = true
 # already in the tree through Tauri (MIT): the 250 ms coalescing delay for `ai://changed`
 tokio = { version = "1", default-features = false, features = ["time"] }
 

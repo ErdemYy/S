@@ -201,6 +201,11 @@ impl Os for WinOs {
         on_mta(move || capture::capture(&t))
             .unwrap_or(Err(CtlError::Failed("ctl.r.captureFailed".into())))
     }
+    fn capture_frame(&self, t: &crate::os::FrameTarget) -> Result<crate::os::Frame, CtlError> {
+        let t = t.clone();
+        on_mta(move || capture::frame(&t))
+            .unwrap_or(Err(CtlError::Failed("ctl.r.captureFailed".into())))
+    }
     fn capture_to_clipboard(&self, target: &CaptureTarget) -> Result<(), CtlError> {
         let t = target.clone();
         on_mta(move || capture::capture_to_clipboard(&t))

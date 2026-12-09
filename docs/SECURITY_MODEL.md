@@ -337,3 +337,12 @@ Ayrıntı ve tehdit tablosu: `docs/TERMINAL_SECURITY_MODEL.md`.
 - **Docker:** yerel Engine'e kapalı istek listesi; üç onaylı eylem. Container ortam değişkenleri ön yüze gitmez.
 - **Asistan, otomasyon, uzak cihaz:** dil modeli üç yeni aracı görmez; otomasyon yalnız onaylanmış profil kimliği taşır; uzak cihazın bu araçlara kapsamı yoktur.
 - **Kalan risk:** onaylanan profil ve terminaldeki programlar kullanıcının Windows haklarıyla çalışır; S bunları yalıtmaz.
+
+## 34. Phase 23 uygulaması — S Vision (2026-12-09, ADR-0034, ADR-0035)
+Ayrıntı ve risk tablosu: `docs/VISION_PRIVACY_MODEL.md`.
+- **Yakalama yalnız kullanıcı eylemiyle**, tek kare; varsayılan kapalı. Arka planda, zamanlanmış, sesli veya uzaktan yakalama yoktur. Island ve kısayol yalnız görünür seçiciyi açar.
+- **Korumalı içerik atlatılmaz:** display affinity, güvenli masaüstü, simge durumundaki pencere reddedilir veya işaretlenir.
+- **Dosyalar güvenilmez girdidir:** ayrı süreçte, Job Object bellek ve süre sınırıyla çözülür; SVG/HTML çözülmez; meta veri paylaşılan kopyaya girmez.
+- **Dış gönderim §11 ile aynı kural:** plan → kullanıcının gördüğü tam görüntü ve metin → tek kullanımlık, görüntü SHA-256'sına bağlı jeton. Araç sunulmaz; yanıt düz metindir ve çalıştırılmaz.
+- **Görüntü ve metin varsayılan olarak diske yazılmaz.** Geçmiş isteğe bağlı ve şifresizdir (VIS23-07).
+- **Kalan risk:** pencere karesi üstteki pencereleri içerebilir (VIS23-06); hassas veri ipuçları yanılabilir (VIS23-08).

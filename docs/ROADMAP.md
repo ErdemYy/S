@@ -240,6 +240,11 @@ Phase 20A kapsamlı tamamlama **PARTIAL** olarak durduruldu. Önce yeni ürün m
 - **ADR:** 0032 (terminal), 0033 (Geliştirici Merkezi), teknik kapsamıyla kabul edildi.
 - **Durum (2026-12-08):** teknik kapsam kullanıcı tarafından kabul edildi, yalnız yerel commit; nihai ürün kabulü değildir. Push ve sürüm yok. Rapor `docs/reports/PHASE_22_REPORT.md`. Açık: TRM-01…05, DEV-01…07.
 
+## Phase 23 — S Vision & Visual Intelligence
+- **Amaç:** kullanıcının seçtiği tek görüntüyü (alan, ekran, pencere, dosya) yerelde incelemek, metnini bu bilgisayarda okumak, onaylı tek istekle bir modele sormak.
+- **ADR:** 0034 (yakalama, görüntü, metin tanıma), 0035 (görüntülü model isteği), teknik kapsamıyla kabul edildi.
+- **Durum (2026-12-09):** teknik kapsam kullanıcı tarafından kabul edildi, yalnız yerel commit; nihai ürün kabulü değildir. Push ve sürüm yok. Rapor `docs/reports/PHASE_23_REPORT.md`. Açık: VIS23-01…12.
+
 ## Phase 24 — S Browser (yalnız gereksinim; başlatılmadı)
 - Düşük bellek: uyuyan sekmeler, bellek tasarrufu, sekmelerin tembel geri yüklenmesi, güvenli askıya alma (form, medya, indirme ve görüşme korunur).
 - Sekme başına süreç ve bellek izleme.

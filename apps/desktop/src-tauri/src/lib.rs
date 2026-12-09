@@ -34,6 +34,7 @@ mod terminal_cmd;
 mod theme;
 mod tray;
 mod unified_cmd;
+mod vision_cmd;
 mod voice_cmd;
 mod workspaces_cmd;
 
@@ -314,6 +315,32 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             developer_cmd::developer_plan_docker,
             developer_cmd::developer_execute_docker,
             developer_cmd::developer_get_wsl,
+            vision_cmd::vision_get_status,
+            vision_cmd::vision_set_settings,
+            vision_cmd::vision_list_sources,
+            vision_cmd::vision_visit,
+            vision_cmd::vision_capture,
+            vision_cmd::vision_select_region,
+            vision_cmd::vision_open_file,
+            vision_cmd::vision_get_view,
+            vision_cmd::vision_edit,
+            vision_cmd::vision_undo,
+            vision_cmd::vision_redo,
+            vision_cmd::vision_get_payload,
+            vision_cmd::vision_export,
+            vision_cmd::vision_discard,
+            vision_cmd::vision_read_text,
+            vision_cmd::vision_cancel,
+            vision_cmd::vision_check_model,
+            vision_cmd::vision_get_support,
+            vision_cmd::vision_plan_analysis,
+            vision_cmd::vision_execute_analysis,
+            vision_cmd::vision_list_records,
+            vision_cmd::vision_get_record_image,
+            vision_cmd::vision_delete_record,
+            vision_cmd::vision_plan_clear,
+            vision_cmd::vision_execute_clear,
+            vision_cmd::vision_link_record,
             terminal_cmd::terminal_list_shells,
             terminal_cmd::terminal_list,
             terminal_cmd::terminal_open,
@@ -626,7 +653,10 @@ fn setup(app: &mut tauri::App, started: Instant) -> Result<(), Box<dyn std::erro
         test_mode,
     );
     let terminal = terminal_cmd::build(app.handle(), db.as_deref());
+    // Phase 23: one small JSON file; no recogniser, capture session or helper until the user asks
+    let vision = vision_cmd::build(&dir, test_mode);
     app.manage(AppState {
+        vision,
         developer,
         terminal,
         backup: Some(backup),
@@ -797,6 +827,8 @@ pub fn run() {
             // terminals and runs S started end with S (asked before, see terminal_cmd::may_quit)
             app.state::<AppState>().terminal.sessions.shutdown();
             app.state::<AppState>().developer.shutdown();
+            // the selector, recognition and a running request end; the picture is freed
+            app.state::<AppState>().vision.stop();
             // Island / Dock windows, shortcuts, WinEvent hooks, media / audio / visualizer threads end here
             app.state::<AppState>().desktop.shutdown();
             // the microphone stream, the speech helper and any spoken reply end here

@@ -14,6 +14,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 pub const MAX_REQUEST: usize = 512 * 1024;
+/// requests that carry an approved image or recording
+pub const MAX_LARGE_REQUEST: usize = 10 * 1024 * 1024;
 pub const MAX_RESPONSE: usize = 4 * 1024 * 1024;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -245,6 +247,19 @@ pub struct HttpRequest<'a> {
     pub body: Option<&'a [u8]>,
     /// whole request deadline
     pub timeout: Duration,
+    /// carries an approved image or recording (the body may be larger than a conversation)
+    pub large: bool,
+}
+
+impl HttpRequest<'_> {
+    pub(crate) fn too_large(&self) -> bool {
+        let max = if self.large {
+            MAX_LARGE_REQUEST
+        } else {
+            MAX_REQUEST
+        };
+        self.body.is_some_and(|b| b.len() > max)
+    }
 }
 
 /// Body callback: `(status, bytes)` — the status is known before the first byte. Return false to stop reading
@@ -289,7 +304,7 @@ impl Transport for Loopback {
         s.set_write_timeout(Some(Duration::from_secs(5)))
             .map_err(|_| NetError::Connect)?;
         let body = req.body.unwrap_or(&[]);
-        if body.len() > MAX_REQUEST {
+        if req.too_large() {
             return Err(NetError::TooLarge);
         }
         let mut head = format!(
@@ -523,7 +538,7 @@ impl Transport for WinHttp {
             check_resolved(req.endpoint)?;
         }
         let body = req.body.unwrap_or(&[]);
-        if body.len() > MAX_REQUEST {
+        if req.too_large() {
             return Err(NetError::TooLarge);
         }
         let mut headers = String::from("Accept-Encoding: identity\r\n");

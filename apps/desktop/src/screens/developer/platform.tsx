@@ -54,6 +54,7 @@ export function Tools() {
   const l = useLoad(() => commands.developerListTools(fresh > 0), `tools${fresh}`);
   return <><Lede k="dev.tl.lede"><button type="button" className="btn btn--sm" disabled={l.busy} onClick={() => setFresh(fresh + 1)}>{t("dev.refresh")}</button></Lede><Wait l={l}>{(d) => <>
     <p className="uni-meta">{t("dev.tl.at", { t: when(d[0]?.checkedAt) })}</p>
+    <p className="uni-meta">{t("visc.dev")} <a href="#/vision/capture/error">{t("visc.dev.b")}</a></p>
     <div className="tblwrap" tabIndex={0} role="region" aria-label={t("dev.v.tools")}><table className="dtable"><thead><tr>{["name", "state", "version", "path", "cap"].map((k) => <th key={k} scope="col">{t(`dev.tl.${k}`)}</th>)}<th /></tr></thead><tbody>{d.map((x) => <tr key={x.id} data-tool={x.id}><td>{x.name}</td>
       <td><span className="dv-st" data-s={x.state === "installed" ? "passed" : x.state === "unusable" ? "timedOut" : "cancelled"}>{t(`dev.tl.${x.state}`)}</span></td><td className="mono">{x.version ?? (x.state === "installed" ? t("dev.unknown") : "—")}</td><td className="mono dv-path">{x.path ?? "—"}</td><td>{t(`dev.cap.${x.capability}`)}</td>
       <td>{x.state === "missing" && <button type="button" className="btn btn--sm btn--ghost" onClick={() => void commands.developerOpenSite(x.id).catch((e) => toast(err(e)))}>{t("dev.rt.site")}</button>}</td></tr>)}</tbody></table></div></>}</Wait></>;

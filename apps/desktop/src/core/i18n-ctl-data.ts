@@ -4,6 +4,8 @@
 // side emits but this file lacks — fails tests/unit.
 
 const TR: Record<string, string> = {
+  // Phase 23 — S Vision
+  "ctl.r.secureDesktop": "Güvenli masaüstü açıkken yakalama yapılmaz", "ctl.r.protected": "Bu pencere yakalanmayı reddediyor", "ctl.r.minimized": "Simge durumundaki pencere yakalanamaz",
   "ctl.kicker": "Windows denetimi", "ctl.title": "Kontrol Merkezi",
   "ctl.sub": "Bu bilgisayarda Windows'un belgelenmiş yollarıyla gerçekten yapılabilenler. Desteklenmeyenler nedeniyle gösterilir; yalnız Windows Ayarları'na yönlendirilenler ayrıca işaretlenir.",
   "ctl.v.quick": "Hızlı", "ctl.v.audio": "Ses", "ctl.v.display": "Ekran", "ctl.v.network": "Ağ", "ctl.v.devices": "Aygıtlar", "ctl.v.power": "Güç",
@@ -151,6 +153,8 @@ const TR: Record<string, string> = {
 };
 
 const EN: Record<string, string> = {
+  // Phase 23 — S Vision
+  "ctl.r.secureDesktop": "No capture while the secure desktop is shown", "ctl.r.protected": "This window refuses to be captured", "ctl.r.minimized": "A minimised window cannot be captured",
   "ctl.kicker": "Windows control", "ctl.title": "Control Center",
   "ctl.sub": "What S can really do on this computer through Windows' documented APIs. Unsupported controls show why; controls that only open Windows Settings are marked as such.",
   "ctl.v.quick": "Quick", "ctl.v.audio": "Audio", "ctl.v.display": "Display", "ctl.v.network": "Network", "ctl.v.devices": "Devices", "ctl.v.power": "Power",

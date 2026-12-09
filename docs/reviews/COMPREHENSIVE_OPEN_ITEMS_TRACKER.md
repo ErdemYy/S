@@ -4,19 +4,19 @@
 
 Başlangıç: **167** · 20A'da yeni bulunan: **19** · kapatılan: **32** · kalan: **154**
 
-Phase 21'de eklenen: **9** · kapatılan: **0** · Phase 22'de eklenen: **12** · kapatılan: **0** (aşağıdaki durum tablosu hepsini içerir)
+Phase 21'de eklenen: **9** · kapatılan: **0** · Phase 22'de eklenen: **12** · kapatılan: **0** · Phase 23'te eklenen: **12** · kapatılan: **0** (aşağıdaki durum tablosu hepsini içerir)
 
 | Durum | Sayı |
 |---|---|
-| OPEN | 97 |
+| OPEN | 102 |
 | IN PROGRESS | 27 |
 | FIXED / VERIFIED | 32 |
-| IMPLEMENTED / MANUAL REQUIRED | 13 |
-| BLOCKED BY HARDWARE | 4 |
-| BLOCKED BY EXTERNAL PROVIDER | 1 |
+| IMPLEMENTED / MANUAL REQUIRED | 16 |
+| BLOCKED BY HARDWARE | 5 |
+| BLOCKED BY EXTERNAL PROVIDER | 3 |
 | BLOCKED BY PERMISSION | 3 |
 | UNSUPPORTED WITH EVIDENCE | 19 |
-| USER REVIEW REQUIRED | 11 |
+| USER REVIEW REQUIRED | 12 |
 
 Güvenlik / UX: Y = yüksek, O = orta, D = düşük, - = yok.
 
@@ -229,3 +229,15 @@ Güvenlik / UX: Y = yüksek, O = orta, D = düşük, - = yok.
 | DEV-05 | Phase 22 | Bağımlılıklar | Bağımlılıklar için çevrimiçi güvenlik uyarısı denetimi yok | OPEN | D | O | Resmî kaynak ve açık kullanıcı isteğiyle sorgu | Yerel sahte sunucu | - | - | - |
 | DEV-06 | Phase 22 | Arayüz | Geliştirici Merkezi'nin görsel kabulü ve ekran okuyucu denetimi yapılmadı | USER REVIEW REQUIRED | - | O | - | Kullanıcı incelemesi, Narrator | Göz ve ekran okuyucu | - | TRM-05 |
 | DEV-07 | Phase 22 | Test altyapısı | Eski testler geçici klasörde s-test-* artığı bırakıyor | OPEN | - | D | Testlerin kendi klasörünü silmesi; eski artıklar için kullanıcı onayı | Koşu öncesi ve sonrası sayım | - | - | - |
+| VIS23-01 | Phase 23 | Metin tanıma | İngilizce Windows metin tanıyıcısı bu bilgisayarda kurulu değil; İngilizce satırlar Türkçe tanıyıcıyla okundu | IMPLEMENTED / MANUAL REQUIRED | - | O | - | EN tanıyıcıyla testwin örnek satırları | İngilizce dil paketi | - | - |
+| VIS23-02 | Phase 23 | Yakalama | Alan seçicide fareyle çizim, %125–200 ölçek ve DPI koordinat dönüşümü gerçek kullanıcıyla denenmedi | IMPLEMENTED / MANUAL REQUIRED | - | Y | - | Fareyle çizim, Esc, 125/150/200 % | İnsan, ölçekli ekran | - | - |
+| VIS23-03 | Phase 23 | Yakalama | Çoklu monitör ve karışık DPI denenmedi | BLOCKED BY HARDWARE | - | O | - | İki ekranda alan ve ekran yakalama | İkinci monitör | - | - |
+| VIS23-04 | Phase 23 | Görsel Asistan | Gerçek sağlayıcılarla görüntülü istek (Ollama görüntü modeli, OpenAI, Anthropic, Gemini) denenmedi | BLOCKED BY EXTERNAL PROVIDER | O | O | - | Her sağlayıcıda onaylı tek istek | API anahtarı, görüntü modeli | - | - |
+| VIS23-05 | Phase 23 | Metin tanıma | Windows.Media.Ocr paketsiz süreçte çalışıyor, ancak Microsoft bunu paket kimliği gerektirebilecek API'ler arasında sayıyor | OPEN | - | O | Gerekirse paket kimliği veya başka tanıyıcı | Windows güncellemesinden sonra yeniden deneme | - | - | - |
+| VIS23-06 | Phase 23 | Yakalama | Pencere yakalama pencerenin ekrandaki görüntüsünü alır; üstteki başka pencere de kareye girer | OPEN | O | O | WGC ile tek pencere karesi | Örtüşen pencere ile karşılaştırma | - | - | - |
+| VIS23-07 | Phase 23 | Gizlilik | Vision geçmişi şifresiz, S Backup'a girmiyor, silme fiziksel güvenli silme değil | OPEN | O | D | Şifreli saklama | Şifreli kayıt okuma | - | - | - |
+| VIS23-08 | Phase 23 | Gizlilik | Hassas veri ipuçları basit kalıplara dayanır; yüz, imza, belge görüntüsü gibi görsel içerik algılanmaz | OPEN | O | O | - | - | - | - | - |
+| VIS23-09 | Phase 23 | Arayüz | Vision Studio ve Island Vision durumlarının görsel kabulü, ekran okuyucu ve %125–200 ölçek denetimi yapılmadı | USER REVIEW REQUIRED | - | O | - | Kullanıcı incelemesi, Narrator | Göz ve ekran okuyucu | - | - |
+| VIS23-10 | Phase 23 | Yakalama | Gerçek korumalı içerik (DRM'li video, UAC güvenli masaüstü) denenmedi | IMPLEMENTED / MANUAL REQUIRED | Y | D | - | DRM'li oynatıcı ve UAC sırasında yakalama | DRM içerik | - | - |
+| VIS23-11 | Phase 23 | Performans | Yerel görüntü modelinin bellek ve gecikmesi ölçülmedi | BLOCKED BY EXTERNAL PROVIDER | - | O | - | Per-process bellek ve süre | Ollama + görüntü modeli | - | - |
+| VIS23-12 | Phase 23 | Vision Studio | PDF ve çok sayfalı belge görüntü olarak açılamıyor; serbest çizim aracı yok | OPEN | - | D | PDF sayfası görüntüleme (ayrı yardımcı) | - | - | - | - |

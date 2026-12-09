@@ -411,6 +411,44 @@ export const commands = {
 	developerPlanDocker: (id: string, action: DockerAction, options?: InvokeOptions) => __TAURI_INVOKE<DockerPlan>("developer_plan_docker", { id, action }, options),
 	developerExecuteDocker: (token: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("developer_execute_docker", { token }, options),
 	developerGetWsl: (options?: InvokeOptions) => __TAURI_INVOKE<WslFrame_Serialize>("developer_get_wsl", undefined, options),
+	visionGetStatus: (options?: InvokeOptions) => __TAURI_INVOKE<VisStatus_Serialize>("vision_get_status", undefined, options),
+	visionSetSettings: (settings: VisSettings_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<VisStatus_Serialize>("vision_set_settings", { settings }, options),
+	/**  Displays, window owners and recognisers, read when the Studio asks. Takes no picture. */
+	visionListSources: (options?: InvokeOptions) => __TAURI_INVOKE<VisSources>("vision_list_sources", undefined, options),
+	/**  The Studio was opened or closed: after a while away the image is freed. */
+	visionVisit: (open: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("vision_visit", { open }, options),
+	visionCapture: (target: VisTarget, options?: InvokeOptions) => __TAURI_INVOKE<VisImage>("vision_capture", { target }, options),
+	/**  Opens the visible selector and returns at once; the Studio opens when the user finished. */
+	visionSelectRegion: (next: VisNext, options?: InvokeOptions) => __TAURI_INVOKE<null>("vision_select_region", { next }, options),
+	/**  The Windows file dialog; the frontend cannot name a file. */
+	visionOpenFile: (options?: InvokeOptions) => __TAURI_INVOKE<VisImage | null>("vision_open_file", undefined, options),
+	visionGetView: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("vision_get_view", { id }, options),
+	visionEdit: (id: string, rev: number, edits: VisEdit[], options?: InvokeOptions) => __TAURI_INVOKE<VisStatus_Serialize>("vision_edit", { id, rev, edits }, options),
+	visionUndo: (id: string, rev: number, options?: InvokeOptions) => __TAURI_INVOKE<VisStatus_Serialize>("vision_undo", { id, rev }, options),
+	visionRedo: (id: string, rev: number, options?: InvokeOptions) => __TAURI_INVOKE<VisStatus_Serialize>("vision_redo", { id, rev }, options),
+	/**  Exactly the file an analysis would send. */
+	visionGetPayload: (id: string, rev: number, options?: InvokeOptions) => __TAURI_INVOKE<VisPicture>("vision_get_payload", { id, rev }, options),
+	/**  Writes the edited picture where the user says in the Windows save dialog. `false` = cancelled. */
+	visionExport: (id: string, rev: number, options?: InvokeOptions) => __TAURI_INVOKE<boolean>("vision_export", { id, rev }, options),
+	visionDiscard: (options?: InvokeOptions) => __TAURI_INVOKE<VisStatus_Serialize>("vision_discard", undefined, options),
+	visionReadText: (id: string, rev: number, options?: InvokeOptions) => __TAURI_INVOKE<VisStatus_Serialize>("vision_read_text", { id, rev }, options),
+	/**  Ends whatever runs: the selector, recognition, a waiting approval or a request. */
+	visionCancel: (options?: InvokeOptions) => __TAURI_INVOKE<boolean>("vision_cancel", undefined, options),
+	/**  Asks whether the model accepts images. Sends only the model's name, and only to providers whose API answers that. */
+	visionCheckModel: (provider: AsstProviderId, model: string, options?: InvokeOptions) => __TAURI_INVOKE<AsstVisualModel_Serialize>("vision_check_model", { provider, model }, options),
+	/**  What is known about the model without asking anyone. */
+	visionGetSupport: (provider: AsstProviderId, model: string, options?: InvokeOptions) => __TAURI_INVOKE<AsstVisualSupport>("vision_get_support", { provider, model }, options),
+	/**  Prepares the request and returns everything that would be sent. Sends nothing. */
+	visionPlanAnalysis: (ask: VisAsk_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<VisPlan_Serialize>("vision_plan_analysis", { ask }, options),
+	/**  Sends the plan the user confirmed, once. The answer arrives in `vision_get_status`. */
+	visionExecuteAnalysis: (token: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("vision_execute_analysis", { token }, options),
+	visionListRecords: (options?: InvokeOptions) => __TAURI_INVOKE<VisHistory_Serialize>("vision_list_records", undefined, options),
+	visionGetRecordImage: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("vision_get_record_image", { id }, options),
+	visionDeleteRecord: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<VisHistory_Serialize>("vision_delete_record", { id }, options),
+	visionPlanClear: (options?: InvokeOptions) => __TAURI_INVOKE<string>("vision_plan_clear", undefined, options),
+	visionExecuteClear: (token: string, options?: InvokeOptions) => __TAURI_INVOKE<number>("vision_execute_clear", { token }, options),
+	/**  Connects a stored analysis with something that exists in S. */
+	visionLinkRecord: (id: string, link: VisLink_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<null>("vision_link_record", { id, link }, options),
 	terminalListShells: (options?: InvokeOptions) => __TAURI_INVOKE<TermShells_Serialize>("terminal_list_shells", undefined, options),
 	terminalList: (options?: InvokeOptions) => __TAURI_INVOKE<TermInfo_Serialize[]>("terminal_list", undefined, options),
 	terminalOpen: (request: ShellRequest_Deserialize, cols: number, rows: number, options?: InvokeOptions) => __TAURI_INVOKE<TermInfo_Serialize>("terminal_open", { request, cols, rows }, options),
@@ -701,7 +739,9 @@ export type ActivityKind = "approval" | "alert" | "focus" | "automation" | "ai" 
  *  Phase 16: a voice session (listening / recognising / speaking). Fixed after Approval and Alert, never
  *  user-orderable: the open microphone must always be visible.
  */
-"voice";
+"voice" | 
+/**  Phase 23: a capture, recognition, approval or analysis the user started in S Vision */
+"vision";
 
 export type AdapterKind = "ethernet" | "wifi" | "virtual" | "other";
 
@@ -2220,6 +2260,69 @@ export type AsstUsage_Serialize = {
 	outputTokens: number | null,
 };
 
+/**  What a local model says about itself (`/api/show`). Nothing is loaded by asking. */
+export type AsstVisualModel = AsstVisualModel_Serialize | AsstVisualModel_Deserialize;
+
+/**  What a local model says about itself (`/api/show`). Nothing is loaded by asking. */
+export type AsstVisualModel_Deserialize = {
+	support: AsstVisualSupport,
+	external: boolean,
+	family?: string | null,
+	parameters?: string | null,
+	quantization?: string | null,
+	/**  first line of the licence text */
+	license?: string | null,
+};
+
+/**  What a local model says about itself (`/api/show`). Nothing is loaded by asking. */
+export type AsstVisualModel_Serialize = {
+	support: AsstVisualSupport,
+	external: boolean,
+	family: string | null,
+	parameters: string | null,
+	quantization: string | null,
+	/**  first line of the licence text */
+	license: string | null,
+};
+
+export type AsstVisualPlan = AsstVisualPlan_Serialize | AsstVisualPlan_Deserialize;
+
+export type AsstVisualPlan_Deserialize = {
+	token: string,
+	provider: AsstProviderId,
+	model: string,
+	/**  the data leaves this computer */
+	external: boolean,
+	/**  host that receives it */
+	host: string,
+	paid: boolean,
+	/**  upper estimate for the image from the vendor's published formula; None = no formula is published */
+	imageTokens?: number | null,
+	maxAnswerTokens: number,
+};
+
+export type AsstVisualPlan_Serialize = {
+	token: string,
+	provider: AsstProviderId,
+	model: string,
+	/**  the data leaves this computer */
+	external: boolean,
+	/**  host that receives it */
+	host: string,
+	paid: boolean,
+	/**  upper estimate for the image from the vendor's published formula; None = no formula is published */
+	imageTokens: number | null,
+	maxAnswerTokens: number,
+};
+
+export type AsstVisualSupport = 
+/**  the provider's own API said so for this model */
+"reported" | 
+/**  the vendor's documentation lists the model; not asked over the network */
+"documented" | "no" | 
+/**  nobody said so: treated as "no" */
+"unknown";
+
 /**  Certain = verifiable now; Probable = strong but indirect evidence; Unknown = cannot be verified. */
 export type AtlasConfidence = "unknown" | "probable" | "certain";
 
@@ -2298,7 +2401,9 @@ export type AtlasLayerState = "live" |
 /**  The S module a fact came from. */
 export type AtlasModule = "system" | "projects" | "workspaces" | "storage" | "ai" | "knowledge" | "automation" | "activity" | "assistant" | 
 /**  Phase 19: Personal Intelligence */
-"intelligence";
+"intelligence" | 
+/**  Phase 23: S Vision */
+"vision";
 
 export type AtlasNode = AtlasNode_Serialize | AtlasNode_Deserialize;
 
@@ -2326,7 +2431,9 @@ export type AtlasNodeKind = "computer" | "hardware" | "volume" | "adapter" | "pr
 /**  an aggregate standing for several nodes of one kind that the bounded view did not draw */
 "group" | 
 /**  Phase 19 personal layer (Personal Intelligence, user-controlled). Labels are categories, never content. */
-"profile" | "preference" | "memory" | "decision" | "goal" | "milestone";
+"profile" | "preference" | "memory" | "decision" | "goal" | "milestone" | 
+/**  Phase 23: an analysis the user kept in S Vision's history (kind of analysis only; never the picture or text) */
+"visual";
 
 /**
  *  How current a node is. `Stale` = last observed longer ago than the source's refresh interval allows;
@@ -2460,7 +2567,13 @@ export type AtlasRel =
 /**  Phase 19: goal → milestone */
 "step" | 
 /**  Phase 19: memory → the S record it was derived from / refers to (evidence) */
-"evidencedBy";
+"evidencedBy" | 
+/**  Phase 23: project → kept visual analysis (the user linked it) */
+"analysed" | 
+/**  Phase 23: visual analysis → note it was saved to */
+"savedAs" | 
+/**  Phase 23: visual analysis → AI task draft made from it */
+"drafted";
 
 export type AtlasView = AtlasView_Serialize | AtlasView_Deserialize;
 
@@ -4354,7 +4467,9 @@ export type DeskRoute = "home" | "projects" | "workspaces" | "system" | "storage
  *  Phase 19: the Island's current Assistant conversation, continued in the main window (the conversation id is
  *  taken from the hub's in-memory session, never from the caller)
  */
-"assistantSession";
+"assistantSession" | 
+/**  Phase 23: S Vision's pages */
+"vision" | "visionText" | "visionAsk";
 
 export type DeskSettings = DeskSettings_Serialize | DeskSettings_Deserialize;
 
@@ -4393,6 +4508,11 @@ export type DeskShortcutSettings_Deserialize = {
 	main?: string,
 	/**  Phase 16: Voice Push-to-Talk (empty by default — voice is off until the user turns it on) */
 	voice?: string,
+	/**  Phase 23: S Vision (empty until the user chooses them). Each one opens a visible step; none captures on its own. */
+	visionRegion?: string,
+	visionOpen?: string,
+	visionText?: string,
+	visionAsk?: string,
 };
 
 /**  Global shortcuts as canonical specs (`Ctrl+Alt+Space`); empty = disabled. */
@@ -4409,6 +4529,11 @@ export type DeskShortcutSettings_Serialize = {
 	main: string,
 	/**  Phase 16: Voice Push-to-Talk (empty by default — voice is off until the user turns it on) */
 	voice: string,
+	/**  Phase 23: S Vision (empty until the user chooses them). Each one opens a visible step; none captures on its own. */
+	visionRegion: string,
+	visionOpen: string,
+	visionText: string,
+	visionAsk: string,
 };
 
 /**
@@ -4529,6 +4654,8 @@ export type DeskView_Deserialize = {
 	assistantRunning: number,
 	/**  Phase 16: the voice session (states only — never audio or words) */
 	voice?: DeskVoiceBrief | null,
+	/**  Phase 23: the step S Vision is in (None = off); never a picture or text */
+	vision?: VisPhase | null,
 	/**  Phase 19: the user enabled the Island personal layer (no personal data in the view itself) */
 	personal: boolean,
 	/**  the visualizer analysis is running right now (system output, opt-in) */
@@ -4560,6 +4687,8 @@ export type DeskView_Serialize = {
 	assistantRunning: number,
 	/**  Phase 16: the voice session (states only — never audio or words) */
 	voice: DeskVoiceBrief | null,
+	/**  Phase 23: the step S Vision is in (None = off); never a picture or text */
+	vision: VisPhase | null,
 	/**  Phase 19: the user enabled the Island personal layer (no personal data in the view itself) */
 	personal: boolean,
 	/**  the visualizer analysis is running right now (system output, opt-in) */
@@ -7922,7 +8051,7 @@ export type NoteSummary_Serialize = {
 
 export type Notice = Notice_Serialize | Notice_Deserialize;
 
-export type NoticeKind = "focusDone" | "breakDone" | "automationDone" | "automationFailed" | "approval" | "aiDone" | "aiFailed" | "aiWaiting" | "systemAlert" | "batteryCharging" | "batteryUnplugged" | "batteryFull" | "batteryLow" | "deviceConnected" | "deviceRemoved" | "defaultDevice" | "volume" | "brightness" | "screenshot" | "powerPending" | "networkChanged" | "displayPending" | "controlDone" | "remotePairing" | "remoteConnected" | "remoteApproval" | "remoteDone" | "remoteRevoked" | "backupDone" | "backupFailed" | "backupAttention" | "devDone" | "devFailed" | "devStopped";
+export type NoticeKind = "focusDone" | "breakDone" | "automationDone" | "automationFailed" | "approval" | "aiDone" | "aiFailed" | "aiWaiting" | "systemAlert" | "batteryCharging" | "batteryUnplugged" | "batteryFull" | "batteryLow" | "deviceConnected" | "deviceRemoved" | "defaultDevice" | "volume" | "brightness" | "screenshot" | "powerPending" | "networkChanged" | "displayPending" | "controlDone" | "remotePairing" | "remoteConnected" | "remoteApproval" | "remoteDone" | "remoteRevoked" | "backupDone" | "backupFailed" | "backupAttention" | "devDone" | "devFailed" | "devStopped" | "visionDone" | "visionFailed";
 
 export type Notice_Deserialize = {
 	id: number,
@@ -9496,7 +9625,7 @@ export type ShellRequest_Serialize = {
 	venv: string | null,
 };
 
-export type ShortcutAction = "command" | "assistant" | "island" | "main" | "voice";
+export type ShortcutAction = "command" | "assistant" | "island" | "main" | "voice" | "visionRegion" | "visionOpen" | "visionText" | "visionAsk";
 
 export type Sizes = Sizes_Serialize | Sizes_Deserialize;
 
@@ -10718,6 +10847,340 @@ export type UniTask_Serialize = {
 export type Unit = "percent" | "bytes" | "bytesPerSec" | "bitsPerSec" | "mhz" | "celsius" | "watts" | "milliseconds" | "seconds" | "count";
 
 export type Val = boolean | number | null | string;
+
+export type VisAnalysis = "explain" | "summary" | "error" | "code" | "ui" | "document" | "chart" | "translate" | "question";
+
+export type VisAnswer = VisAnswer_Serialize | VisAnswer_Deserialize;
+
+export type VisAnswer_Deserialize = {
+	analysis: VisAnalysis,
+	text: string,
+	done: boolean,
+	error?: string | null,
+	truncated: boolean,
+	provider: AsstProviderId,
+	model: string,
+	external: boolean,
+	usage: AsstUsage_Deserialize,
+	/**  the image and revision it talks about (None = text only) */
+	image?: string | null,
+	rev: number,
+	projectId?: string | null,
+	record?: string | null,
+};
+
+export type VisAnswer_Serialize = {
+	analysis: VisAnalysis,
+	text: string,
+	done: boolean,
+	error: string | null,
+	truncated: boolean,
+	provider: AsstProviderId,
+	model: string,
+	external: boolean,
+	usage: AsstUsage_Serialize,
+	/**  the image and revision it talks about (None = text only) */
+	image: string | null,
+	rev: number,
+	projectId: string | null,
+	record: string | null,
+};
+
+export type VisAsk = VisAsk_Serialize | VisAsk_Deserialize;
+
+export type VisAsk_Deserialize = {
+	/**  None = text only */
+	image?: string | null,
+	rev: number,
+	analysis: VisAnalysis,
+	question: string,
+	/**  recognised or selected text to include (exactly this text) */
+	text?: string | null,
+	projectId?: string | null,
+	lang: string,
+};
+
+export type VisAsk_Serialize = {
+	/**  None = text only */
+	image: string | null,
+	rev: number,
+	analysis: VisAnalysis,
+	question: string,
+	/**  recognised or selected text to include (exactly this text) */
+	text: string | null,
+	projectId: string | null,
+	lang: string,
+};
+
+export type VisDisplay = {
+	key: string,
+	index: number,
+	primary: boolean,
+	w: number,
+	h: number,
+	dpi: number,
+};
+
+/**  One edit. `Redact` is a privacy operation (opaque, always painted last); the others are drawing. */
+export type VisEdit = { kind: "crop"; rect: VisRect } | { kind: "redact"; rect: VisRect } | { kind: "box"; rect: VisRect } | { kind: "highlight"; rect: VisRect } | { kind: "arrow"; from: VisPoint; to: VisPoint } | { kind: "text"; at: VisPoint; text: string };
+
+export type VisHint = {
+	kind: VisHintKind,
+	rect: VisRect,
+};
+
+export type VisHintKind = "email" | "phone" | "card" | "iban" | "nationalId" | "secret" | "address";
+
+export type VisHistory = VisHistory_Serialize | VisHistory_Deserialize;
+
+export type VisHistory_Deserialize = {
+	records: VisRecord_Deserialize[],
+	imageBytes: number | null,
+};
+
+export type VisHistory_Serialize = {
+	records: VisRecord_Serialize[],
+	imageBytes: number | null,
+};
+
+export type VisImage = {
+	id: string,
+	source: VisSource,
+	/**  program name, display name or file name (never a window title or a path) */
+	label: string,
+	w: number,
+	h: number,
+	at: number | null,
+	/**  a window in the captured area refuses capture: Windows left it out or black */
+	protected: boolean,
+	/**  every pixel has the same colour (typical for protected video) */
+	blank: boolean,
+	synthetic: boolean,
+	edits: VisEdit[],
+	canUndo: boolean,
+	canRedo: boolean,
+	/**  grows with every edit; approvals and results are bound to it */
+	rev: number,
+};
+
+export type VisLine = {
+	text: string,
+	rect: VisRect,
+	/**  lines with the same number belong to one text block; blocks are numbered in reading order */
+	block: number,
+	words: VisWord[],
+};
+
+export type VisLink = VisLink_Serialize | VisLink_Deserialize;
+
+export type VisLink_Deserialize = { kind: "project"; id?: string | null } | { kind: "note"; id: string } | { kind: "task"; id: string };
+
+export type VisLink_Serialize = { kind: "project"; id: string | null } | { kind: "note"; id: string } | { kind: "task"; id: string };
+
+/**  What the Studio shows after the selector. */
+export type VisNext = "review" | "text" | "ask";
+
+/**  The Windows engine reports no confidence value, so there is no such field. */
+export type VisOcr = {
+	/**  recogniser that really ran (BCP-47 tag) */
+	lang: string,
+	lines: VisLine[],
+	ms: number,
+	/**  places that look like sensitive data (a hint, never a guarantee) */
+	hints: VisHint[],
+};
+
+export type VisOcrCaps = {
+	/**  the Windows engine answered in this process */
+	available: boolean,
+	langs: VisOcrLang[],
+	maxSide: number,
+};
+
+export type VisOcrLang = {
+	tag: string,
+	name: string,
+};
+
+export type VisPhase = "idle" | 
+/**  the selector is open or a frame is being taken */
+"capturing" | "reviewing" | "ocr" | 
+/**  a request is prepared and waits for the user */
+"approval" | "analyzing" | "completed" | "cancelled" | "error";
+
+export type VisPicture = {
+	/**  data: URL */
+	url: string,
+	w: number,
+	h: number,
+	bytes: number,
+	mime: string,
+	sha256: string,
+	redactions: number,
+};
+
+export type VisPlan = VisPlan_Serialize | VisPlan_Deserialize;
+
+export type VisPlan_Deserialize = {
+	request: AsstVisualPlan_Deserialize,
+	/**  both texts exactly as they are sent */
+	system: string,
+	prompt: string,
+	picture?: VisPicture | null,
+	hasOcr: boolean,
+	project?: string | null,
+};
+
+export type VisPlan_Serialize = {
+	request: AsstVisualPlan_Serialize,
+	/**  both texts exactly as they are sent */
+	system: string,
+	prompt: string,
+	picture: VisPicture | null,
+	hasOcr: boolean,
+	project: string | null,
+};
+
+export type VisPoint = {
+	x: number,
+	y: number,
+};
+
+export type VisRecord = VisRecord_Serialize | VisRecord_Deserialize;
+
+export type VisRecord_Deserialize = {
+	id: string,
+	at: number | null,
+	title: string,
+	/**  None = text recognition only */
+	analysis?: VisAnalysis | null,
+	source: VisSource,
+	ocr?: string | null,
+	result?: string | null,
+	provider?: string | null,
+	model?: string | null,
+	/**  where the analysis ran: false = on this computer */
+	external: boolean,
+	projectId?: string | null,
+	noteId?: string | null,
+	taskId?: string | null,
+	image: boolean,
+};
+
+export type VisRecord_Serialize = {
+	id: string,
+	at: number | null,
+	title: string,
+	/**  None = text recognition only */
+	analysis: VisAnalysis | null,
+	source: VisSource,
+	ocr: string | null,
+	result: string | null,
+	provider: string | null,
+	model: string | null,
+	/**  where the analysis ran: false = on this computer */
+	external: boolean,
+	projectId: string | null,
+	noteId: string | null,
+	taskId: string | null,
+	image: boolean,
+};
+
+/**  Pixels of the base image (before any crop). */
+export type VisRect = {
+	x: number,
+	y: number,
+	w: number,
+	h: number,
+};
+
+export type VisSettings = VisSettings_Serialize | VisSettings_Deserialize;
+
+export type VisSettings_Deserialize = {
+	rev?: number,
+	/**  off until the user turns S Vision on */
+	enabled?: boolean,
+	/**  recogniser tag; empty = the user's Windows languages decide */
+	ocrLang?: string,
+	/**  Assistant provider used for images (None = not chosen) */
+	provider?: string | null,
+	model?: string,
+	translateTo?: string,
+	/**  hide S's main window while the selector is open and while a frame is taken */
+	hideS?: boolean,
+	history?: boolean,
+	/**  separate opt-in: the rendered image is stored too */
+	historyImages?: boolean,
+	historyDays?: number,
+};
+
+export type VisSettings_Serialize = {
+	rev: number,
+	/**  off until the user turns S Vision on */
+	enabled: boolean,
+	/**  recogniser tag; empty = the user's Windows languages decide */
+	ocrLang: string,
+	/**  Assistant provider used for images (None = not chosen) */
+	provider: string | null,
+	model: string,
+	translateTo: string,
+	/**  hide S's main window while the selector is open and while a frame is taken */
+	hideS: boolean,
+	history: boolean,
+	/**  separate opt-in: the rendered image is stored too */
+	historyImages: boolean,
+	historyDays: number,
+};
+
+export type VisSource = "display" | "window" | "region" | "file";
+
+export type VisSources = {
+	displays: VisDisplay[],
+	windows: VisWindow[],
+	ocr: VisOcrCaps,
+};
+
+export type VisStatus = VisStatus_Serialize | VisStatus_Deserialize;
+
+export type VisStatus_Deserialize = {
+	settings: VisSettings_Deserialize,
+	phase: VisPhase,
+	image?: VisImage | null,
+	ocr?: VisOcr | null,
+	answer?: VisAnswer_Deserialize | null,
+	/**  the isolated decoder is installed next to S */
+	canOpen: boolean,
+	/**  longest sides and limits shown before a file is opened */
+	maxFileMb: number,
+	maxMegapixels: number,
+};
+
+export type VisStatus_Serialize = {
+	settings: VisSettings_Serialize,
+	phase: VisPhase,
+	image: VisImage | null,
+	ocr: VisOcr | null,
+	answer: VisAnswer_Serialize | null,
+	/**  the isolated decoder is installed next to S */
+	canOpen: boolean,
+	/**  longest sides and limits shown before a file is opened */
+	maxFileMb: number,
+	maxMegapixels: number,
+};
+
+export type VisTarget = { kind: "display"; key: string } | { kind: "window"; key: string };
+
+export type VisWindow = {
+	key: string,
+	/**  program file name; titles are not read */
+	app: string,
+	minimized: boolean,
+};
+
+export type VisWord = {
+	text: string,
+	rect: VisRect,
+};
 
 export type VizColor = "signal" | "artwork" | "mono";
 

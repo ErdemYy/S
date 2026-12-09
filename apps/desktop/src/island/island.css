@@ -53,6 +53,7 @@ button, input, select { font: inherit; color: inherit; }
 .dot[data-k="approval"], .dot[data-k="alert"] { background: var(--s-warning); }
 .dot[data-k="ai"] { background: var(--s-info); }
 .dot[data-k="focus"] { background: var(--s-accent); }
+.dot[data-k="vision"] { background: var(--s-text-secondary); }
 .live-dot { position: absolute; top: -1px; right: -1px; width: 6px; height: 6px; border-radius: 50%; background: var(--s-accent); box-shadow: 0 0 0 2px var(--s-p-void, #000); }
 .ring__bg { fill: none; stroke: var(--s-border-default); stroke-width: 2.5; }
 .ring__fg { fill: none; stroke: var(--s-accent); stroke-width: 2.5; stroke-linecap: round; transform: rotate(-90deg); transform-origin: center; transition: stroke-dashoffset var(--t-fast) linear; }

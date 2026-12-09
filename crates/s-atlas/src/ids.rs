@@ -99,6 +99,9 @@ pub fn ai_session(id: &str) -> String {
 pub fn ai_task(id: &str) -> String {
     format!("ait:{}", part(id))
 }
+pub fn visual(id: &str) -> String {
+    format!("vis:{}", part(id))
+}
 pub fn department(d: &str) -> String {
     format!("dept:{}", part(d))
 }

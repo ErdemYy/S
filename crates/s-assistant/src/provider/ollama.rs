@@ -32,7 +32,10 @@ pub fn body(req: &ChatRequest<'_>) -> Value {
     let mut msgs = vec![json!({"role": "system", "content": req.system})];
     for m in req.messages {
         msgs.push(match m.role {
-            ChatRole::User => json!({"role": "user", "content": m.text}),
+            ChatRole::User => match &m.image {
+                Some(i) => json!({"role": "user", "content": m.text, "images": [i.data]}),
+                None => json!({"role": "user", "content": m.text}),
+            },
             ChatRole::Assistant if !m.tool_calls.is_empty() => json!({
                 "role": "assistant",
                 "content": m.text,
@@ -132,6 +135,7 @@ impl Provider for Ollama {
             headers: vec![],
             body: None,
             timeout: Duration::from_secs(3),
+            large: false,
         };
         let v = fetch_json(t, &req, cancel)?;
         Ok(v.get("models")
@@ -167,6 +171,7 @@ impl Provider for Ollama {
             headers: vec![],
             body: Some(&b),
             timeout: req.timeout,
+            large: req.messages.iter().any(|m| m.image.is_some()),
         };
         let mut lines = Lines::default();
         let mut n = 0u32;

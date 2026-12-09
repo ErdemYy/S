@@ -44,6 +44,9 @@ const CATALOG: Catalog = &[
     ("developer.docker", R::Confirm, C::EachTime),
     ("developer.github", R::Low, C::OptIn),
     ("terminal.interactive", R::Low, C::EachTime),
+    ("vision.capture", R::Low, C::EachTime),
+    ("vision.read-text", R::Low, C::EachTime),
+    ("vision.share", R::Confirm, C::EachTime),
 ];
 
 struct Def {
@@ -260,6 +263,22 @@ const BUILT_IN: &[Def] = &[
         ..D
     },
     Def {
+        id: "vision",
+        policy: P::Optional,
+        deps: (&["control", "assistant"], &["projects", "knowledge", "ai"]),
+        perms: &[
+            ("vision.capture", R::Low, S::Windows, C::EachTime),
+            ("vision.read-text", R::Low, S::OwnData, C::EachTime),
+            ("vision.share", R::Confirm, S::Network, C::EachTime),
+        ],
+        routes: &["#/vision"],
+        resources: &["s-vision-decode"],
+        commands: &["vision_"],
+        // a 4K frame with its edited copy and the recogniser's enlarged copy; nothing without an image
+        budget: (200, 0, 1),
+        ..D
+    },
+    Def {
         id: "settings",
         routes: &["#/settings"],
         settings: &["modules"],
@@ -392,6 +411,9 @@ pub fn apply(st: &AppState) {
     if !on("storage") {
         st.storage.cancel();
     }
+    if !on("vision") {
+        st.vision.stop();
+    }
     // drops the cached graph: an Atlas that is off holds nothing, and layers of other modules are read again
     st.atlas.invalidate();
     st.desktop.refresh();
@@ -410,6 +432,9 @@ fn list(st: &AppState) -> Vec<ModuleInfo> {
     }
     if m.usable("developer") {
         m.mark("developer", st.developer.running() > 0);
+    }
+    if m.usable("vision") {
+        m.mark("vision", st.vision.engine.phase().active());
     }
     if m.usable("terminal") {
         m.mark("terminal", st.terminal.sessions.running() > 0);

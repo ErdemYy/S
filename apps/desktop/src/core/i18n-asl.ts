@@ -4,6 +4,9 @@
 import { addDict } from "./i18n";
 
 const TR: Record<string, string> = {
+  // Phase 23 — S Vision
+  "asl.l.vision": "S Vision'ı aç", "asl.a.vision": "Görüntüyü siz seçersiniz: S Vision'da alanı veya pencereyi seçin, gönderilecek görüntüyü görün, sonra onaylayın. Sesle veya yazıyla ekran yakalanmaz.",
+  "asl.err.noVision": "Bu model görüntü kabul etmiyor veya bunu bildirmiyor.",
   // Phase 22
   "asl.a.devDocker": "Docker container'ları:", "asl.a.devPorts": "Bu bilgisayarda dinleyen TCP portları:", "asl.a.devRuns": "S'nin başlattığı son test, derleme ve servisler:", "asl.a.devTools": "Kurulu geliştirme araçları:", "asl.a.openTerminal": "Onaylarsanız boş bir terminal açılır. Asistan terminale komut yazamaz:", "asl.a.runDevProfile": "Daha önce onayladığınız çalıştırma profili hazır:", "asl.l.developer": "Geliştirici Merkezi'ni aç", "asl.plan.open_terminal": "Terminal aç", "asl.plan.run_dev_profile": "Çalıştırma profilini başlat", "asl.r.devNone": "Kayıt yok", "asl.r.docker": "Docker Engine", "asl.w.terminal": "Terminal sizin Windows haklarınızla çalışır; içine yalnız siz yazarsınız.",
   "asl.l.backup": "S Backup'ı aç", "asl.a.backup": "Yedeklerinizin durumu:", "asl.a.backupCreate": "Yedeği ben başlatmam: kapsamı, klasörü ve korumayı S Backup'ta siz seçersiniz. Şu anki durum:",
@@ -212,6 +215,9 @@ const TR: Record<string, string> = {
 };
 
 const EN: Record<string, string> = {
+  // Phase 23 — S Vision
+  "asl.l.vision": "Open S Vision", "asl.a.vision": "You choose the image: select the area or window in S Vision, look at the image that would be sent, then confirm. Nothing is captured by voice or text alone.",
+  "asl.err.noVision": "This model does not accept images, or does not say that it does.",
   // Phase 22
   "asl.a.devDocker": "Docker containers:", "asl.a.devPorts": "TCP ports listening on this computer:", "asl.a.devRuns": "Last tests, builds and services S started:", "asl.a.devTools": "Installed development tools:", "asl.a.openTerminal": "If you approve, an empty terminal opens. The Assistant cannot type commands into it:", "asl.a.runDevProfile": "The run profile you confirmed before is ready:", "asl.l.developer": "Open the Developer Hub", "asl.plan.open_terminal": "Open a terminal", "asl.plan.run_dev_profile": "Start the run profile", "asl.r.devNone": "No entries", "asl.r.docker": "Docker Engine", "asl.w.terminal": "A terminal runs with your Windows rights; only you type into it.",
   "asl.l.backup": "Open S Backup", "asl.a.backup": "State of your backups:", "asl.a.backupCreate": "I do not start a backup: you choose the scope, folder and protection in S Backup. Current state:",

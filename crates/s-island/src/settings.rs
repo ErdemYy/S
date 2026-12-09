@@ -64,6 +64,8 @@ pub enum ActivityKind {
     /// Phase 16: a voice session (listening / recognising / speaking). Fixed after Approval and Alert, never
     /// user-orderable: the open microphone must always be visible.
     Voice,
+    /// Phase 23: a capture, recognition, approval or analysis the user started in S Vision
+    Vision,
 }
 
 impl ActivityKind {
@@ -337,6 +339,15 @@ pub struct ShortcutSettings {
     /// Phase 16: Voice Push-to-Talk (empty by default — voice is off until the user turns it on)
     #[serde(default)]
     pub voice: String,
+    /// Phase 23: S Vision (empty until the user chooses them). Each one opens a visible step; none captures on its own.
+    #[serde(default)]
+    pub vision_region: String,
+    #[serde(default)]
+    pub vision_open: String,
+    #[serde(default)]
+    pub vision_text: String,
+    #[serde(default)]
+    pub vision_ask: String,
 }
 
 impl Default for ShortcutSettings {
@@ -350,6 +361,10 @@ impl Default for ShortcutSettings {
             island: "Ctrl+Alt+Shift+I".into(),
             main: "Ctrl+Alt+Shift+S".into(),
             voice: String::new(),
+            vision_region: String::new(),
+            vision_open: String::new(),
+            vision_text: String::new(),
+            vision_ask: String::new(),
         }
     }
 }
@@ -362,15 +377,23 @@ pub enum ShortcutAction {
     Island,
     Main,
     Voice,
+    VisionRegion,
+    VisionOpen,
+    VisionText,
+    VisionAsk,
 }
 
 impl ShortcutAction {
-    pub const ALL: [ShortcutAction; 5] = [
+    pub const ALL: [ShortcutAction; 9] = [
         ShortcutAction::Command,
         ShortcutAction::Assistant,
         ShortcutAction::Island,
         ShortcutAction::Main,
         ShortcutAction::Voice,
+        ShortcutAction::VisionRegion,
+        ShortcutAction::VisionOpen,
+        ShortcutAction::VisionText,
+        ShortcutAction::VisionAsk,
     ];
     pub fn id(self) -> i32 {
         match self {
@@ -379,6 +402,10 @@ impl ShortcutAction {
             ShortcutAction::Island => 3,
             ShortcutAction::Main => 4,
             ShortcutAction::Voice => 5,
+            ShortcutAction::VisionRegion => 6,
+            ShortcutAction::VisionOpen => 7,
+            ShortcutAction::VisionText => 8,
+            ShortcutAction::VisionAsk => 9,
         }
     }
     pub fn from_id(id: i32) -> Option<Self> {
@@ -394,6 +421,10 @@ impl ShortcutSettings {
             ShortcutAction::Island => &self.island,
             ShortcutAction::Main => &self.main,
             ShortcutAction::Voice => &self.voice,
+            ShortcutAction::VisionRegion => &self.vision_region,
+            ShortcutAction::VisionOpen => &self.vision_open,
+            ShortcutAction::VisionText => &self.vision_text,
+            ShortcutAction::VisionAsk => &self.vision_ask,
         }
     }
     fn spec_mut(&mut self, a: ShortcutAction) -> &mut String {
@@ -403,6 +434,10 @@ impl ShortcutSettings {
             ShortcutAction::Island => &mut self.island,
             ShortcutAction::Main => &mut self.main,
             ShortcutAction::Voice => &mut self.voice,
+            ShortcutAction::VisionRegion => &mut self.vision_region,
+            ShortcutAction::VisionOpen => &mut self.vision_open,
+            ShortcutAction::VisionText => &mut self.vision_text,
+            ShortcutAction::VisionAsk => &mut self.vision_ask,
         }
     }
 }

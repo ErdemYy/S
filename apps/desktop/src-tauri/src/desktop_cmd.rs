@@ -154,6 +154,8 @@ pub struct IslandView {
     pub assistant_running: u32,
     /// Phase 16: the voice session (states only — never audio or words)
     pub voice: Option<VoiceBrief>,
+    /// Phase 23: the step S Vision is in (None = off); never a picture or text
+    pub vision: Option<s_vision::model::Phase>,
     /// Phase 19: the user enabled the Island personal layer (no personal data in the view itself)
     pub personal: bool,
     /// the visualizer analysis is running right now (system output, opt-in)
@@ -272,6 +274,10 @@ pub enum Route {
     /// Phase 19: the Island's current Assistant conversation, continued in the main window (the conversation id is
     /// taken from the hub's in-memory session, never from the caller)
     AssistantSession,
+    /// Phase 23: S Vision's pages
+    Vision,
+    VisionText,
+    VisionAsk,
 }
 
 impl Route {
@@ -299,6 +305,9 @@ impl Route {
             Route::Approvals => "#/center/approvals",
             Route::Activity => "#/center/activity",
             Route::AssistantSession => "#/assistant",
+            Route::Vision => "#/vision",
+            Route::VisionText => "#/vision/text",
+            Route::VisionAsk => "#/vision/ask",
         }
     }
 }
@@ -872,6 +881,10 @@ impl Worker {
             ShortcutAction::Main => lifecycle::show_main(&self.app, None),
             // Phase 16: Push-to-Talk (the voice service decides; voice off = nothing happens)
             ShortcutAction::Voice => crate::voice_cmd::on_hotkey(&self.app),
+            ShortcutAction::VisionRegion
+            | ShortcutAction::VisionOpen
+            | ShortcutAction::VisionText
+            | ShortcutAction::VisionAsk => crate::vision_cmd::on_hotkey(&self.app, a),
             ShortcutAction::Island => {
                 if self.s.island.enabled {
                     self.surface = match self.surface {
@@ -1232,6 +1245,8 @@ impl Worker {
             })
         };
 
+        let vision = crate::vision_cmd::brief(&st);
+
         // ── arbitration ──
         let mut live: Vec<ActivityKind> = Vec::new();
         if approval.is_some() {
@@ -1254,6 +1269,9 @@ impl Worker {
         }
         if voice.as_ref().is_some_and(|v| v.active) {
             live.push(ActivityKind::Voice);
+        }
+        if vision.is_some_and(|p| p.active()) {
+            live.push(ActivityKind::Vision);
         }
         let arb = arbiter::arbitrate(&live, &s.island.order, self.pinned);
         self.pinned = arb.pinned;
@@ -1287,6 +1305,7 @@ impl Worker {
             context,
             assistant_running: asst.running,
             voice,
+            vision,
             personal,
             viz: self.viz_on,
             settings: s,
@@ -1552,7 +1571,7 @@ impl Worker {
     }
 }
 
-fn notice_key(k: NoticeKind) -> &'static str {
+pub fn notice_key(k: NoticeKind) -> &'static str {
     use NoticeKind as K;
     match k {
         K::FocusDone => "isl.n.focusDone",
@@ -1589,6 +1608,8 @@ fn notice_key(k: NoticeKind) -> &'static str {
         K::DevDone => "isl.n.devDone",
         K::DevFailed => "isl.n.devFailed",
         K::DevStopped => "isl.n.devStopped",
+        K::VisionDone => "isl.n.visionDone",
+        K::VisionFailed => "isl.n.visionFailed",
     }
 }
 

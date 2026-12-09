@@ -18,6 +18,7 @@ pub mod privacy;
 pub mod provider;
 pub mod tools;
 pub mod transcribe;
+pub mod visual;
 
 pub use engine::{Assistant, AsstError};
 

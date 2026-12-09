@@ -30,7 +30,13 @@ pub fn body(req: &ChatRequest<'_>, compatible: bool) -> Value {
     let mut msgs = vec![json!({"role": "system", "content": req.system})];
     for m in req.messages {
         msgs.push(match m.role {
-            ChatRole::User => json!({"role": "user", "content": m.text}),
+            ChatRole::User => match &m.image {
+                Some(i) => json!({"role": "user", "content": [
+                    {"type": "text", "text": m.text},
+                    {"type": "image_url", "image_url": {"url": format!("data:{};base64,{}", i.mime, i.data)}},
+                ]}),
+                None => json!({"role": "user", "content": m.text}),
+            },
             ChatRole::Assistant if !m.tool_calls.is_empty() => json!({
                 "role": "assistant",
                 "content": if m.text.is_empty() { Value::Null } else { Value::String(m.text.clone()) },
@@ -171,6 +177,7 @@ impl Provider for OpenAi {
             headers: vec![("Authorization", format!("Bearer {key}"))],
             body: None,
             timeout: Duration::from_secs(15),
+            large: false,
         };
         let v = fetch_json(t, &req, cancel)?;
         let mut out: Vec<String> = v
@@ -209,6 +216,7 @@ impl Provider for OpenAi {
             ],
             body: Some(&b),
             timeout: req.timeout,
+            large: req.messages.iter().any(|m| m.image.is_some()),
         };
         let mut sse = Sse::default();
         let mut asm = Assembler::default();

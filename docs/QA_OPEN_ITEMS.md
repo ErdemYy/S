@@ -414,3 +414,19 @@ Kapanan: PI-02, PI-04, PI-05, PI-09 (yukarıda, kanıtla). Phase 17 maddeleri (R
 | DEV-05 | Bağımlılıklar için çevrimiçi güvenlik uyarısı denetimi yok | Bağımlılıklar | AÇIK | Ekran eski sürümü "güvensiz" diye göstermez. |
 | DEV-06 | Geliştirici Merkezi'nin görsel kabulü ve ekran okuyucu denetimi yapılmadı | Arayüz | KULLANICI İNCELEMESİ |  |
 | DEV-07 | Eski testler geçici klasörde s-test-* artığı bırakıyor | Test altyapısı | AÇIK | İnceleme: PHASE_22_REPORT §Geçici klasörler. Hiçbiri silinmedi. |
+
+## Phase 23 — S Vision & Visual Intelligence (2026-12-09)
+| ID | Konu | Alan | Durum | Not |
+|---|---|---|---|---|
+| VIS23-01 | İngilizce Windows metin tanıyıcısı bu bilgisayarda kurulu değil; İngilizce satırlar Türkçe tanıyıcıyla okundu | Metin tanıma | MANUAL | İngilizce dil paketi kurulu bir bilgisayarda TR/EN doğruluğu ayrı ölçülmeli. |
+| VIS23-02 | Alan seçicide fareyle çizim, %125–200 ölçek ve DPI koordinat dönüşümü gerçek kullanıcıyla denenmedi | Yakalama | MANUAL | Açılma, iptal ve meşgul durumu native QA'da doğrulandı; koordinat hesabı birim testinde. |
+| VIS23-03 | Çoklu monitör ve karışık DPI denenmedi | Yakalama | MANUAL | Bu bilgisayarda tek 1920×1080 ekran var. |
+| VIS23-04 | Gerçek sağlayıcılarla görüntülü istek (Ollama görüntü modeli, OpenAI, Anthropic, Gemini) denenmedi | Görsel Asistan | MANUAL | Bilinçli: AI kotası kullanılmadı; yalnız 127.0.0.1 sentetik sunucu. |
+| VIS23-05 | Windows.Media.Ocr paketsiz süreçte çalışıyor, ancak Microsoft bunu paket kimliği gerektirebilecek API'ler arasında sayıyor | Metin tanıma | AÇIK | Çalışmazsa "kullanılamıyor" gösterilir (ADR-0034). |
+| VIS23-06 | Pencere yakalama pencerenin ekrandaki görüntüsünü alır; üstteki başka pencere de kareye girer | Yakalama | AÇIK | Önizleme zorunlu; WGC ile pencere içeriği yakalama sonraki adaydır. |
+| VIS23-07 | Vision geçmişi şifresiz, S Backup'a girmiyor, silme fiziksel güvenli silme değil | Gizlilik | AÇIK | Geçmiş varsayılan kapalı; arayüz şifresiz olduğunu yazar (KN-11, KN-06 ile aynı sınıf). |
+| VIS23-08 | Hassas veri ipuçları basit kalıplara dayanır; yüz, imza, belge görüntüsü gibi görsel içerik algılanmaz | Gizlilik | AÇIK | Arayüz yanılabileceğini her seferinde söyler; otomatik gizleme yok. |
+| VIS23-09 | Vision Studio ve Island Vision durumlarının görsel kabulü, ekran okuyucu ve %125–200 ölçek denetimi yapılmadı | Arayüz | KULLANICI İNCELEMESİ | TR/EN, açık/koyu ve ham anahtar denetimi otomatik geçti. |
+| VIS23-10 | Gerçek korumalı içerik (DRM'li video, UAC güvenli masaüstü) denenmedi | Yakalama | MANUAL | Display affinity S'nin test penceresiyle denendi. |
+| VIS23-11 | Yerel görüntü modelinin bellek ve gecikmesi ölçülmedi | Performans | MANUAL | Ollama bu bilgisayarda kurulu değil; S model indirmez. |
+| VIS23-12 | PDF ve çok sayfalı belge görüntü olarak açılamıyor; serbest çizim aracı yok | Vision Studio | AÇIK | Faz kapsamı: PNG/JPEG/WebP/BMP; kutu, vurgu, ok, yazı. |

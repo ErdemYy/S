@@ -295,6 +295,33 @@ pub const COMMAND_RISK: &[(&str, Risk)] = &[
     ("developer_plan_docker", Risk::ReadOnly),
     ("developer_execute_docker", Risk::ConfirmationRequired),
     ("developer_get_wsl", Risk::ReadOnly),
+    // Phase 23 S Vision: one frame or file on the user's request, edits in memory; a model request only with the token of a shown plan
+    ("vision_get_status", Risk::ReadOnly),
+    ("vision_set_settings", Risk::LowRisk),
+    ("vision_list_sources", Risk::ReadOnly),
+    ("vision_visit", Risk::LowRisk),
+    ("vision_capture", Risk::LowRisk),
+    ("vision_select_region", Risk::LowRisk),
+    ("vision_open_file", Risk::LowRisk),
+    ("vision_get_view", Risk::ReadOnly),
+    ("vision_edit", Risk::LowRisk),
+    ("vision_undo", Risk::LowRisk),
+    ("vision_redo", Risk::LowRisk),
+    ("vision_get_payload", Risk::ReadOnly),
+    ("vision_export", Risk::LowRisk),
+    ("vision_discard", Risk::LowRisk),
+    ("vision_read_text", Risk::LowRisk),
+    ("vision_cancel", Risk::LowRisk),
+    ("vision_check_model", Risk::LowRisk),
+    ("vision_get_support", Risk::ReadOnly),
+    ("vision_plan_analysis", Risk::ReadOnly),
+    ("vision_execute_analysis", Risk::ConfirmationRequired),
+    ("vision_list_records", Risk::ReadOnly),
+    ("vision_get_record_image", Risk::ReadOnly),
+    ("vision_delete_record", Risk::LowRisk),
+    ("vision_plan_clear", Risk::ReadOnly),
+    ("vision_execute_clear", Risk::ConfirmationRequired),
+    ("vision_link_record", Risk::LowRisk),
     // Phase 22 S Terminal: the user types into their own shell with their own rights (TERMINAL_SECURITY_MODEL)
     ("terminal_list_shells", Risk::ReadOnly),
     ("terminal_list", Risk::ReadOnly),
@@ -963,6 +990,7 @@ mod tests {
                 std::sync::Arc::new(|_| {}),
             )),
             terminal: crate::terminal_cmd::Term::inert(),
+            vision: crate::vision_cmd::inert(),
             modules: std::sync::Arc::new(crate::modules_cmd::Modules::new(&[])),
             projects,
             system: s_system::sampler::Engine::start(sp, db.clone(), audit.clone()),
@@ -1081,6 +1109,9 @@ mod tests {
             // Phase 19 (ADR-0029): the user-enabled personal summary (counts only) and the in-memory Assistant
             // draft / conversation hand-off (never written to disk)
             "allow-unified-island-personal",
+            // Phase 23 (ADR-0034): the visible selector and cancel only
+            "allow-vision-cancel",
+            "allow-vision-select-region",
             "allow-desktop-island-session-get",
             "allow-desktop-island-session-set",
         ];
@@ -1180,6 +1211,15 @@ mod tests {
             include_str!("../capabilities/dock.json"),
         ] {
             assert!(!other.contains("allow-terminal-") && !other.contains("allow-developer-"));
+        }
+        // Phase 23: the Island may open the visible selector and cancel; it never gets a picture, text or an approval
+        let island = include_str!("../capabilities/island.json");
+        assert_eq!(island.matches("allow-vision-").count(), 2);
+        assert!(
+            island.contains("allow-vision-select-region") && island.contains("allow-vision-cancel")
+        );
+        for other in [include_str!("../capabilities/dock.json"), t] {
+            assert!(!other.contains("allow-vision-"));
         }
     }
 

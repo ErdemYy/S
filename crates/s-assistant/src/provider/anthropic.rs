@@ -30,7 +30,14 @@ pub fn body(req: &ChatRequest<'_>) -> Value {
     let mut msgs: Vec<Value> = vec![];
     for m in req.messages {
         match m.role {
-            ChatRole::User => msgs.push(json!({"role": "user", "content": m.text})),
+            ChatRole::User => msgs.push(match &m.image {
+                // the image goes before the question (vendor recommendation)
+                Some(i) => json!({"role": "user", "content": [
+                    {"type": "image", "source": {"type": "base64", "media_type": i.mime, "data": i.data}},
+                    {"type": "text", "text": m.text},
+                ]}),
+                None => json!({"role": "user", "content": m.text}),
+            }),
             ChatRole::Assistant => {
                 let mut content = vec![];
                 if !m.text.is_empty() {
@@ -216,6 +223,7 @@ impl Provider for Anthropic {
             ],
             body: None,
             timeout: Duration::from_secs(15),
+            large: false,
         };
         let v = fetch_json(t, &req, cancel)?;
         Ok(v.get("data")
@@ -252,6 +260,7 @@ impl Provider for Anthropic {
             ],
             body: Some(&b),
             timeout: req.timeout,
+            large: req.messages.iter().any(|m| m.image.is_some()),
         };
         let mut sse = Sse::default();
         let mut asm = Assembler::default();

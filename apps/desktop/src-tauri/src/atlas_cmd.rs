@@ -68,6 +68,7 @@ impl AtlasSource for ShellAtlasSource {
         let projects = projects(&st, b, &starts);
         workspaces(&st, b, &starts);
         dev_runs(&st, b, &starts);
+        visuals(&st, b);
         storage(&st, b);
         ai(&st, b, &projects);
         ai_tasks(&st, b, &projects);
@@ -925,6 +926,48 @@ fn workspaces(st: &AppState, b: &mut Builder, starts: &Starts) {
             )
             .at(at),
         );
+    }
+}
+
+/// Phase 23: analyses the user kept (history is off by default) and what the user linked them to. Nodes carry the kind of
+/// analysis, never its picture, text or answer.
+fn visuals(st: &AppState, b: &mut Builder) {
+    use Module::Vision as M;
+    if !st.modules.usable("vision") {
+        return;
+    }
+    for r in st.vision.engine.records().into_iter().take(60) {
+        let project = r.project_id.filter(|p| st.projects.get(p).is_ok());
+        let note = r
+            .note_id
+            .and_then(|n| n.parse::<i64>().ok())
+            .filter(|n| st.knowledge.note(*n).is_ok());
+        let task = r.task_id.filter(|t| st.orch.task(t).is_some());
+        if project.is_none() && note.is_none() && task.is_none() {
+            continue;
+        }
+        let id = ids::visual(&r.id);
+        let kind = r.analysis.map_or_else(|| "text".into(), |a| enum_str(&a));
+        b.node(
+            NodeIn::new(&id, NodeKind::Visual, &kind, M)
+                .at(Some(r.at))
+                .project(project.as_deref())
+                .href("#/vision/history"),
+        );
+        let mut edge = |rel, from: String, to: String| {
+            b.edge(
+                EdgeIn::new(rel, from, to, Evidence::Declared, M, "atl.b.visual").at(Some(r.at)),
+            );
+        };
+        if let Some(p) = &project {
+            edge(Rel::Analysed, ids::project(p), id.clone());
+        }
+        if let Some(n) = note {
+            edge(Rel::SavedAs, id.clone(), ids::note(n));
+        }
+        if let Some(t) = &task {
+            edge(Rel::Drafted, id.clone(), ids::ai_task(t));
+        }
     }
 }
 

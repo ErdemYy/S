@@ -1601,6 +1601,7 @@ fn winhttp_transport_streams_refuses_redirects_and_cancels() {
         headers: vec![("Authorization", "Bearer sk-test-0123456789abcdef".into())],
         body: Some(b"{}"),
         timeout: Duration::from_secs(timeout),
+        large: false,
     };
     let mut got = Vec::new();
     let st = t
@@ -1652,6 +1653,7 @@ fn winhttp_transport_streams_refuses_redirects_and_cancels() {
             headers: vec![],
             body: None,
             timeout: Duration::from_secs(3),
+            large: false,
         },
         &Cancel::new(),
         &mut |_, _| true,
@@ -3250,4 +3252,285 @@ fn spoken_percentages() {
     ] {
         assert_eq!(vol(x), None, "{x}");
     }
+}
+
+// ── Phase 23: images ──
+fn picture(b: u8) -> crate::visual::VisualImage {
+    crate::visual::VisualImage {
+        bytes: Arc::new(vec![b; 700 * 1024]),
+        mime: "image/png",
+        w: 1000,
+        h: 500,
+        sha256: format!("{b:064x}"),
+    }
+}
+fn ask(p: ProviderId, model: &str, image: bool) -> crate::visual::VisualRequest {
+    crate::visual::VisualRequest {
+        provider: p,
+        model: model.into(),
+        system: "SYS".into(),
+        prompt: "what is this".into(),
+        image: image.then(|| picture(1)),
+    }
+}
+
+#[test]
+fn image_support_is_never_assumed() {
+    use crate::visual::{VisualSupport as V, documented};
+    let d = documented;
+    assert_eq!(d(ProviderId::Openai, "gpt-4o-mini"), V::Documented);
+    assert_eq!(d(ProviderId::Openai, "gpt-4o-2024-08-06"), V::Documented);
+    assert_eq!(d(ProviderId::Openai, "gpt-4o-transcribe"), V::Unknown);
+    assert_eq!(d(ProviderId::Openai, "gpt-3.5-turbo"), V::Unknown);
+    assert_eq!(d(ProviderId::Gemini, "gemini-3-pro"), V::Documented);
+    assert_eq!(d(ProviderId::Gemini, "gemini-embedding-001"), V::Unknown);
+    for p in [
+        ProviderId::Ollama,
+        ProviderId::Anthropic,
+        ProviderId::OpenaiCompatible,
+    ] {
+        assert_eq!(d(p, "gpt-4o"), V::Unknown);
+    }
+    let ollama = Arc::new(Canned::default());
+    let r = rig_with(ollama.clone());
+    ollama.push(200, r#"{"capabilities":["completion","vision"],"details":{"family":"x","parameter_size":"4B","quantization_level":"Q4"},"licenses":["Apache License\nmore"]}"#);
+    let m =
+        r.a.visual_model(None, ProviderId::Ollama, "eye:4b")
+            .unwrap();
+    assert_eq!(m.support, V::Reported);
+    assert_eq!(m.license.as_deref(), Some("Apache License"));
+    ollama.push(200, r#"{"capabilities":["completion"]}"#);
+    let m = r.a.visual_model(None, ProviderId::Ollama, "blind").unwrap();
+    assert_eq!(m.support, V::No);
+    ollama.push(200, r#"{}"#);
+    let m = r.a.visual_model(None, ProviderId::Ollama, "old").unwrap();
+    assert_eq!(m.support, V::Unknown);
+    for m in ["blind", "old", "never-asked"] {
+        assert_eq!(
+            r.a.visual_plan(ask(ProviderId::Ollama, m, true))
+                .unwrap_err()
+                .key(),
+            "asl.err.noVision"
+        );
+    }
+    // text alone (a translation) needs no image support
+    assert!(
+        r.a.visual_plan(ask(ProviderId::Ollama, "blind", false))
+            .is_ok()
+    );
+    assert!(r.a.visual_plan(ask(ProviderId::Local, "x", false)).is_err());
+    assert_eq!(
+        r.a.visual_plan(ask(ProviderId::Openai, "gpt-4o", true))
+            .unwrap_err(),
+        AsstError::NoKey
+    );
+    assert_eq!(
+        r.a.visual_model(None, ProviderId::Anthropic, "claude-x")
+            .unwrap_err(),
+        AsstError::NoKey
+    );
+    assert!(r.https.seen.lock().unwrap().is_empty());
+}
+
+#[test]
+fn an_image_request_is_sent_once_exactly_as_confirmed() {
+    let ollama = Arc::new(Canned::default());
+    let r = rig_with(ollama.clone());
+    ollama.push(200, r#"{"capabilities":["vision"]}"#);
+    r.a.visual_model(None, ProviderId::Ollama, "eye").unwrap();
+    let sha = picture(1).sha256;
+    let run =
+        |t: &str, cur: Option<&str>| r.a.visual_run(None, t, cur, &Cancel::new(), &mut |_| {});
+    // nothing is sent by planning, nor with a changed or missing image
+    let p =
+        r.a.visual_plan(ask(ProviderId::Ollama, "eye", true))
+            .unwrap();
+    assert!(!p.external && !p.paid && p.host == "127.0.0.1");
+    assert_eq!(
+        run(&p.token, Some(&picture(2).sha256)).unwrap_err(),
+        AsstError::Changed
+    );
+    assert_eq!(run(&p.token, Some(&sha)).unwrap_err(), AsstError::Confirm);
+    let p =
+        r.a.visual_plan(ask(ProviderId::Ollama, "eye", true))
+            .unwrap();
+    assert_eq!(run(&p.token, None).unwrap_err(), AsstError::Changed);
+    let p =
+        r.a.visual_plan(ask(ProviderId::Ollama, "eye", true))
+            .unwrap();
+    r.a.visual_drop(&p.token);
+    assert_eq!(run(&p.token, Some(&sha)).unwrap_err(), AsstError::Confirm);
+    assert_eq!(ollama.seen.lock().unwrap().len(), 1);
+    // the confirmed one goes out with the image, without tools; a tool call the model invents does nothing
+    let p =
+        r.a.visual_plan(ask(ProviderId::Ollama, "eye", true))
+            .unwrap();
+    ollama.push(200, "{\"message\":{\"content\":\"a cat\",\"tool_calls\":[{\"function\":{\"name\":\"open_terminal\",\"arguments\":{}}}]}}\n{\"done\":true,\"eval_count\":3}\n");
+    let a = run(&p.token, Some(&sha)).unwrap();
+    assert_eq!(a.text, "a cat");
+    let seen = ollama.seen.lock().unwrap();
+    let body: serde_json::Value = serde_json::from_str(&seen[1].1).unwrap();
+    assert!(body.get("tools").is_none());
+    assert!(
+        body.pointer("/messages/1/images/0")
+            .unwrap()
+            .as_str()
+            .unwrap()
+            .len()
+            > 900_000
+    );
+    assert!(r.events.lock().unwrap().is_empty(), "not a conversation");
+    drop(seen);
+    assert_eq!(run(&p.token, Some(&sha)).unwrap_err(), AsstError::Confirm);
+    // a failure is reported; no other provider is tried
+    let p =
+        r.a.visual_plan(ask(ProviderId::Ollama, "eye", true))
+            .unwrap();
+    assert!(matches!(
+        run(&p.token, Some(&sha)),
+        Err(AsstError::Provider(_))
+    ));
+    assert!(r.https.seen.lock().unwrap().is_empty());
+}
+
+#[test]
+fn every_vendor_gets_the_image_in_its_own_format() {
+    use crate::provider::{ChatMsg, ChatRequest, ImagePart, anthropic, gemini, openai};
+    let mut m = ChatMsg::user("q");
+    m.image = Some(Arc::new(ImagePart::new("image/png", b"abc")));
+    let msgs = [m];
+    let req = ChatRequest {
+        model: "m",
+        system: "s",
+        messages: &msgs,
+        tools: &[],
+        max_tokens: 5,
+        timeout: Duration::from_secs(1),
+    };
+    let a = anthropic::body(&req);
+    assert_eq!(
+        a.pointer("/messages/0/content/0/source/data").unwrap(),
+        "YWJj"
+    );
+    assert_eq!(
+        a.pointer("/messages/0/content/0/source/media_type")
+            .unwrap(),
+        "image/png"
+    );
+    assert_eq!(
+        openai::body(&req, false)
+            .pointer("/messages/1/content/1/image_url/url")
+            .unwrap(),
+        "data:image/png;base64,YWJj"
+    );
+    assert_eq!(
+        gemini::body(&req)
+            .pointer("/contents/0/parts/0/inlineData/data")
+            .unwrap(),
+        "YWJj"
+    );
+    assert!(
+        !format!("{:?}", msgs[0]).contains("YWJj"),
+        "not in debug output"
+    );
+    use crate::visual::image_tokens;
+    assert_eq!(
+        image_tokens(ProviderId::Anthropic, 1000, 500),
+        Some(36 * 18)
+    );
+    assert_eq!(image_tokens(ProviderId::Gemini, 1000, 500), Some(258 * 2));
+    assert_eq!(image_tokens(ProviderId::Openai, 1000, 500), None);
+}
+
+#[test]
+fn only_marked_requests_may_be_large() {
+    let t = crate::net::Loopback { port: 1 };
+    let ep = Endpoint::official("127.0.0.1", "");
+    let big = vec![b' '; crate::net::MAX_REQUEST + 1];
+    let send = |body: &[u8], large| {
+        t.send(
+            &HttpRequest {
+                method: "POST",
+                endpoint: &ep,
+                path: "/".into(),
+                headers: vec![],
+                body: Some(body),
+                timeout: Duration::from_secs(2),
+                large,
+            },
+            &Cancel::new(),
+            &mut |_, _| true,
+        )
+    };
+    // port 1 refuses the connection, so a permitted size fails later, not as too large
+    assert_ne!(send(&big, true), Err(NetError::TooLarge));
+    let huge = vec![b' '; crate::net::MAX_LARGE_REQUEST + 1];
+    let req = |b, large| HttpRequest {
+        method: "POST",
+        endpoint: &ep,
+        path: "/".into(),
+        headers: vec![],
+        body: Some(b),
+        timeout: Duration::from_secs(2),
+        large,
+    };
+    assert!(req(&big, false).too_large() && !req(&big, true).too_large());
+    assert!(req(&huge, true).too_large());
+}
+
+#[test]
+fn vision_requests_open_the_studio_and_stay_local() {
+    let cat = Catalog {
+        projects: &[],
+        workspaces: &[],
+        workflows: &[],
+        apps: &[],
+        context_project: None,
+    };
+    for (t, want) in [
+        ("Ekranımı incele", "explain"),
+        ("Bu hata nedir?", "error"),
+        ("Seçtiğim alanı açıkla", "region"),
+        ("Bu metni Türkçeye çevir", "translate"),
+        ("Bu arayüzü değerlendir", "ui"),
+        ("Bu görüntüyü özetle", "summary"),
+        ("Ekrandaki metni oku", "ocr"),
+        ("look at my screen", "explain"),
+        ("What is this error?", "error"),
+        ("explain the selected area", "region"),
+        ("translate this text to Turkish", "translate"),
+        ("review this interface", "ui"),
+        ("summarize this image", "summary"),
+    ] {
+        assert_eq!(
+            intent::resolve(t, &cat),
+            Resolution::Intent(Intent::Vision { task: want }),
+            "{t}"
+        );
+        assert!(intent::is_personal(t), "{t}: answered locally");
+    }
+    for t in [
+        "Ekran parlaklığını aç",
+        "ekranı kilitle",
+        "sistem durumunu incele",
+        "bu hata nedir: error[E0308] mismatched types expected u32 found i64 in main.rs line 12",
+        "Docker imajlarını göster",
+    ] {
+        assert!(
+            !matches!(
+                intent::resolve(t, &cat),
+                Resolution::Intent(Intent::Vision { .. })
+            ),
+            "{t}"
+        );
+    }
+    let r = rig();
+    let SendOutcome::Started {
+        conversation_id, ..
+    } = r.a.send(input("Ekranımı incele")).unwrap()
+    else {
+        panic!("local")
+    };
+    assert_eq!(wait(&r, &conversation_id), TurnState::Done);
+    assert!(r.https.seen.lock().unwrap().is_empty());
 }

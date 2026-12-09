@@ -43,7 +43,7 @@ const GUID_ACDC: GUID = GUID::from_u128(0x5d3e9a59_e9d5_4b00_a6bd_ff34ff516548);
 const GUID_BATTERY_PCT: GUID = GUID::from_u128(0xa7ad8041_b45a_4cae_87a3_eecbb468a9e1);
 
 pub enum Cmd {
-    Hotkeys(ShortcutSettings, Sender<Vec<HotkeyState>>),
+    Hotkeys(Box<ShortcutSettings>, Sender<Vec<HotkeyState>>),
     Watch(bool),
     Stop,
 }

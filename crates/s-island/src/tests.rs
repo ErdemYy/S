@@ -670,3 +670,33 @@ fn an_open_microphone_is_shown_over_fullscreen() {
     // an Island the user hid stays hidden
     assert_eq!(step(S::Hidden, fullscreen_input(true, true)), S::Hidden);
 }
+
+#[test]
+fn vision_follows_voice_and_keeps_the_other_order() {
+    use ActivityKind as K;
+    let order = [K::Focus, K::Media, K::Ai, K::Automation];
+    let a = arbitrate(
+        &[K::Media, K::Vision, K::Voice, K::Focus, K::Approval],
+        &order,
+        Some(K::Media),
+    );
+    assert_eq!(a.primary, Some(K::Approval));
+    assert_eq!(a.secondary, [K::Voice, K::Vision, K::Media, K::Focus]);
+    // it cannot be pinned or ordered, so it never stays after it ended
+    let a = arbitrate(&[K::Media, K::Vision], &order, Some(K::Vision));
+    assert_eq!((a.primary, a.pinned), (Some(K::Vision), None));
+    assert_eq!(arbitrate(&[K::Media], &order, None).primary, Some(K::Media));
+}
+
+#[test]
+fn vision_shortcuts_are_empty_and_old_settings_still_load() {
+    let s = ShortcutSettings::default();
+    let vision = &ShortcutAction::ALL[5..];
+    assert_eq!(vision.len(), 4);
+    assert!(vision.iter().all(|a| s.spec(*a).is_empty()));
+    for a in ShortcutAction::ALL {
+        assert_eq!(ShortcutAction::from_id(a.id()), Some(a));
+    }
+    let old = r#"{"rev":1,"enabled":true,"command":"Ctrl+Alt+Space","assistant":"","island":"","main":"","voice":""}"#;
+    assert!(serde_json::from_str::<ShortcutSettings>(old).is_ok());
+}

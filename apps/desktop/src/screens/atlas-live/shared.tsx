@@ -15,7 +15,7 @@ export const ICON: Record<AtlasNodeKind, string> = {
   container: "cube", wsl: "command", project: "projects", workspace: "workspaces", application: "app", monitor: "grid", aiProvider: "ai",
   aiSession: "ai", aiTask: "ai", department: "star", document: "file", note: "knowledge", workflow: "automations", trigger: "play", action: "redo",
   execution: "timeline", focus: "focus", storageSummary: "storage", assistantContext: "assistant", group: "more",
-  profile: "memory", preference: "star", memory: "memory", decision: "branch", goal: "focus", milestone: "list",
+  profile: "memory", preference: "star", memory: "memory", decision: "branch", goal: "focus", milestone: "list", visual: "eye",
 };
 
 export const RADIUS = (k: AtlasNodeKind) => (k === "computer" ? 19 : k === "project" ? 14 : k === "group" ? 13 : k === "workspace" || k === "aiProvider" || k === "assistantContext" ? 11 : 8.5);
@@ -36,7 +36,8 @@ export function when(ms: number | null | undefined): string {
 
 /** Display name; group nodes say how many nodes they stand for. */
 /** Personal-layer nodes carry no text of the user's (Phase 19): they are named by their kind (milestones by number). */
-const PERSONAL = new Set<AtlasNodeKind>(["profile", "preference", "memory", "decision", "goal", "milestone"]);
+// Phase 23: a kept visual analysis is named by its kind of analysis only
+const PERSONAL = new Set<AtlasNodeKind>(["profile", "preference", "memory", "decision", "goal", "milestone", "visual"]);
 export const label = (n: N) => (n.kind === "group" ? `${n.count ?? 0} × ${t(`atl.k.${n.name}`)}`
   : PERSONAL.has(n.kind) ? (n.kind === "milestone" && /^\d{1,2}$/.test(n.name) ? `${t("atl.k.milestone")} ${n.name}` : t(`atl.k.${n.kind}`)) : n.name);
 

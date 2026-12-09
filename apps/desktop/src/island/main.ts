@@ -91,6 +91,7 @@ holder.querySelector("svg")!.insertAdjacentHTML("beforeend", `
   <symbol id="i-music" viewBox="0 0 20 20"><path d="M8 14.5V4.5l8-1.5v10"/><circle cx="6" cy="14.5" r="2"/><circle cx="14" cy="13" r="2"/></symbol>
   <symbol id="i-chev-up" viewBox="0 0 20 20"><path d="m5 12.5 5-5 5 5"/></symbol>
   <symbol id="i-sun" viewBox="0 0 20 20"><circle cx="10" cy="10" r="3.2"/><path d="M10 2.5v2M10 15.5v2M2.5 10h2M15.5 10h2M4.7 4.7l1.4 1.4M13.9 13.9l1.4 1.4M4.7 15.3l1.4-1.4M13.9 6.1l1.4-1.4"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 20 20"><path d="M2.5 10s2.8-5 7.5-5 7.5 5 7.5 5-2.8 5-7.5 5-7.5-5-7.5-5Z"/><circle cx="10" cy="10" r="2.2"/></symbol>
   <symbol id="i-mic" viewBox="0 0 20 20"><rect x="7.5" y="3" width="5" height="9" rx="2.5"/><path d="M4.8 9.6a5.2 5.2 0 0 0 10.4 0M10 14.8V17M7.4 17h5.2"/></symbol>
   <symbol id="i-send" viewBox="0 0 20 20"><path d="M3.5 10 16.5 4l-4 12-2.5-5Z"/></symbol>`);
 const ic = (n: string) => `<svg class="i" aria-hidden="true" focusable="false"><use href="#i-${n}"/></svg>`;
@@ -150,6 +151,11 @@ function capsule(): string {
     const f = focusTimes()!;
     const lbl = v.focus.state === "paused" ? t("nisl.focus.paused") : v.focus.state === "break" ? t("nisl.focus.break") : t("nisl.focus.run");
     return `<span class="cap__lead">${v.focus.state === "running" ? `<span class="live-dot" aria-hidden="true"></span>` : ""}${ring(f.p)}</span><span class="cap__t">${esc(lbl)}</span><span class="cap__v mono" data-tick="focus">${esc(fmtMs(f.main))}</span>${right}`;
+  }
+  // Phase 23: the step S Vision is in — never the picture, text or answer
+  if (k === "vision" && v.vision) {
+    const live = v.vision === "capturing" || v.vision === "ocr" || v.vision === "analyzing";
+    return `<span class="cap__lead${v.vision === "approval" ? " cap__lead--warn" : ""}">${live ? `<span class="live-dot" aria-hidden="true"></span>` : ic("eye")}</span><span class="cap__t">${esc(t(`nisl.vis.${v.vision}`))}</span>${right}`;
   }
   if (k === "automation" && v.automation) {
     return `<span class="cap__lead">${ic("automations")}</span><span class="cap__t">${esc(v.automation.workflow)}</span><span class="cap__v mono">${esc(t("nisl.auto.steps", { n: v.automation.steps }))}</span>${right}`;
@@ -215,6 +221,7 @@ function panel(): string {
     case "automation": body = autoPanel(); break;
     case "approval": body = approvalPanel(); break;
     case "voice": body = voicePanel(); break;
+    case "vision": body = visionPanel(); break;
     case "alert": body = alertPanel(); break;
     case "assistant": body = asstPanel(); break;
     case "personal": body = personalPanel(); break;
@@ -302,6 +309,14 @@ function voicePanel(): string {
     <button type="button" class="btn" data-act="voiceCancel">${esc(t("voi.ui.cancel"))}</button>
     <button type="button" class="btn" data-route="assistant">${esc(t("nisl.openS"))}</button></div>`;
 }
+// Phase 23: S Vision's step, cancel and the Studio. The picture is never shown here; approval happens only in S.
+function visionPanel(): string {
+  const p = v?.vision; if (!p) return "";
+  const stop = p === "capturing" || p === "ocr" || p === "approval" || p === "analyzing";
+  return `<div class="kv"><strong>${esc(t(`nisl.vis.${p}`))}</strong></div>${p === "approval" ? `<p class="muted small">${esc(t("nisl.vis.approveInS"))}</p>` : ""}
+    <div class="acts">${stop ? `<button type="button" class="btn" data-act="visCancel">${esc(t("vis.cancel.isl"))}</button>` : ""}
+    <button type="button" class="btn${p === "approval" || p === "completed" ? " btn--primary" : ""}" data-route="${p === "completed" ? "visionAsk" : "vision"}">${esc(t("nisl.openS"))}</button></div>`;
+}
 function aiPanel(): string {
   const a = v?.ai;
   if (!a) return v?.aiTasks.length ? `${taskRows()}<div class="acts"><button type="button" class="btn" data-route="ai">${esc(t("nisl.openS"))}</button></div>` : "";
@@ -343,7 +358,9 @@ function quickPanel(): string {
   const plan = p ? `<div class="plan" role="group" aria-label="${esc(t("nisl.ctl.approve"))}"><p><b>${esc(t(p.risk === "highRisk" ? "nisl.ctl.highRisk" : "nisl.ctl.needs"))}</b></p>
     ${p.warnings.map((w) => `<p class="muted small">${esc(has(w) ? t(w) : w)}</p>`).join("")}
     <div class="acts"><button type="button" class="btn btn--primary" data-act="ctlApprove">${esc(t("nisl.asst.approve"))}</button><button type="button" class="btn" data-act="ctlReject">${esc(t("nisl.asst.reject"))}</button></div></div>` : "";
-  return `${plan}<div class="qc">${cards.join("")}</div>`;
+  // Phase 23: a visible way into S Vision while it is on; the selector itself shows what is captured
+  const vis = v.vision != null && !v.settings.island.privacy ? `<section class="qc__c" data-q="vision"><h3>${esc(t("nisl.k.vision"))}</h3><button type="button" class="btn btn--ghost" data-act="visRegion" ${v.vision === "idle" || v.vision === "completed" || v.vision === "cancelled" || v.vision === "error" || v.vision === "reviewing" ? "" : "disabled"}>${esc(t("nisl.vis.region"))}</button><button type="button" class="lnk" data-route="vision">${esc(t("nisl.openS"))}</button></section>` : "";
+  return `${plan}<div class="qc">${cards.join("")}${vis}</div>`;
 }
 function quickCard(q: QuickCard): string {
   if (!v) return "";
@@ -518,6 +535,8 @@ root.addEventListener("click", async (e) => {
     case "ctlReject": if (ctlPlan) { void commands.controlReject(ctlPlan.token).catch(() => {}); ctlPlan = null; render(); } break;
     case "voiceStop": void commands.voiceStop(Number(el.dataset.s)).catch(fail); break;
     case "voiceCancel": void commands.voiceCancel().catch(fail); break;
+    case "visCancel": void commands.visionCancel().catch(fail); break;
+    case "visRegion": void commands.visionSelectRegion("review").catch(fail); break;
     case "voiceQuiet": void commands.voiceStopSpeaking().catch(fail); break;
     case "reject": if (asst.plan?.token) { const tok = asst.plan.token; void commands.assistantReject(tok).catch(() => {}); asst.plan = null; render(); } break;
   }

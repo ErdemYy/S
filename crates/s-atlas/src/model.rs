@@ -45,6 +45,8 @@ pub enum NodeKind {
     Decision,
     Goal,
     Milestone,
+    /// Phase 23: an analysis the user kept in S Vision's history (kind of analysis only; never the picture or text)
+    Visual,
 }
 
 #[derive(
@@ -86,7 +88,7 @@ impl NodeKind {
             Process | Service | Port | Container | Wsl => Layer::Runtime,
             Project | StorageSummary => Layer::Projects,
             Workspace | Application | Monitor => Layer::Workspace,
-            AiProvider | AiSession | AiTask | Department | AssistantContext => Layer::Ai,
+            AiProvider | AiSession | AiTask | Department | AssistantContext | Visual => Layer::Ai,
             Document | Note => Layer::Knowledge,
             Workflow | Trigger | Action | Execution => Layer::Automation,
             Focus => Layer::Focus,
@@ -113,6 +115,7 @@ impl NodeKind {
                 | Preference
                 | Decision
                 | Milestone
+                | Visual
         )
     }
     /// Shared nodes many others point to; neighbourhood expansion does not walk *through* them (otherwise every
@@ -167,6 +170,7 @@ impl NodeKind {
             Decision => "decision",
             Goal => "goal",
             Milestone => "milestone",
+            Visual => "visual",
         }
     }
 }
@@ -186,6 +190,8 @@ pub enum Module {
     Assistant,
     /// Phase 19: Personal Intelligence
     Intelligence,
+    /// Phase 23: S Vision
+    Vision,
 }
 
 /// How current a node is. `Stale` = last observed longer ago than the source's refresh interval allows;
@@ -278,6 +284,12 @@ pub enum Rel {
     Step,
     /// Phase 19: memory → the S record it was derived from / refers to (evidence)
     EvidencedBy,
+    /// Phase 23: project → kept visual analysis (the user linked it)
+    Analysed,
+    /// Phase 23: visual analysis → note it was saved to
+    SavedAs,
+    /// Phase 23: visual analysis → AI task draft made from it
+    Drafted,
 }
 
 impl Rel {
@@ -313,6 +325,9 @@ impl Rel {
             Pursues => "pursues",
             Step => "step",
             EvidencedBy => "evidencedBy",
+            Analysed => "analysed",
+            SavedAs => "savedAs",
+            Drafted => "drafted",
         }
     }
 }

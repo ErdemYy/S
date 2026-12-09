@@ -42,7 +42,7 @@ Katman 0  s-core
 Katman 1  s-persistence · s-modules
 Katman 2  s-security
 Katman 3  s-system · s-process · s-window · s-terminal
-Katman 4  s-projects · s-storage · s-knowledge · s-ai · s-activity · s-island · s-intelligence · s-backup
+Katman 4  s-projects · s-storage · s-knowledge · s-ai · s-activity · s-island · s-intelligence · s-backup · s-vision
 Katman 5  s-workspaces · s-automation · s-assistant · s-atlas · s-desk · s-control · s-orchestrator · s-voice · s-developer
 Katman 6  apps/desktop/src-tauri  (IPC kabuğu: komut kaydı, state, pencereler)
 ```
@@ -93,3 +93,10 @@ Engine'ler birbirine doğrudan çağrı yerine gerektiğinde tipli **domain olay
 - **`s-security`:** `console` (Job Object ve Ctrl+C; `s-orchestrator`'dan taşındı) ve `git_hub` (Git Merkezi'nin kapalı okuma/yazma listesi).
 - **Yeni yüzeyler:** `developer` (`#/developer`) ve ayrı `terminal` penceresi.
 - **Modül kaydı:** 21 yerleşik modül; `developer` ve `terminal` kapatılabilir.
+
+## Phase 23 — S Vision (2026-12-09, ADR-0034, ADR-0035)
+- **`s-vision` (katman 4):** görüntü ve düzenleme, gizleme, Windows metin tanıma, dosya çözme yardımcısı (`s-vision-decode.exe`), alan seçici, istem kurucu, hassas veri ipuçları, geçmiş, Phase 24 sözleşme tipleri. Bağımlılıkları: core, security. Yakalama, sağlayıcı ve proje bilmez.
+- **`s-control`:** `capture_frame` (tek kare, korumalı içerik ve güvenli masaüstü denetimi). Phase 14 ekran görüntüsü kodunun parçalara ayrılmış hâli; ikinci yakalama sistemi yok.
+- **`s-assistant::visual`:** model görüntü desteği, tek kullanımlık görsel plan, araçsız tek istek; `Intent::Vision` yalnız bağlantı üretir.
+- **`s-island`:** `ActivityKind::Vision`, dört boş Vision kısayolu, `VisionDone`/`VisionFailed` bildirimi. **`s-atlas`:** `Visual` düğümü, `Analysed`/`SavedAs`/`Drafted` ilişkileri.
+- **Yeni yüzey:** `vision` (`#/vision`, 10 görünüm). **Modül kaydı:** 22 yerleşik modül; `vision` kapatılabilir, varsayılan etkin değil.

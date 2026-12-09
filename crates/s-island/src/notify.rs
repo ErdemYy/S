@@ -47,6 +47,9 @@ pub enum NoticeKind {
     DevDone,
     DevFailed,
     DevStopped,
+    // Phase 23 — S Vision (state only; never a picture, recognised text or an answer)
+    VisionDone,
+    VisionFailed,
 }
 
 impl NoticeKind {
@@ -73,6 +76,7 @@ impl NoticeKind {
             K::BackupDone | K::BackupFailed | K::BackupAttention => true,
             // so has the Developer Hub (off until the user turns it on)
             K::DevDone | K::DevFailed | K::DevStopped => true,
+            K::VisionDone | K::VisionFailed => s.ai,
         }
     }
     /// Always shown even in quiet hours (the user must act).

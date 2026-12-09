@@ -41,7 +41,13 @@ pub fn body(req: &ChatRequest<'_>) -> Value {
     let mut contents: Vec<Value> = vec![];
     for m in req.messages {
         match m.role {
-            ChatRole::User => contents.push(json!({"role": "user", "parts": [{"text": m.text}]})),
+            ChatRole::User => contents.push(match &m.image {
+                Some(i) => json!({"role": "user", "parts": [
+                    {"inlineData": {"mimeType": i.mime, "data": i.data}},
+                    {"text": m.text},
+                ]}),
+                None => json!({"role": "user", "parts": [{"text": m.text}]}),
+            }),
             ChatRole::Assistant => {
                 let mut parts = vec![];
                 if !m.text.is_empty() {
@@ -170,6 +176,7 @@ impl Provider for Gemini {
             headers: vec![("x-goog-api-key", key.to_owned())],
             body: None,
             timeout: Duration::from_secs(15),
+            large: false,
         };
         let v = fetch_json(t, &req, cancel)?;
         Ok(v.get("models")
@@ -212,6 +219,7 @@ impl Provider for Gemini {
             ],
             body: Some(&b),
             timeout: req.timeout,
+            large: req.messages.iter().any(|m| m.image.is_some()),
         };
         let mut sse = Sse::default();
         let mut asm = Assembler::default();

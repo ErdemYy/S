@@ -236,7 +236,7 @@ impl Desk {
         let states = match &*lock(&self.msg) {
             Some(m) => {
                 let (rt, rr) = channel();
-                m.send(msg::Cmd::Hotkeys(s.clone(), rt));
+                m.send(msg::Cmd::Hotkeys(Box::new(s.clone()), rt));
                 rr.recv_timeout(REPLY).unwrap_or_default()
             }
             None => Vec::new(),

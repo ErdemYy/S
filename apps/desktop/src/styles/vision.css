@@ -1,0 +1,60 @@
+/* Phase 23 — Vision Studio. Token-based; builds on the Developer Hub (dv-*) and Center pieces. Signal Orange only on the
+   single primary action, focus and the live selection. No gradients, no glass, no ambient motion. */
+.vs .uni-body { gap: 16px; }
+.vs-note { margin: 0; }
+.vs-hint { font-size: 12.5px; color: var(--s-text-muted); }
+.vs-want { margin: 0; font-size: 13.5px; color: var(--s-text-secondary); }
+.vs-gap { flex: 1; }
+.vs-bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.vs-bar .btn[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--s-accent); }
+.vs-work { display: grid; gap: 12px; min-width: 0; }
+.vs-stage { display: grid; gap: 8px; min-width: 0; }
+.vs-zoom { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 12.5px; color: var(--s-text-secondary); }
+.vs-zoom .btn[aria-pressed="true"] { box-shadow: inset 0 0 0 1px var(--s-border-strong); }
+.vs-canvas { overflow: auto; height: min(62vh, 720px); min-height: 240px; border-radius: 12px; background: var(--s-bg-primary); box-shadow: inset 0 0 0 1px var(--s-border-subtle); touch-action: none; }
+.vs-canvas:focus-visible { outline: 2px solid var(--s-focus-ring); outline-offset: 2px; }
+.vs-canvas svg { display: block; margin: auto; user-select: none; }
+.vs-canvas[data-tool="hand"] svg { cursor: grab; }
+.vs-canvas:not([data-tool="hand"]) svg { cursor: crosshair; }
+.vs-canvas[data-tool="text"] svg { cursor: text; }
+.vs-m-redact { fill: #000; }
+.vs-m-box { fill: none; stroke: var(--s-accent); }
+.vs-m-high { fill: var(--s-accent); fill-opacity: .28; }
+.vs-m-text { fill: var(--s-accent); font-family: var(--s-font-ui, inherit); font-weight: 600; }
+.vs-m-lit { fill: var(--s-accent-subtle); fill-opacity: .5; stroke: var(--s-accent); }
+.vs-m-out { fill: var(--s-surface-scrim); }
+.vs-m-live { fill: none; stroke: var(--s-accent); stroke-dasharray: 6 4; }
+.vs-m-live.is-redact { fill: #000; fill-opacity: .55; }
+.vs-two { display: grid; grid-template-columns: minmax(0, 3fr) minmax(260px, 2fr); gap: 16px; align-items: start; }
+.vs-lines { display: grid; gap: 10px; max-height: min(66vh, 760px); overflow: auto; padding-right: 4px; }
+.vs-block { margin: 0; padding: 8px 0; list-style: none; border-bottom: 1px solid var(--s-border-subtle); }
+.vs-block li { display: flex; gap: 10px; align-items: baseline; justify-content: space-between; padding: 3px 6px; border-radius: 6px; }
+.vs-block li:hover, .vs-block li:focus-within { background: var(--s-hover-overlay); }
+.vs-block li[data-hit] { box-shadow: inset 2px 0 0 var(--s-accent); }
+.vs-line { font: 13.5px/1.5 var(--s-font-mono); overflow-wrap: anywhere; user-select: text; }
+.vs-exact { display: grid; gap: 8px; margin: 0; }
+.vs-exact img { display: block; max-width: 100%; max-height: 46vh; width: auto; justify-self: start; border-radius: 10px; box-shadow: 0 0 0 1px var(--s-border-default); background: var(--s-bg-primary); }
+.vs-exact figcaption { font-size: 12.5px; line-height: 1.5; color: var(--s-text-muted); }
+.vs-thumb { display: block; max-width: 100%; max-height: 220px; border-radius: 8px; box-shadow: 0 0 0 1px var(--s-border-subtle); }
+.vs-ask { gap: 12px; }
+.vs-kinds { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 0; padding: 0; border: 0; font-size: 13.5px; }
+.vs-kinds legend { padding: 0; margin-bottom: 6px; font-size: 12.5px; color: var(--s-text-secondary); }
+.vs-kinds label { display: inline-flex; gap: 8px; align-items: center; min-height: 28px; }
+.vs-q { display: grid; gap: 4px; font-size: 12.5px; color: var(--s-text-secondary); }
+.vs-q small { font-size: 12px; color: var(--s-text-muted); }
+.vs-plan { display: grid; gap: 12px; padding: 18px 20px; border-radius: 14px; background: var(--s-surface-raised); box-shadow: inset 0 0 0 1px var(--s-border-default); }
+.vs-plan[data-external="true"] { box-shadow: inset 0 0 0 1px var(--s-border-default), inset 3px 0 0 var(--s-warning); }
+.vs-plan:focus-visible { outline: 2px solid var(--s-focus-ring); outline-offset: 2px; }
+.vs-plan h2 { margin: 0; font-size: 16px; font-weight: 600; }
+.vs-plan > p { margin: 0; font-size: 13.5px; line-height: 1.5; color: var(--s-text-secondary); }
+.vs-pre { margin: 8px 0 0; max-height: 34vh; overflow: auto; padding: 10px 12px; border-radius: 8px; background: var(--s-bg-primary); font: 12.5px/1.55 var(--s-font-mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+.vs-pre:focus-visible { outline: 2px solid var(--s-focus-ring); outline-offset: 2px; }
+.vs-answer { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px; line-height: 1.6; user-select: text; }
+.vs-two h3 { margin: 0 0 6px; font-size: 13px; font-weight: 600; color: var(--s-text-secondary); }
+.vs-sup { margin: 0; font-size: 13px; color: var(--s-text-secondary); }
+.vs-sup[data-s="no"], .vs-sup[data-s="unknown"] { color: var(--s-warning); }
+.vs-list { margin: 0; padding-left: 20px; display: grid; gap: 6px; font-size: 13.5px; line-height: 1.5; color: var(--s-text-secondary); }
+.vs .lstate .vs-list { text-align: left; max-width: 62ch; }
+.vs-num input { width: 92px; }
+@media (max-width: 980px) { .vs-two { grid-template-columns: 1fr; } }
+@media (prefers-reduced-motion: reduce) { .vs * { scroll-behavior: auto; } }

@@ -4,6 +4,8 @@
 import { addDict } from "./i18n";
 
 const TR: Record<string, string> = {
+  // Phase 23 — S Vision
+  "atl.k.visual": "Görsel analiz", "atl.m.vision": "S Vision", "atl.r.analysed": "görsel analizi var", "atl.r.savedAs": "not olarak kaydedildi", "atl.r.drafted": "AI görev taslağı oldu", "atl.b.visual": "Kullanıcının S Vision geçmişinde bağladığı kayıt",
   "atl.b.devRun": "S'nin başlattığı çalıştırma profili",
   "atl.title": "Birleşik Sistem Atlası", "atl.kicker": "Sistem Atlası · canlı",
   "atl.sub": "S motorlarının gerçek kayıt ve gözlemlerinden tek bir harita. Her ilişki kaynağını, kanıtını ve güven düzeyini gösterir; doğrulanamayan ilişki çizilmez.",
@@ -63,6 +65,8 @@ const TR: Record<string, string> = {
 };
 
 const EN: Record<string, string> = {
+  // Phase 23 — S Vision
+  "atl.k.visual": "Visual analysis", "atl.m.vision": "S Vision", "atl.r.analysed": "has a visual analysis", "atl.r.savedAs": "saved as a note", "atl.r.drafted": "became an AI task draft", "atl.b.visual": "A record the user linked in S Vision's history",
   "atl.b.devRun": "Run profile started by S",
   "atl.title": "Unified System Atlas", "atl.kicker": "System Atlas · live",
   "atl.sub": "One map built from what S's engines really recorded and observed. Every relation shows its source, evidence and confidence; nothing unverifiable is drawn.",

@@ -97,6 +97,7 @@ pub fn transcribe(
         ],
         body: Some(&data),
         timeout: TIMEOUT,
+        large: true,
     };
     let mut reply = Vec::new();
     let mut too_long = false;

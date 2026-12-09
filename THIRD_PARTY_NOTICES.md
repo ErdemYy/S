@@ -36,24 +36,24 @@ project. They are covered by Apache-2.0 as source files; the name and logo are n
 Build-only tools (TypeScript, Vite, Rolldown, Lightning CSS (MPL-2.0), Tauri CLI, type packages) are not part of the
 shipped application; their licenses are recorded in `apps/desktop/pnpm-lock.yaml` and each package.
 
-## Rust crates (Windows target, 345)
+## Rust crates (Windows target, 349)
 
 License summary:
 
-- MIT OR Apache-2.0: 163
+- MIT OR Apache-2.0: 164
 - MIT: 69
 - Apache-2.0 OR MIT: 37
 - Unicode-3.0: 18
 - Unlicense OR MIT: 13
-- MIT/Apache-2.0: 11
+- MIT/Apache-2.0: 12
 - MPL-2.0: 5
+- MIT OR Apache-2.0 OR Zlib: 4
 - (MIT OR Apache-2.0) AND Unicode-3.0: 3
 - BSD-3-Clause: 2
 - Zlib OR Apache-2.0 OR MIT: 2
 - Zlib: 2
 - MIT OR Zlib OR Apache-2.0: 2
 - BSD-3-Clause OR Apache-2.0: 2
-- MIT OR Apache-2.0 OR Zlib: 2
 - Unlicense/MIT: 2
 - BSD-2-Clause: 1
 - 0BSD OR MIT OR Apache-2.0: 1
@@ -202,6 +202,7 @@ available there under MPL-2.0 (file-level copyleft, compatible with distributing
 | idna | 1.1.0 | MIT OR Apache-2.0 | https://github.com/servo/rust-url/ |
 | idna_adapter | 1.2.2 | Apache-2.0 OR MIT | https://github.com/hsivonen/idna_adapter |
 | image | 0.25.10 | MIT OR Apache-2.0 | https://github.com/image-rs/image |
+| image-webp | 0.2.5 | MIT OR Apache-2.0 | https://github.com/image-rs/image-webp |
 | indexmap | 1.9.3 | Apache-2.0 OR MIT | https://github.com/bluss/indexmap |
 | indexmap | 2.14.2 | Apache-2.0 OR MIT | https://github.com/indexmap-rs/indexmap |
 | infer | 0.22.0 | MIT | https://github.com/bojand/infer |
@@ -268,6 +269,7 @@ available there under MPL-2.0 (file-level copyleft, compatible with distributing
 | proc-macro2 | 1.0.107 | MIT OR Apache-2.0 | https://github.com/dtolnay/proc-macro2 |
 | pxfm | 0.1.30 | BSD-3-Clause OR Apache-2.0 | https://github.com/awxkee/pxfm |
 | qrcode | 0.15.0 | MIT OR Apache-2.0 | https://github.com/kennytm/qrcode-rust |
+| quick-error | 2.0.1 | MIT/Apache-2.0 | http://github.com/tailhook/quick-error |
 | quick-xml | 0.42.0 | MIT | https://github.com/tafia/quick-xml |
 | quote | 1.0.47 | MIT OR Apache-2.0 | https://github.com/dtolnay/quote |
 | rand | 0.10.4 | MIT OR Apache-2.0 | https://github.com/rust-random/rand |
@@ -418,3 +420,5 @@ available there under MPL-2.0 (file-level copyleft, compatible with distributing
 | zerovec-derive | 0.11.7 | Unicode-3.0 | https://github.com/unicode-org/icu4x |
 | zlib-rs | 0.6.9 | Zlib | https://github.com/trifectatechfoundation/zlib-rs |
 | zmij | 1.0.23 | MIT | https://github.com/dtolnay/zmij |
+| zune-core | 0.5.4 | MIT OR Apache-2.0 OR Zlib | https://github.com/etemesi254/zune-image |
+| zune-jpeg | 0.5.15 | MIT OR Apache-2.0 OR Zlib | https://github.com/etemesi254/zune-image/tree/dev/crates/zune-jpeg |

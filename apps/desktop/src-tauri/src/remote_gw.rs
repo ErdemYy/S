@@ -1005,10 +1005,12 @@ mod tests {
             assert!(!t.contains(&id), "{id:?}");
         }
         let src = include_str!("remote_gw.rs");
-        for part in ["terminal", "developer", "automation"] {
+        for part in ["terminal", "developer", "vision", "capture", "automation"] {
             let call = match part {
                 "automation" => concat!(".automation", ".approve("),
                 "terminal" => concat!("st.", "terminal"),
+                "vision" => concat!("st.", "vision"),
+                "capture" => concat!("capture", "_frame"),
                 _ => concat!("st.", "developer"),
             };
             assert!(!src.contains(call), "{call}");

@@ -1,0 +1,45 @@
+// Phase 23 — the few S Vision strings other surfaces need (navigation, Home, S Command, Assistant, Activity, Atlas, Modules,
+// Settings › shortcuts) and every error key Rust can return. The Studio's own strings load with it (i18n-vis.ts). tr + en together.
+import { addDict } from "./i18n";
+
+const TR: Record<string, string> = {
+  "nav.vision": "S Vision", "mod.n.vision": "S Vision", "cmd.group.vision": "Görsel",
+  "visc.cmd.region": "Ekrandan alan seç", "visc.cmd.studio": "Vision Studio'yu aç", "visc.cmd.text": "Görüntüdeki metni oku", "visc.cmd.file": "Görüntü dosyası aç", "visc.cmd.history": "Görsel analiz geçmişi",
+  "visc.home.image": "Vision Studio'da bekleyen görüntü", "visc.home.busy": "S Vision çalışıyor",
+  "visc.dev": "Bir hata ekranını veya derleme çıktısını S Vision ile inceleyin; S görüntüdeki komutları çalıştırmaz.", "visc.dev.b": "Kod görüntüsünü incele",
+  "dk.a.visionRegion": "S Vision: alan seç", "dk.a.visionOpen": "S Vision: Studio'yu aç", "dk.a.visionText": "S Vision: seçilen alanın metnini oku", "dk.a.visionAsk": "S Vision: görüntü hakkında sor",
+  "uni.ev.vision.text": "Görüntüdeki metin okundu", "uni.ev.vision.analysis": "Görsel analiz tamamlandı", "uni.ev.vision.failed": "Görsel analiz başarısız",
+  "errors.vision.off": "S Vision kapalı. Vision Studio'dan açabilirsiniz.", "errors.vision.busy": "S Vision şu anda başka bir adımı yürütüyor.", "errors.vision.stale": "Görüntü bu arada değişti; ekranı yenileyip tekrar deneyin.",
+  "errors.vision.cancelled": "İptal edildi.", "errors.vision.save": "Kaydedilemedi.", "errors.vision.tooLarge": "Görüntü izin verilen boyutu aşıyor.",
+  "errors.vision.noHelper": "Görüntü dosyası açma yardımcısı (s-vision-decode.exe) S'nin yanında bulunamadı.", "errors.vision.timeout": "Görüntü zamanında çözülemedi.",
+  "errors.vision.format": "Desteklenmeyen biçim. PNG, JPEG, WebP veya BMP kullanın.", "errors.vision.corrupt": "Görüntü bozuk veya okunamıyor.", "errors.vision.encode": "Görüntü hazırlanamadı.",
+  "errors.vision.edit": "Bu düzenleme görüntünün dışında veya geçersiz.", "errors.vision.edits": "Düzenleme sınırına ulaşıldı.", "errors.vision.lang": "Bu dil desteklenmiyor.",
+  "errors.vision.settings": "Ayar geçersiz.", "errors.vision.ocrUnavailable": "Windows metin tanıma bu süreçte kullanılamıyor.", "errors.vision.ocrLang": "Bu dil için Windows'ta metin tanıyıcı kurulu değil.",
+  "errors.vision.ocrFailed": "Metin tanıma başarısız oldu.", "errors.vision.testOnly": "Test modunda dış sağlayıcıya bağlanılmaz.",
+  "errors.vision.protected": "Bu pencere yakalanmayı reddediyor (korumalı içerik).", "errors.vision.secureDesktop": "Güvenli masaüstü açıkken ekran yakalanmaz.",
+  "errors.vision.minimized": "Simge durumundaki pencere yakalanamaz; önce açın.", "errors.vision.gone": "Seçilen ekran veya pencere artık yok.", "errors.vision.capture": "Ekran yakalanamadı.",
+  "errors.vision.fullscreen": "Tam ekran bir uygulama açıkken alan seçici açılmaz.", "errors.vision.open": "Dosya açılamadı.",
+  "errors.vision.noProvider": "Görüntü analizi için bir sağlayıcı seçilmedi.", "errors.vision.noModel": "Görüntü analizi için bir model seçilmedi.",
+  "errors.vision.project": "Proje bulunamadı.", "errors.vision.ask": "İstek eksik veya geçersiz.", "errors.vision.link": "Bağlanacak kayıt bulunamadı.",
+};
+const EN: Record<string, string> = {
+  "nav.vision": "S Vision", "mod.n.vision": "S Vision", "cmd.group.vision": "Visual",
+  "visc.cmd.region": "Select an area of the screen", "visc.cmd.studio": "Open Vision Studio", "visc.cmd.text": "Read text in an image", "visc.cmd.file": "Open an image file", "visc.cmd.history": "Visual analysis history",
+  "visc.home.image": "An image is waiting in Vision Studio", "visc.home.busy": "S Vision is working",
+  "visc.dev": "Inspect an error screen or build output with S Vision; S never runs commands it sees in an image.", "visc.dev.b": "Inspect a code image",
+  "dk.a.visionRegion": "S Vision: select an area", "dk.a.visionOpen": "S Vision: open the Studio", "dk.a.visionText": "S Vision: read text in a selected area", "dk.a.visionAsk": "S Vision: ask about the image",
+  "uni.ev.vision.text": "Text read from an image", "uni.ev.vision.analysis": "Visual analysis finished", "uni.ev.vision.failed": "Visual analysis failed",
+  "errors.vision.off": "S Vision is off. You can turn it on in Vision Studio.", "errors.vision.busy": "S Vision is busy with another step.", "errors.vision.stale": "The image changed in the meantime; refresh and try again.",
+  "errors.vision.cancelled": "Cancelled.", "errors.vision.save": "Could not be saved.", "errors.vision.tooLarge": "The image is larger than allowed.",
+  "errors.vision.noHelper": "The image file helper (s-vision-decode.exe) was not found next to S.", "errors.vision.timeout": "The image could not be decoded in time.",
+  "errors.vision.format": "Unsupported format. Use PNG, JPEG, WebP or BMP.", "errors.vision.corrupt": "The image is damaged or unreadable.", "errors.vision.encode": "The image could not be prepared.",
+  "errors.vision.edit": "This edit is outside the image or invalid.", "errors.vision.edits": "The edit limit was reached.", "errors.vision.lang": "This language is not supported.",
+  "errors.vision.settings": "Invalid setting.", "errors.vision.ocrUnavailable": "Windows text recognition is not available in this process.", "errors.vision.ocrLang": "No Windows text recogniser is installed for this language.",
+  "errors.vision.ocrFailed": "Text recognition failed.", "errors.vision.testOnly": "No external provider is contacted in test mode.",
+  "errors.vision.protected": "This window refuses to be captured (protected content).", "errors.vision.secureDesktop": "The screen is not captured while the secure desktop is shown.",
+  "errors.vision.minimized": "A minimised window cannot be captured; restore it first.", "errors.vision.gone": "The chosen display or window no longer exists.", "errors.vision.capture": "The screen could not be captured.",
+  "errors.vision.fullscreen": "The area selector does not open while a full-screen app is in front.", "errors.vision.open": "The file could not be opened.",
+  "errors.vision.noProvider": "No provider is chosen for image analysis.", "errors.vision.noModel": "No model is chosen for image analysis.",
+  "errors.vision.project": "Project not found.", "errors.vision.ask": "The request is incomplete or invalid.", "errors.vision.link": "The record to link was not found.",
+};
+addDict(TR, EN);

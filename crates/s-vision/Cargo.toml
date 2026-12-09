@@ -1,0 +1,48 @@
+[package]
+name = "s-vision"
+description = "S Vision engine (MODULE_CATALOG layer 4, Phase 23, ADR-0034/0035): one image in memory with crop, flattened redactions and annotations, local text recognition with the Windows engine, the native region selector, analysis prompts, optional history. Files are decoded only inside the isolated s-vision-decode helper. Takes no screenshot itself, opens no network connection and starts nothing until the user asks."
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[[bin]]
+name = "s-vision-decode"
+path = "src/bin/s-vision-decode.rs"
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+specta.workspace = true
+s-core.workspace = true
+s-security.workspace = true
+# already in the dependency graph (s-backup)
+sha2 = "0.10"
+# already in the dependency graph through Tauri with PNG only (MIT OR Apache-2.0); pure Rust. Decoding untrusted files
+# happens only in the helper process; S itself only encodes pixels it already holds.
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp", "bmp"] }
+
+[target.'cfg(windows)'.dependencies]
+windows-core = "0.62"
+windows-future = "0.3"
+windows = { workspace = true, features = [
+    "Foundation",
+    "Foundation_Collections",
+    "Globalization",
+    "Graphics_Imaging",
+    "Media_Ocr",
+    "Storage_Streams",
+    "Win32_Foundation",
+    "Win32_Graphics_Dwm",
+    "Win32_Graphics_Gdi",
+    "Win32_Security",
+    "Win32_System_Com",
+    "Win32_System_JobObjects",
+    "Win32_System_LibraryLoader",
+    "Win32_UI_HiDpi",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_Shell",
+    "Win32_UI_WindowsAndMessaging",
+] }

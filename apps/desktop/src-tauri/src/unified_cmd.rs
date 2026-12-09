@@ -269,6 +269,25 @@ fn raw_activity(st: &AppState, from: f64, pending: &[Approval]) -> Vec<RawActivi
                 .filter(|r| r.at >= from),
         );
     }
+    if st.modules.usable("vision") {
+        // kind, time and where it ran; never a picture, text, question or answer
+        out.extend(
+            st.vision
+                .events()
+                .into_iter()
+                .filter(|e| e.at >= from)
+                .map(|e| RawActivity {
+                    category: "ai".into(),
+                    event: format!("uni.ev.vision.{}", e.kind),
+                    subject: e.by,
+                    at: e.at,
+                    state: None,
+                    href: "#/vision".into(),
+                    project_id: None,
+                    id: format!("vision-{}", e.at as i64),
+                }),
+        );
+    }
     for a in pending {
         out.push(RawActivity {
             category: "approval".into(),

@@ -6,8 +6,9 @@ use super::{Com, wide};
 use crate::action::CaptureTarget;
 use crate::error::CtlError;
 use crate::model::parse_win_key;
+use crate::os::{Frame, FrameTarget};
 use std::ffi::c_void;
-use windows::Win32::Foundation::{GlobalFree, HANDLE, HGLOBAL, HWND};
+use windows::Win32::Foundation::{GlobalFree, HANDLE, HGLOBAL, HWND, LPARAM, RECT};
 use windows::Win32::Graphics::Gdi::{
     BI_RGB, BITMAPINFO, BITMAPINFOHEADER, BitBlt, CAPTUREBLT, CreateCompatibleBitmap,
     CreateCompatibleDC, DIB_RGB_COLORS, DeleteDC, DeleteObject, GetDC, GetDIBits, HBITMAP, HDC,
@@ -27,7 +28,10 @@ use windows::Win32::System::DataExchange::{
 use windows::Win32::System::Memory::{
     GMEM_MOVEABLE, GlobalAlloc, GlobalLock, GlobalSize, GlobalUnlock,
 };
-use windows::Win32::UI::WindowsAndMessaging::GetWindowRect;
+use windows::Win32::UI::WindowsAndMessaging::{
+    EnumWindows, GetWindowDisplayAffinity, GetWindowRect, GetWindowThreadProcessId, IsIconic,
+    IsWindowVisible,
+};
 use windows::core::PCWSTR;
 
 const CF_UNICODETEXT: u32 = 13;
@@ -151,12 +155,12 @@ fn read_bitmap(dc: HDC, bmp: HBITMAP, w: i32, h: i32) -> Option<Vec<u8>> {
     Some(buf)
 }
 
-fn grab(target: &CaptureTarget) -> Result<Shot, CtlError> {
-    let fail = || CtlError::Failed("ctl.r.captureFailed".into());
+/// Where the pixels come from: an area of the virtual screen or one window.
+type Area = (i32, i32, i32, i32, Option<HWND>);
+
+fn locate(target: &CaptureTarget) -> Result<Area, CtlError> {
     unsafe {
-        let screen = GetDC(None);
-        let mem = CreateCompatibleDC(Some(screen));
-        let (x, y, w, h, hwnd) = match target {
+        Ok(match target {
             CaptureTarget::Display { display } => {
                 let d = super::display::displays();
                 let _ = d
@@ -175,11 +179,27 @@ fn grab(target: &CaptureTarget) -> Result<Shot, CtlError> {
                 super::wnd::fingerprint(&k)?;
                 let hw = HWND(k.hwnd as *mut _);
                 let mut r = Default::default();
-                GetWindowRect(hw, &mut r).map_err(|_| fail())?;
+                GetWindowRect(hw, &mut r).map_err(|_| failed())?;
                 let r: windows::Win32::Foundation::RECT = r;
                 (0, 0, r.right - r.left, r.bottom - r.top, Some(hw))
             }
-        };
+        })
+    }
+}
+
+fn failed() -> CtlError {
+    CtlError::Failed("ctl.r.captureFailed".into())
+}
+
+fn grab(target: &CaptureTarget) -> Result<Shot, CtlError> {
+    blit(locate(target)?)
+}
+
+fn blit((x, y, w, h, hwnd): Area) -> Result<Shot, CtlError> {
+    let fail = failed;
+    unsafe {
+        let screen = GetDC(None);
+        let mem = CreateCompatibleDC(Some(screen));
         if w <= 0 || h <= 0 || w > 16384 || h > 16384 {
             ReleaseDC(None, screen);
             let _ = DeleteDC(mem);
@@ -202,6 +222,124 @@ fn grab(target: &CaptureTarget) -> Result<Shot, CtlError> {
         ReleaseDC(None, screen);
         px.map(|bgra| Shot { w, h, bgra }).ok_or_else(fail)
     }
+}
+
+/// Windows' lock screen, sign-in and UAC prompt run on another desktop: S has no access and does not try.
+fn input_desktop() -> bool {
+    use windows::Win32::System::StationsAndDesktops::{
+        CloseDesktop, DESKTOP_ACCESS_FLAGS, DESKTOP_CONTROL_FLAGS, OpenInputDesktop,
+    };
+    const DESKTOP_READOBJECTS: u32 = 1;
+    unsafe {
+        match OpenInputDesktop(
+            DESKTOP_CONTROL_FLAGS(0),
+            false,
+            DESKTOP_ACCESS_FLAGS(DESKTOP_READOBJECTS),
+        ) {
+            Ok(d) => {
+                let _ = CloseDesktop(d);
+                true
+            }
+            Err(_) => false,
+        }
+    }
+}
+
+/// The window asked Windows not to be captured (`SetWindowDisplayAffinity`).
+fn guarded(h: HWND) -> bool {
+    let mut a = 0u32;
+    unsafe { GetWindowDisplayAffinity(h, &mut a) }.is_ok() && a != 0
+}
+
+/// A visible window that refuses capture lies inside the area (S's own windows do not count).
+fn guarded_in(x: i32, y: i32, w: i32, h: i32) -> bool {
+    struct Find {
+        area: RECT,
+        hit: bool,
+    }
+    unsafe extern "system" fn each(h: HWND, p: LPARAM) -> windows::core::BOOL {
+        // SAFETY: `p` is the Find below, alive for the whole enumeration
+        let f = unsafe { &mut *(p.0 as *mut Find) };
+        let mut r = RECT::default();
+        let mut pid = 0u32;
+        unsafe {
+            GetWindowThreadProcessId(h, Some(&mut pid));
+            if pid != std::process::id()
+                && IsWindowVisible(h).as_bool()
+                && !IsIconic(h).as_bool()
+                && GetWindowRect(h, &mut r).is_ok()
+                && r.left < f.area.right
+                && r.right > f.area.left
+                && r.top < f.area.bottom
+                && r.bottom > f.area.top
+                && guarded(h)
+            {
+                f.hit = true;
+            }
+        }
+        (!f.hit).into()
+    }
+    let mut f = Find {
+        area: RECT {
+            left: x,
+            top: y,
+            right: x.saturating_add(w),
+            bottom: y.saturating_add(h),
+        },
+        hit: false,
+    };
+    // stops early on a hit, which Windows reports as an error
+    let _ = unsafe { EnumWindows(Some(each), LPARAM(&mut f as *mut Find as isize)) };
+    f.hit
+}
+
+/// A region must lie on the virtual screen completely; nothing is clipped silently.
+pub fn on_screen(x: i32, y: i32, w: i32, h: i32, mons: &[s_window::geom::Monitor]) -> bool {
+    if w <= 0 || h <= 0 || mons.is_empty() {
+        return false;
+    }
+    let l = mons.iter().map(|m| m.bounds.x as i64).min().unwrap_or(0);
+    let t = mons.iter().map(|m| m.bounds.y as i64).min().unwrap_or(0);
+    let r = mons.iter().map(|m| m.bounds.right()).max().unwrap_or(0);
+    let b = mons.iter().map(|m| m.bounds.bottom()).max().unwrap_or(0);
+    x as i64 >= l && y as i64 >= t && x as i64 + w as i64 <= r && y as i64 + h as i64 <= b
+}
+
+/// One frame as pixels (S Vision).
+pub fn frame(t: &FrameTarget) -> Result<Frame, CtlError> {
+    if !input_desktop() {
+        return Err(CtlError::Unsupported("ctl.r.secureDesktop".into()));
+    }
+    let a = match t {
+        FrameTarget::Display(d) => locate(&CaptureTarget::Display { display: d.clone() })?,
+        FrameTarget::Window(w) => locate(&CaptureTarget::Window { window: w.clone() })?,
+        FrameTarget::Region { x, y, w, h } => {
+            if !on_screen(*x, *y, *w, *h, &s_window::monitors()) {
+                return Err(CtlError::Invalid("region".into()));
+            }
+            (*x, *y, *w, *h, None)
+        }
+    };
+    let protected = match a.4 {
+        Some(h) => {
+            if guarded(h) {
+                return Err(CtlError::Unsupported("ctl.r.protected".into()));
+            }
+            if unsafe { IsIconic(h) }.as_bool() {
+                return Err(CtlError::Unsupported("ctl.r.minimized".into()));
+            }
+            false
+        }
+        None => guarded_in(a.0, a.1, a.2, a.3),
+    };
+    let s = blit(a)?;
+    Ok(Frame {
+        w: s.w as u32,
+        h: s.h as u32,
+        bgra: s.bgra,
+        protected,
+        synthetic: false,
+    })
 }
 
 fn png(s: &Shot) -> Result<Vec<u8>, CtlError> {

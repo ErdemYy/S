@@ -10,6 +10,27 @@ use crate::action::{Action, CaptureTarget, WinOp};
 use crate::error::CtlError;
 use crate::model::*;
 
+/// What a single frame is taken from (Phase 23, S Vision). The region is in physical virtual-screen pixels and may
+/// have negative coordinates.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum FrameTarget {
+    Display(String),
+    Window(String),
+    Region { x: i32, y: i32, w: i32, h: i32 },
+}
+
+/// One frame in memory: top-down, opaque BGRA.
+#[derive(Clone, PartialEq, Eq)]
+pub struct Frame {
+    pub w: u32,
+    pub h: u32,
+    pub bgra: Vec<u8>,
+    /// a window inside the area refuses to be captured; Windows left it out or black and S does not work around it
+    pub protected: bool,
+    /// not the real screen (test mode)
+    pub synthetic: bool,
+}
+
 pub trait Os: Send + Sync {
     fn displays(&self) -> Displays;
     /// Returns the brightness read back after the change, when readable.
@@ -45,6 +66,10 @@ pub trait Os: Send + Sync {
     fn clipboard_write(&self, text: &str) -> Result<(), CtlError>;
     /// PNG bytes, in memory only.
     fn capture(&self, target: &CaptureTarget) -> Result<Vec<u8>, CtlError>;
+    /// One frame as pixels for S Vision. Refused on the secure desktop, for protected and for minimised windows.
+    fn capture_frame(&self, _target: &FrameTarget) -> Result<Frame, CtlError> {
+        Err(CtlError::Unsupported("ctl.r.captureFailed".into()))
+    }
     /// Capture straight to the clipboard (bitmap + PNG formats); nothing touches the disk.
     fn capture_to_clipboard(&self, target: &CaptureTarget) -> Result<(), CtlError>;
 

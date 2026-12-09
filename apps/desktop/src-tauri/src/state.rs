@@ -68,6 +68,8 @@ pub struct AppState {
     pub developer: Arc<s_developer::engine::Developer>,
     /// Phase 22: S Terminal sessions (none until the user opens one)
     pub terminal: crate::terminal_cmd::Term,
+    /// Phase 23: S Vision (off until the user turns it on; holds at most one image, in memory)
+    pub vision: crate::vision_cmd::Vis,
     /// Phase 21: module registry (what exists, what is on)
     pub modules: Arc<crate::modules_cmd::Modules>,
     pub audit: s_security::audit::Audit,

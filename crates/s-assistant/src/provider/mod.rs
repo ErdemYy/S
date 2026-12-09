@@ -26,6 +26,27 @@ pub struct ToolReq {
     pub args: Value,
 }
 
+/// An approved image, base64 encoded for the JSON body.
+#[derive(Clone, PartialEq, Eq)]
+pub struct ImagePart {
+    pub mime: &'static str,
+    pub data: String,
+}
+impl ImagePart {
+    pub fn new(mime: &'static str, bytes: &[u8]) -> Self {
+        use base64::Engine;
+        Self {
+            mime,
+            data: base64::engine::general_purpose::STANDARD.encode(bytes),
+        }
+    }
+}
+impl std::fmt::Debug for ImagePart {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "ImagePart({}, {} bytes)", self.mime, self.data.len())
+    }
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct ChatMsg {
     pub role: ChatRole,
@@ -35,6 +56,8 @@ pub struct ChatMsg {
     /// tool results: which call they answer
     pub tool_call_id: Option<String>,
     pub tool_name: Option<String>,
+    /// Phase 23: one image of a user turn (only `visual_run` sets it)
+    pub image: Option<std::sync::Arc<ImagePart>>,
 }
 
 impl ChatMsg {
@@ -45,6 +68,7 @@ impl ChatMsg {
             tool_calls: vec![],
             tool_call_id: None,
             tool_name: None,
+            image: None,
         }
     }
     pub fn assistant(t: impl Into<String>, calls: Vec<ToolReq>) -> Self {
@@ -54,6 +78,7 @@ impl ChatMsg {
             tool_calls: calls,
             tool_call_id: None,
             tool_name: None,
+            image: None,
         }
     }
     pub fn tool(id: &str, name: &str, content: impl Into<String>) -> Self {
@@ -63,6 +88,7 @@ impl ChatMsg {
             tool_calls: vec![],
             tool_call_id: Some(id.to_owned()),
             tool_name: Some(name.to_owned()),
+            image: None,
         }
     }
 }

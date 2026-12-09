@@ -166,6 +166,9 @@ pub struct Assistant {
     inner: Mutex<Inner>,
     consents: Confirmations<PendingSend>,
     clears: Confirmations<()>,
+    /// Phase 23: prepared image requests
+    pub(crate) visuals: Confirmations<crate::visual::PendingVisual>,
+    visual_support: Mutex<BTreeMap<(ProviderId, String), crate::visual::VisualSupport>>,
     sink: RwLock<Option<Sink>>,
 }
 
@@ -230,6 +233,8 @@ impl Assistant {
             settings: Mutex::new(Stored::default()),
             inner: Mutex::new(Inner::default()),
             consents: Confirmations::new(Duration::from_secs(5 * 60)),
+            visuals: Confirmations::new(Duration::from_secs(5 * 60)),
+            visual_support: Mutex::default(),
             clears: Confirmations::new(Duration::from_secs(5 * 60)),
             sink: RwLock::new(None),
         });
@@ -448,7 +453,28 @@ impl Assistant {
         Ok(self.settings())
     }
 
-    fn transport(&self, p: ProviderId) -> Arc<dyn Transport> {
+    pub(crate) fn secret(&self, p: ProviderId) -> Option<String> {
+        self.secrets.get(p)
+    }
+    pub(crate) fn compat_endpoint(&self) -> Option<Endpoint> {
+        lock(&self.settings).endpoint.clone()
+    }
+    pub(crate) fn visual_seen(&self, p: ProviderId, model: &str, s: crate::visual::VisualSupport) {
+        let mut m = lock(&self.visual_support);
+        if m.len() >= 64 {
+            m.clear();
+        }
+        m.insert((p, model.to_owned()), s);
+    }
+    /// Last answer of the provider for this model, else what its documentation says.
+    pub fn visual_known(&self, p: ProviderId, model: &str) -> crate::visual::VisualSupport {
+        lock(&self.visual_support)
+            .get(&(p, model.to_owned()))
+            .copied()
+            .unwrap_or_else(|| crate::visual::documented(p, model))
+    }
+
+    pub(crate) fn transport(&self, p: ProviderId) -> Arc<dyn Transport> {
         if p == ProviderId::Ollama {
             self.ollama.clone()
         } else {
@@ -1498,6 +1524,10 @@ impl Assistant {
                                 _ => "asl.a.devTools",
                             },
                         )
+                    }
+                    Intent::Vision { task } => {
+                        link = Some(("asl.l.vision", format!("#/vision/capture/{task}")));
+                        ("vision", "asl.a.vision")
                     }
                     Intent::OpenTerminal { project } => {
                         action = Some(ToolCall::OpenTerminal {

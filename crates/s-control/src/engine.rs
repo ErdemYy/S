@@ -174,6 +174,14 @@ impl Engine {
         crate::registry::build(self.os.as_ref(), self.host.as_ref(), now_ms())
     }
 
+    /// One frame for S Vision (the caller checked that the user asked for it). Pixels stay in memory.
+    pub fn capture_frame(&self, t: &crate::os::FrameTarget) -> Result<crate::os::Frame, CtlError> {
+        self.os.capture_frame(t)
+    }
+    /// Windows' save dialog for a PNG the user exports; `false` = cancelled.
+    pub fn save_image(&self, png: &[u8]) -> Result<bool, CtlError> {
+        self.os.save_png(png)
+    }
     pub fn displays(&self) -> Displays {
         let mut d = self.os.displays();
         d.pending = lock(&self.display_undo).as_ref().map(|u| PendingDisplay {

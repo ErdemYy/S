@@ -2,6 +2,7 @@
 //! the Island shows one *primary* activity and small indicators for the others. Rules, in order:
 //! 1. a pending approval always leads (the user must act);
 //! 2. an important system alert comes next;
+//!    (the user's own voice session, then a running S Vision step, follow: both are short and need to be seen)
 //! 3. an activity the user pinned (if it is still live);
 //! 4. the user's order of Focus / Automation / AI / Media;
 //! 5. nothing live → compact idle.
@@ -38,6 +39,7 @@ pub fn arbitrate(
     push(ActivityKind::Approval, &mut ranked);
     push(ActivityKind::Alert, &mut ranked);
     push(ActivityKind::Voice, &mut ranked);
+    push(ActivityKind::Vision, &mut ranked);
     let pinned = pinned.filter(|p| has(*p) && ActivityKind::ORDERABLE.contains(p));
     if let Some(p) = pinned {
         push(p, &mut ranked);
