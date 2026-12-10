@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Fixture Media</title></head>
+<body>
+<h1>Media fixture</h1>
+<p>Plays a quiet synthetic tone through Web Audio when <code>play()</code> is called (QA mutes the tab first).</p>
+<script>
+  let ctx;
+  window.play = async () => {
+    ctx = new AudioContext();
+    const o = ctx.createOscillator(); const g = ctx.createGain();
+    g.gain.value = 0.02; o.frequency.value = 440; o.connect(g).connect(ctx.destination); o.start();
+    await ctx.resume();
+    return ctx.state;
+  };
+  window.stop = () => ctx && ctx.close();
+</script>
+</body></html>

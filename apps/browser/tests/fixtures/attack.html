@@ -1,0 +1,22 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Fixture Attack</title></head>
+<body><h1>Attacker fixture</h1>
+<p>Tries every bridge a hostile page could use to reach S Browser or S. Results are collected in window.probe.</p>
+<script>
+window.probe = {};
+const p = window.probe;
+p.webview = typeof (window.chrome && window.chrome.webview);
+p.hostObjects = !!(window.chrome && window.chrome.webview && window.chrome.webview.hostObjects);
+p.tauri = typeof window.__TAURI__ + '/' + typeof window.__TAURI_INTERNALS__ + '/' + typeof window.__TAURI_IPC__;
+p.ipc = typeof window.ipc;
+try { window.chrome.webview.postMessage({ t: 'settings', value: {} }); p.post = 'sent'; } catch (e) { p.post = 'threw'; }
+try { p.chromeFetch = 'pending'; fetch('https://sbrowser.invalid/index.html').then(r => r.text()).then(t => { p.chromeFetch = 'read:' + t.length; }, () => { p.chromeFetch = 'blocked'; }); } catch (e) { p.chromeFetch = 'threw'; }
+try { const f = document.createElement('iframe'); f.src = 'https://sbrowser.invalid/index.html'; document.body.append(f); setTimeout(() => { try { p.chromeFrame = f.contentWindow.document.body ? 'readable' : 'empty'; } catch (e) { p.chromeFrame = 'cross-origin'; } }, 1500); } catch (e) { p.chromeFrame = 'threw'; }
+p.popup = String(!!window.open('/static.html?popup=1'));
+</script>
+<a id="file" href="file:///C:/Windows/win.ini">file link</a>
+<a id="js" href="javascript:document.title='pwned'">js link</a>
+<a id="ms" href="ms-settings:privacy">ms-settings link</a>
+<a id="chrome" href="https://sbrowser.invalid/index.html">chrome link</a>
+<a id="internal" href="s-browser://settings">internal link</a>
+<a id="edge" href="edge://settings">edge link</a>
+</body></html>

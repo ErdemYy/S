@@ -476,6 +476,13 @@ export const commands = {
 	 *  existing preview and consent apply when the user sends it.
 	 */
 	terminalShare: (text: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("terminal_share", { text }, options),
+	/**  Read: whether S Browser is installed next to S and the link listener state. Starts nothing. */
+	browserStatus: (options?: InvokeOptions) => __TAURI_INVOKE<BrowserStatus>("browser_status", undefined, options),
+	/**
+	 *  Low risk: starts S Browser (SBrowser.exe next to S, fixed typed arguments) or hands a typed command to its open
+	 *  default-profile window. Never changes the default browser, never passes a free command line.
+	 */
+	browserLaunch: (action: BrowserAction, options?: InvokeOptions) => __TAURI_INVOKE<boolean>("browser_launch", { action }, options),
 	/**  One-time pick-up by the Assistant screen. */
 	terminalTakeShare: (options?: InvokeOptions) => __TAURI_INVOKE<string | null>("terminal_take_share", undefined, options),
 	backupGetStatus: (options?: InvokeOptions) => __TAURI_INVOKE<BackupStatus_Serialize>("backup_get_status", undefined, options),
@@ -3004,6 +3011,25 @@ export type Battery_Serialize = {
 	/**  Windows' estimate; `None` while charging or when Windows does not know */
 	secondsLeft: number | null,
 	saver: boolean,
+};
+
+/**  What S may ask a browser window to do (S Command, Voice). Typed; no free text runs. */
+export type BrowserAction = 
+/**  start S Browser (or bring it forward) */
+{ kind: "open" } | 
+/**  a web address (http/https only) */
+{ kind: "url"; url: string } | { kind: "newTab" } | { kind: "lastTab" } | 
+/**  a Project Space by name */
+{ kind: "space"; name: string } | { kind: "summarize" } | { kind: "translate"; target: string } | { kind: "private" };
+
+export type BrowserStatus = {
+	/**  SBrowser.exe is next to S.exe */
+	available: boolean,
+	/**  the link listener is up */
+	listening: boolean,
+	enabled: boolean,
+	served: number,
+	rejected: number,
 };
 
 export type Bucket = Bucket_Serialize | Bucket_Deserialize;
@@ -8051,7 +8077,7 @@ export type NoteSummary_Serialize = {
 
 export type Notice = Notice_Serialize | Notice_Deserialize;
 
-export type NoticeKind = "focusDone" | "breakDone" | "automationDone" | "automationFailed" | "approval" | "aiDone" | "aiFailed" | "aiWaiting" | "systemAlert" | "batteryCharging" | "batteryUnplugged" | "batteryFull" | "batteryLow" | "deviceConnected" | "deviceRemoved" | "defaultDevice" | "volume" | "brightness" | "screenshot" | "powerPending" | "networkChanged" | "displayPending" | "controlDone" | "remotePairing" | "remoteConnected" | "remoteApproval" | "remoteDone" | "remoteRevoked" | "backupDone" | "backupFailed" | "backupAttention" | "devDone" | "devFailed" | "devStopped" | "visionDone" | "visionFailed";
+export type NoticeKind = "focusDone" | "breakDone" | "automationDone" | "automationFailed" | "approval" | "aiDone" | "aiFailed" | "aiWaiting" | "systemAlert" | "batteryCharging" | "batteryUnplugged" | "batteryFull" | "batteryLow" | "deviceConnected" | "deviceRemoved" | "defaultDevice" | "volume" | "brightness" | "screenshot" | "powerPending" | "networkChanged" | "displayPending" | "controlDone" | "remotePairing" | "remoteConnected" | "remoteApproval" | "remoteDone" | "remoteRevoked" | "backupDone" | "backupFailed" | "backupAttention" | "devDone" | "devFailed" | "devStopped" | "visionDone" | "visionFailed" | "browserDownload";
 
 export type Notice_Deserialize = {
 	id: number,

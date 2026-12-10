@@ -96,3 +96,12 @@ s-test-vis*/
 *.gguf
 *.safetensors
 *.onnx
+
+# Phase 24: S Browser data (history, profiles, cookies, cache, sessions, downloads, page content) is never scanned
+Browser/
+browser.db*
+EBWebView/
+s-test-brw*/
+s-test-bench*/
+s-test-cmp*/
+apps/browser/tests/fixtures/*.pem

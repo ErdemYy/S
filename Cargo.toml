@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["apps/desktop/src-tauri", "crates/s-core", "crates/s-persistence", "crates/s-security", "crates/s-system", "crates/s-projects", "crates/s-window", "crates/s-workspaces", "crates/s-storage", "crates/s-ai", "crates/s-knowledge", "crates/s-knowledge-parse", "crates/s-automation", "crates/s-activity", "crates/s-assistant", "crates/s-atlas", "crates/s-island", "crates/s-desk", "crates/s-control", "crates/s-orchestrator", "crates/s-voice", "crates/s-remote", "crates/s-intelligence", "crates/s-backup", "crates/s-modules", "crates/s-terminal", "crates/s-developer", "crates/s-vision"]
+members = ["apps/desktop/src-tauri", "crates/s-core", "crates/s-persistence", "crates/s-security", "crates/s-system", "crates/s-projects", "crates/s-window", "crates/s-workspaces", "crates/s-storage", "crates/s-ai", "crates/s-knowledge", "crates/s-knowledge-parse", "crates/s-automation", "crates/s-activity", "crates/s-assistant", "crates/s-atlas", "crates/s-island", "crates/s-desk", "crates/s-control", "crates/s-orchestrator", "crates/s-voice", "crates/s-remote", "crates/s-intelligence", "crates/s-backup", "crates/s-modules", "crates/s-terminal", "crates/s-developer", "crates/s-vision", "crates/s-browser", "apps/browser"]
 
 [workspace.package]
 # Single source of truth for the S version; apps/desktop/package.json must match
@@ -24,6 +24,7 @@ s-security = { path = "crates/s-security" }
 s-terminal = { path = "crates/s-terminal" }
 s-developer = { path = "crates/s-developer" }
 s-vision = { path = "crates/s-vision" }
+s-browser = { path = "crates/s-browser" }
 s-system = { path = "crates/s-system" }
 s-projects = { path = "crates/s-projects" }
 s-window = { path = "crates/s-window" }

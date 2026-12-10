@@ -430,3 +430,27 @@ Kapanan: PI-02, PI-04, PI-05, PI-09 (yukarıda, kanıtla). Phase 17 maddeleri (R
 | VIS23-10 | Gerçek korumalı içerik (DRM'li video, UAC güvenli masaüstü) denenmedi | Yakalama | MANUAL | Display affinity S'nin test penceresiyle denendi. |
 | VIS23-11 | Yerel görüntü modelinin bellek ve gecikmesi ölçülmedi | Performans | MANUAL | Ollama bu bilgisayarda kurulu değil; S model indirmez. |
 | VIS23-12 | PDF ve çok sayfalı belge görüntü olarak açılamıyor; serbest çizim aracı yok | Vision Studio | AÇIK | Faz kapsamı: PNG/JPEG/WebP/BMP; kutu, vurgu, ok, yazı. |
+
+## Phase 24 — S Browser (2026-12-10)
+| ID | Konu | Alan | Durum | Not |
+|---|---|---|---|---|
+| BRW-01 | Gerçek sitelerde uyumluluk, ses/video, tam ekran ve oturum açma gerektiren siteler denenmedi | Uyumluluk | MANUAL | Bilinçli: QA yalnız 127.0.0.1 test sayfalarıyla; hesapla giriş ve form gönderimi yapılmadı. |
+| BRW-02 | CEF ile ölçümlü karşılaştırma yapılmadı | Motor | AÇIK | Gerekçe BROWSER_ENGINE_EVALUATION §5: SDK indirme + ikinci yığın orantısız; mimari gerekçe, ölçüm değil. |
+| BRW-03 | Klavye kısayolları ve fare geri/ileri tuşları gerçek klavye ve fareyle denenmedi | Etkileşim | MANUAL | Sentetik CDP tuşları WebView2 hızlandırıcı yoluna ulaşmıyor; eşleme `keys` birim testinde (AltGr dahil). |
+| BRW-04 | S Browser arayüzünün görsel kabulü, ekran okuyucu ve %125–200 ölçek denetimi yapılmadı | Arayüz | KULLANICI İNCELEMESİ | TR/EN, açık/koyu ve azaltılmış hareket otomatik doğrulandı. |
+| BRW-05 | Tarayıcı uzantıları desteklenmiyor | Uzantılar | DESTEKLENMİYOR | `AreBrowserExtensionsEnabled=false`. WebView2 uzantı API kapsamı ve Chrome Web Store uyumu resmî belgeden doğrulanamadı (sayfa 404). |
+| BRW-06 | Web sayfalarında `window.chrome.webview` nesnesi tanımlı (işlevsiz) | Güvenlik | AÇIK | Motor davranışı: mesajlaşma kapalı, işleyici yok, ana makine nesnesi yok; QA etkisizliği doğrular. Nesnenin varlığı parmak izi olarak kullanılabilir. |
+| BRW-07 | Varsayılan tarayıcı olarak kayıt (Windows uygulama kaydı) yapılmadı | Sistem | AÇIK | Kullanıcının varsayılan tarayıcısı değiştirilmez; resmî kayıt + Windows kullanıcı seçimi ileride, installer ile. |
+| BRW-08 | DRM/Widevine, resim içinde resim ve yayın servisleri doğrulanmadı | Medya | MANUAL | Varsayılmıyor; DRM atlatılmaz. |
+| BRW-09 | Parola yöneticisi ve otomatik doldurma kapalı | Kimlik bilgileri | DESTEKLENMİYOR | Fazın zorunlu kapsamı değil; motorun parola kaydı ve genel otomatik doldurması kapatıldı. |
+| BRW-10 | Disk önbelleği için S Browser'a özgü sınır yok | Performans | AÇIK | Motor yönetir; benchmark disk boyutunu raporlar. |
+| BRW-11 | Sesli tarayıcı komutları S Voice niyet sınıflandırıcısına bağlanmadı | Ses | AÇIK | Tipli `BrowserAction` kayıt defteri ve `browser_launch` hazır; Voice niyeti eklenmedi. |
+| BRW-12 | S Backup için tarayıcı ayarları ve seçilmiş yer imleri sözleşmesi yok | Yedek | AÇIK | Bilinçli: çerez, parola, jeton ve geçmiş hiçbir zaman yedeğe girmez. |
+| BRW-13 | Donanım hızlandırma açık/kapalı etkisi ölçülmedi | Performans | AÇIK | Varsayılan açık kalır; ayar yeniden başlatınca geçerli. |
+| BRW-14 | AI panelinin başarılı yanıt yolu (sentetik sağlayıcıyla) uçtan uca denenmedi | Asistan | AÇIK | Onay sınırı doğrulandı: sağlayıcı yokken yanıt yok, sahte jeton/özet reddedildi. Plan → onay → yanıt akışı sentetik 127.0.0.1 sağlayıcıyla eklenmeli. |
+| BRW-15 | Vision açıkken sayfa görüntüsünün Vision Studio'ya aktarımı ve Island indirme bildirimi uçtan uca denenmedi | Entegrasyon | AÇIK | Kapalı Vision yolu doğrulandı (görüntü alınmıyor). |
+| BRW-16 | Farklı kaydet, indirme duraklat/sürdür, yer imi HTML içe/dışa aktarma, klasör seçme iletişimleri otomatik denenmedi | İndirmeler | MANUAL | Windows dosya iletişimleri; ayrıştırıcı birim testinde. |
+| BRW-17 | Kamera, mikrofon ve ekran paylaşımı izin istemleri gerçek aygıtla denenmedi | İzinler | MANUAL | Konum izniyle köken/profil ayrımı doğrulandı. |
+| BRW-18 | QA'da görülen arayüz "yeniden yüklenmesi" | Kararlılık | KAPANDI | Test yarışı: DevTools hedefi pencerenin ilk yüklemesinden önce görünüyordu. QA artık ilk yüklemeyi ayırır; hazır olduktan sonra yeniden yükleme yok (`ui.noInterfaceReload`, 2026-12-10). |
+| BRW-19 | S'de S Browser için ayar ekranı yok (yalnız modül anahtarı ve S Command girdileri) | Entegrasyon | AÇIK | Tarayıcının kendi ayarları SBrowser içinde. |
+| BRW-20 | Soğuk sekme görünümünün ilk gezinmesi 3,4 s; tarayıcı kapanışında WebView2 ağacının bitmesi 4–8 s | Performans | AÇIK | Benchmark tek ölçüm; süreç kalmıyor. Görünüm ön ısıtması (bellek maliyetli) veya kapanış sırası incelenmeli. |

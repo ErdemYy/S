@@ -42,7 +42,7 @@ Katman 0  s-core
 Katman 1  s-persistence · s-modules
 Katman 2  s-security
 Katman 3  s-system · s-process · s-window · s-terminal
-Katman 4  s-projects · s-storage · s-knowledge · s-ai · s-activity · s-island · s-intelligence · s-backup · s-vision
+Katman 4  s-projects · s-storage · s-knowledge · s-ai · s-activity · s-island · s-intelligence · s-backup · s-vision · s-browser
 Katman 5  s-workspaces · s-automation · s-assistant · s-atlas · s-desk · s-control · s-orchestrator · s-voice · s-developer
 Katman 6  apps/desktop/src-tauri  (IPC kabuğu: komut kaydı, state, pencereler)
 ```
@@ -100,3 +100,21 @@ Engine'ler birbirine doğrudan çağrı yerine gerektiğinde tipli **domain olay
 - **`s-assistant::visual`:** model görüntü desteği, tek kullanımlık görsel plan, araçsız tek istek; `Intent::Vision` yalnız bağlantı üretir.
 - **`s-island`:** `ActivityKind::Vision`, dört boş Vision kısayolu, `VisionDone`/`VisionFailed` bildirimi. **`s-atlas`:** `Visual` düğümü, `Analysed`/`SavedAs`/`Drafted` ilişkileri.
 - **Yeni yüzey:** `vision` (`#/vision`, 10 görünüm). **Modül kaydı:** 22 yerleşik modül; `vision` kapatılabilir, varsayılan etkin değil.
+
+## Phase 24 — S Browser (2026-12-10, ADR-0036)
+- **`s-browser` (katman 4):** tarayıcının saf çekirdeği:
+  - adres çözümleme ve gezinme politikası,
+  - sekme modeli,
+  - Memory Saver kararları,
+  - izinler,
+  - indirme adlandırma ve risk,
+  - oturum ve çökme koruması,
+  - ayarlar,
+  - SQLite deposu (`browser.db`),
+  - görev yöneticisi atfı,
+  - yer imi HTML,
+  - S geçidi sözleşmesi (`gateway`).
+  S crate bağımlılığı yok (yalnız serde, url, idna, rusqlite, sha2). S'nin engine'lerini, veritabanını veya WebView2 profilini bilmez.
+- **`apps/browser` (`SBrowser.exe`):** ayrı program; WebView2 Evergreen'i doğrudan barındırır. S'ye yalnız kimliği doğrulanmış iki boruyla bağlanır (`s-ai::pipe` yardımcıları).
+- **S kabuğu:** `browser_cmd.rs` (bağlantı borusu sunucusu; `browser_status`, `browser_launch`). Yeni engine yoktur; Assistant (`visual_plan`/`visual_run`), Vision (`open`), Knowledge (`create_note`), Projects (`list`), Developer Hub (`registered_ports`) ve Island (`BrowserDownload`) yeniden kullanılır.
+- **Modül kaydı:** 23 yerleşik modül (Phase 23 `vision`, Phase 24 `browser`); `browser` kapatılabilir. Kapatmak yalnız S ile bağlantıyı keser, tarayıcı çalışmaya devam eder.

@@ -1,0 +1,12 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Fixture JS</title></head>
+<body><h1>Moderate JS fixture</h1><ul id="list"></ul><canvas id="c" width="300" height="120"></canvas>
+<script>
+// moderate, deterministic work: a 2000-item list, a canvas animation on requestAnimationFrame and a 1 s timer
+const ul = document.getElementById('list');
+for (let i = 0; i < 2000; i++) { const li = document.createElement('li'); li.textContent = 'Item ' + i; ul.append(li); }
+const ctx = document.getElementById('c').getContext('2d'); let x = 0;
+window.ticks = 0;
+function frame() { ctx.clearRect(0, 0, 300, 120); ctx.fillRect(x = (x + 2) % 300, 40, 20, 20); requestAnimationFrame(frame); }
+requestAnimationFrame(frame);
+setInterval(() => { window.ticks++; document.title = 'Fixture JS ' + window.ticks; }, 1000);
+</script></body></html>

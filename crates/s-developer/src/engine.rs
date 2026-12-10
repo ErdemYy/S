@@ -573,6 +573,10 @@ impl Developer {
 
     // ── ports ──
 
+    /// Ports the user registered in Developer Hub profiles (no scanning).
+    pub fn registered_ports(&self) -> Vec<u16> {
+        self.registered()
+    }
     fn registered(&self) -> Vec<u16> {
         self.view(|d| {
             d.profiles

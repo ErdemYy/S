@@ -143,8 +143,8 @@ function commands(): Cmd[] {
     })),
   ];
   // Phase 21: nothing that leads into a module the user turned off
-  const off = (c: Cmd) => (c.id.startsWith("nav.") && moduleOff(c.id.slice(4))) || (c.id.startsWith("pi.") && moduleOff("intelligence")) || (c.id.startsWith("dv.") && moduleOff(c.id === "dv.termShow" ? "terminal" : "developer")) || (c.id.startsWith("vs.") && moduleOff("vision"));
-  return [...nav, ...prod, ...wss, ...rooms, ...projs, ...intel, ...(isNative ? [...centerCmds(), ...backupCmds(), ...devCmds(), ...visCmds()] : []), ...ctl, ...(isNative ? [] : files), ...actions].filter((c) => !off(c));
+  const off = (c: Cmd) => (c.id.startsWith("nav.") && moduleOff(c.id.slice(4))) || (c.id.startsWith("pi.") && moduleOff("intelligence")) || (c.id.startsWith("dv.") && moduleOff(c.id === "dv.termShow" ? "terminal" : "developer")) || (c.id.startsWith("vs.") && moduleOff("vision")) || (c.id.startsWith("br.") && moduleOff("browser"));
+  return [...nav, ...prod, ...wss, ...rooms, ...projs, ...intel, ...(isNative ? [...centerCmds(), ...backupCmds(), ...devCmds(), ...visCmds(), ...browserCmds()] : []), ...ctl, ...(isNative ? [] : files), ...actions].filter((c) => !off(c));
 }
 
 /** Phase 22: Developer Hub — links, and the terminal window. Nothing here runs a program. */
@@ -164,6 +164,18 @@ function visCmds(): Cmd[] {
   return [
     c("region", "#/vision/capture", "alan sec region select ekran screen yakala capture"), c("studio", "#/vision", "vision studio goruntu image"),
     c("text", "#/vision/capture/ocr", "ocr metin text oku read"), c("file", "#/vision/capture", "dosya file goruntu image png jpeg"), c("history", "#/vision/history", "gecmis history analiz"),
+  ];
+}
+
+/** Phase 24: S Browser — a separate program (SBrowser.exe). Each entry is a typed action; no free command line. */
+function browserCmds(): Cmd[] {
+  const run = (a: import("../ipc/bindings").BrowserAction) => () => void import("../ipc/bindings").then((m) => m.commands.browserLaunch(a)).catch(() => {});
+  const c = (id: string, a: import("../ipc/bindings").BrowserAction, keywords: string): Cmd => ({ id: `br.${id}`, group: "cmd.group.browser", icon: "globe", label: t(`brc.cmd.${id}`), keywords, run: run(a) });
+  return [
+    c("open", { kind: "open" }, "tarayici browser web internet ac open sbrowser"),
+    c("newTab", { kind: "newTab" }, "yeni sekme new tab tarayici browser"),
+    c("private", { kind: "private" }, "gizli private incognito pencere window tarayici browser"),
+    c("lastTab", { kind: "lastTab" }, "son sekme last tab geri don back"),
   ];
 }
 

@@ -341,6 +341,9 @@ pub const COMMAND_RISK: &[(&str, Risk)] = &[
     ("terminal_close_window", Risk::LowRisk),
     ("terminal_share", Risk::LowRisk),
     ("terminal_take_share", Risk::LowRisk),
+    // Phase 24: S Browser (separate program); launch = fixed typed arguments, no free command line
+    ("browser_status", Risk::ReadOnly),
+    ("browser_launch", Risk::LowRisk),
     ("backup_get_status", Risk::ReadOnly),
     ("backup_list", Risk::ReadOnly),
     ("backup_get_history", Risk::ReadOnly),
@@ -991,6 +994,7 @@ mod tests {
             )),
             terminal: crate::terminal_cmd::Term::inert(),
             vision: crate::vision_cmd::inert(),
+            browser: Default::default(),
             modules: std::sync::Arc::new(crate::modules_cmd::Modules::new(&[])),
             projects,
             system: s_system::sampler::Engine::start(sp, db.clone(), audit.clone()),

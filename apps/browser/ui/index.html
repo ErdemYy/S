@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>S Browser</title>
+<link rel="stylesheet" href="/tokens.css">
+<link rel="stylesheet" href="/chrome.css">
+</head>
+<body>
+<div id="app" class="layout-h">
+  <header id="top">
+    <div id="strip" role="tablist" aria-label="Tabs"></div>
+    <div id="toolbar">
+      <div class="nav-group">
+        <button id="b-side" class="icon only-v" data-icon="side"></button>
+        <button id="b-back" class="icon" data-icon="back"></button>
+        <button id="b-fwd" class="icon" data-icon="fwd"></button>
+        <button id="b-reload" class="icon" data-icon="reload"></button>
+        <button id="b-home" class="icon" data-icon="home"></button>
+      </div>
+      <div id="omni">
+        <button id="sec" class="sec" data-icon="lock"></button>
+        <div id="addr-view" class="addr-view" tabindex="-1"></div>
+        <input id="addr" type="text" spellcheck="false" autocomplete="off" aria-autocomplete="list">
+        <button id="b-star" class="icon" data-icon="star"></button>
+      </div>
+      <div class="nav-group">
+        <span id="private-badge" hidden></span>
+        <button id="b-split" class="icon" data-icon="split"></button>
+        <button id="b-dl" class="icon" data-icon="download"></button>
+        <button id="b-ai" class="icon" data-icon="spark"></button>
+        <button id="b-menu" class="icon" data-icon="menu"></button>
+      </div>
+    </div>
+    <div id="bar" class="bookmark-bar" hidden></div>
+    <div id="infobars"></div>
+  </header>
+  <div id="main">
+    <aside id="side" aria-label="Tabs"></aside>
+    <section id="content">
+      <div id="pane0" class="pane"></div>
+      <div id="divider" hidden></div>
+      <div id="pane1" class="pane" hidden></div>
+    </section>
+    <aside id="ai" hidden></aside>
+  </div>
+  <div id="layer"></div>
+  <div id="live" class="sr" aria-live="polite"></div>
+</div>
+<script src="/i18n.js"></script>
+<script src="/chrome.js"></script>
+</body>
+</html>

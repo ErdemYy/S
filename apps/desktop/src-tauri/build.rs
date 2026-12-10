@@ -389,6 +389,9 @@ fn main() {
         "terminal_close_window",
         "terminal_share",
         "terminal_take_share",
+        // Phase 24: S Browser gateway (status read; typed launch/command)
+        "browser_status",
+        "browser_launch",
         "backup_get_status",
         "backup_list",
         "backup_get_history",

@@ -2,21 +2,21 @@
 
 Üretilmiştir: `python scripts/open-items-tracker.py`. Elle düzenlenmez. Değerlendirme kaynağı `docs/reviews/open-items.tsv`, madde metni `docs/QA_OPEN_ITEMS.md`.
 
-Başlangıç: **167** · 20A'da yeni bulunan: **19** · kapatılan: **32** · kalan: **154**
+Başlangıç: **187** · 20A'da yeni bulunan: **19** · kapatılan: **33** · kalan: **173**
 
 Phase 21'de eklenen: **9** · kapatılan: **0** · Phase 22'de eklenen: **12** · kapatılan: **0** · Phase 23'te eklenen: **12** · kapatılan: **0** (aşağıdaki durum tablosu hepsini içerir)
 
 | Durum | Sayı |
 |---|---|
-| OPEN | 102 |
+| OPEN | 113 |
 | IN PROGRESS | 27 |
-| FIXED / VERIFIED | 32 |
-| IMPLEMENTED / MANUAL REQUIRED | 16 |
+| FIXED / VERIFIED | 33 |
+| IMPLEMENTED / MANUAL REQUIRED | 21 |
 | BLOCKED BY HARDWARE | 5 |
 | BLOCKED BY EXTERNAL PROVIDER | 3 |
 | BLOCKED BY PERMISSION | 3 |
-| UNSUPPORTED WITH EVIDENCE | 19 |
-| USER REVIEW REQUIRED | 12 |
+| UNSUPPORTED WITH EVIDENCE | 21 |
+| USER REVIEW REQUIRED | 13 |
 
 Güvenlik / UX: Y = yüksek, O = orta, D = düşük, - = yok.
 
@@ -241,3 +241,23 @@ Güvenlik / UX: Y = yüksek, O = orta, D = düşük, - = yok.
 | VIS23-10 | Phase 23 | Yakalama | Gerçek korumalı içerik (DRM'li video, UAC güvenli masaüstü) denenmedi | IMPLEMENTED / MANUAL REQUIRED | Y | D | - | DRM'li oynatıcı ve UAC sırasında yakalama | DRM içerik | - | - |
 | VIS23-11 | Phase 23 | Performans | Yerel görüntü modelinin bellek ve gecikmesi ölçülmedi | BLOCKED BY EXTERNAL PROVIDER | - | O | - | Per-process bellek ve süre | Ollama + görüntü modeli | - | - |
 | VIS23-12 | Phase 23 | Vision Studio | PDF ve çok sayfalı belge görüntü olarak açılamıyor; serbest çizim aracı yok | OPEN | - | D | PDF sayfası görüntüleme (ayrı yardımcı) | - | - | - | - |
+| BRW-01 | Phase 24 | Uyumluluk | Gerçek sitelerde uyumluluk, ses/video, tam ekran ve oturum açma gerektiren siteler denenmedi | IMPLEMENTED / MANUAL REQUIRED | - | O | - | Kullanıcı onaylı duman testi (YouTube vb.) | Gerçek siteler | - | - |
+| BRW-02 | Phase 24 | Motor | CEF ile ölçümlü karşılaştırma yapılmadı | OPEN | - | - | CEF prototipi ve ölçümü | - | - | - | - |
+| BRW-03 | Phase 24 | Etkileşim | Klavye kısayolları ve fare geri/ileri tuşları gerçek klavye ve fareyle denenmedi | IMPLEMENTED / MANUAL REQUIRED | - | Y | - | Gerçek klavye, Türkçe Q/F klavye, fare XBUTTON | Yok | - | - |
+| BRW-04 | Phase 24 | Arayüz | S Browser arayüzünün görsel kabulü, ekran okuyucu ve %125–200 ölçek denetimi yapılmadı | USER REVIEW REQUIRED | - | Y | - | Narrator, ölçek | İnsan | - | - |
+| BRW-05 | Phase 24 | Uzantılar | Tarayıcı uzantıları desteklenmiyor | UNSUPPORTED WITH EVIDENCE | Y | D | - | - | - | - | - |
+| BRW-06 | Phase 24 | Güvenlik | Web sayfalarında `window.chrome.webview` nesnesi tanımlı (işlevsiz) | OPEN | Y | - | Motor seçeneği çıkarsa kaldır | - | - | - | - |
+| BRW-07 | Phase 24 | Sistem | Varsayılan tarayıcı olarak kayıt (Windows uygulama kaydı) yapılmadı | OPEN | - | O | Kayıt (HKCU Capabilities) + kullanıcı seçimi | - | - | - | - |
+| BRW-08 | Phase 24 | Medya | DRM/Widevine, resim içinde resim ve yayın servisleri doğrulanmadı | IMPLEMENTED / MANUAL REQUIRED | - | O | - | Kullanıcı onaylı duman testi | Gerçek servis | - | - |
+| BRW-09 | Phase 24 | Kimlik bilgileri | Parola yöneticisi ve otomatik doldurma kapalı | UNSUPPORTED WITH EVIDENCE | Y | O | - | - | - | - | - |
+| BRW-10 | Phase 24 | Performans | Disk önbelleği için S Browser'a özgü sınır yok | OPEN | - | - | Önbellek sınırı / temizleme politikası | - | - | - | - |
+| BRW-11 | Phase 24 | Ses | Sesli tarayıcı komutları S Voice niyet sınıflandırıcısına bağlanmadı | OPEN | - | O | Voice niyeti → BrowserAction | qa-voice ek senaryo | - | - | - |
+| BRW-12 | Phase 24 | Yedek | S Backup için tarayıcı ayarları ve seçilmiş yer imleri sözleşmesi yok | OPEN | Y | - | Sözleşme tasarımı | - | - | - | - |
+| BRW-13 | Phase 24 | Performans | Donanım hızlandırma açık/kapalı etkisi ölçülmedi | OPEN | - | - | - | GPU açık/kapalı benchmark | - | - | - |
+| BRW-14 | Phase 24 | Asistan | AI panelinin başarılı yanıt yolu (sentetik sağlayıcıyla) uçtan uca denenmedi | OPEN | Y | O | - | Sentetik sağlayıcı senaryosu | - | - | - |
+| BRW-15 | Phase 24 | Entegrasyon | Vision açıkken sayfa görüntüsünün Vision Studio'ya aktarımı ve Island indirme bildirimi uçtan uca denenmedi | OPEN | - | O | - | Vision açık senaryo + Island | - | - | - |
+| BRW-16 | Phase 24 | İndirmeler | Farklı kaydet, indirme duraklat/sürdür, yer imi HTML içe/dışa aktarma, klasör seçme iletişimleri otomatik denenmedi | IMPLEMENTED / MANUAL REQUIRED | - | O | - | Gerçek iletişim kutuları | İnsan | - | - |
+| BRW-17 | Phase 24 | İzinler | Kamera, mikrofon ve ekran paylaşımı izin istemleri gerçek aygıtla denenmedi | IMPLEMENTED / MANUAL REQUIRED | Y | - | - | Gerçek aygıt | Kamera/mikrofon | - | - |
+| BRW-18 | Phase 24 | Kararlılık | QA'da görülen arayüz "yeniden yüklenmesi" | FIXED / VERIFIED | - | Y | Kök neden | Tekrarlı QA | - | qa-browser 2026-12-10: test yarışı (DevTools hedefi ilk yüklemeden önce); ilk yükleme ayrıldı, ui.noInterfaceReload PASS (hazır olduktan sonra yeniden yükleme 0), 2 ardışık tam çalıştırma | - |
+| BRW-19 | Phase 24 | Entegrasyon | S'de S Browser için ayar ekranı yok (yalnız modül anahtarı ve S Command girdileri) | OPEN | - | O | - | - | - | - | - |
+| BRW-20 | Phase 24 | Performans | Soğuk sekme görünümünün ilk gezinmesi 3,4 s; tarayıcı kapanışında WebView2 ağacının bitmesi 4–8 s | OPEN | - | O | Ölçüm + iyileştirme | Tekrarlı benchmark | - | - | - |

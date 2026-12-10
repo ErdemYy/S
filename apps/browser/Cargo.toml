@@ -1,0 +1,48 @@
+[package]
+name = "s-browser-app"
+description = "SBrowser.exe — the S Browser host (Phase 24, ADR-0036): one Win32 window per profile, WebView2 Evergreen through webview2-com, a trusted browser interface view and one engine view per loaded web tab. Runs without S; talks to S only through the typed gateway."
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+build = "build.rs"
+
+[[bin]]
+name = "SBrowser"
+path = "src/main.rs"
+
+[dependencies]
+s-browser.workspace = true
+# pipe identity checks (user SID, user-only ACL, PID-reuse-safe peer image) — the same audited code S uses for its AI bridge
+s-ai.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+# already in the dependency graph through Tauri/wry (MIT): raw WebView2 COM interfaces; the loader is linked statically
+webview2-com = "0.39"
+windows-core = "0.62"
+windows = { workspace = true, features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Dwm",
+    "Win32_Graphics_Gdi",
+    "Win32_Security",
+    "Win32_Storage_FileSystem",
+    "Win32_System_Com",
+    "Win32_System_Com_StructuredStorage",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Pipes",
+    "Win32_System_ProcessStatus",
+    "Win32_System_Registry",
+    "Win32_System_Threading",
+    "Win32_System_IO",
+    "Win32_UI_HiDpi",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_Shell",
+    "Win32_UI_Shell_Common",
+    "Win32_UI_WindowsAndMessaging",
+] }
+
+[build-dependencies]
+# already in the dependency graph through tauri-build (MIT): embeds the icon and the asInvoker manifest
+embed-resource = "3"

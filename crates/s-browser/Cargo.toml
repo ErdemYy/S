@@ -1,0 +1,20 @@
+[package]
+name = "s-browser"
+description = "S Browser core (MODULE_CATALOG layer 4, Phase 24, ADR-0036): address and scheme policy, tab model, Memory Saver decisions, history/bookmark/download/permission/space store, session and crash-loop guard, bookmark HTML import/export and the typed S gateway contract. Pure rules plus SQLite; no web engine, no window, no network."
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+# already in the dependency graph (reqwest/tauri; MIT OR Apache-2.0): WHATWG URL parsing and IDNA (punycode) display
+url = "2.5"
+idna = "1"
+# already in the workspace (s-activity, s-assistant …): one SQLite file per browser data folder
+rusqlite = { version = "0.43", features = ["bundled"] }
+# already in the dependency graph (s-vision, s-backup): gateway payload digests
+sha2 = "0.10"

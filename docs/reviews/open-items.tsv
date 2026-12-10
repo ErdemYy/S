@@ -218,3 +218,23 @@ VIS23-09	USER REVIEW REQUIRED	-	O	-	Kullanıcı incelemesi, Narrator	Göz ve ekr
 VIS23-10	IMPLEMENTED / MANUAL REQUIRED	Y	D	-	DRM'li oynatıcı ve UAC sırasında yakalama	DRM içerik	-	-
 VIS23-11	BLOCKED BY EXTERNAL PROVIDER	-	O	-	Per-process bellek ve süre	Ollama + görüntü modeli	-	-
 VIS23-12	OPEN	-	D	PDF sayfası görüntüleme (ayrı yardımcı)	-	-	-	-
+BRW-01	IMPLEMENTED / MANUAL REQUIRED	-	O	-	Kullanıcı onaylı duman testi (YouTube vb.)	Gerçek siteler	-	-
+BRW-02	OPEN	-	-	CEF prototipi ve ölçümü	-	-	-	-
+BRW-03	IMPLEMENTED / MANUAL REQUIRED	-	Y	-	Gerçek klavye, Türkçe Q/F klavye, fare XBUTTON	Yok	-	-
+BRW-04	USER REVIEW REQUIRED	-	Y	-	Narrator, ölçek	İnsan	-	-
+BRW-05	UNSUPPORTED WITH EVIDENCE	Y	D	-	-	-	-	-
+BRW-06	OPEN	Y	-	Motor seçeneği çıkarsa kaldır	-	-	-	-
+BRW-07	OPEN	-	O	Kayıt (HKCU Capabilities) + kullanıcı seçimi	-	-	-	-
+BRW-08	IMPLEMENTED / MANUAL REQUIRED	-	O	-	Kullanıcı onaylı duman testi	Gerçek servis	-	-
+BRW-09	UNSUPPORTED WITH EVIDENCE	Y	O	-	-	-	-	-
+BRW-10	OPEN	-	-	Önbellek sınırı / temizleme politikası	-	-	-	-
+BRW-11	OPEN	-	O	Voice niyeti → BrowserAction	qa-voice ek senaryo	-	-	-
+BRW-12	OPEN	Y	-	Sözleşme tasarımı	-	-	-	-
+BRW-13	OPEN	-	-	-	GPU açık/kapalı benchmark	-	-	-
+BRW-14	OPEN	Y	O	-	Sentetik sağlayıcı senaryosu	-	-	-
+BRW-15	OPEN	-	O	-	Vision açık senaryo + Island	-	-	-
+BRW-16	IMPLEMENTED / MANUAL REQUIRED	-	O	-	Gerçek iletişim kutuları	İnsan	-	-
+BRW-17	IMPLEMENTED / MANUAL REQUIRED	Y	-	-	Gerçek aygıt	Kamera/mikrofon	-	-
+BRW-18	FIXED / VERIFIED	-	Y	Kök neden	Tekrarlı QA	-	qa-browser 2026-12-10: test yarışı (DevTools hedefi ilk yüklemeden önce); ilk yükleme ayrıldı, ui.noInterfaceReload PASS (hazır olduktan sonra yeniden yükleme 0), 2 ardışık tam çalıştırma	-
+BRW-19	OPEN	-	O	-	-	-	-	-
+BRW-20	OPEN	-	O	Ölçüm + iyileştirme	Tekrarlı benchmark	-	-	-

@@ -50,6 +50,8 @@ pub enum NoticeKind {
     // Phase 23 — S Vision (state only; never a picture, recognised text or an answer)
     VisionDone,
     VisionFailed,
+    // Phase 24 — S Browser (opt-in in the browser; never a file name, an address or a page title)
+    BrowserDownload,
 }
 
 impl NoticeKind {
@@ -77,6 +79,8 @@ impl NoticeKind {
             // so has the Developer Hub (off until the user turns it on)
             K::DevDone | K::DevFailed | K::DevStopped => true,
             K::VisionDone | K::VisionFailed => s.ai,
+            // the browser's own switch (off by default) decides
+            K::BrowserDownload => true,
         }
     }
     /// Always shown even in quiet hours (the user must act).

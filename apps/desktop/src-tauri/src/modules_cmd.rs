@@ -47,6 +47,7 @@ const CATALOG: Catalog = &[
     ("vision.capture", R::Low, C::EachTime),
     ("vision.read-text", R::Low, C::EachTime),
     ("vision.share", R::Confirm, C::EachTime),
+    ("browser.link", R::Low, C::OptIn),
 ];
 
 struct Def {
@@ -276,6 +277,20 @@ const BUILT_IN: &[Def] = &[
         commands: &["vision_"],
         // a 4K frame with its edited copy and the recogniser's enlarged copy; nothing without an image
         budget: (200, 0, 1),
+        ..D
+    },
+    Def {
+        // Phase 24: S Browser is a separate program; inside S only the gateway (an idle pipe listener) exists
+        id: "browser",
+        policy: P::Optional,
+        deps: (
+            &[],
+            &["assistant", "vision", "knowledge", "projects", "developer"],
+        ),
+        perms: &[("browser.link", R::Low, S::OwnData, C::OptIn)],
+        resources: &["sbrowser", "browser-link-pipe"],
+        commands: &["browser_"],
+        budget: (2, 0, 0),
         ..D
     },
     Def {

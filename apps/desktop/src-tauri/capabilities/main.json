@@ -370,6 +370,8 @@
     "allow-developer-execute-docker",
     "allow-developer-get-wsl",
     "allow-vision-get-status",
+    "allow-browser-status",
+    "allow-browser-launch",
     "allow-vision-set-settings",
     "allow-vision-list-sources",
     "allow-vision-visit",

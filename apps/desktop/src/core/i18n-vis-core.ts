@@ -3,7 +3,7 @@
 import { addDict } from "./i18n";
 
 const TR: Record<string, string> = {
-  "nav.vision": "S Vision", "mod.n.vision": "S Vision", "cmd.group.vision": "Görsel",
+  "nav.vision": "S Vision", "mod.n.vision": "S Vision", "cmd.group.vision": "Görsel", "mod.n.browser": "S Browser", "cmd.group.browser": "Tarayıcı", "brc.cmd.open": "S Browser'ı aç", "brc.cmd.newTab": "S Browser: yeni sekme", "brc.cmd.private": "S Browser: gizli pencere", "brc.cmd.lastTab": "S Browser: son sekmeye dön", "errors.browser.invalid": "Tarayıcı isteği geçersiz.", "errors.browser.missing": "SBrowser.exe S'nin yanında bulunamadı.", "errors.browser.start": "S Browser başlatılamadı.",
   "visc.cmd.region": "Ekrandan alan seç", "visc.cmd.studio": "Vision Studio'yu aç", "visc.cmd.text": "Görüntüdeki metni oku", "visc.cmd.file": "Görüntü dosyası aç", "visc.cmd.history": "Görsel analiz geçmişi",
   "visc.home.image": "Vision Studio'da bekleyen görüntü", "visc.home.busy": "S Vision çalışıyor",
   "visc.dev": "Bir hata ekranını veya derleme çıktısını S Vision ile inceleyin; S görüntüdeki komutları çalıştırmaz.", "visc.dev.b": "Kod görüntüsünü incele",
@@ -23,7 +23,7 @@ const TR: Record<string, string> = {
   "errors.vision.project": "Proje bulunamadı.", "errors.vision.ask": "İstek eksik veya geçersiz.", "errors.vision.link": "Bağlanacak kayıt bulunamadı.",
 };
 const EN: Record<string, string> = {
-  "nav.vision": "S Vision", "mod.n.vision": "S Vision", "cmd.group.vision": "Visual",
+  "nav.vision": "S Vision", "mod.n.vision": "S Vision", "cmd.group.vision": "Visual", "mod.n.browser": "S Browser", "cmd.group.browser": "Browser", "brc.cmd.open": "Open S Browser", "brc.cmd.newTab": "S Browser: new tab", "brc.cmd.private": "S Browser: private window", "brc.cmd.lastTab": "S Browser: back to the last tab", "errors.browser.invalid": "The browser request is invalid.", "errors.browser.missing": "SBrowser.exe was not found next to S.", "errors.browser.start": "S Browser could not be started.",
   "visc.cmd.region": "Select an area of the screen", "visc.cmd.studio": "Open Vision Studio", "visc.cmd.text": "Read text in an image", "visc.cmd.file": "Open an image file", "visc.cmd.history": "Visual analysis history",
   "visc.home.image": "An image is waiting in Vision Studio", "visc.home.busy": "S Vision is working",
   "visc.dev": "Inspect an error screen or build output with S Vision; S never runs commands it sees in an image.", "visc.dev.b": "Inspect a code image",

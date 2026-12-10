@@ -245,7 +245,7 @@ Phase 20A kapsamlı tamamlama **PARTIAL** olarak durduruldu. Önce yeni ürün m
 - **ADR:** 0034 (yakalama, görüntü, metin tanıma), 0035 (görüntülü model isteği), teknik kapsamıyla kabul edildi.
 - **Durum (2026-12-09):** teknik kapsam kullanıcı tarafından kabul edildi, yalnız yerel commit; nihai ürün kabulü değildir. Push ve sürüm yok. Rapor `docs/reports/PHASE_23_REPORT.md`. Açık: VIS23-01…12.
 
-## Phase 24 — S Browser (yalnız gereksinim; başlatılmadı)
+## Phase 24 — S Browser (teknik kapsam ACCEPTED, 2026-12-10; yalnız yerel commit — `docs/reports/PHASE_24_REPORT.md`, ADR-0036)
 - Düşük bellek: uyuyan sekmeler, bellek tasarrufu, sekmelerin tembel geri yüklenmesi, güvenli askıya alma (form, medya, indirme ve görüşme korunur).
 - Sekme başına süreç ve bellek izleme.
 - AI kenar paneli yalnız istenince yüklenir.

@@ -250,7 +250,9 @@ try {
 
   group = "modules";
   const mods = await invoke(page, "modules_list"); const M = (id) => mods.find((m) => m.manifest.id === id);
-  check("21 built-in modules (Phase 22: +developer, +terminal), no future module listed", mods.length === 21 && ["developer", "terminal"].every((x) => mods.some((m) => m.manifest.id === x)) && !mods.some((m) => /browser|vision|session|avatar|life|plugin/.test(m.manifest.id)), mods.length);
+  // expectation updated in Phase 24: Phase 23 added "vision" and Phase 24 "browser" (the S Browser gateway); both are
+  // real built-in modules now, so the "no future module" list no longer names them
+  check("23 built-in modules (Phase 22: +developer, +terminal; Phase 23: +vision; Phase 24: +browser), no future module listed", mods.length === 23 && ["developer", "terminal", "vision", "browser"].every((x) => mods.some((m) => m.manifest.id === x)) && !mods.some((m) => /session|avatar|life|plugin/.test(m.manifest.id)), mods.length);
   check("core has no switch, Remote is locked", !M("projects").canToggle && M("remote").state === "disabled" && M("remote").why === "locked" && (await invokeErr(page, "modules_set_enabled", { id: "projects", enabled: false })).endsWith("noSwitch") && (await invokeErr(page, "modules_set_enabled", { id: "remote", enabled: true })).endsWith("noSwitch"));
   check("unknown module refused", (await invokeErr(page, "modules_set_enabled", { id: "../x", enabled: true })).startsWith("REJECTED"));
   for (const [id, cmd, args] of [["storage", "storage_get_overview", {}], ["intelligence", "intel_get_overview", {}], ["voice", "voice_get_status", {}], ["atlas", "atlas_get_graph", { query: {} }]]) {

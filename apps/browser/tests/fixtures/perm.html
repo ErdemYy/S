@@ -1,0 +1,5 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Fixture Permission</title></head>
+<body><script>
+window.geo = 'pending';
+navigator.geolocation.getCurrentPosition(() => { window.geo = 'granted'; }, (e) => { window.geo = 'denied:' + e.code; });
+</script></body></html>

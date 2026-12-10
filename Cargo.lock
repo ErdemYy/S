@@ -3381,6 +3381,32 @@ dependencies = [
 ]
 
 [[package]]
+name = "s-browser"
+version = "0.9.0-beta.4"
+dependencies = [
+ "idna",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "url",
+]
+
+[[package]]
+name = "s-browser-app"
+version = "0.9.0-beta.4"
+dependencies = [
+ "embed-resource",
+ "s-ai",
+ "s-browser",
+ "serde",
+ "serde_json",
+ "webview2-com",
+ "windows",
+ "windows-core",
+]
+
+[[package]]
 name = "s-control"
 version = "0.9.0-beta.4"
 dependencies = [
@@ -3429,6 +3455,7 @@ dependencies = [
  "s-atlas",
  "s-automation",
  "s-backup",
+ "s-browser",
  "s-control",
  "s-core",
  "s-desk",

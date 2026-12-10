@@ -1610,6 +1610,7 @@ pub fn notice_key(k: NoticeKind) -> &'static str {
         K::DevStopped => "isl.n.devStopped",
         K::VisionDone => "isl.n.visionDone",
         K::VisionFailed => "isl.n.visionFailed",
+        K::BrowserDownload => "isl.n.browserDownload",
     }
 }
 

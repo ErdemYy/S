@@ -91,3 +91,37 @@ Ayrıntılı maddeler `docs/QA_OPEN_ITEMS.md` dosyasındadır; birleştirilmiş 
 | Yerel görüntü modeli | Desteklenir, indirilmez; ölçülmedi | VIS23-11 |
 | PDF girişi, serbest çizim | Uygulanmadı | VIS23-12 |
 | Uzaktan görüntü / izleme | Yok (güvenlik kararı) | `docs/VISION_PRIVACY_MODEL.md` |
+
+## Phase 24 — S Browser (2026-12-10)
+| Özellik | Durum | Madde / kanıt |
+|---|---|---|
+| Bağımsız SBrowser.exe (S kapalıyken çalışır; S tarayıcı süreci başlatmaz) | Uygulandı ve doğrulandı | qa-browser `start.*`, `gateway.sGoneBrowserWorks` |
+| Gezinme, adres çubuğu, yerel öneriler, arama motoru seçimi | Uygulandı ve doğrulandı | `nav.*` |
+| Tehlikeli şemalar, arayüz kökeni, dış protokoller | Uygulandı ve doğrulandı | `nav.scheme.*`, `trust.*` |
+| Web sayfasından yerel köprü yok | Uygulandı ve doğrulandı | `trust.noTauri`, `trust.noHostObjects`, `trust.postMessageInert`; BRW-06 |
+| Sekmeler, gruplar, sabitleme, yeniden açma, sıralama | Uygulandı ve doğrulandı | `tabs.*` |
+| Dikey/yatay sekmeler (yeniden yüklemeden) | Uygulandı ve doğrulandı | `tabs.vertical`, `tabs.layout.noReload` |
+| Bölünmüş görünüm | Uygulandı ve doğrulandı | `split.*` |
+| Yer imleri, geçmiş, geçmişi kapatma | Uygulandı ve doğrulandı | `bookmarks.*`, `history.*` |
+| Yer imi HTML içe/dışa aktarma | Manuel QA gerekli | BRW-16 |
+| İndirmeler (üzerine yazmama, yol geçişi, iptal, risk onayı) | Uygulandı ve doğrulandı | `download.*` |
+| İndirme duraklat/sürdür, Farklı kaydet | Manuel QA gerekli | BRW-16 |
+| Site izinleri (köken + profil) | Uygulandı ve doğrulandı | `perm.*`; gerçek aygıt BRW-17 |
+| Açılır pencere politikası | Uygulandı ve doğrulandı | `popup.*` |
+| Sertifika hatası (atlatma yok) | Uygulandı ve doğrulandı | `cert.*` |
+| Memory Saver: gerçek uyku, atma, koruma, otomatik | Uygulandı ve doğrulandı | `saver.*` |
+| Tembel oturum geri yükleme | Uygulandı ve doğrulandı | `session.*` |
+| Profiller, gizli pencere | Uygulandı ve doğrulandı | `profile.*`, `private.*` |
+| Görev yöneticisi | Uygulandı; görsel kabul bekliyor | BRW-04 |
+| Project Spaces (S projesiyle isteğe bağlı eşleme) | Uygulandı | `gateway.projects` |
+| Asistan paneli (onay sınırı) | Kısmi: onay sınırı doğrulandı, başarılı yanıt yolu denenmedi | `gateway.ai.*`; BRW-14 |
+| Vision'a sayfa görüntüsü | Kısmi: kapalı yol doğrulandı | `gateway.vision.*`; BRW-15 |
+| Knowledge'a not | Uygulandı ve doğrulandı | `gateway.saveNote` |
+| Developer Hub kayıtlı portlar | Uygulandı ve doğrulandı (tarama yok) | `gateway.devLinks` |
+| S Command girdileri | Uygulandı ve doğrulandı | `gateway.command` |
+| Sesli tarayıcı komutları | Uygulanmadı | BRW-11 |
+| Klavye kısayolları | Manuel QA gerekli | BRW-03 |
+| Uzantılar | Desteklenmiyor | BRW-05 |
+| Parola yöneticisi / otomatik doldurma | Desteklenmiyor | BRW-09 |
+| Varsayılan tarayıcı kaydı | Uygulanmadı | BRW-07 |
+| DRM / yayın servisleri | Manuel QA gerekli | BRW-08 |

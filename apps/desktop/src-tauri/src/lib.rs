@@ -6,6 +6,7 @@ mod assistant_cmd;
 mod atlas_cmd;
 mod automation_cmd;
 mod backup_cmd;
+mod browser_cmd;
 mod commands;
 mod control_assistant;
 mod control_cmd;
@@ -358,6 +359,8 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             terminal_cmd::terminal_resize,
             terminal_cmd::terminal_close_window,
             terminal_cmd::terminal_share,
+            browser_cmd::browser_status,
+            browser_cmd::browser_launch,
             terminal_cmd::terminal_take_share,
             backup_cmd::backup_get_status,
             backup_cmd::backup_list,
@@ -657,6 +660,7 @@ fn setup(app: &mut tauri::App, started: Instant) -> Result<(), Box<dyn std::erro
     let vision = vision_cmd::build(&dir, test_mode);
     app.manage(AppState {
         vision,
+        browser: Default::default(),
         developer,
         terminal,
         backup: Some(backup),
@@ -698,6 +702,8 @@ fn setup(app: &mut tauri::App, started: Instant) -> Result<(), Box<dyn std::erro
         started,
     });
     modules_cmd::apply(&app.state::<AppState>());
+    // Phase 24: an idle link listener only (no browser process); only if SBrowser.exe is next to S
+    browser_cmd::start(app.handle(), test_mode);
     automation.set_host(automation_host);
     automation.start();
     {
