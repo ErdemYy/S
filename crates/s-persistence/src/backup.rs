@@ -44,6 +44,7 @@ pub enum Group {
     KnowledgeSources,
     Notes,
     Research,
+    Sessions,
 }
 
 /// How a restore treats records that exist now.
@@ -58,7 +59,7 @@ pub enum Strategy {
 }
 
 impl Group {
-    pub const ALL: [Group; 19] = [
+    pub const ALL: [Group; 20] = [
         Group::Settings,
         Group::Appearance,
         Group::Dock,
@@ -78,6 +79,7 @@ impl Group {
         Group::KnowledgeSources,
         Group::Notes,
         Group::Research,
+        Group::Sessions,
     ];
     pub fn strategy(self) -> Strategy {
         match self {
@@ -86,7 +88,8 @@ impl Group {
             | Group::Chats
             | Group::AiTasks
             | Group::KnowledgeSources
-            | Group::Research => Strategy::AddMissing,
+            | Group::Research
+            | Group::Sessions => Strategy::AddMissing,
             Group::Notes => Strategy::Merge,
             _ => Strategy::Replace,
         }
@@ -287,7 +290,18 @@ fn tabs(g: Group) -> &'static [Tab] {
             ..t("research_settings", &["key"], false)
         },
     ];
+    // saved sessions are references only; every one is checked again when a restore is planned, so a session from
+    // another computer cannot start anything by itself. The restore journal (what ran on this computer) stays out.
+    const SESSIONS: &[Tab] = &[
+        t("work_sessions", &["id"], true),
+        t("work_session_revisions", &["session_id", "number"], false),
+        Tab {
+            filter: "s.key = 'settings'",
+            ..t("work_session_settings", &["key"], false)
+        },
+    ];
     match g {
+        Group::Sessions => SESSIONS,
         Group::Research => RESEARCH,
         Group::Projects => PROJECTS,
         Group::Workspaces => WORKSPACES,

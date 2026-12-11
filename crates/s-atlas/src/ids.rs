@@ -111,6 +111,9 @@ pub fn research_session(id: &str) -> String {
 pub fn research_source(session: &str, source: &str) -> String {
     format!("rsrc:{}:{}", part(session), part(source))
 }
+pub fn work_session(id: &str) -> String {
+    format!("ses:{}", part(id))
+}
 pub fn department(d: &str) -> String {
     format!("dept:{}", part(d))
 }

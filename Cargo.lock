@@ -3604,6 +3604,7 @@ dependencies = [
  "s-remote",
  "s-research",
  "s-security",
+ "s-session",
  "s-storage",
  "s-system",
  "s-terminal",
@@ -3781,6 +3782,19 @@ dependencies = [
  "specta",
  "windows",
  "windows-registry",
+]
+
+[[package]]
+name = "s-session"
+version = "0.9.0-beta.4"
+dependencies = [
+ "s-browser",
+ "s-persistence",
+ "s-security",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "specta",
 ]
 
 [[package]]

@@ -55,6 +55,9 @@ pub enum NoticeKind {
     // Phase 25 — S Web Intelligence (state only; never the question, a source or an address)
     ResearchDone,
     ResearchFailed,
+    // Phase 26 — S Session Studio (opt-in; state only, never a session's name or content)
+    SessionDone,
+    SessionFailed,
 }
 
 impl NoticeKind {
@@ -86,6 +89,8 @@ impl NoticeKind {
             K::BrowserDownload => true,
             // Research › Privacy has its own switch; the AI group setting also applies
             K::ResearchDone | K::ResearchFailed => s.ai,
+            // Session Studio › Settings has its own switch (off by default)
+            K::SessionDone | K::SessionFailed => true,
         }
     }
     /// Always shown even in quiet hours (the user must act).

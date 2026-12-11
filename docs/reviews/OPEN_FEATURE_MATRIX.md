@@ -149,3 +149,21 @@ Ayrıntılı maddeler `docs/QA_OPEN_ITEMS.md` dosyasındadır; birleştirilmiş 
 | Gizlilik: geçmiş kapatma, saklama, metin silme, Brave sonuçları yalnız bellekte | Uygulandı ve doğrulandı | QA; şifreleme WI-08 |
 | Proxy desteği | Desteklenmiyor (bilinçli) | WI-05 |
 | Proactive / Note Studio / Plugin sözleşmeleri | Yalnız tip | WI-13 |
+
+## Phase 26 — S Session Studio (2026-12-11)
+| Özellik | Durum | Madde / kanıt |
+|---|---|---|
+| Oturum, revizyon, şablon, karşılaştırma | Uygulandı ve doğrulandı | qa-session `records` |
+| Kaydetme (pencere, sekme, terminal, servis, referans) | Uygulandı ve doğrulandı | qa-session `capture`; WSL/venv SES-10 |
+| Önizleme ve özetine bağlı onay | Uygulandı ve doğrulandı | qa-session `restore` |
+| Uygulama ve pencere düzeni | Uygulandı ve doğrulandı (tek monitör) | gerçek uygulama ve çoklu monitör SES-01 |
+| S Browser sekmeleri (tembel) | Uygulandı ve doğrulandı | qa-session `browser`; Space/bölünmüş SES-09 |
+| Servislerin ayrı onayı | Uygulandı ve doğrulandı | qa-session `service approval` |
+| İptal, kısmi hazırlama, kurtarma | Uygulandı ve doğrulandı | qa-session `cancel and recovery` |
+| AI oturum devamı | Manuel QA gerekli | SES-03 |
+| Asistan ve ses bağlantıları | Uygulandı (birim testi); ses Manuel | SES-12 |
+| Yedek `sessions` kategorisi | Uygulandı ve doğrulandı | qa-backup 98/98 |
+| Island, Timeline, hatırlatma, kapanışta güncelleme | Uygulandı, native sınanmadı | SES-13 |
+| Personal Intelligence kullanımı | Uygulanmadı (bilinçli) | SES-11 |
+| Windows sanal masaüstü, uygulama içi durum | Desteklenmiyor | SES-04, SES-05 |
+| Session Studio görsel kabulü | Manuel QA gerekli | SES-02 |

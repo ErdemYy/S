@@ -478,3 +478,26 @@ Kapanan: PI-02, PI-04, PI-05, PI-09 (yukarıda, kanıtla). Phase 17 maddeleri (R
 | WI-18 | Araştırma AI sentezi gerçek bir modelle hiç denenmedi; kalitesi bilinmiyor | Sentez | MANUAL | Yalnız sentetik 127.0.0.1 modelleriyle doğrulandı. |
 | WI-19 | Phase 25 S Browser benchmark'ı tek koşu; çok sekmeli senaryolar %2–7 yüksek, nedeni ayırt edilemiyor | Performans | AÇIK | Tekrarlı ölçüm Phase 33/36. |
 | WI-20 | Phase 25 son kodunda tam Rust koşusu eksikti | Test | KAPANDI | `cargo test --workspace -j 1` tek koşu 2026-12-11: 647 geçti, 0 başarısız, 5 ignored. |
+
+## Phase 26 — S Session Studio (2026-12-11)
+| ID | Konu | Alan | Durum | Not |
+|---|---|---|---|---|
+| SES-01 | Gerçek uygulamalar, ikinci monitör, farklı DPI ve çözünürlükle hazırlama denenmedi | Pencere düzeni | MANUAL | Yalnız zararsız test penceresiyle tek monitörde doğrulandı. Monitör yedeği Phase 05 birim testlerinde. |
+| SES-02 | Session Studio görsel kabulü, Narrator ve %125–200 ölçek denetimi yapılmadı | Arayüz | KULLANICI İNCELEMESİ | TR/EN, açık/koyu, 16 rota ve etiket denetimi otomatik geçti. |
+| SES-03 | Claude / Codex oturum devamı gerçek hesapla denenmedi | AI | MANUAL | Oturum yalnız görev bağlantısı verir; resmî devam Phase 15 akışında. Codex otomatik görevi kapalı (ORC-03). |
+| SES-04 | Windows sanal masaüstleri | Pencere düzeni | DESTEKLENMİYOR | Resmî `IVirtualDesktopManager` yalnız sorgulama ve taşıma sunar; listeleme/oluşturma yok. |
+| SES-05 | Uygulama içi durum (açık dosya, imleç, kaydedilmemiş iş) geri gelmez | Süreklilik | DESTEKLENMİYOR | Genel bir Windows arayüzü yok; süreç belleği kopyası bilinçli olarak yapılmaz. |
+| SES-06 | Oturum kayıtları (adresler, notlar) şifresiz | Gizlilik | AÇIK | Arayüzde ve kılavuzda yazılı. KN-11 ve WI-08 ile aynı karar. |
+| SES-07 | Aynı uygulamanın birden çok penceresi tek kayıt | Pencere düzeni | AÇIK | Uygulama başına bir pencere kaydedilir; birden çok açıksa kullanıcı seçer. |
+| SES-08 | S Browser ve S Terminal pencereleri düzene dahil değil; düzen bunlardan önce uygulanır | Pencere düzeni | AÇIK | Uygulama + düzen Workspaces'in tek onaylı planıdır. |
+| SES-09 | S Browser: yalnız varsayılan profil; Space ve bölünmüş görünüm geri yüklemesi native sınanmadı | Tarayıcı | AÇIK | Sekme, sabitleme, grup, etkin sekme ve tembel yükleme doğrulandı. |
+| SES-10 | WSL terminali, sanal ortam (venv) ve terminal bölünmüş düzeni yakalanmıyor | Terminal | AÇIK | WSL dağıtımı oturum kaydında yok; S Terminal'de bölünmüş düzen yok. |
+| SES-11 | Personal Intelligence oturum bilgisini kullanmıyor | Entegrasyon | AÇIK | Bilinçli: izinsiz aktarım yok; izinli okuma tasarlanmadı. |
+| SES-12 | Ses: Asistan niyetleri birim testli; gerçek mikrofonla denenmedi | Ses | MANUAL | Komutlar yalnız ekran açar. |
+| SES-13 | Kapanışta güncelleme, kaydetme hatırlatması, bellek sınırı, Island ve Timeline kaydı native sınanmadı | Test | AÇIK | İlk üçü birim testli; hepsi varsayılan kapalı veya koşullu. |
+| SES-14 | Studio gezildikten sonra WebView2 belleği geri verilmiyor | Performans | AÇIK | Yalın ölçüm 136 → 153 MB (Research kontrolü 137 → 157). Uzun QA sonunda 245 MB. |
+| SES-15 | Note Studio, Proactive ve 3D World sözleşmeleri yalnız tip | Gelecek | AÇIK | Phase 27/29/32 kapsamı. |
+| SES-16 | Web Intelligence uygulama içi Dock'ta ve `G R` kısayolunda yoktu (Phase 25 eksiği) | Arayüz | KAPANDI | qa-session 90/90 (2026-12-11): Dock'ta simgeyle listelenir, G R ve G J açar. |
+| SES-17 | qa-vision ve qa-web-intelligence'ın TR/EN + açık/koyu döngüsü dili ve temayı gerçekte değiştirmiyordu | Test | KAPANDI | düzeltilen qa-vision 87/87 ve qa-web-intelligence 87/87 (2026-12-11); dil ve tema sayfada denetlenir. |
+| SES-18 | 'Kalanı önizle', ilk seferde kullanıcının çıkardığı adımı yeniden seçiyordu | Kurtarma | KAPANDI | qa-session 90/90 + s-session birim testi (2026-12-11). |
+| SES-19 | Phase 26 son doğrulaması tamamlanmadı: clippy, tam Rust testi, son S.exe, etkilenen native paketler | Test | KAPANDI | 2026-12-11: clippy PASS, cargo test --workspace 663/0, release S.exe, etkilenen 10 native paket geçti. |

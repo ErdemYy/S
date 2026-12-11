@@ -156,8 +156,15 @@ pub struct App {
     runtime_version: String,
     new_runtime: bool,
     initial: Option<Command>,
+    /// commands that arrived before the saved session was restored and wait for an answer
+    asked: Vec<Ask>,
     closing: bool,
 }
+
+type Ask = (
+    Command,
+    std::sync::mpsc::Sender<s_browser::gateway::CmdReply>,
+);
 
 fn now() -> i64 {
     s_browser::now_ms()
@@ -265,6 +272,7 @@ impl App {
             runtime_version: String::new(),
             new_runtime: false,
             initial,
+            asked: vec![],
             closing: false,
         })
     }
@@ -439,6 +447,9 @@ impl App {
         }
         if let Some(c) = self.initial.take() {
             self.command(c);
+        }
+        for (c, tx) in std::mem::take(&mut self.asked) {
+            self.ask(c, tx);
         }
         if self.settings.s_link {
             self.link_hello();
@@ -1035,6 +1046,7 @@ impl App {
             Ev::Remote(r) => match r {
                 Remote::Link { req, res } => self.on_link(req, res),
                 Remote::Command(c) => self.command(c),
+                Remote::Ask(c, tx) => self.ask(c, tx),
             },
         }
     }
@@ -1842,8 +1854,183 @@ impl App {
         }
     }
 
+    /// Phase 26: commands whose sender (S, verified by its image) waits for an answer.
+    fn ask(&mut self, c: Command, tx: std::sync::mpsc::Sender<s_browser::gateway::CmdReply>) {
+        use s_browser::gateway::CmdReply;
+        if !self.ready {
+            // the window is still starting; its own saved session comes first
+            if self.asked.len() < 4 {
+                self.asked.push((c, tx));
+            }
+            return;
+        }
+        let reply = match c {
+            // a private window serves no command pipe; this only makes it impossible by construction
+            _ if self.private => return,
+            Command::TabList {} => self.tab_list(),
+            Command::RestoreTabs { set } => self.restore_tabs(&set),
+            c => {
+                self.command(c);
+                CmdReply::Done {}
+            }
+        };
+        let _ = tx.send(reply);
+    }
+
+    /// Addresses and arrangement of this window's web tabs. No titles, no page content.
+    fn tab_list(&self) -> s_browser::gateway::CmdReply {
+        use s_browser::gateway::{MAX_SET_TABS, MAX_SET_URL, SetGroup, SetTab, TabSet};
+        let web: Vec<&s_browser::tabs::Tab> = self
+            .tabs
+            .tabs
+            .iter()
+            .filter(|t| {
+                t.url.starts_with("http")
+                    && t.url.len() <= MAX_SET_URL
+                    && addr::nav_policy(&t.url) == addr::Nav::Allow
+            })
+            .collect();
+        let left_out = (self.tabs.tabs.len() - web.len().min(MAX_SET_TABS)) as u32;
+        let web = &web[..web.len().min(MAX_SET_TABS)];
+        let at = |id: TabId| web.iter().position(|t| t.id == id).map(|i| i as u32);
+        let groups: Vec<&s_browser::tabs::Group> = self
+            .tabs
+            .groups
+            .iter()
+            .filter(|g| web.iter().any(|t| t.group == Some(g.id)))
+            .take(12)
+            .collect();
+        s_browser::gateway::CmdReply::Tabs {
+            set: TabSet {
+                space: self.space.and_then(|s| {
+                    let all = self.store.spaces().unwrap_or_default();
+                    all.into_iter().find(|x| x.id == s).map(|x| x.name)
+                }),
+                tabs: web
+                    .iter()
+                    .map(|t| SetTab {
+                        url: t.url.clone(),
+                        pinned: t.pinned,
+                        group: t
+                            .group
+                            .and_then(|g| groups.iter().position(|x| x.id == g))
+                            .map(|i| i as u32),
+                    })
+                    .collect(),
+                groups: groups
+                    .iter()
+                    .map(|g| SetGroup {
+                        name: g.name.clone(),
+                        color: g.color.clone(),
+                    })
+                    .collect(),
+                active: self.tabs.active.and_then(at),
+                split: match self.panes[..] {
+                    [a, b] => at(a).zip(at(b)),
+                    _ => None,
+                },
+            },
+            left_out,
+        }
+    }
+
+    /// Tabs of a saved S session. Lazy whatever the browser's own start setting says: every tab is an address until it
+    /// is opened; only the active one (two in a split) loads. An address that is already open is used as it is.
+    fn restore_tabs(&mut self, set: &s_browser::gateway::TabSet) -> s_browser::gateway::CmdReply {
+        let blank = match &self.tabs.tabs[..] {
+            [t] if t.url == NEWTAB => Some(t.id),
+            _ => None,
+        };
+        let space = set.space.as_ref().and_then(|n| {
+            let all = self.store.spaces().unwrap_or_default();
+            all.into_iter().find(|s| s.name.eq_ignore_ascii_case(n))
+        });
+        match (&space, &set.space) {
+            (Some(s), _) => self.space = Some(s.id),
+            (None, Some(_)) => self.send(json!({"t": "notice", "key": "brw.space.unknown"})),
+            _ => {}
+        }
+        let mut gids: Vec<Option<u32>> = vec![None; set.groups.len()];
+        let (mut opened, mut reused, mut refused) = (0, 0, 0);
+        let mut ids: Vec<Option<TabId>> = vec![];
+        for t in &set.tabs {
+            if let Some(x) = self.tabs.tabs.iter().find(|x| x.url == t.url) {
+                ids.push(Some(x.id));
+                reused += 1;
+                continue;
+            }
+            let Ok(id) = self.tabs.open(&t.url, "", None) else {
+                ids.push(None);
+                refused += 1;
+                continue;
+            };
+            opened += 1;
+            if let Some(x) = self.tabs.get_mut(id) {
+                x.space = self.space;
+            }
+            if t.pinned {
+                let _ = self.tabs.set_pinned(id, true);
+            } else if let Some(i) = t.group.map(|g| g as usize) {
+                let sg = &set.groups[i];
+                let color = if s_browser::store::valid_color(&sg.color) {
+                    sg.color.as_str()
+                } else {
+                    s_browser::store::COLORS[0]
+                };
+                let g = *gids[i].get_or_insert_with(|| {
+                    self.tabs
+                        .groups
+                        .iter()
+                        .find(|x| !sg.name.is_empty() && x.name == sg.name)
+                        .map(|x| x.id)
+                        .unwrap_or_else(|| self.tabs.restore_group(&sg.name, color, false))
+                });
+                let _ = self.tabs.set_group(id, Some(g));
+            }
+            ids.push(Some(id));
+        }
+        self.tabs.prune_groups();
+        let of = |i: u32| ids.get(i as usize).copied().flatten();
+        let show = set
+            .active
+            .and_then(of)
+            .or_else(|| ids.iter().flatten().next().copied());
+        if let Some(b) = blank.filter(|_| opened > 0) {
+            // the empty start page gives way
+            self.panes.retain(|p| *p != b);
+            let _ = self.tabs.close(b, false);
+            self.drop_view(b);
+        }
+        self.panes.truncate(1);
+        self.focus_pane = 0;
+        if let Some(id) = show {
+            self.show_tab(id);
+        }
+        if let Some((a, b)) = set
+            .split
+            .and_then(|(a, b)| of(a).zip(of(b)))
+            .filter(|(a, b)| a != b)
+        {
+            self.panes = vec![a, b];
+            for id in [a, b] {
+                self.ensure_view(id, None);
+            }
+            let _ = self.tabs.activate(a);
+            self.apply_layout();
+        }
+        self.touch();
+        crate::focus(self.hwnd);
+        s_browser::gateway::CmdReply::Restored {
+            opened,
+            reused,
+            refused,
+        }
+    }
+
     pub fn command(&mut self, c: Command) {
         match c {
+            // only through `ask` (their sender waits for an answer)
+            Command::TabList {} | Command::RestoreTabs { .. } => {}
             Command::Open { url } => {
                 // an untouched new tab page is reused; otherwise the address opens in a new tab
                 let blank = self

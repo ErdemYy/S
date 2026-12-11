@@ -114,3 +114,8 @@ s-research-*.html
 s-research-*.json
 s-test-research*/
 apps/desktop/tests/out/phase25/
+
+# Phase 26: S Session Studio data — session records, notes and QA output are never scanned (records live in S's database,
+# which is already excluded)
+s-test-ses*/
+apps/desktop/tests/out/phase26/

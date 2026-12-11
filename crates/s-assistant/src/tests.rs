@@ -3598,3 +3598,71 @@ fn research_requests_open_the_studio_and_stay_local() {
         "nothing is sent anywhere"
     );
 }
+
+#[test]
+fn work_session_requests_are_links_and_stay_local() {
+    let projects = [Named {
+        id: "p0123456789abcdef".into(),
+        name: "AFET360".into(),
+    }];
+    let cat = Catalog {
+        projects: &projects,
+        workspaces: &[],
+        workflows: &[],
+        apps: &[],
+        context_project: None,
+    };
+    let p = Some("p0123456789abcdef".to_owned());
+    for (t, view, project) in [
+        ("Dün kaldığım çalışma ortamını göster", "continue", None),
+        ("Son çalışma ortamımı göster", "continue", None),
+        (
+            "AFET360 projesinin çalışma oturumunu hazırla",
+            "preview",
+            p.clone(),
+        ),
+        (
+            "AFET360 araştırma ortamımı açmak için plan hazırla",
+            "preview",
+            p.clone(),
+        ),
+        ("AFET360 projesine devam et", "preview", p.clone()),
+        ("Son session'ımı kaydet", "capture", None),
+        ("Çalışma oturumumu kaydet", "capture", None),
+        ("Araştırma oturumumu hazırla", "preview", None),
+        ("show my last work session", "continue", None),
+        ("save my work session", "capture", None),
+        ("restore my last work session", "preview", None),
+    ] {
+        match intent::resolve(t, &cat) {
+            Resolution::Intent(Intent::Sessions {
+                view: v,
+                project: x,
+            }) => assert_eq!((v, x), (view, project), "{t}"),
+            other => panic!("{t}: {other:?}"),
+        }
+    }
+    // other kinds of session keep their meaning
+    for t in [
+        "Claude oturumlarını göster",
+        "odak oturumu başlat",
+        "araştırma yap",
+    ] {
+        assert!(
+            !matches!(
+                intent::resolve(t, &cat),
+                Resolution::Intent(Intent::Sessions { .. })
+            ),
+            "{t}"
+        );
+    }
+    let r = rig();
+    let SendOutcome::Started {
+        conversation_id, ..
+    } = r.a.send(input("Çalışma oturumumu kaydet")).unwrap()
+    else {
+        panic!("local")
+    };
+    assert_eq!(wait(&r, &conversation_id), TurnState::Done);
+    assert!(r.https.seen.lock().unwrap().is_empty());
+}

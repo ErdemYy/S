@@ -18,6 +18,7 @@ import { ProjectAutomations } from "./ProjectAutomations";
 import { ProjectDeveloper } from "./ProjectDeveloper";
 import { ProjectAtlas } from "./ProjectAtlas";
 import { ProjectResume } from "./ProjectResume";
+import { ProjectSessions } from "./ProjectSessions";
 import { Conf, Cover, fmtDate, since, Status, TechTags } from "./ui";
 
 const TABS = ["overview", "git", "runtime", "notes", "activity"] as const;
@@ -83,7 +84,7 @@ export function Mission({ route }: { route: Route }) {
       <div className="tabs" role="tablist" aria-label={s.name}>{TABS.map((x) => <button key={x} type="button" role="tab" id={`tab-${x}`} aria-controls="panel" aria-selected={x === tab} tabIndex={x === tab ? 0 : -1} onClick={() => go(x)}
         onKeyDown={(e) => { const i = TABS.indexOf(x); const n = e.key === "ArrowRight" ? (i + 1) % TABS.length : e.key === "ArrowLeft" ? (i - 1 + TABS.length) % TABS.length : -1; if (n >= 0) { e.preventDefault(); go(TABS[n]); requestAnimationFrame(() => document.getElementById(`tab-${TABS[n]}`)?.focus()); } }}>{t(`pd.tab.${x}`)}</button>)}</div>
       <div id="panel" role="tabpanel" aria-labelledby={`tab-${tab}`} tabIndex={0}>
-        {tab === "overview" && <><ProjectResume id={s.id} /><Overview d={d} /></>}
+        {tab === "overview" && <><ProjectResume id={s.id} /><ProjectSessions id={s.id} /><Overview d={d} /></>}
         {tab === "git" && <GitPanel id={s.id} git={git} onRefresh={() => commands.projectsGetGit(s.id, true).then(setGit, (e) => toast(t(errKey(e))))} />}
         {tab === "runtime" && <RuntimePanel rt={rt} />}
         {tab === "notes" && <Notes d={d} onChange={(nd) => setD(nd)} />}

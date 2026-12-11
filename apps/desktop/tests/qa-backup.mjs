@@ -58,7 +58,7 @@ const status = () => invoke(page, "backup_get_status");
 const list = () => invoke(page, "backup_list");
 const hist = () => invoke(page, "backup_get_history");
 const idle = (ms = 120000) => until(async () => !(await status()).op, ms);
-const ALL = ["settings", "appearance", "dock", "island", "control", "projects", "workspaces", "automations", "focus", "timeline", "assistantPrefs", "chats", "aiTasks", "profile", "memory", "goals", "knowledgeSources", "notes", "research"];
+const ALL = ["settings", "appearance", "dock", "island", "control", "projects", "workspaces", "automations", "focus", "timeline", "assistantPrefs", "chats", "aiTasks", "profile", "memory", "goals", "knowledgeSources", "notes", "research", "sessions"];
 const req = (x = {}) => ({ categories: ALL, chats: null, notes: null, protection: "account", password: null, plainAck: false, ...x });
 /** create and return [history row, new list item] */
 async function make(x) { const before = new Set((await list()).map((i) => i.id)); await invoke(page, "backup_create", { request: req(x) }); await idle(); return [(await hist())[0], (await list()).find((i) => !before.has(i.id))]; }
@@ -100,9 +100,9 @@ try {
   await start();
 
   group = "create through the screen";
-  await go("#/backup/create"); await until(() => page.eval("document.querySelectorAll('.bkp-cats input').length === 19"));
-  // Phase 25 added the "research" category (18 → 19)
-  check("19 categories, all preselected, create disabled without a folder", await page.eval("document.querySelectorAll('.bkp-cats input:checked').length === 19 && document.querySelector('[data-a=create]').disabled"));
+  await go("#/backup/create"); await until(() => page.eval("document.querySelectorAll('.bkp-cats input').length === 20"));
+  // Phase 25 added "research" (18 → 19), Phase 26 "sessions" (19 → 20)
+  check("20 categories, all preselected, create disabled without a folder", await page.eval("document.querySelectorAll('.bkp-cats input:checked').length === 20 && document.querySelector('[data-a=create]').disabled"));
   await click("[data-a=target]"); await until(() => page.eval("!document.querySelector('[data-a=create]').disabled"));
   check("folder chosen in the native dialog (test answer), create enabled", (await status()).target?.toLowerCase().endsWith(basename(DIR).toLowerCase()));
   await page.eval("document.querySelector('[data-f=prot-password]').click()"); await sleep(150);
@@ -116,7 +116,7 @@ try {
   await until(() => page.eval("!!document.querySelector('.bkp-done')"), 30000);
   check("result and location shown after the engine verified the file", (await q(".bkp-done"))?.includes(files()[0] ?? "?"), await q(".bkp-done"));
   let items = await list(); const acc = items[0];
-  check("one verified, account-protected backup with all categories", items.length === 1 && acc.integrity === "verified" && acc.protection === "account" && acc.categories.length === 19 && acc.own, JSON.stringify({ i: acc.integrity, p: acc.protection }));
+  check("one verified, account-protected backup with all categories", items.length === 1 && acc.integrity === "verified" && acc.protection === "account" && acc.categories.length === 20 && acc.own, JSON.stringify({ i: acc.integrity, p: acc.protection }));
   const raw = readFileSync(join(DIR, files()[0]));
   check("encrypted archive: no content, category, title or path readable", [CONTENT, MEMO, SECRET, "Birinci", "categories", "s-test", "data.db", "appVersion"].every((x) => !raw.includes(x)));
 
@@ -124,7 +124,7 @@ try {
   const [, pl] = await make({ protection: "none", plainAck: true });
   const plain = open(pl.path); const data = inflateRawSync(plain.packed); const tmpDb = join(IMP, "data.db"); writeFileSync(tmpDb, data);
   const ex = new DatabaseSync(tmpDb, { readOnly: true }); const tabs = ex.prepare("SELECT name FROM sqlite_master WHERE type='table'").all().map((x) => x.name);
-  check("manifest: format, id, app, schema, time, categories, size, hash", plain.manifest.format === 1 && plain.manifest.id === pl.id && plain.manifest.schemaVersion === 13 && !!plain.manifest.appVersion && plain.manifest.entries.length === 1 && plain.manifest.entries[0].size === data.length && plain.manifest.entries[0].sha256 === sha(data).toString("hex"));
+  check("manifest: format, id, app, schema, time, categories, size, hash", plain.manifest.format === 1 && plain.manifest.id === pl.id && plain.manifest.schemaVersion === 14 && !!plain.manifest.appVersion && plain.manifest.entries.length === 1 && plain.manifest.entries[0].size === data.length && plain.manifest.entries[0].sha256 === sha(data).toString("hex"));
   check("chosen data is in the copy; the copy passes SQLite's integrity check", data.includes(CONTENT) && ex.prepare("PRAGMA integrity_check").get().integrity_check === "ok");
   // the copy has S's full (empty) schema: what counts is which tables hold rows
   const filled = tabs.filter((t) => ex.prepare(`SELECT count(*) n FROM "${t}"`).get().n > 0); const meta = ex.prepare("SELECT key FROM app_meta").all().map((x) => x.key);
@@ -185,7 +185,7 @@ try {
   await invoke(page, "knowledge_create_note", { input: { title: "zz Sonradan eklenen", body: "yeni", favorite: false, tags: [] } });
   await invoke(page, "modules_set_enabled", { id: "storage", enabled: true });
   let [plan] = await prepare(acc.id);
-  check("preview: differences per category, nothing changed", plan?.diffs.length === 19 && plan.liveOk && count("knowledge_notes") === n0 + 1, JSON.stringify(plan?.diffs.find((d) => d.category === "notes")));
+  check("preview: differences per category, nothing changed", plan?.diffs.length === 20 && plan.liveOk && count("knowledge_notes") === n0 + 1, JSON.stringify(plan?.diffs.find((d) => d.category === "notes")));
   check("wrong or invented token refused", (await invokeErr(page, "backup_execute_restore", { token: "0".repeat(plan.token.length), categories: ["notes"] })).startsWith("REJECTED"));
   check("restart without a confirmed restore refused", (await invokeErr(page, "backup_execute_restart", { retry: false })).startsWith("REJECTED"));
   await invoke(page, "backup_discard_restore"); check("discarded: plan and staging gone", (await status()).plan === null && staging().length === 0);
@@ -199,7 +199,7 @@ try {
   await sql((d) => d.prepare("DELETE FROM knowledge_notes WHERE title = 'zz Birinci not'").run(), true);
   await go("#/backup/restore"); await until(() => page.eval("!!document.querySelector('.bkp-choose')"));
   await click(`.bkp-choose [data-id="${acc.id}"] [data-a=prepare]`); await until(() => page.eval("!!document.querySelector('.bkp-tw')"), 30000);
-  check("difference table in the screen", await page.eval("document.querySelectorAll('.bkp-tw tbody tr').length === 19"));
+  check("difference table in the screen", await page.eval("document.querySelectorAll('.bkp-tw tbody tr').length === 20"));
   await page.eval("document.querySelectorAll('.bkp-tw input:checked').forEach((x) => { if (x.value !== 'notes') document.querySelector('[data-f=re-' + x.value + ']').click(); })"); await sleep(200);
   await click("[data-a=confirm]"); await sleep(300);
   check("confirmation dialog, focus on Cancel", await page.eval("document.querySelector('.dlg[role=alertdialog]') !== null && document.activeElement.dataset.r === '0'"));
@@ -254,7 +254,7 @@ try {
   // expectation updated in Phase 24: Phase 23 added "vision" and Phase 24 "browser" (the S Browser gateway); both are
   // real built-in modules now, so the "no future module" list no longer names them. Phase 25 adds "research" (S Web
   // Intelligence) and the "research" backup category (schema v13).
-  check("24 built-in modules (Phase 22: +developer, +terminal; Phase 23: +vision; Phase 24: +browser; Phase 25: +research), no future module listed", mods.length === 24 && ["developer", "terminal", "vision", "browser", "research"].every((x) => mods.some((m) => m.manifest.id === x)) && !mods.some((m) => /session|avatar|life|plugin/.test(m.manifest.id)), mods.length);
+  check("25 built-in modules (Phase 22: +developer, +terminal; Phase 23: +vision; Phase 24: +browser; Phase 25: +research; Phase 26: +sessions), no future module listed", mods.length === 25 && ["developer", "terminal", "vision", "browser", "research", "sessions"].every((x) => mods.some((m) => m.manifest.id === x)) && !mods.some((m) => /avatar|life|plugin/.test(m.manifest.id)), mods.length);
   check("core has no switch, Remote is locked", !M("projects").canToggle && M("remote").state === "disabled" && M("remote").why === "locked" && (await invokeErr(page, "modules_set_enabled", { id: "projects", enabled: false })).endsWith("noSwitch") && (await invokeErr(page, "modules_set_enabled", { id: "remote", enabled: true })).endsWith("noSwitch"));
   check("unknown module refused", (await invokeErr(page, "modules_set_enabled", { id: "../x", enabled: true })).startsWith("REJECTED"));
   for (const [id, cmd, args] of [["storage", "storage_get_overview", {}], ["intelligence", "intel_get_overview", {}], ["voice", "voice_get_status", {}], ["atlas", "atlas_get_graph", { query: {} }]]) {

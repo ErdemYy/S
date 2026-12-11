@@ -51,6 +51,8 @@ pub enum NodeKind {
     ResearchCollection,
     ResearchSession,
     ResearchSource,
+    /// Phase 26: a work session the user saved (name only; never addresses, notes or window places)
+    WorkSession,
 }
 
 #[derive(
@@ -94,7 +96,7 @@ impl NodeKind {
             Computer | Hardware | Volume | Adapter => Layer::Hardware,
             Process | Service | Port | Container | Wsl => Layer::Runtime,
             Project | StorageSummary => Layer::Projects,
-            Workspace | Application | Monitor => Layer::Workspace,
+            Workspace | Application | Monitor | WorkSession => Layer::Workspace,
             AiProvider | AiSession | AiTask | Department | AssistantContext | Visual => Layer::Ai,
             Document | Note => Layer::Knowledge,
             Workflow | Trigger | Action | Execution => Layer::Automation,
@@ -183,6 +185,7 @@ impl NodeKind {
             ResearchCollection => "researchCollection",
             ResearchSession => "researchSession",
             ResearchSource => "researchSource",
+            WorkSession => "workSession",
             Visual => "visual",
         }
     }
@@ -207,6 +210,8 @@ pub enum Module {
     Vision,
     /// Phase 25: S Web Intelligence
     Research,
+    /// Phase 26: S Session Studio
+    Sessions,
 }
 
 /// How current a node is. `Stale` = last observed longer ago than the source's refresh interval allows;
@@ -311,6 +316,8 @@ pub enum Rel {
     Collects,
     /// Phase 25: research → source it read (evidence)
     Cites,
+    /// Phase 26: project → saved work session; work session → S record it refers to
+    Resumes,
 }
 
 impl Rel {
@@ -352,6 +359,7 @@ impl Rel {
             Researches => "researches",
             Collects => "collects",
             Cites => "cites",
+            Resumes => "resumes",
         }
     }
 }

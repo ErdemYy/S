@@ -584,9 +584,49 @@ const MIGRATIONS: &[(i64, &str)] = &[
         value TEXT NOT NULL CHECK (length(value) <= 4000)
      );",
     ),
+    (
+        14,
+        // v14 (Phase 26): Session Studio. A session is one typed JSON document of references validated by `s-session`
+        // on every read; revisions are bounded copies of that document; the restore journal holds step states only.
+        // No window titles, terminal output, cookies, tokens or file contents. Additive tables only.
+        "CREATE TABLE work_sessions (
+        id            TEXT    PRIMARY KEY CHECK (length(id) = 18 AND id LIKE 'se%'),
+        project_id    TEXT    CHECK (project_id IS NULL OR length(project_id) <= 64),
+        favorite      INTEGER NOT NULL CHECK (favorite IN (0, 1)),
+        archived      INTEGER NOT NULL CHECK (archived IN (0, 1)),
+        template      INTEGER NOT NULL CHECK (template IN (0, 1)),
+        revision      INTEGER NOT NULL CHECK (revision >= 1),
+        created_at    INTEGER NOT NULL,
+        updated_at    INTEGER NOT NULL,
+        last_restored INTEGER,
+        last_result   TEXT    CHECK (last_result IS NULL OR length(last_result) <= 20),
+        json          TEXT    NOT NULL CHECK (length(json) <= 200000)
+     );
+     CREATE INDEX work_sessions_updated ON work_sessions(updated_at);
+     CREATE TABLE work_session_revisions (
+        session_id TEXT    NOT NULL REFERENCES work_sessions(id) ON DELETE CASCADE,
+        number     INTEGER NOT NULL CHECK (number >= 1),
+        created_at INTEGER NOT NULL,
+        note       TEXT    NOT NULL CHECK (length(note) <= 200),
+        changes    TEXT    NOT NULL CHECK (length(changes) <= 40000),
+        json       TEXT    NOT NULL CHECK (length(json) <= 200000),
+        PRIMARY KEY (session_id, number)
+     );
+     CREATE TABLE work_session_restores (
+        id         TEXT    PRIMARY KEY CHECK (length(id) = 18 AND id LIKE 'sr%'),
+        session_id TEXT    NOT NULL CHECK (length(session_id) = 18),
+        started_at INTEGER NOT NULL,
+        state      TEXT    NOT NULL CHECK (length(state) <= 20),
+        json       TEXT    NOT NULL CHECK (length(json) <= 60000)
+     );
+     CREATE TABLE work_session_settings (
+        key   TEXT PRIMARY KEY CHECK (length(key) BETWEEN 1 AND 32),
+        value TEXT NOT NULL CHECK (length(value) <= 4000)
+     );",
+    ),
 ];
 
-pub const LATEST_VERSION: i64 = 13;
+pub const LATEST_VERSION: i64 = 14;
 #[cfg(test)]
 pub(crate) const MIGRATIONS_FOR_TEST: &[(i64, &str)] = MIGRATIONS;
 

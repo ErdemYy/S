@@ -210,8 +210,8 @@ Phase 20A kapsamlı tamamlama **PARTIAL** olarak durduruldu. Önce yeni ürün m
 | 22 | S Developer Hub & Terminal | Teknik kapsam kabul edildi (2026-12-08); ürün incelemesi Phase 34 |
 | 23 | S Vision | Teknik kapsam kabul edildi (2026-12-09) |
 | 24 | S Browser | Teknik kapsam kabul edildi (2026-12-10) |
-| 25 | S Web Intelligence | Uygulandı; kullanıcı incelemesi bekliyor (2026-12-10) |
-| 26 | S Session | Planlandı |
+| 25 | S Web Intelligence | Teknik kapsam kabul edildi (2026-12-11) |
+| 26 | S Session | Uygulandı; kullanıcı incelemesi bekliyor (2026-12-11) |
 | 27 | S Note Studio | Planlandı |
 | 28 | S Life | Planlandı |
 | 29 | S Proactive | Planlandı |
@@ -262,4 +262,10 @@ Phase 20A kapsamlı tamamlama **PARTIAL** olarak durduruldu. Önce yeni ürün m
   - Yalnız resmî sağlayıcı API'leri; Brave sonuçları yalnız bellekte.
   - Model sentezi Assistant'ın tek istek API'siyle yapılır ve atıflar arka uçta denetlenir.
   - Diğer modüller yalnız taslak veya bağlantı üretir.
-- **Açık:** WI-01…17 (gerçek sağlayıcılar ve siteler MANUAL, PubMed ve Semantic Scholar yok, proxy yok).
+- **Açık:** WI-01…20 (gerçek sağlayıcılar ve siteler MANUAL, PubMed ve Semantic Scholar yok, proxy yok).
+
+## Phase 26 — S Session Studio & Workspace Continuity (teknik kapsam kabul edildi 2026-12-11, yalnız yerel commit — `docs/reports/PHASE_26_REPORT.md`, ADR-0038)
+- **Amaç:** çalışma ortamını referans olarak kaydetmek ve kullanıcının onayladığı planla yeniden hazırlamak.
+- **Yapı:** `crates/s-session` (katman 5), `session_cmd.rs`, Session Studio, şema v14, yedekte `sessions` kategorisi.
+- **İlkeler:** oturum yetki vermez; tam plan onayı; servisler ayrı onaylı; komut ve AI görevi yinelenmez; hiçbir şey kapatılmaz; yarım kalan iş kendiliğinden sürmez.
+- **Açık:** SES-01… (`docs/QA_OPEN_ITEMS.md`).

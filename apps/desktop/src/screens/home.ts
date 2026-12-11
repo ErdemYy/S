@@ -26,6 +26,8 @@ import "../core/i18n-dev-core";
 import "../core/i18n-vis-core";
 import { onVis, visState } from "../core/vision";
 import { onRes, resState } from "../core/research";
+import { onSes, sesState } from "../core/session";
+import "../core/i18n-ses-core";
 import { moduleOff } from "../core/modules";
 import "../core/i18n-res-core";
 import { devState, onDev } from "../core/developer";
@@ -97,6 +99,13 @@ function uniStrip(): string {
     if (rs.active) items.push(`<li><a href="#/research/session/${esc(rs.active.id)}">${esc(t("resc.home.active", { t: rs.active.title.slice(0, 60) }))}</a></li>`);
     else if (rs.sessions > 0) items.push(`<li><a href="#/research/sessions">${esc(t("resc.home.kept", { n: rs.sessions }))}</a></li>`);
     if (rs.collections > 0) items.push(`<li><a href="#/research/collections">${esc(t("resc.home.collections", { n: rs.collections }))}</a></li>`);
+  }
+  // Phase 26: the last work session, one that was interrupted, and (opt-in) one not saved since it was prepared
+  const ss = sesState();
+  if (ss?.settings.home) {
+    if (ss.active) items.push(`<li><a href="#/sessions/run">${esc(t("sesc.home.active", { t: ss.active.name.slice(0, 60) }))}</a></li>`);
+    if (ss.interrupted.length) items.push(`<li><a href="#/sessions/recovery">${esc(t("sesc.home.interrupted"))}</a></li>`);
+    if (ss.last) items.push(`<li><a href="#/sessions/continue" data-session>${esc(t(ss.remind && ss.current === ss.last.id ? "sesc.home.remind" : "sesc.home.last", { t: ss.last.name.slice(0, 60) }))}</a></li>`);
   }
   return items.length ? `<ul class="uni-strip" aria-label="${esc(t("uni.home.strip"))}">${items.join("")}</ul>` : `<p class="uni-strip__quiet">${esc(t("uni.home.quiet"))}</p>`;
 }
@@ -311,6 +320,7 @@ export function mountHome(view: HTMLElement) {
   const offDev = isNative ? onDev(() => { if (dead) return; const h = $("#home-uni", view); if (h) h.innerHTML = uniStrip(); }) : () => {};
   const offVis = isNative ? onVis(() => { if (dead) return; const h = $("#home-uni", view); if (h) h.innerHTML = uniStrip(); }) : () => {};
   const offRes = isNative && !moduleOff("research") ? onRes(() => { if (dead) return; const h = $("#home-uni", view); if (h) h.innerHTML = uniStrip(); }) : () => {};
+  const offSes = isNative && !moduleOff("sessions") ? onSes(() => { if (dead) return; const h = $("#home-uni", view); if (h) h.innerHTML = uniStrip(); }) : () => {};
   const offBkp = isNative ? onBackup(() => { if (dead) return; const h = $("#home-uni", view); if (h) h.innerHTML = uniStrip(); }) : () => {};
   const offCtx = isNative ? onContext((c) => {
     if (dead) return;
@@ -369,5 +379,5 @@ export function mountHome(view: HTMLElement) {
     const ring = $(".focus__ring", view); if (ring) { ring.setAttribute("aria-valuenow", String(Math.round(f.progress * 100))); (ring.firstElementChild as HTMLElement).style.setProperty("--p", `${f.progress * 100}%`); }
     const tb = $('[data-f="toggle"]', view); if (tb) tb.textContent = t(f.running ? "home.focus.pause" : f.left < f.total ? "home.focus.resume" : "home.focus.start");
   });
-  return () => { dead = true; clearTimeout(clockTimer); view.removeEventListener("click", onClick); view.removeEventListener("keydown", onKey); offStore(); offFocus(); offSys(); offProj(); offWs(); offSt(); offAi(); offTasks(); offKn(); offAu(); offCtx(); offBkp(); offVis(); offRes(); offDev(); offVoice(); delete root.dataset.home; };
+  return () => { dead = true; offSes(); clearTimeout(clockTimer); view.removeEventListener("click", onClick); view.removeEventListener("keydown", onKey); offStore(); offFocus(); offSys(); offProj(); offWs(); offSt(); offAi(); offTasks(); offKn(); offAu(); offCtx(); offBkp(); offVis(); offRes(); offDev(); offVoice(); delete root.dataset.home; };
 }

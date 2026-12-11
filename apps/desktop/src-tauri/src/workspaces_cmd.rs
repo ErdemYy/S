@@ -34,7 +34,7 @@ fn check_name(name: &str) -> Result<(), SError> {
     }
 }
 
-fn map(e: EngineError) -> SError {
+pub fn map(e: EngineError) -> SError {
     match e {
         EngineError::NotFound => SError::new(ErrorCode::NotFound, "errors.workspaces.notFound"),
         EngineError::Corrupt => SError::new(ErrorCode::Unavailable, "errors.workspaces.corrupt"),

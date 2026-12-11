@@ -95,6 +95,8 @@ struct StoredPlan {
     monitors: Vec<Monitor>,
     steps: Vec<StoredStep>,
     focus: FocusPref,
+    /// Phase 26: the apps of a saved session, not of a workspace record (no history row, no "current" workspace)
+    adhoc: bool,
 }
 
 pub struct Engine {
@@ -764,7 +766,9 @@ impl Engine {
             expires_in_ms: PLAN_TTL.as_millis() as u32,
             focus: sp.focus,
         };
-        *self.pending.lock().unwrap_or_else(|p| p.into_inner()) = Some(sp.workspace_id.clone());
+        if !sp.adhoc {
+            *self.pending.lock().unwrap_or_else(|p| p.into_inner()) = Some(sp.workspace_id.clone());
+        }
         ActivationPlan {
             token: self.plans.issue(sp),
             ..public
@@ -820,6 +824,7 @@ impl Engine {
             monitors: mons,
             steps,
             focus: spec.focus,
+            adhoc: false,
         };
         Ok(self.finish_plan(sp, project, warnings))
     }
@@ -881,8 +886,84 @@ impl Engine {
             monitors: mons,
             steps,
             focus: FocusPref::default(),
+            adhoc: false,
         };
         Ok(self.finish_plan(sp, None, warnings))
+    }
+
+    /// Phase 26: plan the apps and window places of a saved session, with the same rules as a workspace (registry
+    /// identities, live windows, monitors). Nothing is started; `execute` runs it once.
+    pub fn plan_apps(
+        &self,
+        name: &str,
+        project_id: Option<&str>,
+        apps: &[WsApp],
+    ) -> Result<ActivationPlan, EngineError> {
+        if apps.is_empty() || apps.len() > MAX_APPS {
+            return Err(EngineError::Invalid("errors.workspaces.snapshotSize"));
+        }
+        let mons = s_window::monitors();
+        if mons.is_empty() {
+            return Err(EngineError::NoMonitor);
+        }
+        let wins = s_window::enumerate(self.own_pid, &mons);
+        let reg = self.registry();
+        let project = self.project_ok(project_id);
+        let mut warnings = vec![];
+        let steps = apps
+            .iter()
+            .enumerate()
+            .map(|(i, a)| {
+                let slot = a
+                    .slot
+                    .as_ref()
+                    .filter(|s| s.rect.valid())
+                    .map(|s| (s.monitor.clone(), s.rect, s.maximized, None));
+                self.plan_step(
+                    i as u32,
+                    &a.app,
+                    a.with_project,
+                    a.launch,
+                    slot,
+                    &reg,
+                    &wins,
+                    &mons,
+                    project.as_ref(),
+                    &mut warnings,
+                )
+            })
+            .collect();
+        let sp = StoredPlan {
+            kind: PlanKind::Activate,
+            workspace_id: String::new(),
+            workspace_name: clean(name, NAME_MAX),
+            revision: 0,
+            snapshot_id: None,
+            topology: geom::topology_signature(&mons),
+            monitors: mons,
+            steps,
+            focus: FocusPref::default(),
+            adhoc: true,
+        };
+        Ok(self.finish_plan(sp, project, warnings))
+    }
+
+    /// Phase 26: window places of windows the user picked, as app entries of a session (places only, no titles).
+    pub fn capture_apps(&self, picks: Vec<SnapPick>) -> Result<Vec<WsApp>, EngineError> {
+        Ok(self
+            .snap_items(picks)?
+            .into_iter()
+            .map(|i| WsApp {
+                app: i.app,
+                with_project: false,
+                launch: true,
+                slot: Some(Slot {
+                    monitor: i.monitor,
+                    rect: i.rect,
+                    maximized: i.maximized,
+                }),
+            })
+            .collect())
     }
 
     /// Drop a plan the user dismissed (its token can no longer be used).
@@ -916,12 +997,14 @@ impl Engine {
         let plan = self.plans.take(&c.token).map_err(EngineError::Confirm)?;
         *self.pending.lock().unwrap_or_else(|p| p.into_inner()) = None;
         let db = self.db()?;
-        // the record must be exactly the one the user saw
-        let row = db
-            .workspace_get(&plan.workspace_id)?
-            .ok_or(EngineError::Stale("errors.workspaces.stale.record"))?;
-        if row.revision != plan.revision {
-            return Err(EngineError::Stale("errors.workspaces.stale.record"));
+        // the record must be exactly the one the user saw (a session's own record is checked by the session engine)
+        if !plan.adhoc {
+            let row = db
+                .workspace_get(&plan.workspace_id)?
+                .ok_or(EngineError::Stale("errors.workspaces.stale.record"))?;
+            if row.revision != plan.revision {
+                return Err(EngineError::Stale("errors.workspaces.stale.record"));
+            }
         }
         if let Some(sid) = plan.snapshot_id
             && db.snapshot_get(sid)?.is_none()
@@ -1218,7 +1301,7 @@ impl Engine {
             outcome(&st.steps)
         };
         st.finished_at = Some(s_persistence::now_ms() as f64);
-        if let Some(db) = self.db.as_deref() {
+        if let Some(db) = self.db.as_deref().filter(|_| !plan.adhoc) {
             let _ = db.activation_insert(&ActivationRow {
                 id: 0,
                 workspace_id: st.workspace_id.clone(),
@@ -1311,6 +1394,13 @@ impl Engine {
         if name.trim().is_empty() || name.len() > NAME_MAX || name.chars().any(char::is_control) {
             return Err(EngineError::Invalid("errors.workspaces.name"));
         }
+        let items = self.snap_items(picks)?;
+        let data = serde_json::to_string(&items).map_err(|_| EngineError::Db)?;
+        Ok(db.snapshot_insert(workspace_id, name.trim(), &data)? as u32)
+    }
+
+    /// Geometry of picked windows; each must be manageable and belong to the app it is saved for.
+    fn snap_items(&self, picks: Vec<SnapPick>) -> Result<Vec<SnapItem>, EngineError> {
         if picks.is_empty() || picks.len() > MAX_APPS {
             return Err(EngineError::Invalid("errors.workspaces.snapshotSize"));
         }
@@ -1354,8 +1444,7 @@ impl Engine {
                 maximized: w.state == WinState::Maximized,
             });
         }
-        let data = serde_json::to_string(&items).map_err(|_| EngineError::Db)?;
-        Ok(db.snapshot_insert(workspace_id, name.trim(), &data)? as u32)
+        Ok(items)
     }
 
     pub fn snapshot_delete(&self, id: i64) -> Result<(), EngineError> {

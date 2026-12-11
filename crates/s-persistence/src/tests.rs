@@ -96,14 +96,15 @@ fn failed_migration_rolls_back_and_keeps_data() {
         (11, "SELECT 1"),
         (12, "SELECT 1"),
         (13, "SELECT 1"),
+        (14, "SELECT 1"),
         (
-            14,
+            15,
             "CREATE TABLE extra (a INTEGER); INSERT INTO no_such_table VALUES (1);",
         ),
     ];
     let err = run(&conn, &path, true, "0.3.0", &steps).unwrap_err();
     assert!(
-        matches!(err, PersistError::Migration { version: 14, .. }),
+        matches!(err, PersistError::Migration { version: 15, .. }),
         "{err:?}"
     );
     let v: i64 = conn
@@ -900,7 +901,7 @@ fn v12_personal_intelligence_tables_are_bounded_and_wipeable() {
 fn v13_research_tables_are_bounded_and_texts_go_with_their_research() {
     use crate::research::{CollectionRow, SessionFilter, SessionRow};
     let db = Db::open_in_memory("test").unwrap();
-    assert_eq!(db.schema_version().unwrap(), 13);
+    assert!(db.schema_version().unwrap() >= 13);
     let row = |n: u32| SessionRow {
         id: format!("rs{n:016x}"),
         collection_id: None,

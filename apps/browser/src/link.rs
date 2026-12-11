@@ -142,9 +142,21 @@ pub fn serve_commands(n: &Names) -> bool {
                     && let Ok(c) = serde_json::from_slice::<Command>(&buf)
                     && c.valid()
                 {
-                    post_remote(Remote::Command(c));
-                    let _ = f.write_all(&gateway::frame(b"{}"));
-                    let _ = f.flush();
+                    let body = if c.answers() {
+                        // the window answers when it is ready (it may still be starting)
+                        let (tx, rx) = std::sync::mpsc::channel();
+                        post_remote(Remote::Ask(c, tx));
+                        rx.recv_timeout(std::time::Duration::from_secs(20))
+                            .ok()
+                            .and_then(|r| serde_json::to_vec(&r).ok())
+                    } else {
+                        post_remote(Remote::Command(c));
+                        Some(b"{}".to_vec())
+                    };
+                    if let Some(b) = body {
+                        let _ = f.write_all(&gateway::frame(&b));
+                        let _ = f.flush();
+                    }
                 }
                 // let the client read before the instance goes away
                 let mut sink = [0u8; 1];

@@ -74,6 +74,8 @@ pub struct AppState {
     pub browser: crate::browser_cmd::Brw,
     /// Phase 25: S Web Intelligence (idle until a user-approved plan runs; one research at a time)
     pub research: crate::research_cmd::Res,
+    /// Phase 26: S Session Studio (idle until the user saves or restores a session)
+    pub session: crate::session_cmd::Ses,
     /// Phase 21: module registry (what exists, what is on)
     pub modules: Arc<crate::modules_cmd::Modules>,
     pub audit: s_security::audit::Audit,

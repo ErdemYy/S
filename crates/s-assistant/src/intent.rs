@@ -25,6 +25,8 @@ pub fn is_personal(text: &str) -> bool {
             || vision(&f, &ws).is_some()
             // Phase 25: a research request is a link to the Studio; the question is not sent to a chat model
             || research(text, &f, &ws).is_some()
+            // Phase 26: a work session request is a link to the Session Studio
+            || sessions(&f, &ws, &cat).is_some()
             || personal::resolve(text, &f, &ws, &cat).is_some())
 }
 
@@ -61,6 +63,12 @@ pub enum Intent {
         /// quick | standard | deep | developer | academic
         mode: &'static str,
         question: Option<String>,
+    },
+    /// Phase 26: opens the Session Studio (`view` = continue | list | capture | preview; `project` = its newest
+    /// session). A link only: no wording saves, restores or starts anything.
+    Sessions {
+        view: &'static str,
+        project: Option<String>,
     },
     /// Phase 23: opens S Vision with a task preselected. A link only: no wording takes a picture or sends one.
     Vision {
@@ -383,6 +391,72 @@ fn vision(f: &str, ws: &[&str]) -> Option<Resolution> {
         return None;
     };
     Some(Resolution::Intent(Intent::Vision { task }))
+}
+
+/// Phase 26: saved work sessions ("çalışma oturumu / ortamı", "work session"). AI, Focus and chat sessions are other
+/// things: their words keep their own meaning.
+fn sessions(f: &str, ws: &[&str], cat: &Catalog<'_>) -> Option<Resolution> {
+    if has(
+        ws,
+        &["claude", "codex", "focus", "odak", "ai", "gorev", "task"],
+    ) {
+        return None;
+    }
+    // stems: Turkish suffixes follow ("çalışma oturumumu")
+    let named = [
+        "calisma oturum",
+        "calisma ortam",
+        "arastirma oturum",
+        "arastirma ortam",
+        "work session",
+        "working session",
+        "work environment",
+        "session studio",
+    ]
+    .iter()
+    .any(|p| f.contains(p))
+        || has(ws, &["session"])
+            && has(
+                ws,
+                &[
+                    "son", "last", "my", "kaydet", "save", "geri", "restore", "goster", "show",
+                ],
+            );
+    let go_on = (has(ws, &["proje", "projesi", "projesine", "project"])
+        && has(ws, &["devam", "continue", "resume"]))
+        || phrase(f, &["kaldigim yer", "where i left off"]);
+    if !named && !go_on {
+        return None;
+    }
+    let is = |view, project| Some(Resolution::Intent(Intent::Sessions { view, project }));
+    if has(ws, &["kaydet", "save", "kaydedelim", "sakla"]) {
+        return is("capture", None);
+    }
+    let project = match match_entity(f, cat.projects) {
+        EntityMatch::One(id) => Some(id),
+        _ => None,
+    };
+    if has(
+        ws,
+        &[
+            "hazirla", "ac", "acmak", "devam", "geri", "yukle", "plan", "prepare", "open",
+            "restore", "continue", "resume", "baslat",
+        ],
+    ) {
+        return if go_on && project.is_none() && !named {
+            is("continue", None)
+        } else {
+            is("preview", project)
+        };
+    }
+    is(
+        if project.is_some() {
+            "list"
+        } else {
+            "continue"
+        },
+        None,
+    )
 }
 
 /// Phase 25: research wording. The question is passed to the Studio as the user wrote it (they edit it there).
@@ -1328,6 +1402,10 @@ pub fn resolve(text: &str, cat: &Catalog<'_>) -> Resolution {
     }
     // ── Phase 23: S Vision ──
     if let Some(r) = vision(&f, &ws) {
+        return r;
+    }
+    // ── Phase 26: S Session Studio (a link only) — before research: "araştırma ortamımı hazırla" ──
+    if let Some(r) = sessions(&f, &ws, cat) {
         return r;
     }
     // ── Phase 25: S Web Intelligence (a link to the Studio only) ──

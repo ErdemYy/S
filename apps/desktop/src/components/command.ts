@@ -21,6 +21,7 @@ import "../core/i18n-bkp-core";
 import "../core/i18n-dev-core";
 import "../core/i18n-vis-core";
 import "../core/i18n-res-core";
+import "../core/i18n-ses-core";
 import { moduleOff } from "../core/modules";
 import { context as uniContext } from "../core/context";
 
@@ -50,6 +51,7 @@ function commands(): Cmd[] {
       { id: "nav.control", group: "cmd.group.nav", icon: "control", label: t("nav.control"), hint: "G C", keywords: "windows kontrol control ses parlaklik", run: () => router.go("#/control") },
       { id: "nav.intelligence", group: "cmd.group.nav", icon: "memory", label: t("nav.intelligence"), hint: "G M", keywords: "kisisel zeka personal intelligence hafiza memory hedef goal", run: () => router.go("#/intelligence") },
       { id: "nav.research", group: "cmd.group.nav", icon: "globe", label: t("nav.research"), hint: "G R", keywords: "arastirma research web intelligence kaynak source makale paper belge docs", run: () => router.go("#/research") },
+      { id: "nav.sessions", group: "cmd.group.nav", icon: "session", label: t("nav.sessions"), hint: "G J", keywords: "oturum session calisma ortami geri yukle restore workspace devam continue", run: () => router.go("#/sessions") },
       { id: "nav.vision", group: "cmd.group.nav", icon: "eye", label: t("nav.vision"), hint: "G N", keywords: "vision ekran goruntu screen image ocr metin text cevir translate", run: () => router.go("#/vision") },
       { id: "nav.backup", group: "cmd.group.nav", icon: "backup", label: t("nav.backup"), hint: "G B", keywords: "yedek backup geri yukle restore", run: () => router.go("#/backup") },
       { id: "nav.developer", group: "cmd.group.nav", icon: "code", label: t("nav.developer"), hint: "G V", keywords: "gelistirici developer git docker wsl test build", run: () => router.go("#/developer") },
@@ -145,8 +147,8 @@ function commands(): Cmd[] {
     })),
   ];
   // Phase 21: nothing that leads into a module the user turned off
-  const off = (c: Cmd) => (c.id.startsWith("nav.") && moduleOff(c.id.slice(4))) || (c.id.startsWith("pi.") && moduleOff("intelligence")) || (c.id.startsWith("dv.") && moduleOff(c.id === "dv.termShow" ? "terminal" : "developer")) || (c.id.startsWith("vs.") && moduleOff("vision")) || (c.id.startsWith("br.") && moduleOff("browser")) || (c.id.startsWith("rsc.") && moduleOff("research"));
-  return [...nav, ...prod, ...wss, ...rooms, ...projs, ...intel, ...(isNative ? [...centerCmds(), ...backupCmds(), ...devCmds(), ...visCmds(), ...browserCmds(), ...researchCmds()] : []), ...ctl, ...(isNative ? [] : files), ...actions].filter((c) => !off(c));
+  const off = (c: Cmd) => (c.id.startsWith("nav.") && moduleOff(c.id.slice(4))) || (c.id.startsWith("pi.") && moduleOff("intelligence")) || (c.id.startsWith("dv.") && moduleOff(c.id === "dv.termShow" ? "terminal" : "developer")) || (c.id.startsWith("vs.") && moduleOff("vision")) || (c.id.startsWith("br.") && moduleOff("browser")) || (c.id.startsWith("rsc.") && moduleOff("research")) || (c.id.startsWith("sesc.") && moduleOff("sessions"));
+  return [...nav, ...prod, ...wss, ...rooms, ...projs, ...intel, ...(isNative ? [...centerCmds(), ...backupCmds(), ...devCmds(), ...visCmds(), ...browserCmds(), ...researchCmds(), ...sessionCmds()] : []), ...ctl, ...(isNative ? [] : files), ...actions].filter((c) => !off(c));
 }
 
 /** Phase 22: Developer Hub — links, and the terminal window. Nothing here runs a program. */
@@ -177,6 +179,15 @@ function researchCmds(): Cmd[] {
     c("sessions", "#/research/sessions", "arastirmalarim my research gecmis history"), c("collections", "#/research/collections", "koleksiyon collection"),
     c("academic", "#/research/new/academic/", "akademik academic makale paper doi bilimsel"), c("developer", "#/research/new/developer/", "gelistirici developer github docs belge"),
     c("providers", "#/research/providers", "saglayici provider anahtar key brave tavily openalex crossref arxiv"),
+  ];
+}
+
+/** Phase 26: S Session Studio — links only; a restore is planned and approved in the Studio. */
+function sessionCmds(): Cmd[] {
+  const c = (id: string, href: string, keywords: string): Cmd => ({ id: `sesc.${id}`, group: "cmd.group.sessions", icon: "session", label: t(`sesc.cmd.${id}`), keywords, run: () => router.go(href) });
+  return [
+    c("studio", "#/sessions", "oturum session studio calisma ortami"), c("last", "#/sessions/preview/last", "son last oturum session devam continue hazirla prepare"),
+    c("open", "#/sessions/list", "oturumlarim kayitli sessions list"), c("new", "#/sessions/capture", "yeni kaydet save capture oturum session"),
   ];
 }
 

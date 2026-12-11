@@ -4,19 +4,19 @@
 
 Başlangıç: **167** · 20A'da yeni bulunan: **19** · kapatılan: **32** · kalan: **154**
 
-Phase 21'de eklenen: **9** · kapatılan: **0** · Phase 22'de eklenen: **12** · kapatılan: **0** · Phase 23'te eklenen: **12** · kapatılan: **0** · Phase 24'te eklenen: **20** · kapatılan: **1** · Phase 25'te eklenen: **20** · kapatılan: **1** (aşağıdaki durum tablosu hepsini içerir)
+Phase 21'de eklenen: **9** · kapatılan: **0** · Phase 22'de eklenen: **12** · kapatılan: **0** · Phase 23'te eklenen: **12** · kapatılan: **0** · Phase 24'te eklenen: **20** · kapatılan: **1** · Phase 25'te eklenen: **20** · kapatılan: **1** · Phase 26'da eklenen: **19** · kapatılan: **4** (aşağıdaki durum tablosu hepsini içerir)
 
 | Durum | Sayı |
 |---|---|
-| OPEN | 128 |
+| OPEN | 137 |
 | IN PROGRESS | 27 |
-| FIXED / VERIFIED | 34 |
-| IMPLEMENTED / MANUAL REQUIRED | 23 |
+| FIXED / VERIFIED | 38 |
+| IMPLEMENTED / MANUAL REQUIRED | 26 |
 | BLOCKED BY HARDWARE | 5 |
 | BLOCKED BY EXTERNAL PROVIDER | 3 |
 | BLOCKED BY PERMISSION | 3 |
-| UNSUPPORTED WITH EVIDENCE | 22 |
-| USER REVIEW REQUIRED | 14 |
+| UNSUPPORTED WITH EVIDENCE | 24 |
+| USER REVIEW REQUIRED | 15 |
 
 Güvenlik / UX: Y = yüksek, O = orta, D = düşük, - = yok.
 
@@ -281,3 +281,22 @@ Güvenlik / UX: Y = yüksek, O = orta, D = düşük, - = yok.
 | WI-18 | Phase 25 | Sentez | Araştırma AI sentezi gerçek bir modelle hiç denenmedi; kalitesi bilinmiyor | IMPLEMENTED / MANUAL REQUIRED | - | O | - | Kullanıcı onaylı tek sentez denemesi | Gerçek model hesabı | - | WI-01 |
 | WI-19 | Phase 25 | Performans | Phase 25 S Browser benchmark'ı tek koşu; çok sekmeli senaryolar %2–7 yüksek, nedeni ayırt edilemiyor | OPEN | - | - | - | Tekrarlı benchmark | - | - | BRW-20 |
 | WI-20 | Phase 25 | Test | Phase 25 son kodunda tam Rust koşusu eksikti | FIXED / VERIFIED | - | - | - | - | - | cargo test --workspace -j 1 -- --test-threads=1, 2026-12-11, tek koşu: 647 geçti, 0 başarısız, 5 ignored | - |
+| SES-01 | Phase 26 | Pencere düzeni | Gerçek uygulamalar, ikinci monitör, farklı DPI ve çözünürlükle hazırlama denenmedi | IMPLEMENTED / MANUAL REQUIRED | - | O | - | Kullanıcıyla gerçek oturum | İkinci monitör | - | WS-01 |
+| SES-02 | Phase 26 | Arayüz | Session Studio görsel kabulü, Narrator ve %125–200 ölçek denetimi yapılmadı | USER REVIEW REQUIRED | - | Y | - | Narrator, ölçek | İnsan | - | WI-04 |
+| SES-03 | Phase 26 | AI | Claude / Codex oturum devamı gerçek hesapla denenmedi | IMPLEMENTED / MANUAL REQUIRED | - | O | - | Kullanıcı onaylı deneme | Gerçek hesap | - | ORC-03 |
+| SES-04 | Phase 26 | Pencere düzeni | Windows sanal masaüstleri | UNSUPPORTED WITH EVIDENCE | - | D | - | - | - | - | - |
+| SES-05 | Phase 26 | Süreklilik | Uygulama içi durum (açık dosya, imleç, kaydedilmemiş iş) geri gelmez | UNSUPPORTED WITH EVIDENCE | - | O | - | - | - | - | - |
+| SES-06 | Phase 26 | Gizlilik | Oturum kayıtları (adresler, notlar) şifresiz | OPEN | Y | - | Şifreleme kararı | - | - | - | KN-11,WI-08 |
+| SES-07 | Phase 26 | Pencere düzeni | Aynı uygulamanın birden çok penceresi tek kayıt | OPEN | - | O | Çoklu pencere modeli | - | - | - | - |
+| SES-08 | Phase 26 | Pencere düzeni | S Browser ve S Terminal pencereleri düzene dahil değil; düzen bunlardan önce uygulanır | OPEN | - | O | S'nin kendi pencerelerini yerleştirme | - | - | - | - |
+| SES-09 | Phase 26 | Tarayıcı | S Browser: yalnız varsayılan profil; Space ve bölünmüş görünüm geri yüklemesi native sınanmadı | OPEN | - | O | Profil seçimi | Space + bölünmüş QA | - | - | - |
+| SES-10 | Phase 26 | Terminal | WSL terminali, sanal ortam (venv) ve terminal bölünmüş düzeni yakalanmıyor | OPEN | - | O | TermInfo'ya dağıtım alanı | - | WSL | - | - |
+| SES-11 | Phase 26 | Entegrasyon | Personal Intelligence oturum bilgisini kullanmıyor | OPEN | - | D | İzinli okuma | - | - | - | WI-09 |
+| SES-12 | Phase 26 | Ses | Ses: Asistan niyetleri birim testli; gerçek mikrofonla denenmedi | IMPLEMENTED / MANUAL REQUIRED | - | D | - | Gerçek mikrofon | Mikrofon | - | VOI-01 |
+| SES-13 | Phase 26 | Test | Kapanışta güncelleme, kaydetme hatırlatması, bellek sınırı, Island ve Timeline kaydı native sınanmadı | OPEN | - | D | - | qa-session ek senaryo | - | - | - |
+| SES-14 | Phase 26 | Performans | Studio gezildikten sonra WebView2 belleği geri verilmiyor | OPEN | - | O | WebView2 bellek politikası | Tekrarlı ölçüm | - | - | WI-16 |
+| SES-15 | Phase 26 | Gelecek | Note Studio, Proactive ve 3D World sözleşmeleri yalnız tip | OPEN | - | - | - | - | - | - | WI-13 |
+| SES-16 | Phase 26 | Arayüz | Web Intelligence uygulama içi Dock'ta ve `G R` kısayolunda yoktu (Phase 25 eksiği) | FIXED / VERIFIED | - | O | - | - | - | qa-session 90/90 (2026-12-11): Dock'ta simgeyle listelenir, G R ve G J açar | - |
+| SES-17 | Phase 26 | Test | qa-vision ve qa-web-intelligence'ın TR/EN + açık/koyu döngüsü dili ve temayı gerçekte değiştirmiyordu | FIXED / VERIFIED | - | O | - | - | - | düzeltilen qa-vision 87/87 ve qa-web-intelligence 87/87 (2026-12-11); dil ve tema sayfada denetlenir | WI-04 |
+| SES-18 | Phase 26 | Kurtarma | 'Kalanı önizle', ilk seferde kullanıcının çıkardığı adımı yeniden seçiyordu | FIXED / VERIFIED | - | Y | - | - | - | qa-session 90/90 + s-session birim testi (2026-12-11) | - |
+| SES-19 | Phase 26 | Test | Phase 26 son doğrulaması tamamlanmadı: clippy, tam Rust testi, son S.exe, etkilenen native paketler | FIXED / VERIFIED | - | - | - | - | - | 2026-12-11: clippy PASS, cargo test --workspace 663/0, release S.exe, etkilenen 10 native paket geçti | - |

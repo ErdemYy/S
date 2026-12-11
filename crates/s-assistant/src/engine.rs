@@ -1547,6 +1547,27 @@ impl Assistant {
                             },
                         )
                     }
+                    Intent::Sessions { view, project } => {
+                        // a link only: the Studio shows the plan, the user approves it there
+                        link = Some((
+                            "asl.l.sessions",
+                            match (*view, project) {
+                                ("preview", Some(p)) => {
+                                    format!("#/sessions/preview/{}", link_text(p))
+                                }
+                                ("preview", None) => "#/sessions/preview/last".into(),
+                                (v, _) => format!("#/sessions/{v}"),
+                            },
+                        ));
+                        (
+                            "sessions",
+                            match *view {
+                                "preview" => "asl.a.sesPreview",
+                                "capture" => "asl.a.sesCapture",
+                                _ => "asl.a.sesShow",
+                            },
+                        )
+                    }
                     Intent::Vision { task } => {
                         link = Some(("asl.l.vision", format!("#/vision/capture/{task}")));
                         ("vision", "asl.a.vision")

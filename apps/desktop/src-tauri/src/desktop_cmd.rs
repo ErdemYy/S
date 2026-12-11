@@ -1613,6 +1613,8 @@ pub fn notice_key(k: NoticeKind) -> &'static str {
         K::BrowserDownload => "isl.n.browserDownload",
         K::ResearchDone => "isl.n.researchDone",
         K::ResearchFailed => "isl.n.researchFailed",
+        K::SessionDone => "isl.n.sessionDone",
+        K::SessionFailed => "isl.n.sessionFailed",
     }
 }
 

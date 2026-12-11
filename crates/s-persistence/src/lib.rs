@@ -14,6 +14,7 @@ mod migrations;
 pub mod orchestrator;
 pub mod projects;
 pub mod research;
+pub mod sessions;
 pub mod storage;
 pub mod workspaces;
 

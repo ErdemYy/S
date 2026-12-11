@@ -18,6 +18,7 @@ import "./core/i18n-bkp-core";
 import "./core/i18n-dev-core";
 import "./core/i18n-vis-core";
 import "./core/i18n-res-core";
+import "./core/i18n-ses-core";
 import { mountIsland, toggleIsland } from "./components/island";
 import { openCommand, closeCommand, commandOpen } from "./components/command";
 import { mountHome } from "./screens/home";
@@ -84,6 +85,8 @@ registerModules([
   ...(isNative ? [{ id: "vision", icon: "eye", label: () => t("nav.vision"), route: "#/vision", kbd: "G N" }] : []),
   // Phase 25: S Web Intelligence — desktop only
   ...(isNative ? [{ id: "research", icon: "globe", label: () => t("nav.research"), route: "#/research", kbd: "G R" }] : []),
+  // Phase 26: S Session Studio — desktop only
+  ...(isNative ? [{ id: "sessions", icon: "session", label: () => t("nav.sessions"), route: "#/sessions", kbd: "G J" }] : []),
   { id: "command", icon: "command", label: () => t("nav.command"), run: () => openCommand(), kbd: "Ctrl K" },
   { id: "island", icon: "island", label: () => t("nav.island"), run: () => (isNative ? void import("./ipc/bindings").then((m) => m.commands.desktopIslandInput("toggle")).catch(() => {}) : toggleIsland()) },
 ]);
@@ -96,7 +99,7 @@ store.subscribe((s, ch) => { if (ch.some((k) => k === "theme" || k === "motion" 
 // ── screens ──
 type Handle = { update?: (r: Route) => void; destroy: () => void };
 let handle: Handle | null = null; let firstShow = true; let mounted: Route["name"] | null = null;
-const TITLES: Record<Route["name"], string> = { home: "nav.home", projects: "nav.projects", project: "nav.projects", workspaces: "nav.workspaces", system: "nav.system", storage: "nav.storage", ai: "nav.ai", knowledge: "nav.knowledge", atlas: "nav.atlas", automations: "nav.automations", timeline: "nav.timeline", focus: "nav.focus", assistant: "nav.assistant", settings: "nav.settings", control: "nav.control", intelligence: "nav.intelligence", center: "nav.center", backup: "nav.backup", developer: "nav.developer", vision: "nav.vision", research: "nav.research" };
+const TITLES: Record<Route["name"], string> = { home: "nav.home", projects: "nav.projects", project: "nav.projects", workspaces: "nav.workspaces", system: "nav.system", storage: "nav.storage", ai: "nav.ai", knowledge: "nav.knowledge", atlas: "nav.atlas", automations: "nav.automations", timeline: "nav.timeline", focus: "nav.focus", assistant: "nav.assistant", settings: "nav.settings", control: "nav.control", intelligence: "nav.intelligence", center: "nav.center", backup: "nav.backup", developer: "nav.developer", vision: "nav.vision", research: "nav.research", sessions: "nav.sessions" };
 // Productivity screens are lazy chunks (loaded on first visit; prefetched when the pointer reaches the Dock item).
 type Mount = (v: HTMLElement, r: Route) => Handle;
 const LAZY: Record<ProdName, () => Promise<Mount>> = {
@@ -119,6 +122,7 @@ const LAZY: Record<ProdName, () => Promise<Mount>> = {
   // Phase 23: Vision Studio (desktop app only)
   vision: () => import("./screens/vision").then((m) => m.mountVision as unknown as Mount),
   research: () => import("./screens/research").then((m) => m.mountResearch as unknown as Mount),
+  sessions: () => import("./screens/session").then((m) => m.mountSessions as unknown as Mount),
 };
 const LIVE_SYSTEM = () => import("./screens/system/index").then((m) => m.mountSystemLive);
 // Phase 04: real projects (native only); the browser prototype keeps the labelled demo gallery
@@ -130,7 +134,7 @@ const LIVE_STORAGE = () => import("./screens/storage-live/index").then((m) => m.
 // Phase 08: real knowledge (native only); the browser prototype keeps the labelled demo Knowledge Universe
 const LIVE_KNOWLEDGE = () => import("./screens/knowledge-live/index").then((m) => m.mountKnowledgeLive);
 const LIVE_AI = () => import("./screens/ai-live/index").then((m) => m.mountAiLive);
-const SCREEN_DATA: Record<Route["name"], "live" | "mixed" | "demo"> = { home: "live", projects: "live", project: "live", workspaces: "live", system: "live", storage: "live", ai: "live", knowledge: "live", atlas: "live", automations: "live", timeline: "live", focus: "live", assistant: "live", settings: "live", control: "live", intelligence: "live", center: "live", backup: "live", developer: "live", vision: "live", research: "live" };
+const SCREEN_DATA: Record<Route["name"], "live" | "mixed" | "demo"> = { home: "live", projects: "live", project: "live", workspaces: "live", system: "live", storage: "live", ai: "live", knowledge: "live", atlas: "live", automations: "live", timeline: "live", focus: "live", assistant: "live", settings: "live", control: "live", intelligence: "live", center: "live", backup: "live", developer: "live", vision: "live", research: "live", sessions: "live" };
 const LIVE_ATLAS = () => import("./screens/atlas-live/index").then((m) => m.mountAtlasLive);
 let navToken = 0;
 function mountLazy(name: ProdName, r: Route, load: () => Promise<Mount> = LAZY[name as keyof typeof LAZY]): Handle {

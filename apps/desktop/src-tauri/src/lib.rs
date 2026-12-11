@@ -29,6 +29,7 @@ mod projects_cmd;
 mod remote_cmd;
 mod remote_gw;
 mod research_cmd;
+mod session_cmd;
 mod state;
 mod storage_cmd;
 mod system_cmd;
@@ -391,6 +392,31 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             research_cmd::research_execute_clear_texts,
             research_cmd::research_plan_delete_collection,
             research_cmd::research_execute_delete_collection,
+            session_cmd::session_get_status,
+            session_cmd::session_list,
+            session_cmd::session_get,
+            session_cmd::session_get_revisions,
+            session_cmd::session_get_history,
+            session_cmd::session_get_run,
+            session_cmd::session_compare,
+            session_cmd::session_list_sources,
+            session_cmd::session_list_templates,
+            session_cmd::session_save,
+            session_cmd::session_set_flags,
+            session_cmd::session_duplicate,
+            session_cmd::session_snapshot,
+            session_cmd::session_revert,
+            session_cmd::session_set_settings,
+            session_cmd::session_prepare_restore,
+            session_cmd::session_drop_restore,
+            session_cmd::session_restore,
+            session_cmd::session_cancel_restore,
+            session_cmd::session_prepare_step,
+            session_cmd::session_run_step,
+            session_cmd::session_skip_step,
+            session_cmd::session_dismiss_run,
+            session_cmd::session_plan_delete,
+            session_cmd::session_execute_delete,
             terminal_cmd::terminal_take_share,
             backup_cmd::backup_get_status,
             backup_cmd::backup_list,
@@ -690,9 +716,12 @@ fn setup(app: &mut tauri::App, started: Instant) -> Result<(), Box<dyn std::erro
     let vision = vision_cmd::build(&dir, test_mode);
     // Phase 25: settings only; no thread, connection or model until a user-approved research plan runs
     let research = research_cmd::build(app.handle(), db.clone(), test_mode);
+    // Phase 26: one settings row and the restore journal; no thread, no window or process read until the user asks
+    let session = session_cmd::build(app.handle(), db.clone(), audit.clone());
     app.manage(AppState {
         vision,
         research,
+        session,
         browser: Default::default(),
         developer,
         terminal,
@@ -863,6 +892,9 @@ pub fn run() {
             app.state::<AppState>()
                 .quitting
                 .store(true, Ordering::SeqCst);
+            // a running restore stops; a session whose user allowed it takes over S's own open terminals and services
+            app.state::<AppState>().session.stop();
+            session_cmd::on_exit(&app.state::<AppState>());
             // terminals and runs S started end with S (asked before, see terminal_cmd::may_quit)
             app.state::<AppState>().terminal.sessions.shutdown();
             app.state::<AppState>().developer.shutdown();

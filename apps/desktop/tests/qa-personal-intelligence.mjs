@@ -52,7 +52,7 @@ try {
   let { pid, page } = await start();
 
   group = "schema & defaults";
-  check("schema v13 (Phase 25 bump) with the 5 bounded intel_* tables", dbRows("PRAGMA user_version")[0].user_version === 13 && dbRows("SELECT name FROM sqlite_master WHERE type='table' AND name LIKE 'intel_%'").length === 5);
+  check("schema v14 (Phase 26 bump) with the 5 bounded intel_* tables", dbRows("PRAGMA user_version")[0].user_version === 14 && dbRows("SELECT name FROM sqlite_master WHERE type='table' AND name LIKE 'intel_%'").length === 5);
   const ov0 = await invoke(page, "intel_get_overview");
   check("engine on; memory suggestions OFF by default; Island layer off", ov0.settings.enabled && !ov0.settings.suggestions && !ov0.settings.island, JSON.stringify(ov0.settings));
   check("fresh start: no memory, goal or suggestion invented", ov0.memories === 0 && ov0.suggested === 0 && ov0.goals === 0);

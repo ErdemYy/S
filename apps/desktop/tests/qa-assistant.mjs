@@ -94,7 +94,7 @@ try {
   let { pid, page } = await start();
 
   group = "schema & defaults";
-  check("schema v13 (Phase 25 bump) with assistant tables", dbRows("PRAGMA user_version")[0].user_version === 13 && dbRows("SELECT name FROM sqlite_master WHERE type='table' AND name LIKE 'assistant_%'").length === 3);
+  check("schema v14 (Phase 26 bump) with assistant tables", dbRows("PRAGMA user_version")[0].user_version === 14 && dbRows("SELECT name FROM sqlite_master WHERE type='table' AND name LIKE 'assistant_%'").length === 3);
   const s0 = await invoke(page, "assistant_get_settings");
   check("default provider = Local Intelligence, history on, 30 days", s0.provider === "local" && s0.saveHistory && s0.retentionDays === 30);
   check("default sharing policy: nothing goes to an external provider", Object.values(s0.share).every((v) => v === false));

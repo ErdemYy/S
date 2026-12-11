@@ -327,13 +327,13 @@ try {
   group = "screens (tr/en, light/dark)";
   const t1 = Date.now(); await go("#/research"); await until(async () => (await text()).length > 100, 8000); note("Research Studio first open", `${Date.now() - t1} ms (lazy chunk + status)`);
   for (const [theme, lang] of [["dark", "tr"], ["light", "en"]]) {
-    await pg.eval(`(async () => { const s = await window.__TAURI_INTERNALS__.invoke("settings_get"); const d = s.document; d.theme = ${lit(theme)}; d.lang = ${lit(lang)}; await window.__TAURI_INTERNALS__.invoke("settings_set", { document: d }); })()`, true).catch(() => {});
+    await pg.eval(`(async () => { const s = await window.__TAURI_INTERNALS__.invoke("settings_get"); const d = s.document; d.theme = ${lit(theme)}; d.lang = ${lit(lang)}; await window.__TAURI_INTERNALS__.invoke("settings_set", { document: d }); location.reload(); })()`, true).catch(() => {}); await sleep(2500); /* settings_set alone does not change the open screen (found in Phase 26) */
     await sleep(500); const bad = [];
     for (const v of ["home", "new", "sessions", "collections", "providers", "privacy", `plan/${p1.session.id}`, `session/${p1.session.id}`, `sources/${p1.session.id}`, `academic/${p1.session.id}`, `developer/${p1.session.id}`, `report/${p1.session.id}`]) {
       await go(`#/research/${v}`); await until(async () => (await text()).length > 80, 6000); const x = await text();
       if (x.length < 80 || /undefined|\brs\.[a-z]+\.|\bres\.[a-z]+\./.test(x)) bad.push(v);
     }
-    check(`all 12 views render without raw keys (${theme}, ${lang})`, bad.length === 0, bad.join(" · "));
+    check(`all 12 views render without raw keys (${theme}, ${lang})`, bad.length === 0 && (await pg.eval("document.documentElement.lang + document.documentElement.dataset.theme")) === lang + theme, bad.join(" · "));
   }
   await go("#/research/new/academic/Afet%20lojistiği"); await sleep(600);
   check("a link from the Assistant / Vision pre-fills the planner (nothing planned yet)", await pg.eval(`document.querySelector("textarea")?.value === "Afet lojistiği"`));

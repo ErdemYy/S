@@ -1,0 +1,21 @@
+[package]
+name = "s-session"
+description = "S Session engine (MODULE_CATALOG layer 5, Phase 26, ADR-0038): saved work sessions as references (apps, window layout, browser tabs, terminal profiles, service profiles, AI tasks, knowledge, research, focus, notes), bounded revisions, read-only comparison, and a restore that runs only an exact plan the user approved, step by step, with a recovery journal. Starts nothing on its own, never replays a command or an AI task, never closes anything."
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+specta.workspace = true
+s-persistence.workspace = true
+# approval tokens (single use) and random ids
+s-security.workspace = true
+# the browser's own address policy (http/https only) for saved tabs
+s-browser.workspace = true
+# already in the dependency graph: digest of the approved plan
+sha2 = "0.10"

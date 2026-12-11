@@ -682,46 +682,73 @@ fn kind(a: &BrowserAction) -> &'static str {
 
 /// Hands `c` to the open default-profile window, if any (the server must be the SBrowser.exe next to S).
 fn forward(exe: &std::path::Path, c: &Command, test: bool) -> bool {
+    exchange(exe, c, test, 64).is_some()
+}
+
+/// S Browser is next to S.
+pub fn installed() -> bool {
+    browser_exe().is_some()
+}
+
+/// Phase 26: a command that has an answer (the tab list, a saved session's tabs). `start`: open S Browser when its
+/// normal window is not running and wait for it. A private window has no pipe, so it can neither be read nor written.
+pub fn ask(
+    state: &AppState,
+    c: &Command,
+    start: bool,
+    cancel: &AtomicBool,
+) -> Option<gateway::CmdReply> {
+    if !c.valid() || !state.modules.usable("browser") {
+        return None;
+    }
+    let exe = browser_exe()?;
+    let test = state.webview_dir.is_some() || std::env::var(crate::datadir::ENV).is_ok();
+    let parse = |b: Vec<u8>| serde_json::from_slice::<gateway::CmdReply>(&b).ok();
+    let mut reply = exchange(&exe, c, test, gateway::MAX_CMD_FRAME);
+    if reply.is_none() && start && run_action(state, BrowserAction::Open {}).is_ok() {
+        let end = std::time::Instant::now() + std::time::Duration::from_secs(15);
+        while reply.is_none() && std::time::Instant::now() < end && !cancel.load(Ordering::SeqCst) {
+            std::thread::sleep(std::time::Duration::from_millis(250));
+            reply = exchange(&exe, c, test, gateway::MAX_CMD_FRAME);
+        }
+    }
+    reply.and_then(parse)
+}
+
+/// One command, one reply frame; `None` = no window, not the SBrowser.exe next to S, or no answer.
+fn exchange(exe: &std::path::Path, c: &Command, test: bool, max: usize) -> Option<Vec<u8>> {
     #[cfg(windows)]
     {
         use s_ai::pipe::{same_path, win};
         use std::io::Write;
         use std::os::windows::io::AsRawHandle;
-        let Some(sid) = win::user_sid() else {
-            return false;
-        };
+        let sid = win::user_sid()?;
         let data = match test_key(test) {
             Some(t) => PathBuf::from(t).join("browser"),
-            None => match std::env::var_os("LOCALAPPDATA") {
-                Some(l) => PathBuf::from(l).join("S").join("Browser"),
-                None => return false,
-            },
+            None => PathBuf::from(std::env::var_os("LOCALAPPDATA")?)
+                .join("S")
+                .join("Browser"),
         };
         let name = gateway::cmd_pipe(&sid, &data.to_string_lossy(), "default");
-        let Ok(mut f) = std::fs::OpenOptions::new()
+        let mut f = std::fs::OpenOptions::new()
             .read(true)
             .write(true)
             .open(&name)
-        else {
-            return false;
-        };
+            .ok()?;
         let at = win::now_ticks();
         let h = windows::Win32::Foundation::HANDLE(f.as_raw_handle());
-        if !win::server_pid(h)
-            .and_then(|pid| win::peer_image(pid, at))
-            .is_some_and(|img| same_path(&img, exe))
-        {
-            return false;
+        let img = win::server_pid(h).and_then(|pid| win::peer_image(pid, at))?;
+        if !same_path(&img, exe) {
+            return None;
         }
-        let Ok(body) = serde_json::to_vec(c) else {
-            return false;
-        };
-        f.write_all(&gateway::frame(&body)).is_ok() && gateway::read_frame(&mut f, 64).is_ok()
+        let body = serde_json::to_vec(c).ok()?;
+        f.write_all(&gateway::frame(&body)).ok()?;
+        gateway::read_frame(&mut f, max).ok()
     }
     #[cfg(not(windows))]
     {
-        let _ = (exe, c, test);
-        false
+        let _ = (exe, c, test, max);
+        None
     }
 }
 

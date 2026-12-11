@@ -212,7 +212,7 @@ const TR: Record<string, string> = {
   "asl.cat.milestone": "Kilometre taşı",
   "asl.cat.nextStep": "Sonraki adım",
   "asl.cat.note": "Not",
-  "asl.l.research": "Research Studio'yu aç", "asl.a.research": "Sorunuzu Research Studio'da açtım. Plan orada oluşur: hangi sağlayıcıya hangi sorgunun gideceğini görür, düzenler ve onaylarsınız. Onaydan önce hiçbir şey aranmaz.", "asl.a.researchShow": "Araştırmalarınız Research Studio'da.", "asl.a.researchSave": "Raporu Knowledge'a kaydetmek için Research Studio'da raporu açın ve 'Knowledge'a kaydet'i seçin.",
+  "asl.l.sessions": "Session Studio'yu aç", "asl.a.sesShow": "Kayıtlı çalışma oturumlarını Session Studio'da açtım.", "asl.a.sesCapture": "Kaydetme ekranını açtım. Neyin kaydedileceğini orada siz seçersiniz; ben kendiliğimden bir şey kaydetmem.", "asl.a.sesPreview": "Hazırlama önizlemesini açtım. Ne açılacağını orada görür ve onaylarsınız; ben hiçbir şey başlatmadım.", "asl.l.research": "Research Studio'yu aç", "asl.a.research": "Sorunuzu Research Studio'da açtım. Plan orada oluşur: hangi sağlayıcıya hangi sorgunun gideceğini görür, düzenler ve onaylarsınız. Onaydan önce hiçbir şey aranmaz.", "asl.a.researchShow": "Araştırmalarınız Research Studio'da.", "asl.a.researchSave": "Raporu Knowledge'a kaydetmek için Research Studio'da raporu açın ve 'Knowledge'a kaydet'i seçin.",
 };
 
 const EN: Record<string, string> = {
@@ -418,7 +418,7 @@ const EN: Record<string, string> = {
   "asl.cat.milestone": "Milestone",
   "asl.cat.nextStep": "Next step",
   "asl.cat.note": "Note",
-  "asl.l.research": "Open the Research Studio", "asl.a.research": "I opened your question in the Research Studio. The plan is made there: you see which query goes to which provider, edit it and approve it. Nothing is searched before that.", "asl.a.researchShow": "Your research is in the Research Studio.", "asl.a.researchSave": "To save a report to Knowledge, open it in the Research Studio and choose 'Save to Knowledge'.",
+  "asl.l.sessions": "Open Session Studio", "asl.a.sesShow": "I opened your saved work sessions in Session Studio.", "asl.a.sesCapture": "I opened the save screen. You choose there what is saved; I save nothing myself.", "asl.a.sesPreview": "I opened the restore preview. You see and approve there what would open; I started nothing.", "asl.l.research": "Open the Research Studio", "asl.a.research": "I opened your question in the Research Studio. The plan is made there: you see which query goes to which provider, edit it and approve it. Nothing is searched before that.", "asl.a.researchShow": "Your research is in the Research Studio.", "asl.a.researchSave": "To save a report to Knowledge, open it in the Research Studio and choose 'Save to Knowledge'.",
 };
 
 addDict(TR, EN);

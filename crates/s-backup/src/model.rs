@@ -27,9 +27,10 @@ pub enum BackupCategory {
     KnowledgeSources,
     Notes,
     Research,
+    Sessions,
 }
 
-const PAIRS: [(BackupCategory, Group); 19] = {
+const PAIRS: [(BackupCategory, Group); 20] = {
     use BackupCategory as C;
     use Group as G;
     [
@@ -52,6 +53,7 @@ const PAIRS: [(BackupCategory, Group); 19] = {
         (C::KnowledgeSources, G::KnowledgeSources),
         (C::Notes, G::Notes),
         (C::Research, G::Research),
+        (C::Sessions, G::Sessions),
     ]
 };
 

@@ -13,7 +13,10 @@
 use serde::{Deserialize, Serialize};
 
 pub const MAX_LINK_FRAME: usize = 12 * 1024 * 1024;
-pub const MAX_CMD_FRAME: usize = 64 * 1024;
+/// a set of saved tabs (Phase 26) is the largest command
+pub const MAX_CMD_FRAME: usize = 192 * 1024;
+pub const MAX_SET_TABS: usize = 40;
+pub const MAX_SET_URL: usize = 2048;
 pub const MAX_TEXT: usize = 60_000;
 pub const BROWSER_EXE: &str = "SBrowser.exe";
 pub const S_EXE: &str = "S.exe";
@@ -156,6 +159,78 @@ pub enum FromS {
     },
 }
 
+/// Phase 26: chosen tabs of the normal window, or the tabs of a saved S session. Addresses and arrangement only: no
+/// titles, cookies, history, form data or page content.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct TabSet {
+    pub space: Option<String>,
+    pub tabs: Vec<SetTab>,
+    pub groups: Vec<SetGroup>,
+    pub active: Option<u32>,
+    pub split: Option<(u32, u32)>,
+}
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct SetTab {
+    pub url: String,
+    pub pinned: bool,
+    pub group: Option<u32>,
+}
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct SetGroup {
+    pub name: String,
+    pub color: String,
+}
+impl TabSet {
+    pub fn valid(&self) -> bool {
+        let n = self.tabs.len() as u32;
+        self.tabs.len() <= MAX_SET_TABS
+            && self.groups.len() <= 12
+            && self
+                .space
+                .as_ref()
+                .is_none_or(|s| s.chars().count() <= 60 && !s.chars().any(char::is_control))
+            && self.groups.iter().all(|g| {
+                g.name.chars().count() <= 60
+                    && !g.name.chars().any(char::is_control)
+                    && g.color.len() <= 20
+            })
+            && self.tabs.iter().all(|t| {
+                t.url.len() <= MAX_SET_URL
+                    && Command::Open { url: t.url.clone() }.valid()
+                    && t.group.is_none_or(|g| (g as usize) < self.groups.len())
+            })
+            && self.active.is_none_or(|a| a < n)
+            && self.split.is_none_or(|(a, b)| a < n && b < n && a != b)
+    }
+}
+
+/// What the browser answers to a command. Plain commands answer `Done`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase",
+    tag = "kind",
+    deny_unknown_fields
+)]
+pub enum CmdReply {
+    Done {},
+    Tabs {
+        set: TabSet,
+        /// tabs that are not listed (internal pages, over the limit)
+        left_out: u32,
+    },
+    Restored {
+        opened: u32,
+        /// already open: used as they are
+        reused: u32,
+        /// no room in the window
+        refused: u32,
+    },
+}
+
 /// Typed commands for a running browser window. No free text is executed; `Open` accepts web addresses only.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", tag = "cmd", deny_unknown_fields)]
@@ -175,9 +250,19 @@ pub enum Command {
     TranslateSelection {
         target: String,
     },
+    /// Phase 26: the addresses open in this window (the user is saving an S session; a private window has no pipe)
+    TabList {},
+    /// Phase 26: open the tabs of a saved session; only the active one loads (two in a split)
+    RestoreTabs {
+        set: TabSet,
+    },
 }
 
 impl Command {
+    /// The sender waits for more than "received".
+    pub fn answers(&self) -> bool {
+        matches!(self, Command::TabList {} | Command::RestoreTabs { .. })
+    }
     pub fn valid(&self) -> bool {
         match self {
             Command::Open { url } => {
@@ -187,6 +272,7 @@ impl Command {
             }
             Command::Space { name } => !name.trim().is_empty() && name.chars().count() <= 60,
             Command::TranslateSelection { target } => valid_lang(target),
+            Command::RestoreTabs { set } => !set.tabs.is_empty() && set.valid(),
             _ => true,
         }
     }

@@ -522,6 +522,44 @@ export const commands = {
 	researchExecuteClearTexts: (token: string, options?: InvokeOptions) => __TAURI_INVOKE<number | null>("research_execute_clear_texts", { token }, options),
 	researchPlanDeleteCollection: (id: string, withSessions: boolean, options?: InvokeOptions) => __TAURI_INVOKE<string>("research_plan_delete_collection", { id, withSessions }, options),
 	researchExecuteDeleteCollection: (token: string, options?: InvokeOptions) => __TAURI_INVOKE<number>("research_execute_delete_collection", { token }, options),
+	sessionGetStatus: (options?: InvokeOptions) => __TAURI_INVOKE<SesStatus_Serialize>("session_get_status", undefined, options),
+	sessionList: (options?: InvokeOptions) => __TAURI_INVOKE<SesSummary_Serialize[]>("session_list", undefined, options),
+	sessionGet: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<SesFull_Serialize>("session_get", { id }, options),
+	sessionGetRevisions: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<SesRevision[]>("session_get_revisions", { id }, options),
+	/**  Restores of one session, or of all of them, newest first. */
+	sessionGetHistory: (id: string | null, options?: InvokeOptions) => __TAURI_INVOKE<SesRun_Serialize[]>("session_get_history", { id }, options),
+	/**  The restore that runs now or ran last in this run of S. */
+	sessionGetRun: (options?: InvokeOptions) => __TAURI_INVOKE<SesRun_Serialize | null>("session_get_run", undefined, options),
+	sessionCompare: (left: SesPoint_Deserialize, right: SesPoint_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<SesComparison>("session_compare", { left, right }, options),
+	/**
+	 *  What could go into a session right now. Read once, when the user opens the capture view. Window titles are never
+	 *  read into it; browser addresses only with `browser: true`.
+	 */
+	sessionListSources: (browser: boolean, options?: InvokeOptions) => __TAURI_INVOKE<SesSources_Serialize>("session_list_sources", { browser }, options),
+	/**  Starting points. Nothing is installed or preselected; an app that is not here is said to be missing. */
+	sessionListTemplates: (options?: InvokeOptions) => __TAURI_INVOKE<SesTemplate_Serialize[]>("session_list_templates", undefined, options),
+	sessionSave: (input: SesSave_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<string>("session_save", { input }, options),
+	sessionSetFlags: (id: string, flags: SesFlags_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<null>("session_set_flags", { id, flags }, options),
+	sessionDuplicate: (id: string, name: string, template: boolean, options?: InvokeOptions) => __TAURI_INVOKE<string>("session_duplicate", { id, name, template }, options),
+	sessionSnapshot: (id: string, note: string, options?: InvokeOptions) => __TAURI_INVOKE<number>("session_snapshot", { id, note }, options),
+	/**  Make a kept revision the current content (what was there becomes a revision first). */
+	sessionRevert: (id: string, number: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("session_revert", { id, number }, options),
+	sessionSetSettings: (settings: SesSettings_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<null>("session_set_settings", { settings }, options),
+	/**  What a restore would do now. Starts nothing; an earlier preview loses its approval. */
+	sessionPrepareRestore: (point: SesPoint_Deserialize, exclude: string[], resume: string | null, options?: InvokeOptions) => __TAURI_INVOKE<SesPlan_Serialize>("session_prepare_restore", { point, exclude, resume }, options),
+	sessionDropRestore: (options?: InvokeOptions) => __TAURI_INVOKE<null>("session_drop_restore", undefined, options),
+	/**  Runs the plan the user approved (single-use token + digest of what was shown). */
+	sessionRestore: (approval: SesApproval, options?: InvokeOptions) => __TAURI_INVOKE<SesRun_Serialize>("session_restore", { approval }, options),
+	sessionCancelRestore: (options?: InvokeOptions) => __TAURI_INVOKE<boolean>("session_cancel_restore", undefined, options),
+	/**  Exactly what a waiting step (a service, an AI terminal) would start. */
+	sessionPrepareStep: (run: string, key: string, options?: InvokeOptions) => __TAURI_INVOKE<SesStepPlan>("session_prepare_step", { run, key }, options),
+	sessionRunStep: (token: string, options?: InvokeOptions) => __TAURI_INVOKE<SesRun_Serialize>("session_run_step", { token }, options),
+	sessionSkipStep: (run: string, key: string, options?: InvokeOptions) => __TAURI_INVOKE<SesRun_Serialize>("session_skip_step", { run, key }, options),
+	/**  An interrupted restore becomes history. Nothing runs. */
+	sessionDismissRun: (run: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("session_dismiss_run", { run }, options),
+	sessionPlanDelete: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("session_plan_delete", { id }, options),
+	/**  Removes S's own session record and its revisions. Projects, files, tabs and apps stay as they are. */
+	sessionExecuteDelete: (token: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("session_execute_delete", { token }, options),
 	/**  One-time pick-up by the Assistant screen. */
 	terminalTakeShare: (options?: InvokeOptions) => __TAURI_INVOKE<string | null>("terminal_take_share", undefined, options),
 	backupGetStatus: (options?: InvokeOptions) => __TAURI_INVOKE<BackupStatus_Serialize>("backup_get_status", undefined, options),
@@ -2453,7 +2491,9 @@ export type AtlasModule = "system" | "projects" | "workspaces" | "storage" | "ai
 /**  Phase 23: S Vision */
 "vision" | 
 /**  Phase 25: S Web Intelligence */
-"research";
+"research" | 
+/**  Phase 26: S Session Studio */
+"sessions";
 
 export type AtlasNode = AtlasNode_Serialize | AtlasNode_Deserialize;
 
@@ -2485,7 +2525,9 @@ export type AtlasNodeKind = "computer" | "hardware" | "volume" | "adapter" | "pr
 /**  Phase 23: an analysis the user kept in S Vision's history (kind of analysis only; never the picture or text) */
 "visual" | 
 /**  Phase 25: a research collection, a research the user kept, and a source it read (title / host only) */
-"researchCollection" | "researchSession" | "researchSource";
+"researchCollection" | "researchSession" | "researchSource" | 
+/**  Phase 26: a work session the user saved (name only; never addresses, notes or window places) */
+"workSession";
 
 /**
  *  How current a node is. `Stale` = last observed longer ago than the source's refresh interval allows;
@@ -2631,7 +2673,9 @@ export type AtlasRel =
 /**  Phase 25: collection → research in it */
 "collects" | 
 /**  Phase 25: research → source it read (evidence) */
-"cites";
+"cites" | 
+/**  Phase 26: project → saved work session; work session → S record it refers to */
+"resumes";
 
 export type AtlasView = AtlasView_Serialize | AtlasView_Deserialize;
 
@@ -2770,7 +2814,7 @@ export type Avail = "available" |
 
 export type Availability<T> = { state: "available"; value: T } | { state: "unknown"; reason: string } | { state: "unavailable"; reason: string } | { state: "permissionRequired"; permission: string };
 
-export type BackupCategory = "settings" | "appearance" | "dock" | "island" | "control" | "projects" | "workspaces" | "automations" | "focus" | "timeline" | "assistantPrefs" | "chats" | "aiTasks" | "profile" | "memory" | "goals" | "knowledgeSources" | "notes" | "research";
+export type BackupCategory = "settings" | "appearance" | "dock" | "island" | "control" | "projects" | "workspaces" | "automations" | "focus" | "timeline" | "assistantPrefs" | "chats" | "aiTasks" | "profile" | "memory" | "goals" | "knowledgeSources" | "notes" | "research" | "sessions";
 
 export type BackupCompat = "same" | 
 /**  older schema: S upgrades a staging copy first */
@@ -8128,7 +8172,7 @@ export type NoteSummary_Serialize = {
 
 export type Notice = Notice_Serialize | Notice_Deserialize;
 
-export type NoticeKind = "focusDone" | "breakDone" | "automationDone" | "automationFailed" | "approval" | "aiDone" | "aiFailed" | "aiWaiting" | "systemAlert" | "batteryCharging" | "batteryUnplugged" | "batteryFull" | "batteryLow" | "deviceConnected" | "deviceRemoved" | "defaultDevice" | "volume" | "brightness" | "screenshot" | "powerPending" | "networkChanged" | "displayPending" | "controlDone" | "remotePairing" | "remoteConnected" | "remoteApproval" | "remoteDone" | "remoteRevoked" | "backupDone" | "backupFailed" | "backupAttention" | "devDone" | "devFailed" | "devStopped" | "visionDone" | "visionFailed" | "browserDownload" | "researchDone" | "researchFailed";
+export type NoticeKind = "focusDone" | "breakDone" | "automationDone" | "automationFailed" | "approval" | "aiDone" | "aiFailed" | "aiWaiting" | "systemAlert" | "batteryCharging" | "batteryUnplugged" | "batteryFull" | "batteryLow" | "deviceConnected" | "deviceRemoved" | "defaultDevice" | "volume" | "brightness" | "screenshot" | "powerPending" | "networkChanged" | "displayPending" | "controlDone" | "remotePairing" | "remoteConnected" | "remoteApproval" | "remoteDone" | "remoteRevoked" | "backupDone" | "backupFailed" | "backupAttention" | "devDone" | "devFailed" | "devStopped" | "visionDone" | "visionFailed" | "browserDownload" | "researchDone" | "researchFailed" | "sessionDone" | "sessionFailed";
 
 export type Notice_Deserialize = {
 	id: number,
@@ -10354,6 +10398,714 @@ export type ServiceFrame_Serialize = {
 	reason: string | null,
 	at: number | null,
 	services: SvcRow_Serialize[],
+};
+
+export type SesAction = 
+/**  an open window of the app is used */
+"reuse" | 
+/**  started by S */
+"launch" | 
+/**  several windows are open: the user picks one */
+"choose" | "open" | "start" | 
+/**  shown as a link; nothing is started */
+"present" | "none";
+
+/**  An AI task of S's orchestrator. The continuation itself is always the user's own, separately approved action. */
+export type SesAiRef = {
+	id: string,
+	label: string,
+	provider: string,
+	lastState: string,
+	/**  the user would like to continue it (a preference; never an approval) */
+	wantsContinue: boolean,
+};
+
+/**  An application of S's registry: `k:<known id>` or the id of an executable the user registered. Never a path. */
+export type SesApp = SesApp_Serialize | SesApp_Deserialize;
+
+/**  An application of S's registry: `k:<known id>` or the id of an executable the user registered. Never a path. */
+export type SesApp_Deserialize = {
+	key: string,
+	/**  shown when the app is no longer registered */
+	label: string,
+	withProject: boolean,
+	/**  start it when no window is open */
+	launch: boolean,
+	slot?: SesSlot | null,
+};
+
+/**  An application of S's registry: `k:<known id>` or the id of an executable the user registered. Never a path. */
+export type SesApp_Serialize = {
+	key: string,
+	/**  shown when the app is no longer registered */
+	label: string,
+	withProject: boolean,
+	/**  start it when no window is open */
+	launch: boolean,
+	slot: SesSlot | null,
+};
+
+export type SesApproval = {
+	token: string,
+	digest: string,
+	choices: SesChoice[],
+	/**  keys of AI command-line apps the user ticked */
+	ai: string[],
+};
+
+/**  Chosen tabs of S Browser's normal window (never a private one). No titles, cookies, history or form data. */
+export type SesBrowser = SesBrowser_Serialize | SesBrowser_Deserialize;
+
+/**  Chosen tabs of S Browser's normal window (never a private one). No titles, cookies, history or form data. */
+export type SesBrowser_Deserialize = {
+	space?: string | null,
+	tabs: SesTab_Deserialize[],
+	groups: SesTabGroup[],
+	active?: number | null,
+	/**  two tabs shown side by side */
+	split?: [number, number] | null,
+};
+
+/**  Chosen tabs of S Browser's normal window (never a private one). No titles, cookies, history or form data. */
+export type SesBrowser_Serialize = {
+	space: string | null,
+	tabs: SesTab_Serialize[],
+	groups: SesTabGroup[],
+	active: number | null,
+	/**  two tabs shown side by side */
+	split: [number, number] | null,
+};
+
+export type SesCandidate = {
+	token: string,
+	label: string,
+};
+
+export type SesCategory = "apps" | "browser" | "terminals" | "services" | "ai" | "knowledge" | "research" | "focus";
+
+export type SesChange = "added" | "removed" | "changed";
+
+export type SesChoice = {
+	key: string,
+	window: string,
+};
+
+export type SesColor = "neutral" | "green" | "amber" | "blue" | "red";
+
+export type SesComparison = {
+	left: string,
+	right: string,
+	diffs: SesDiff[],
+	/**  resources of the right side that cannot be opened now */
+	missing: SesDiff[],
+};
+
+export type SesDetail = {
+	/**  i18n key suffix */
+	k: string,
+	v: string,
+};
+
+export type SesDiff = {
+	/**  `apps`, `layout`, `browser`, `terminals`, … (i18n suffix) */
+	what: string,
+	change: SesChange,
+	label: string,
+};
+
+export type SesDoc = SesDoc_Serialize | SesDoc_Deserialize;
+
+export type SesDoc_Deserialize = {
+	v: number,
+	name: string,
+	description: string,
+	kind: SesKind,
+	icon: SesIcon,
+	color: SesColor,
+	tags: string[],
+	projectId?: string | null,
+	/**  a Workspace of Phase 05 whose apps and layout are used (read live, not copied) */
+	workspaceId?: string | null,
+	apps: SesApp_Deserialize[],
+	browser?: SesBrowser_Deserialize | null,
+	terminals: SesTerminal_Deserialize[],
+	services: SesRef[],
+	ai: SesAiRef[],
+	knowledge: SesKnowRef[],
+	research: SesResRef[],
+	focus?: SesFocus | null,
+	notes: SesNotes,
+	/**  categories S may refresh from its OWN state when it quits (opt-in; terminals and services only) */
+	autoUpdate: SesCategory[],
+};
+
+export type SesDoc_Serialize = {
+	v: number,
+	name: string,
+	description: string,
+	kind: SesKind,
+	icon: SesIcon,
+	color: SesColor,
+	tags: string[],
+	projectId: string | null,
+	/**  a Workspace of Phase 05 whose apps and layout are used (read live, not copied) */
+	workspaceId: string | null,
+	apps: SesApp_Serialize[],
+	browser: SesBrowser_Serialize | null,
+	terminals: SesTerminal_Serialize[],
+	services: SesRef[],
+	ai: SesAiRef[],
+	knowledge: SesKnowRef[],
+	research: SesResRef[],
+	focus: SesFocus | null,
+	notes: SesNotes,
+	/**  categories S may refresh from its OWN state when it quits (opt-in; terminals and services only) */
+	autoUpdate: SesCategory[],
+};
+
+export type SesFlags = SesFlags_Serialize | SesFlags_Deserialize;
+
+export type SesFlags_Deserialize = {
+	favorite?: boolean | null,
+	archived?: boolean | null,
+};
+
+export type SesFlags_Serialize = {
+	favorite: boolean | null,
+	archived: boolean | null,
+};
+
+export type SesFocus = {
+	minutes: number,
+};
+
+export type SesFull = SesFull_Serialize | SesFull_Deserialize;
+
+export type SesFull_Deserialize = {
+	summary: SesSummary_Deserialize,
+	doc?: SesDoc_Deserialize | null,
+};
+
+export type SesFull_Serialize = {
+	summary: SesSummary_Serialize,
+	doc: SesDoc_Serialize | null,
+};
+
+export type SesIcon = "code" | "bot" | "book" | "globe" | "palette" | "target" | "grid";
+
+export type SesKind = "project" | "research" | "general" | "focus" | "custom";
+
+export type SesKnowKind = "note" | "document";
+
+export type SesKnowRef = {
+	kind: SesKnowKind,
+	id: number,
+	label: string,
+};
+
+export type SesMonitor = {
+	key: string,
+	index: number,
+	primary: boolean,
+};
+
+/**  Working notes of a session. Phase 27 (S Note Studio) can adopt this shape; plain text only. */
+export type SesNotes = {
+	goal: string,
+	nextSteps: string,
+	blockers: string,
+	lastState: string,
+	free: string,
+};
+
+export type SesPick = {
+	window: string,
+	key: string,
+};
+
+export type SesPlan = SesPlan_Serialize | SesPlan_Deserialize;
+
+export type SesPlanStep = SesPlanStep_Serialize | SesPlanStep_Deserialize;
+
+export type SesPlanStep_Deserialize = {
+	/**  `app:…`, `browser`, `term:0`, `svc:…`, `ai:…`, `know:…`, `res:…`, `focus` */
+	key: string,
+	category: SesCategory,
+	label: string,
+	action: SesAction,
+	ready: SesReady,
+	/**  i18n key */
+	reason?: string | null,
+	details: SesDetail[],
+	candidates: SesCandidate[],
+	/**  AI command-line tool: starts only if ticked */
+	ai: boolean,
+	href?: string | null,
+	selected: boolean,
+};
+
+export type SesPlanStep_Serialize = {
+	/**  `app:…`, `browser`, `term:0`, `svc:…`, `ai:…`, `know:…`, `res:…`, `focus` */
+	key: string,
+	category: SesCategory,
+	label: string,
+	action: SesAction,
+	ready: SesReady,
+	/**  i18n key */
+	reason: string | null,
+	details: SesDetail[],
+	candidates: SesCandidate[],
+	/**  AI command-line tool: starts only if ticked */
+	ai: boolean,
+	href: string | null,
+	selected: boolean,
+};
+
+export type SesPlan_Deserialize = {
+	token: string,
+	/**  SHA-256 of what is shown; sent back with the approval */
+	digest: string,
+	sessionId: string,
+	revision: number,
+	/**  the revision being restored (`None` = the session as it is now) */
+	ofRevision?: number | null,
+	name: string,
+	steps: SesPlanStep_Deserialize[],
+	/**  i18n keys */
+	warnings: string[],
+	notes: SesNotes,
+	memoryLoad?: number | null,
+	expiresInMs: number,
+};
+
+export type SesPlan_Serialize = {
+	token: string,
+	/**  SHA-256 of what is shown; sent back with the approval */
+	digest: string,
+	sessionId: string,
+	revision: number,
+	/**  the revision being restored (`None` = the session as it is now) */
+	ofRevision: number | null,
+	name: string,
+	steps: SesPlanStep_Serialize[],
+	/**  i18n keys */
+	warnings: string[],
+	notes: SesNotes,
+	memoryLoad: number | null,
+	expiresInMs: number,
+};
+
+/**  One side of a comparison. */
+export type SesPoint = SesPoint_Serialize | SesPoint_Deserialize;
+
+/**  One side of a comparison. */
+export type SesPoint_Deserialize = {
+	id: string,
+	/**  `None` = the session as it is now */
+	revision?: number | null,
+};
+
+/**  One side of a comparison. */
+export type SesPoint_Serialize = {
+	id: string,
+	/**  `None` = the session as it is now */
+	revision: number | null,
+};
+
+export type SesReady = "ready" | 
+/**  runs only after its own, separate approval during the restore */
+"needsApproval" | 
+/**  already as wanted (a running service, an open terminal): nothing to do */
+"already" | "unavailable" | "conflict";
+
+export type SesRect = {
+	x: number | null,
+	y: number | null,
+	w: number | null,
+	h: number | null,
+};
+
+/**  A record of another module with the name it had when it was added (shown when it is gone). */
+export type SesRef = {
+	id: string,
+	label: string,
+};
+
+export type SesResKind = "session" | "collection";
+
+export type SesResRef = {
+	kind: SesResKind,
+	id: string,
+	label: string,
+};
+
+export type SesRevision = {
+	number: number,
+	createdAt: number | null,
+	note: string,
+	resources: number,
+	/**  against the revision before it */
+	changes: SesDiff[],
+};
+
+export type SesRun = SesRun_Serialize | SesRun_Deserialize;
+
+export type SesRunState = "running" | 
+/**  everything else is done; some steps wait for their own approval */
+"awaitingApproval" | "completed" | "partial" | "failed" | "cancelled" | 
+/**  S ended while it ran */
+"interrupted";
+
+export type SesRunStep = SesRunStep_Serialize | SesRunStep_Deserialize;
+
+export type SesRunStep_Deserialize = {
+	key: string,
+	category: SesCategory,
+	label: string,
+	state: SesStepState,
+	reason?: string | null,
+	href?: string | null,
+};
+
+export type SesRunStep_Serialize = {
+	key: string,
+	category: SesCategory,
+	label: string,
+	state: SesStepState,
+	reason: string | null,
+	href: string | null,
+};
+
+export type SesRun_Deserialize = {
+	id: string,
+	sessionId: string,
+	name: string,
+	ofRevision?: number | null,
+	state: SesRunState,
+	steps: SesRunStep_Deserialize[],
+	startedAt: number | null,
+	finishedAt?: number | null,
+};
+
+export type SesRun_Serialize = {
+	id: string,
+	sessionId: string,
+	name: string,
+	ofRevision: number | null,
+	state: SesRunState,
+	steps: SesRunStep_Serialize[],
+	startedAt: number | null,
+	finishedAt: number | null,
+};
+
+export type SesSave = SesSave_Serialize | SesSave_Deserialize;
+
+export type SesSave_Deserialize = {
+	id?: string | null,
+	/**  the revision the editor opened */
+	revision?: number | null,
+	template: boolean,
+	doc: SesDoc_Deserialize,
+	/**  open windows the user picked: their places are read now */
+	picks: SesPick[],
+	/**  keep the part of browser addresses after `?` and `#` */
+	keepQuery: boolean,
+	/**  keep the current content as a revision first */
+	snapshot: boolean,
+};
+
+export type SesSave_Serialize = {
+	id: string | null,
+	/**  the revision the editor opened */
+	revision: number | null,
+	template: boolean,
+	doc: SesDoc_Serialize,
+	/**  open windows the user picked: their places are read now */
+	picks: SesPick[],
+	/**  keep the part of browser addresses after `?` and `#` */
+	keepQuery: boolean,
+	/**  keep the current content as a revision first */
+	snapshot: boolean,
+};
+
+export type SesSettings = SesSettings_Serialize | SesSettings_Deserialize;
+
+export type SesSettings_Deserialize = {
+	/**  revisions kept per session */
+	keepRevisions?: number,
+	/**  "Continue working" on Home */
+	home?: boolean,
+	/**  Island: a restore finished or failed (no names) */
+	island?: boolean,
+	/**  Timeline: a restore ended (time only) */
+	timeline?: boolean,
+	/**  a quiet line on Home when the session in use was prepared but not saved since */
+	remind?: boolean,
+	atlas?: boolean,
+};
+
+export type SesSettings_Serialize = {
+	/**  revisions kept per session */
+	keepRevisions: number,
+	/**  "Continue working" on Home */
+	home: boolean,
+	/**  Island: a restore finished or failed (no names) */
+	island: boolean,
+	/**  Timeline: a restore ended (time only) */
+	timeline: boolean,
+	/**  a quiet line on Home when the session in use was prepared but not saved since */
+	remind: boolean,
+	atlas: boolean,
+};
+
+/**  A window place, normalised to the monitor's work area (the same shape Workspaces stores). */
+export type SesSlot = {
+	monitor: SesMonitor,
+	rect: SesRect,
+	maximized: boolean,
+};
+
+export type SesSource = SesSource_Serialize | SesSource_Deserialize;
+
+export type SesSource_Deserialize = {
+	id: string,
+	label: string,
+	/**  project, state, provider … as shown */
+	detail: string,
+	projectId?: string | null,
+	/**  in use now (a running service, the current workspace) */
+	active: boolean,
+};
+
+export type SesSource_Serialize = {
+	id: string,
+	label: string,
+	/**  project, state, provider … as shown */
+	detail: string,
+	projectId: string | null,
+	/**  in use now (a running service, the current workspace) */
+	active: boolean,
+};
+
+export type SesSources = SesSources_Serialize | SesSources_Deserialize;
+
+export type SesSources_Deserialize = {
+	windows: SesWindow_Deserialize[],
+	apps: SesSource_Deserialize[],
+	workspaces: SesSource_Deserialize[],
+	/**  only when asked for: addresses of S Browser's normal window */
+	browser?: SesBrowser_Deserialize | null,
+	browserLeftOut: number,
+	/**  S Browser is not open, not installed or did not answer */
+	browserReason?: string | null,
+	terminals: SesTerminal_Deserialize[],
+	services: SesSource_Deserialize[],
+	ai: SesAiRef[],
+	notes: SesSource_Deserialize[],
+	documents: SesSource_Deserialize[],
+	research: SesSource_Deserialize[],
+	collections: SesSource_Deserialize[],
+	activeProject?: string | null,
+};
+
+export type SesSources_Serialize = {
+	windows: SesWindow_Serialize[],
+	apps: SesSource_Serialize[],
+	workspaces: SesSource_Serialize[],
+	/**  only when asked for: addresses of S Browser's normal window */
+	browser: SesBrowser_Serialize | null,
+	browserLeftOut: number,
+	/**  S Browser is not open, not installed or did not answer */
+	browserReason: string | null,
+	terminals: SesTerminal_Serialize[],
+	services: SesSource_Serialize[],
+	ai: SesAiRef[],
+	notes: SesSource_Serialize[],
+	documents: SesSource_Serialize[],
+	research: SesSource_Serialize[],
+	collections: SesSource_Serialize[],
+	activeProject: string | null,
+};
+
+export type SesStatus = SesStatus_Serialize | SesStatus_Deserialize;
+
+export type SesStatus_Deserialize = {
+	available: boolean,
+	sessions: number,
+	last?: SesSummary_Deserialize | null,
+	active?: SesRun_Deserialize | null,
+	interrupted: SesRun_Deserialize[],
+	/**  the session prepared or saved in this run of S */
+	current?: string | null,
+	/**  opt-in reminder: prepared, but not saved since */
+	remind: boolean,
+	settings: SesSettings_Deserialize,
+};
+
+export type SesStatus_Serialize = {
+	available: boolean,
+	sessions: number,
+	last: SesSummary_Serialize | null,
+	active: SesRun_Serialize | null,
+	interrupted: SesRun_Serialize[],
+	/**  the session prepared or saved in this run of S */
+	current: string | null,
+	/**  opt-in reminder: prepared, but not saved since */
+	remind: boolean,
+	settings: SesSettings_Serialize,
+};
+
+/**  What a step asks before it runs (shown by the restore view). */
+export type SesStepPlan = {
+	token: string,
+	key: string,
+	label: string,
+	details: SesDetail[],
+	warnings: string[],
+};
+
+export type SesStepState = "pending" | "awaitingApproval" | "running" | "completed" | "skipped" | "unavailable" | "failed" | "cancelled" | 
+/**  it was running when S ended: S cannot know how far it got */
+"unknown";
+
+export type SesSummary = SesSummary_Serialize | SesSummary_Deserialize;
+
+export type SesSummary_Deserialize = {
+	id: string,
+	name: string,
+	description: string,
+	kind: SesKind,
+	icon: SesIcon,
+	color: SesColor,
+	tags: string[],
+	projectId?: string | null,
+	favorite: boolean,
+	archived: boolean,
+	template: boolean,
+	revision: number,
+	resources: number,
+	nextSteps: string,
+	createdAt: number | null,
+	updatedAt: number | null,
+	/**  the last restore that completed */
+	lastRestored?: number | null,
+	lastResult?: SesRunState | null,
+	/**  the stored record cannot be read */
+	damaged: boolean,
+};
+
+export type SesSummary_Serialize = {
+	id: string,
+	name: string,
+	description: string,
+	kind: SesKind,
+	icon: SesIcon,
+	color: SesColor,
+	tags: string[],
+	projectId: string | null,
+	favorite: boolean,
+	archived: boolean,
+	template: boolean,
+	revision: number,
+	resources: number,
+	nextSteps: string,
+	createdAt: number | null,
+	updatedAt: number | null,
+	/**  the last restore that completed */
+	lastRestored: number | null,
+	lastResult: SesRunState | null,
+	/**  the stored record cannot be read */
+	damaged: boolean,
+};
+
+export type SesTab = SesTab_Serialize | SesTab_Deserialize;
+
+export type SesTabGroup = {
+	name: string,
+	color: string,
+};
+
+export type SesTab_Deserialize = {
+	url: string,
+	pinned: boolean,
+	group?: number | null,
+};
+
+export type SesTab_Serialize = {
+	url: string,
+	pinned: boolean,
+	group: number | null,
+};
+
+export type SesTemplate = SesTemplate_Serialize | SesTemplate_Deserialize;
+
+export type SesTemplate_Deserialize = {
+	/**  i18n suffix */
+	id: string,
+	kind: SesKind,
+	icon: SesIcon,
+	color: SesColor,
+	focus?: number | null,
+	/**  suggestions of the matching Workspaces room; `active` = installed here */
+	apps: SesSource_Deserialize[],
+};
+
+export type SesTemplate_Serialize = {
+	/**  i18n suffix */
+	id: string,
+	kind: SesKind,
+	icon: SesIcon,
+	color: SesColor,
+	focus: number | null,
+	/**  suggestions of the matching Workspaces room; `active` = installed here */
+	apps: SesSource_Serialize[],
+};
+
+/**  How to open a terminal again: the kind of shell and where. Never a command, transcript or history. */
+export type SesTerminal = SesTerminal_Serialize | SesTerminal_Deserialize;
+
+/**  How to open a terminal again: the kind of shell and where. Never a command, transcript or history. */
+export type SesTerminal_Deserialize = {
+	name: string,
+	/**  shell kind of S Terminal (closed set, checked by the shell) */
+	shell: string,
+	projectId?: string | null,
+	distro?: string | null,
+	venv?: string | null,
+};
+
+/**  How to open a terminal again: the kind of shell and where. Never a command, transcript or history. */
+export type SesTerminal_Serialize = {
+	name: string,
+	/**  shell kind of S Terminal (closed set, checked by the shell) */
+	shell: string,
+	projectId: string | null,
+	distro: string | null,
+	venv: string | null,
+};
+
+export type SesWindow = SesWindow_Serialize | SesWindow_Deserialize;
+
+export type SesWindow_Deserialize = {
+	/**  temporary handle; useless after S restarts */
+	token: string,
+	/**  registry key; `None` = not an app S knows (it cannot be saved) */
+	key?: string | null,
+	label: string,
+	monitor?: number | null,
+	minimized: boolean,
+	capturable: boolean,
+};
+
+export type SesWindow_Serialize = {
+	/**  temporary handle; useless after S restarts */
+	token: string,
+	/**  registry key; `None` = not an app S knows (it cannot be saved) */
+	key: string | null,
+	label: string,
+	monitor: number | null,
+	minimized: boolean,
+	capturable: boolean,
 };
 
 export type SessionQuery = SessionQuery_Serialize | SessionQuery_Deserialize;

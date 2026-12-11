@@ -16,7 +16,7 @@ export const ICON: Record<AtlasNodeKind, string> = {
   aiSession: "ai", aiTask: "ai", department: "star", document: "file", note: "knowledge", workflow: "automations", trigger: "play", action: "redo",
   execution: "timeline", focus: "focus", storageSummary: "storage", assistantContext: "assistant", group: "more",
   profile: "memory", preference: "star", memory: "memory", decision: "branch", goal: "focus", milestone: "list", visual: "eye",
-  researchCollection: "list", researchSession: "globe", researchSource: "file",
+  researchCollection: "list", researchSession: "globe", researchSource: "file", workSession: "session",
 };
 
 export const RADIUS = (k: AtlasNodeKind) => (k === "computer" ? 19 : k === "project" ? 14 : k === "group" ? 13 : k === "workspace" || k === "aiProvider" || k === "assistantContext" ? 11 : 8.5);

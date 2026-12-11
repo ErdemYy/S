@@ -320,11 +320,11 @@ try {
 
   group = "screens (tr/en, light/dark)";
   for (const [theme, lang] of [["dark", "tr"], ["light", "en"]]) {
-    await page.eval(`(async () => { const s = await window.__TAURI_INTERNALS__.invoke("settings_get"); const d = s.document; d.theme = ${lit(theme)}; d.lang = ${lit(lang)}; await window.__TAURI_INTERNALS__.invoke("settings_set", { document: d }); })()`, true).catch(() => {});
+    await page.eval(`(async () => { const s = await window.__TAURI_INTERNALS__.invoke("settings_get"); const d = s.document; d.theme = ${lit(theme)}; d.lang = ${lit(lang)}; await window.__TAURI_INTERNALS__.invoke("settings_set", { document: d }); location.reload(); })()`, true).catch(() => {}); await sleep(2500); /* settings_set alone does not change the open screen (found in Phase 26) */
     await sleep(500);
     const bad = [];
     for (const v of ["capture", "image", "text", "ask", "code", "ui", "translate", "history", "settings", "privacy"]) { await go(`#/vision/${v}`); await until(async () => (await text()).length > 80, 5000); const x = await text(); if (x.length < 80 || /undefined|vis\.[a-z]+\./.test(x)) bad.push(v); }
-    check(`all 10 views render without raw keys (${theme}, ${lang})`, bad.length === 0, bad.join(" · "));
+    check(`all 10 views render without raw keys (${theme}, ${lang})`, bad.length === 0 && (await page.eval("document.documentElement.lang + document.documentElement.dataset.theme")) === lang + theme, bad.join(" · "));
   }
   check("no script or console error", errors.length === 0, errors.slice(0, 3).join(" | "));
 

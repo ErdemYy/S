@@ -115,6 +115,8 @@ pub enum IngestKind {
     VoiceSession,
     /// Phase 21: S Backup created a backup (time and kind only; opt-in)
     Backup,
+    /// Phase 26: a work session was prepared again (time only; opt-in)
+    Session,
 }
 impl IngestKind {
     pub fn as_str(self) -> &'static str {
@@ -126,6 +128,7 @@ impl IngestKind {
             IngestKind::AiTask => "ai.task",
             IngestKind::VoiceSession => "voice.session",
             IngestKind::Backup => "backup.created",
+            IngestKind::Session => "session.restored",
         }
     }
     pub fn parse(s: &str) -> Option<Self> {
@@ -137,6 +140,7 @@ impl IngestKind {
             "ai.task" => Some(IngestKind::AiTask),
             "voice.session" => Some(IngestKind::VoiceSession),
             "backup.created" => Some(IngestKind::Backup),
+            "session.restored" => Some(IngestKind::Session),
             _ => None,
         }
     }
@@ -147,6 +151,7 @@ impl IngestKind {
             IngestKind::SystemWarning | IngestKind::ControlAction | IngestKind::Backup => {
                 ActSource::System
             }
+            IngestKind::Session => ActSource::System,
             IngestKind::AiTask | IngestKind::VoiceSession => ActSource::Ai,
         }
     }
@@ -157,6 +162,7 @@ impl IngestKind {
             IngestKind::SystemWarning | IngestKind::ControlAction | IngestKind::Backup => {
                 TlKind::System
             }
+            IngestKind::Session => TlKind::System,
             IngestKind::AiTask | IngestKind::VoiceSession => TlKind::Ai,
         }
     }
@@ -169,6 +175,7 @@ impl IngestKind {
             IngestKind::AiTask => "s-orchestrator",
             IngestKind::VoiceSession => "s-voice",
             IngestKind::Backup => "s-backup",
+            IngestKind::Session => "s-session",
         }
     }
     pub fn confidence(self) -> ActConfidence {
@@ -178,6 +185,7 @@ impl IngestKind {
             | IngestKind::ControlAction
             | IngestKind::AiTask
             | IngestKind::Backup
+            | IngestKind::Session
             | IngestKind::VoiceSession => ActConfidence::Verified,
             IngestKind::SystemWarning => ActConfidence::Observed,
         }

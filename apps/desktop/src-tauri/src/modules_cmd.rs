@@ -51,6 +51,8 @@ const CATALOG: Catalog = &[
     ("research.read", R::Read, C::None),
     ("research.search", R::Confirm, C::EachTime),
     ("research.share", R::Confirm, C::EachTime),
+    ("sessions.read", R::Read, C::None),
+    ("sessions.restore", R::Confirm, C::EachTime),
 ];
 
 struct Def {
@@ -317,6 +319,30 @@ const BUILT_IN: &[Def] = &[
         ..D
     },
     Def {
+        // Phase 26: S Session Studio — references only; a restore runs through the engines that own them
+        id: "sessions",
+        policy: P::Optional,
+        deps: (
+            &["workspaces"],
+            &[
+                "developer",
+                "terminal",
+                "browser",
+                "ai",
+                "knowledge",
+                "research",
+            ],
+        ),
+        perms: &[
+            ("sessions.read", R::Read, S::OwnData, C::None),
+            ("sessions.restore", R::Confirm, S::Windows, C::EachTime),
+        ],
+        routes: &["#/sessions"],
+        commands: &["session_"],
+        budget: (10, 0, 0),
+        ..D
+    },
+    Def {
         id: "settings",
         routes: &["#/settings"],
         settings: &["modules"],
@@ -455,6 +481,9 @@ pub fn apply(st: &AppState) {
     if !on("research") {
         st.research.stop();
     }
+    if !on("sessions") {
+        st.session.stop();
+    }
     // drops the cached graph: an Atlas that is off holds nothing, and layers of other modules are read again
     st.atlas.invalidate();
     st.desktop.refresh();
@@ -479,6 +508,9 @@ fn list(st: &AppState) -> Vec<ModuleInfo> {
     }
     if m.usable("research") {
         m.mark("research", st.research.engine.active().is_some());
+    }
+    if m.usable("sessions") {
+        m.mark("sessions", st.session.engine.active());
     }
     if m.usable("terminal") {
         m.mark("terminal", st.terminal.sessions.running() > 0);

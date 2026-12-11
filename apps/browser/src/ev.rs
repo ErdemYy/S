@@ -144,6 +144,11 @@ pub enum Remote {
         res: Result<FromS, String>,
     },
     Command(Command),
+    /// a command whose sender waits for the answer (Phase 26)
+    Ask(
+        Command,
+        std::sync::mpsc::Sender<s_browser::gateway::CmdReply>,
+    ),
 }
 
 thread_local! {

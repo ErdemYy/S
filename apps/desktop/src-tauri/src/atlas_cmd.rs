@@ -70,6 +70,7 @@ impl AtlasSource for ShellAtlasSource {
         dev_runs(&st, b, &starts);
         visuals(&st, b);
         research(&st, b);
+        work_sessions(&st, b);
         storage(&st, b);
         ai(&st, b, &projects);
         ai_tasks(&st, b, &projects);
@@ -1089,6 +1090,79 @@ fn research(st: &AppState, b: &mut Builder) {
                 )
                 .at(src.retrieved_at),
             );
+        }
+    }
+}
+
+/// Phase 26: saved work sessions, their project and the S records they refer to. Name and counts only; never an
+/// address, a note or a window place. Bounded: 40 sessions.
+fn work_sessions(st: &AppState, b: &mut Builder) {
+    use Module::Sessions as M;
+    if !st.modules.usable("sessions") || !st.session.engine.settings().atlas {
+        return;
+    }
+    let e = &st.session.engine;
+    let edge = |b: &mut Builder, from: String, to: String, at: f64| {
+        b.edge(
+            EdgeIn::new(
+                Rel::Resumes,
+                from,
+                to,
+                Evidence::Declared,
+                M,
+                "atl.b.session",
+            )
+            .at(Some(at)),
+        );
+    };
+    for s in e
+        .list()
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|s| !s.archived && !s.template && !s.damaged)
+        .take(40)
+    {
+        let id = ids::work_session(&s.id);
+        let project = s.project_id.clone().filter(|p| st.projects.get(p).is_ok());
+        b.node(
+            NodeIn::new(&id, NodeKind::WorkSession, &s.name, M)
+                .at(Some(s.updated_at))
+                .project(project.as_deref())
+                .href(format!("#/sessions/session/{}", s.id))
+                .fact("atl.f.sesItems", s.resources.to_string()),
+        );
+        if let Some(p) = &project {
+            edge(b, ids::project(p), id.clone(), s.updated_at);
+        }
+        let Ok(s_session::model::Full { doc: Some(d), .. }) = e.get(&s.id) else {
+            continue;
+        };
+        if let Some(w) = d.workspace_id.filter(|w| st.workspaces.get(w).is_ok()) {
+            edge(b, id.clone(), ids::workspace(&w), s.updated_at);
+        }
+        for a in d.ai.iter().filter(|a| st.orch.task(&a.id).is_some()) {
+            edge(b, id.clone(), ids::ai_task(&a.id), s.updated_at);
+        }
+        for k in &d.knowledge {
+            if k.kind == s_session::model::KnowKind::Note && st.knowledge.note(k.id as i64).is_ok()
+            {
+                edge(b, id.clone(), ids::note(k.id as i64), s.updated_at);
+            }
+        }
+        if st.modules.usable("research") {
+            let cols = st.research.engine.collections();
+            for r in &d.research {
+                use s_session::model::ResKind;
+                match r.kind {
+                    ResKind::Session if st.research.engine.session(&r.id).is_ok() => {
+                        edge(b, id.clone(), ids::research_session(&r.id), s.updated_at)
+                    }
+                    ResKind::Collection if cols.iter().any(|c| c.id == r.id) => {
+                        edge(b, id.clone(), ids::research_collection(&r.id), s.updated_at)
+                    }
+                    _ => {}
+                }
+            }
         }
     }
 }

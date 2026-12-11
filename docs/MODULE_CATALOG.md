@@ -34,6 +34,7 @@ Kural: **Bir yüzey hiçbir zaman başka bir yüzeyin iç durumunu okumaz; ortak
 | **Personal Intelligence** (`s-intelligence`) | Phase 18 (ADR-0028): kişisel profil (isteğe bağlı), hafıza kayıtları (11 kapalı kategori; yalnız kullanıcının yazdığı/onayladığı), opt-in öneriler (kanıtlı, onaya kadar etkisiz), hassas veri koruması, talimat benzeri metin işareti, bağlam motoru (bütçe, sıralama, kaynak, bayatlık; `external_allowed: false`), devam kartları, dürüst analitik (gözlenmedi ≠ 0, AI süresi ≠ insan süresi), günlük özet, kanıtlı öneriler + otomasyon önerileri (yalnız bağlantı), kişisel hedefler, gizlilik raporu, iki adımlı temizleme, dışa aktarma (şema v12) | Tarama/gözlem/toplayıcı, LLM/embedding/vektör DB, dış gönderim, otomatik çalıştırma/etkinleştirme/başlatma, verimlilik puanı, belge gövdesi/kimlik bilgisi saklama — **asla** | `s-persistence`, `s-security`, `serde`, `specta`; diğer modüllerin verisi kabuğun uyguladığı `IntelSource` trait'inden (salt okunur) | 18 |
 
 | **Web Intelligence** (`s-research`) | Phase 25 (ADR-0037): araştırma planı + bütçe + plan özetine bağlı onay, sağlayıcı adaptörleri (Brave, Tavily, OpenAlex, Crossref, arXiv, GitHub), SSRF-güvenli fetcher (kendi DNS denetimi, doğrulanan IP'ye sabit bağlantı, rustls + Windows sertifika doğrulama, sınırlı HTTP/sıkıştırma), sınırlı HTML/metin çıkarımı, kaynak/kanıt kaydı, açıklanabilir gözlemler, atıf denetimi, deterministik ve model raporu, dışa aktarma, koleksiyonlar, saklama, gelecek fazlar için tip sözleşmeleri (şema v13) | Tarayıcı/WebView açmaz; JavaScript çalıştırmaz; crawler, zamanlayıcı, izleme yok; localhost/yerel ağ/metadata adreslerine bağlanmaz; proxy/çerez yok; model barındırmaz (sentez kabukta Assistant tek istek API'siyle); dosya/terminal/Windows Control yok; arama motoru kazımaz | `s-persistence`, `s-security`; PDF metni, olaylar ve Island kabuğun uyguladığı `Host` trait'inden | 25 |
+| **Session** (`s-session`) | Phase 26 (ADR-0038): oturum belgeleri (yalnız referans), sınırlı revizyonlar, salt okunur karşılaştırma, özetine bağlı tek kullanımlık plan onayı, sıralı yürütme, kurtarma günlüğü, gelecek sözleşmeleri. Diğer motorlara yalnız `Host` trait'iyle ulaşır; yol/komut/kapatma yok. |
 
 Assistant Phase 11'de kendi crate'idir (`s-assistant`, ADR-0021). Eski not ("s-ai + tool registry") geçersizdir. `s-ai` yerel AI araçlarını gözlemlemeye devam eder; model istemcisi `s-assistant`'tadır.
 
@@ -45,7 +46,7 @@ Katman 1  s-persistence · s-modules
 Katman 2  s-security
 Katman 3  s-system · s-process · s-window · s-terminal
 Katman 4  s-projects · s-storage · s-knowledge · s-ai · s-activity · s-island · s-intelligence · s-backup · s-vision · s-browser · s-research
-Katman 5  s-workspaces · s-automation · s-assistant · s-atlas · s-desk · s-control · s-orchestrator · s-voice · s-developer
+Katman 5  s-workspaces · s-automation · s-assistant · s-atlas · s-desk · s-control · s-orchestrator · s-voice · s-developer · s-session
 Katman 6  apps/desktop/src-tauri  (IPC kabuğu: komut kaydı, state, pencereler)
 ```
 

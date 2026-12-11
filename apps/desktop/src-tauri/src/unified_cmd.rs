@@ -307,6 +307,25 @@ fn raw_activity(st: &AppState, from: f64, pending: &[Approval]) -> Vec<RawActivi
                 }),
         );
     }
+    if st.modules.usable("sessions") {
+        // kind and time only; never a session's name, an address or a note
+        out.extend(
+            st.session
+                .events()
+                .into_iter()
+                .filter(|e| e.0 >= from)
+                .map(|(at, kind)| RawActivity {
+                    category: "system".into(),
+                    event: format!("uni.ev.session.{kind}"),
+                    subject: String::new(),
+                    at,
+                    state: None,
+                    href: "#/sessions/history".into(),
+                    project_id: None,
+                    id: format!("session-{kind}-{}", at as i64),
+                }),
+        );
+    }
     for a in pending {
         out.push(RawActivity {
             category: "approval".into(),

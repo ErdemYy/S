@@ -258,3 +258,22 @@ WI-17	OPEN	-	-	Bu işler Research Studio'da yapılır; tarayıcı yalnız taslak
 WI-18	IMPLEMENTED / MANUAL REQUIRED	-	O	-	Kullanıcı onaylı tek sentez denemesi	Gerçek model hesabı	-	WI-01
 WI-19	OPEN	-	-	-	Tekrarlı benchmark	-	-	BRW-20
 WI-20	FIXED / VERIFIED	-	-	-	-	-	cargo test --workspace -j 1 -- --test-threads=1, 2026-12-11, tek koşu: 647 geçti, 0 başarısız, 5 ignored	-
+SES-01	IMPLEMENTED / MANUAL REQUIRED	-	O	-	Kullanıcıyla gerçek oturum	İkinci monitör	-	WS-01
+SES-02	USER REVIEW REQUIRED	-	Y	-	Narrator, ölçek	İnsan	-	WI-04
+SES-03	IMPLEMENTED / MANUAL REQUIRED	-	O	-	Kullanıcı onaylı deneme	Gerçek hesap	-	ORC-03
+SES-04	UNSUPPORTED WITH EVIDENCE	-	D	-	-	-	-	-
+SES-05	UNSUPPORTED WITH EVIDENCE	-	O	-	-	-	-	-
+SES-06	OPEN	Y	-	Şifreleme kararı	-	-	-	KN-11,WI-08
+SES-07	OPEN	-	O	Çoklu pencere modeli	-	-	-	-
+SES-08	OPEN	-	O	S'nin kendi pencerelerini yerleştirme	-	-	-	-
+SES-09	OPEN	-	O	Profil seçimi	Space + bölünmüş QA	-	-	-
+SES-10	OPEN	-	O	TermInfo'ya dağıtım alanı	-	WSL	-	-
+SES-11	OPEN	-	D	İzinli okuma	-	-	-	WI-09
+SES-12	IMPLEMENTED / MANUAL REQUIRED	-	D	-	Gerçek mikrofon	Mikrofon	-	VOI-01
+SES-13	OPEN	-	D	-	qa-session ek senaryo	-	-	-
+SES-14	OPEN	-	O	WebView2 bellek politikası	Tekrarlı ölçüm	-	-	WI-16
+SES-15	OPEN	-	-	-	-	-	-	WI-13
+SES-16	FIXED / VERIFIED	-	O	-	-	-	qa-session 90/90 (2026-12-11): Dock'ta simgeyle listelenir, G R ve G J açar	-
+SES-17	FIXED / VERIFIED	-	O	-	-	-	düzeltilen qa-vision 87/87 ve qa-web-intelligence 87/87 (2026-12-11); dil ve tema sayfada denetlenir	WI-04
+SES-18	FIXED / VERIFIED	-	Y	-	-	-	qa-session 90/90 + s-session birim testi (2026-12-11)	-
+SES-19	FIXED / VERIFIED	-	-	-	-	-	2026-12-11: clippy PASS, cargo test --workspace 663/0, release S.exe, etkilenen 10 native paket geçti	-
