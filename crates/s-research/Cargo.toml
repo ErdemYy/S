@@ -1,0 +1,39 @@
+[package]
+name = "s-research"
+description = "S Web Intelligence engine (MODULE_CATALOG layer 4, Phase 25, ADR-0037): research plans with budgets, typed search/academic/developer provider adapters, an SSRF-safe fetcher (own DNS check, pinned connection, bounded TLS/HTTP), bounded HTML extraction, source and evidence registry, citation validation, deterministic reports and exports, collections. Starts nothing until a user-approved plan runs; no crawler, no scheduler, no model of its own."
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+specta.workspace = true
+s-persistence.workspace = true
+# approval tokens (single use, bound to the plan hash) and random ids from the OS CSPRNG
+s-security.workspace = true
+# already in the dependency graph (s-browser, Tauri; MIT OR Apache-2.0): WHATWG URL parsing, IDNA
+url = "2.5"
+# already in the dependency graph (s-backup, s-browser): plan and payload digests
+sha2 = "0.10"
+# already compiled for Tauri's build (dom_query; MIT OR Apache-2.0): spec-compliant HTML tokenizer, streaming, no DOM
+html5ever = "0.40"
+# already in the dependency graph (MIT OR Apache-2.0): bounded gzip/deflate and brotli response decoding
+flate2 = "1"
+brotli = "9"
+# already in the dependency graph (s-knowledge-parse via lopdf; MIT OR Apache-2.0 / BSD-3-Clause data): page charsets
+encoding_rs = "0.8"
+# already in the dependency graph (MIT): arXiv Atom feeds
+quick-xml = "0.42"
+# NEW (Phase 25): TLS over a connection S opened itself to an address it validated (DNS-rebinding-proof pinning).
+# rustls: Apache-2.0 OR ISC OR MIT, maintained by the rustls project (ISRG Prossimo). `ring` provider: Apache-2.0 AND ISC.
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+# NEW: certificate validation by Windows itself (CertGetCertificateChain / SSL policy, the user's trust store and
+# revocation behaviour). Apache-2.0 OR MIT, maintained by the rustls project.
+rustls-platform-verifier = "0.7"
+
+[target.'cfg(windows)'.dependencies]
+windows = { workspace = true, features = ["Win32_Foundation", "Win32_Security_Credentials"] }

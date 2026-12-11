@@ -483,6 +483,45 @@ export const commands = {
 	 *  default-profile window. Never changes the default browser, never passes a free command line.
 	 */
 	browserLaunch: (action: BrowserAction, options?: InvokeOptions) => __TAURI_INVOKE<boolean>("browser_launch", { action }, options),
+	researchGetStatus: (options?: InvokeOptions) => __TAURI_INVOKE<ResStatus_Serialize>("research_get_status", undefined, options),
+	researchList: (query: ResListQuery_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<ResSessionPage_Serialize>("research_list", { query }, options),
+	researchGet: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<ResSession_Serialize>("research_get", { id }, options),
+	/**  Kept text of one source (shown as plain text in the Source Library). */
+	researchGetSourceText: (id: string, source: string, options?: InvokeOptions) => __TAURI_INVOKE<string | null>("research_get_source_text", { id, source }, options),
+	researchListCollections: (options?: InvokeOptions) => __TAURI_INVOKE<ResCollection_Serialize[]>("research_list_collections", undefined, options),
+	/**  The report as text in a chosen format; the window saves it where the user chooses. */
+	researchExport: (id: string, format: ResExportFormat, options?: InvokeOptions) => __TAURI_INVOKE<string>("research_export", { id, format }, options),
+	researchSetSettings: (settings: ResSettings, options?: InvokeOptions) => __TAURI_INVOKE<ResStatus_Serialize>("research_set_settings", { settings }, options),
+	/**  Store a provider key in Windows Credential Manager. The key is never returned. */
+	researchSetKey: (provider: ResProviderId, key: string, options?: InvokeOptions) => __TAURI_INVOKE<ResStatus_Serialize>("research_set_key", { provider, key }, options),
+	researchClearKey: (provider: ResProviderId, options?: InvokeOptions) => __TAURI_INVOKE<ResStatus_Serialize>("research_clear_key", { provider }, options),
+	/**  Build or rebuild a plan. Nothing is sent: the plan lists every query, provider, host and limit. */
+	researchPrepare: (input: ResPlanInput_Deserialize, id: string | null, draft: boolean, options?: InvokeOptions) => __TAURI_INVOKE<ResPrepared_Serialize>("research_prepare", { input, id, draft }, options),
+	researchCancel: (options?: InvokeOptions) => __TAURI_INVOKE<boolean>("research_cancel", undefined, options),
+	researchMarkSource: (id: string, source: string, mark: ResMark | null, options?: InvokeOptions) => __TAURI_INVOKE<ResSession_Serialize>("research_mark_source", { id, source, mark }, options),
+	/**  Adding an address widens the plan: a new approval is needed before it is opened. */
+	researchAddUrl: (id: string, url: string, options?: InvokeOptions) => __TAURI_INVOKE<ResPrepared_Serialize>("research_add_url", { id, url }, options),
+	researchSetNotes: (id: string, notes: string, options?: InvokeOptions) => __TAURI_INVOKE<ResSession_Serialize>("research_set_notes", { id, notes }, options),
+	researchSetCollection: (id: string, collection: string | null, options?: InvokeOptions) => __TAURI_INVOKE<ResSession_Serialize>("research_set_collection", { id, collection }, options),
+	researchBuildReport: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<ResReport_Serialize>("research_build_report", { id }, options),
+	researchEditReport: (id: string, edit: ResReportEdit, options?: InvokeOptions) => __TAURI_INVOKE<ResReport_Serialize>("research_edit_report", { id, edit }, options),
+	researchSaveCollection: (id: string | null, input: ResCollectionInput_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<ResCollection_Serialize>("research_save_collection", { id, input }, options),
+	/**  The report becomes a Knowledge note, by the user's explicit action (sources listed with their addresses). */
+	researchSaveToKnowledge: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<number>("research_save_to_knowledge", { id }, options),
+	/**  Run the plan the user approved. Only this command sends research queries and opens sources. */
+	researchRun: (id: string, token: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("research_run", { id, token }, options),
+	/**  Prepare a model request: the exact texts, provider, model and host. Nothing is sent. */
+	researchAiPlan: (id: string, task: ResAiTask, options?: InvokeOptions) => __TAURI_INVOKE<ResAiPlan_Serialize>("research_ai_plan", { id, task }, options),
+	/**  Send the model request the user confirmed, once. The result is checked and stored by the engine. */
+	researchAiRun: (token: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("research_ai_run", { token }, options),
+	researchAiDrop: (token: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("research_ai_drop", { token }, options),
+	/**  Deleting research: plan (what would go) → token → execute. */
+	researchPlanDelete: (ids: string[], options?: InvokeOptions) => __TAURI_INVOKE<string>("research_plan_delete", { ids }, options),
+	researchExecuteDelete: (token: string, options?: InvokeOptions) => __TAURI_INVOKE<number>("research_execute_delete", { token }, options),
+	researchPlanClearTexts: (options?: InvokeOptions) => __TAURI_INVOKE<string>("research_plan_clear_texts", undefined, options),
+	researchExecuteClearTexts: (token: string, options?: InvokeOptions) => __TAURI_INVOKE<number | null>("research_execute_clear_texts", { token }, options),
+	researchPlanDeleteCollection: (id: string, withSessions: boolean, options?: InvokeOptions) => __TAURI_INVOKE<string>("research_plan_delete_collection", { id, withSessions }, options),
+	researchExecuteDeleteCollection: (token: string, options?: InvokeOptions) => __TAURI_INVOKE<number>("research_execute_delete_collection", { token }, options),
 	/**  One-time pick-up by the Assistant screen. */
 	terminalTakeShare: (options?: InvokeOptions) => __TAURI_INVOKE<string | null>("terminal_take_share", undefined, options),
 	backupGetStatus: (options?: InvokeOptions) => __TAURI_INVOKE<BackupStatus_Serialize>("backup_get_status", undefined, options),
@@ -2376,7 +2415,9 @@ export type AtlasFact = {
 
 export type AtlasLayer = "hardware" | "projects" | "runtime" | "ai" | "knowledge" | "automation" | "focus" | "workspace" | 
 /**  Phase 19: the user's own profile, approved memories, decisions and goals (can be hidden / turned off) */
-"personal";
+"personal" | 
+/**  Phase 25: research collections, research the user kept and the sources it read (can be hidden) */
+"research";
 
 export type AtlasLayerInfo = AtlasLayerInfo_Serialize | AtlasLayerInfo_Deserialize;
 
@@ -2410,7 +2451,9 @@ export type AtlasModule = "system" | "projects" | "workspaces" | "storage" | "ai
 /**  Phase 19: Personal Intelligence */
 "intelligence" | 
 /**  Phase 23: S Vision */
-"vision";
+"vision" | 
+/**  Phase 25: S Web Intelligence */
+"research";
 
 export type AtlasNode = AtlasNode_Serialize | AtlasNode_Deserialize;
 
@@ -2440,7 +2483,9 @@ export type AtlasNodeKind = "computer" | "hardware" | "volume" | "adapter" | "pr
 /**  Phase 19 personal layer (Personal Intelligence, user-controlled). Labels are categories, never content. */
 "profile" | "preference" | "memory" | "decision" | "goal" | "milestone" | 
 /**  Phase 23: an analysis the user kept in S Vision's history (kind of analysis only; never the picture or text) */
-"visual";
+"visual" | 
+/**  Phase 25: a research collection, a research the user kept, and a source it read (title / host only) */
+"researchCollection" | "researchSession" | "researchSource";
 
 /**
  *  How current a node is. `Stale` = last observed longer ago than the source's refresh interval allows;
@@ -2580,7 +2625,13 @@ export type AtlasRel =
 /**  Phase 23: visual analysis → note it was saved to */
 "savedAs" | 
 /**  Phase 23: visual analysis → AI task draft made from it */
-"drafted";
+"drafted" | 
+/**  Phase 25: project → research collection / research the user linked to it */
+"researches" | 
+/**  Phase 25: collection → research in it */
+"collects" | 
+/**  Phase 25: research → source it read (evidence) */
+"cites";
 
 export type AtlasView = AtlasView_Serialize | AtlasView_Deserialize;
 
@@ -2719,7 +2770,7 @@ export type Avail = "available" |
 
 export type Availability<T> = { state: "available"; value: T } | { state: "unknown"; reason: string } | { state: "unavailable"; reason: string } | { state: "permissionRequired"; permission: string };
 
-export type BackupCategory = "settings" | "appearance" | "dock" | "island" | "control" | "projects" | "workspaces" | "automations" | "focus" | "timeline" | "assistantPrefs" | "chats" | "aiTasks" | "profile" | "memory" | "goals" | "knowledgeSources" | "notes";
+export type BackupCategory = "settings" | "appearance" | "dock" | "island" | "control" | "projects" | "workspaces" | "automations" | "focus" | "timeline" | "assistantPrefs" | "chats" | "aiTasks" | "profile" | "memory" | "goals" | "knowledgeSources" | "notes" | "research";
 
 export type BackupCompat = "same" | 
 /**  older schema: S upgrades a staging copy first */
@@ -8077,7 +8128,7 @@ export type NoteSummary_Serialize = {
 
 export type Notice = Notice_Serialize | Notice_Deserialize;
 
-export type NoticeKind = "focusDone" | "breakDone" | "automationDone" | "automationFailed" | "approval" | "aiDone" | "aiFailed" | "aiWaiting" | "systemAlert" | "batteryCharging" | "batteryUnplugged" | "batteryFull" | "batteryLow" | "deviceConnected" | "deviceRemoved" | "defaultDevice" | "volume" | "brightness" | "screenshot" | "powerPending" | "networkChanged" | "displayPending" | "controlDone" | "remotePairing" | "remoteConnected" | "remoteApproval" | "remoteDone" | "remoteRevoked" | "backupDone" | "backupFailed" | "backupAttention" | "devDone" | "devFailed" | "devStopped" | "visionDone" | "visionFailed" | "browserDownload";
+export type NoticeKind = "focusDone" | "breakDone" | "automationDone" | "automationFailed" | "approval" | "aiDone" | "aiFailed" | "aiWaiting" | "systemAlert" | "batteryCharging" | "batteryUnplugged" | "batteryFull" | "batteryLow" | "deviceConnected" | "deviceRemoved" | "defaultDevice" | "volume" | "brightness" | "screenshot" | "powerPending" | "networkChanged" | "displayPending" | "controlDone" | "remotePairing" | "remoteConnected" | "remoteApproval" | "remoteDone" | "remoteRevoked" | "backupDone" | "backupFailed" | "backupAttention" | "devDone" | "devFailed" | "devStopped" | "visionDone" | "visionFailed" | "browserDownload" | "researchDone" | "researchFailed";
 
 export type Notice_Deserialize = {
 	id: number,
@@ -8879,6 +8930,782 @@ export type RemoteInfo_Serialize = {
 };
 
 export type Repeat = "none" | "track" | "list";
+
+export type ResAccess = 
+/**  only the provider's result (title, link, snippet): the page was not opened */
+"snippetOnly" | 
+/**  only bibliographic metadata */
+"metadataOnly" | 
+/**  metadata plus the abstract the provider returned; the full text was not read */
+"abstractOnly" | 
+/**  the page or document was downloaded and its text extracted */
+"opened" | 
+/**  the text the user sent from S Browser */
+"provided" | 
+/**  the page needs JavaScript; its static HTML holds almost no text */
+"dynamic" | 
+/**  refused by S's own network policy (private address, scheme, port, content type) */
+"blocked" | 
+/**  the server asked for a login or payment (401/402/403) */
+"restricted" | "failed" | 
+/**  not opened because the budget ran out */
+"skipped";
+
+export type ResAiPlan = ResAiPlan_Serialize | ResAiPlan_Deserialize;
+
+export type ResAiPlan_Deserialize = {
+	request: AsstVisualPlan_Deserialize,
+	/**  exactly what the model receives */
+	system: string,
+	prompt: string,
+	used: number,
+	allowed: number,
+};
+
+export type ResAiPlan_Serialize = {
+	request: AsstVisualPlan_Serialize,
+	/**  exactly what the model receives */
+	system: string,
+	prompt: string,
+	used: number,
+	allowed: number,
+};
+
+export type ResAiTask = { kind: "planDraft" } | { kind: "synthesize" } | { kind: "ask"; question: string } | { kind: "compare"; a: string; b: string };
+
+export type ResAnswer = ResAnswer_Serialize | ResAnswer_Deserialize;
+
+export type ResAnswer_Deserialize = {
+	question: string,
+	text: string,
+	claims: ResClaim_Deserialize[],
+	provider: string,
+	model: string,
+	external: boolean,
+	at: number | null,
+};
+
+export type ResAnswer_Serialize = {
+	question: string,
+	text: string,
+	claims: ResClaim_Serialize[],
+	provider: string,
+	model: string,
+	external: boolean,
+	at: number | null,
+};
+
+/**
+ *  Hard limits of one research run. Every number is enforced by the engine; reaching one stops the run as `Partial`
+ *  with the reason, never silently continues.
+ */
+export type ResBudget = {
+	/**  search / metadata queries sent to providers */
+	queries: number,
+	/**  sources kept in the registry */
+	sources: number,
+	/**  pages / documents actually downloaded */
+	fetches: number,
+	/**  downloads at the same time */
+	concurrency: number,
+	/**  bytes of one response (after decompression) */
+	maxResponse: number,
+	/**  bytes of all responses together */
+	maxTotal: number,
+	/**  wall-clock seconds of the whole run */
+	seconds: number,
+	/**  every network request (queries + downloads + redirects) */
+	requests: number,
+	/**  model requests the user may approve for this research (each one still asks) */
+	aiRequests: number,
+};
+
+export type ResCite = ResCite_Serialize | ResCite_Deserialize;
+
+export type ResCiteStatus = 
+/**  the cited source was read and the quoted words were found in it */
+"verified" | 
+/**  the cited source was read; no quote to check */
+"sourceRead" | 
+/**  the quoted words were not found in the cited source */
+"quoteNotFound" | 
+/**  the source was only a search result or metadata: it was not read */
+"notRead";
+
+export type ResCite_Deserialize = {
+	sourceId: string,
+	evidenceId?: string | null,
+	status: ResCiteStatus,
+};
+
+export type ResCite_Serialize = {
+	sourceId: string,
+	evidenceId: string | null,
+	status: ResCiteStatus,
+};
+
+export type ResClaim = ResClaim_Serialize | ResClaim_Deserialize;
+
+export type ResClaimKind = "finding" | "conflict";
+
+export type ResClaim_Deserialize = {
+	kind: ResClaimKind,
+	text: string,
+	cites: ResCite_Deserialize[],
+	/**  the model cited ids that are not in this research (removed from `cites`) */
+	unknownCites: string[],
+};
+
+export type ResClaim_Serialize = {
+	kind: ResClaimKind,
+	text: string,
+	cites: ResCite_Serialize[],
+	/**  the model cited ids that are not in this research (removed from `cites`) */
+	unknownCites: string[],
+};
+
+export type ResCollection = ResCollection_Serialize | ResCollection_Deserialize;
+
+export type ResCollectionInput = ResCollectionInput_Serialize | ResCollectionInput_Deserialize;
+
+export type ResCollectionInput_Deserialize = {
+	title: string,
+	description: string,
+	projectId?: string | null,
+	tags: string[],
+	notes: string,
+};
+
+export type ResCollectionInput_Serialize = {
+	title: string,
+	description: string,
+	projectId: string | null,
+	tags: string[],
+	notes: string,
+};
+
+export type ResCollection_Deserialize = {
+	id: string,
+	title: string,
+	description: string,
+	projectId?: string | null,
+	tags: string[],
+	notes: string,
+	createdAt: number | null,
+	updatedAt: number | null,
+};
+
+export type ResCollection_Serialize = {
+	id: string,
+	title: string,
+	description: string,
+	projectId: string | null,
+	tags: string[],
+	notes: string,
+	createdAt: number | null,
+	updatedAt: number | null,
+};
+
+/**  One explainable observation. No hidden score: the Studio lists these as they are. */
+export type ResCriterion = 
+/**  a DOI that resolves in the provider's metadata */
+{ kind: "scholarlyMetadata" } | 
+/**  the user marked it official / primary */
+{ kind: "markedOfficial" } | 
+/**  the repository the source belongs to (developer research) */
+{ kind: "repository" } | { kind: "publishedDate" } | { kind: "noDate" } | 
+/**  query words found in the title or text */
+{ kind: "relevance"; matched: number; total: number } | 
+/**  another source in this research carries the same DOI or title */
+{ kind: "sameWorkElsewhere"; count: number } | 
+/**  provider says open access */
+{ kind: "openAccess" } | 
+/**  count reported by the provider; not a measure of truth */
+{ kind: "citedBy"; count: number } | { kind: "archived" };
+
+export type ResEvidence = ResEvidence_Serialize | ResEvidence_Deserialize;
+
+export type ResEvidence_Deserialize = {
+	/**  `E1` … */
+	id: string,
+	sourceId: string,
+	heading?: string | null,
+	/**  verbatim, short (≤ `limits::QUOTE`) */
+	quote: string,
+	/**  position of the sentence in the extracted text (characters) */
+	at: number,
+	/**  query words in the sentence */
+	matched: number,
+};
+
+export type ResEvidence_Serialize = {
+	/**  `E1` … */
+	id: string,
+	sourceId: string,
+	heading: string | null,
+	/**  verbatim, short (≤ `limits::QUOTE`) */
+	quote: string,
+	/**  position of the sentence in the extracted text (characters) */
+	at: number,
+	/**  query words in the sentence */
+	matched: number,
+};
+
+export type ResExportFormat = "markdown" | "text" | "html" | "json";
+
+export type ResListQuery = ResListQuery_Serialize | ResListQuery_Deserialize;
+
+export type ResListQuery_Deserialize = {
+	collectionId?: string | null,
+	projectId?: string | null,
+	mode?: ResMode | null,
+	offset: number,
+	limit: number,
+};
+
+export type ResListQuery_Serialize = {
+	collectionId: string | null,
+	projectId: string | null,
+	mode: ResMode | null,
+	offset: number,
+	limit: number,
+};
+
+export type ResLogLine = {
+	at: number | null,
+	/**  i18n key */
+	key: string,
+	/**  host, provider or source id; never a full URL with its query */
+	detail: string,
+};
+
+export type ResMark = "important" | 
+/**  the user says this is official / primary */
+"official" | "excluded";
+
+export type ResMode = 
+/**  one query, a few links, nothing opened */
+"quick" | 
+/**  a few queries, sources opened and quoted */
+"standard" | 
+/**  user-set scope, sub-questions, more sources, bounded time */
+"deep" | 
+/**  official documentation, GitHub repositories, releases, licences */
+"developer" | 
+/**  scholarly metadata (DOI, authors, venue, abstract, open access) */
+"academic" | 
+/**  one page the user chose in S Browser (only the text they sent) */
+"page";
+
+export type ResPageInput = {
+	url: string,
+	title: string,
+	/**  only what the user selected or confirmed; never the DOM, forms or cookies */
+	text: string,
+	/**  the page was open in a private window: refused before anything is stored */
+	private: boolean,
+};
+
+export type ResPageSource = {
+	url: string,
+	title: string,
+	chars: number,
+	sha256: string,
+};
+
+export type ResPlan = ResPlan_Serialize | ResPlan_Deserialize;
+
+export type ResPlanInput = ResPlanInput_Serialize | ResPlanInput_Deserialize;
+
+export type ResPlanInput_Deserialize = {
+	question: string,
+	purpose: string,
+	mode: ResMode,
+	subtopics: string[],
+	/**  empty: the planner proposes them from the question and sub-topics */
+	queries: string[],
+	/**  empty: the defaults of the mode among the usable providers */
+	providers: ResProviderId[],
+	/**  addresses the user adds themselves (opened like any other source) */
+	urls: string[],
+	projectId?: string | null,
+	collectionId?: string | null,
+	/**  language of S's own texts in the report (the sources stay in theirs) */
+	lang: string,
+	/**  Deep mode only: the user may lower (never raise above the mode's) limits */
+	maxSources?: number | null,
+	maxMinutes?: number | null,
+	page?: ResPageInput | null,
+};
+
+export type ResPlanInput_Serialize = {
+	question: string,
+	purpose: string,
+	mode: ResMode,
+	subtopics: string[],
+	/**  empty: the planner proposes them from the question and sub-topics */
+	queries: string[],
+	/**  empty: the defaults of the mode among the usable providers */
+	providers: ResProviderId[],
+	/**  addresses the user adds themselves (opened like any other source) */
+	urls: string[],
+	projectId: string | null,
+	collectionId: string | null,
+	/**  language of S's own texts in the report (the sources stay in theirs) */
+	lang: string,
+	/**  Deep mode only: the user may lower (never raise above the mode's) limits */
+	maxSources: number | null,
+	maxMinutes: number | null,
+	page: ResPageInput | null,
+};
+
+export type ResPlan_Deserialize = {
+	question: string,
+	purpose: string,
+	mode: ResMode,
+	subtopics: string[],
+	queries: string[],
+	providers: ResProviderId[],
+	urls: string[],
+	projectId?: string | null,
+	collectionId?: string | null,
+	lang: string,
+	budget: ResBudget,
+	sharing: ResSharing[],
+	/**  hosts of the user's own addresses (opened directly, not through a provider) */
+	directHosts: string[],
+	page?: ResPageSource | null,
+	/**  SHA-256 over everything above: the approval is bound to it */
+	hash: string,
+};
+
+export type ResPlan_Serialize = {
+	question: string,
+	purpose: string,
+	mode: ResMode,
+	subtopics: string[],
+	queries: string[],
+	providers: ResProviderId[],
+	urls: string[],
+	projectId: string | null,
+	collectionId: string | null,
+	lang: string,
+	budget: ResBudget,
+	sharing: ResSharing[],
+	/**  hosts of the user's own addresses (opened directly, not through a provider) */
+	directHosts: string[],
+	page: ResPageSource | null,
+	/**  SHA-256 over everything above: the approval is bound to it */
+	hash: string,
+};
+
+export type ResPrepared = ResPrepared_Serialize | ResPrepared_Deserialize;
+
+export type ResPrepared_Deserialize = {
+	session: ResSession_Deserialize,
+	/**  approval token bound to the plan's hash (None for drafts) */
+	token?: string | null,
+};
+
+export type ResPrepared_Serialize = {
+	session: ResSession_Serialize,
+	/**  approval token bound to the plan's hash (None for drafts) */
+	token: string | null,
+};
+
+export type ResPricing = "free" | 
+/**  free up to a monthly or daily allowance, then paid */
+"freeTier" | 
+/**  every request is billed (a monthly credit may cover some) */
+"metered";
+
+/**  Progress counts only work S knows it has to do; there is no estimated percentage or time. */
+export type ResProgress = ResProgress_Serialize | ResProgress_Deserialize;
+
+/**  Progress counts only work S knows it has to do; there is no estimated percentage or time. */
+export type ResProgress_Deserialize = {
+	queriesDone: number,
+	queriesTotal: number,
+	fetchesDone: number,
+	fetchesTotal: number,
+	/**  host being contacted (never a path or query) */
+	currentHost?: string | null,
+};
+
+/**  Progress counts only work S knows it has to do; there is no estimated percentage or time. */
+export type ResProgress_Serialize = {
+	queriesDone: number,
+	queriesTotal: number,
+	fetchesDone: number,
+	fetchesTotal: number,
+	/**  host being contacted (never a path or query) */
+	currentHost: string | null,
+};
+
+export type ResProvider = ResProvider_Serialize | ResProvider_Deserialize;
+
+export type ResProviderId = "brave" | "tavily" | "openalex" | "crossref" | "arxiv" | "github";
+
+export type ResProviderKind = "web" | "academic" | "developer";
+
+export type ResProviderState = "available" | 
+/**  needs a key the user has not stored, or the user turned it off */
+"notConfigured" | 
+/**  the provider refused the stored key (401/403) */
+"authRequired" | 
+/**  the provider said "too many requests" (429) during this S session */
+"rateLimited" | 
+/**  the last request failed for another reason (network, 5xx) */
+"unavailable" | "unsupported";
+
+export type ResProvider_Deserialize = {
+	id: ResProviderId,
+	kind: ResProviderKind,
+	state: ResProviderState,
+	enabled: boolean,
+	needsKey: boolean,
+	takesKey: boolean,
+	hasKey: boolean,
+	pricing: ResPricing,
+	host: string,
+	spacingMs: number,
+	transient: boolean,
+	/**  i18n key of the last problem, if any */
+	lastError?: string | null,
+};
+
+export type ResProvider_Serialize = {
+	id: ResProviderId,
+	kind: ResProviderKind,
+	state: ResProviderState,
+	enabled: boolean,
+	needsKey: boolean,
+	takesKey: boolean,
+	hasKey: boolean,
+	pricing: ResPricing,
+	host: string,
+	spacingMs: number,
+	transient: boolean,
+	/**  i18n key of the last problem, if any */
+	lastError: string | null,
+};
+
+export type ResRepo = ResRepo_Serialize | ResRepo_Deserialize;
+
+export type ResRepo_Deserialize = {
+	fullName: string,
+	stars?: number | null,
+	license?: string | null,
+	archived: boolean,
+	pushedAt?: string | null,
+	latestRelease?: string | null,
+	releaseDate?: string | null,
+};
+
+export type ResRepo_Serialize = {
+	fullName: string,
+	stars: number | null,
+	license: string | null,
+	archived: boolean,
+	pushedAt: string | null,
+	latestRelease: string | null,
+	releaseDate: string | null,
+};
+
+export type ResReport = ResReport_Serialize | ResReport_Deserialize;
+
+export type ResReportEdit = {
+	title: string,
+	summary: string,
+	conclusion: string,
+	claims: string[],
+};
+
+export type ResReport_Deserialize = {
+	title: string,
+	question: string,
+	scope: string,
+	summary: string,
+	claims: ResClaim_Deserialize[],
+	limitations: string[],
+	openQuestions: string[],
+	conclusion: string,
+	/**  source ids in the order they are listed */
+	references: string[],
+	synthesis: ResSynthesis,
+	/**  the research did not finish (cancelled, budget, failures) */
+	partial: boolean,
+	edited: boolean,
+	updatedAt: number | null,
+};
+
+export type ResReport_Serialize = {
+	title: string,
+	question: string,
+	scope: string,
+	summary: string,
+	claims: ResClaim_Serialize[],
+	limitations: string[],
+	openQuestions: string[],
+	conclusion: string,
+	/**  source ids in the order they are listed */
+	references: string[],
+	synthesis: ResSynthesis,
+	/**  the research did not finish (cancelled, budget, failures) */
+	partial: boolean,
+	edited: boolean,
+	updatedAt: number | null,
+};
+
+export type ResSession = ResSession_Serialize | ResSession_Deserialize;
+
+/**  One page of the session list. */
+export type ResSessionPage = ResSessionPage_Serialize | ResSessionPage_Deserialize;
+
+/**  One page of the session list. */
+export type ResSessionPage_Deserialize = {
+	items: ResSessionSummary_Deserialize[],
+	total: number,
+};
+
+/**  One page of the session list. */
+export type ResSessionPage_Serialize = {
+	items: ResSessionSummary_Serialize[],
+	total: number,
+};
+
+export type ResSessionSummary = ResSessionSummary_Serialize | ResSessionSummary_Deserialize;
+
+export type ResSessionSummary_Deserialize = {
+	id: string,
+	title: string,
+	mode: ResMode,
+	stage: ResStage,
+	createdAt: number | null,
+	updatedAt: number | null,
+	sources: number,
+	read: number,
+	hasReport: boolean,
+	collectionId?: string | null,
+	projectId?: string | null,
+};
+
+export type ResSessionSummary_Serialize = {
+	id: string,
+	title: string,
+	mode: ResMode,
+	stage: ResStage,
+	createdAt: number | null,
+	updatedAt: number | null,
+	sources: number,
+	read: number,
+	hasReport: boolean,
+	collectionId: string | null,
+	projectId: string | null,
+};
+
+export type ResSession_Deserialize = {
+	id: string,
+	stage: ResStage,
+	plan: ResPlan_Deserialize,
+	createdAt: number | null,
+	updatedAt: number | null,
+	progress: ResProgress_Deserialize,
+	usage: ResUsage,
+	sources: ResSource_Deserialize[],
+	evidence: ResEvidence_Deserialize[],
+	report?: ResReport_Deserialize | null,
+	answers: ResAnswer_Deserialize[],
+	notes: string,
+	log: ResLogLine[],
+	/**  i18n key of why the run stopped early */
+	stopReason?: string | null,
+	/**  Knowledge note the user saved this research to */
+	noteId?: string | null,
+	/**  `provider|query` pairs already sent (a continued run does not send them again) */
+	doneQueries?: string[],
+};
+
+export type ResSession_Serialize = {
+	id: string,
+	stage: ResStage,
+	plan: ResPlan_Serialize,
+	createdAt: number | null,
+	updatedAt: number | null,
+	progress: ResProgress_Serialize,
+	usage: ResUsage,
+	sources: ResSource_Serialize[],
+	evidence: ResEvidence_Serialize[],
+	report: ResReport_Serialize | null,
+	answers: ResAnswer_Serialize[],
+	notes: string,
+	log: ResLogLine[],
+	/**  i18n key of why the run stopped early */
+	stopReason: string | null,
+	/**  Knowledge note the user saved this research to */
+	noteId: string | null,
+	/**  `provider|query` pairs already sent (a continued run does not send them again) */
+	doneQueries: string[],
+};
+
+export type ResSettings = {
+	/**  keep finished research in S (off: a run is dropped when the Studio forgets it) */
+	history: boolean,
+	/**  0 = keep until the user deletes it */
+	retentionDays: number,
+	/**  keep extracted page text so reports can be checked again later */
+	keepText: boolean,
+	/**  providers the user turned off */
+	disabled: ResProviderId[],
+	/**  Island notice when a research finishes (no question, no address) */
+	notify: boolean,
+	/**  Home cards (ongoing / recent research) */
+	home: boolean,
+};
+
+/**  What leaves the computer for one provider, exactly. */
+export type ResSharing = {
+	provider: ResProviderId,
+	host: string,
+	queries: string[],
+	/**  the most requests this research may send there */
+	maxRequests: number,
+	pricing: ResPricing,
+	withKey: boolean,
+};
+
+export type ResSource = ResSource_Serialize | ResSource_Deserialize;
+
+export type ResSourceKind = "web" | "paper" | "preprint" | "repository" | "documentation" | "pdf" | 
+/**  a page the user sent from S Browser */
+"page";
+
+export type ResSource_Deserialize = {
+	/**  `S1`, `S2` … unique inside its research */
+	id: string,
+	url: string,
+	canonicalUrl?: string | null,
+	doi?: string | null,
+	title: string,
+	publisher?: string | null,
+	authors: string[],
+	/**  as stated by the page's own metadata or the provider; never guessed */
+	published?: string | null,
+	updated?: string | null,
+	venue?: string | null,
+	year?: number | null,
+	retrievedAt?: number | null,
+	kind: ResSourceKind,
+	access: ResAccess,
+	/**  i18n key explaining a blocked / failed / skipped access */
+	accessReason?: string | null,
+	provider?: ResProviderId | null,
+	/**  the provider's own result text (search snippet) */
+	snippet?: string | null,
+	abstractText?: string | null,
+	openAccess?: boolean | null,
+	/**  open-access full-text address the provider named */
+	oaUrl?: string | null,
+	citationCount?: number | null,
+	repo?: ResRepo_Deserialize | null,
+	headings: string[],
+	/**  characters of extracted text kept for this research */
+	textChars: number,
+	criteria: ResCriterion[],
+	mark?: ResMark | null,
+	/**  search result of a provider whose terms forbid storing results: dropped when the research is saved */
+	transient: boolean,
+	addedByUser: boolean,
+};
+
+export type ResSource_Serialize = {
+	/**  `S1`, `S2` … unique inside its research */
+	id: string,
+	url: string,
+	canonicalUrl: string | null,
+	doi: string | null,
+	title: string,
+	publisher: string | null,
+	authors: string[],
+	/**  as stated by the page's own metadata or the provider; never guessed */
+	published: string | null,
+	updated: string | null,
+	venue: string | null,
+	year: number | null,
+	retrievedAt: number | null,
+	kind: ResSourceKind,
+	access: ResAccess,
+	/**  i18n key explaining a blocked / failed / skipped access */
+	accessReason: string | null,
+	provider: ResProviderId | null,
+	/**  the provider's own result text (search snippet) */
+	snippet: string | null,
+	abstractText: string | null,
+	openAccess: boolean | null,
+	/**  open-access full-text address the provider named */
+	oaUrl: string | null,
+	citationCount: number | null,
+	repo: ResRepo_Serialize | null,
+	headings: string[],
+	/**  characters of extracted text kept for this research */
+	textChars: number,
+	criteria: ResCriterion[],
+	mark: ResMark | null,
+	/**  search result of a provider whose terms forbid storing results: dropped when the research is saved */
+	transient: boolean,
+	addedByUser: boolean,
+};
+
+export type ResStage = "draft" | "planned" | "awaitingApproval" | "searching" | "fetching" | "extracting" | "comparing" | "synthesizing" | "completed" | "partial" | "cancelled" | "failed";
+
+export type ResStatus = ResStatus_Serialize | ResStatus_Deserialize;
+
+export type ResStatus_Deserialize = {
+	settings: ResSettings,
+	providers: ResProvider_Deserialize[],
+	unsupported: ResUnsupported[],
+	/**  the research that is running now, if any (one at a time) */
+	active?: ResSessionSummary_Deserialize | null,
+	sessions: number,
+	collections: number,
+	/**  bytes of kept page text */
+	textBytes: number | null,
+	/**  requests per provider since S started (this process) */
+	usage: ([ResProviderId, number])[],
+};
+
+export type ResStatus_Serialize = {
+	settings: ResSettings,
+	providers: ResProvider_Serialize[],
+	unsupported: ResUnsupported[],
+	/**  the research that is running now, if any (one at a time) */
+	active: ResSessionSummary_Serialize | null,
+	sessions: number,
+	collections: number,
+	/**  bytes of kept page text */
+	textBytes: number | null,
+	/**  requests per provider since S started (this process) */
+	usage: ([ResProviderId, number])[],
+};
+
+export type ResSynthesis = 
+/**  built by S from quotes; no model wrote any sentence */
+{ kind: "deterministic" } | { kind: "model"; provider: string; model: string; external: boolean };
+
+/**  Providers whose official documentation could not be read when S was built: not implemented, shown as such. */
+export type ResUnsupported = {
+	name: string,
+	reasonKey: string,
+};
+
+export type ResUsage = {
+	queries: number,
+	requests: number,
+	bytes: number | null,
+	aiRequests: number,
+	/**  per provider, in order of first use */
+	perProvider: ([ResProviderId, number])[],
+};
 
 /**  Phase 11 retrieval adapter output: a bounded local passage. Nothing is sent anywhere by this engine. */
 export type RetrievedPassage = RetrievedPassage_Serialize | RetrievedPassage_Deserialize;

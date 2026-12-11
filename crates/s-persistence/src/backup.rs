@@ -43,6 +43,7 @@ pub enum Group {
     Goals,
     KnowledgeSources,
     Notes,
+    Research,
 }
 
 /// How a restore treats records that exist now.
@@ -57,7 +58,7 @@ pub enum Strategy {
 }
 
 impl Group {
-    pub const ALL: [Group; 18] = [
+    pub const ALL: [Group; 19] = [
         Group::Settings,
         Group::Appearance,
         Group::Dock,
@@ -76,6 +77,7 @@ impl Group {
         Group::Goals,
         Group::KnowledgeSources,
         Group::Notes,
+        Group::Research,
     ];
     pub fn strategy(self) -> Strategy {
         match self {
@@ -83,7 +85,8 @@ impl Group {
             | Group::Timeline
             | Group::Chats
             | Group::AiTasks
-            | Group::KnowledgeSources => Strategy::AddMissing,
+            | Group::KnowledgeSources
+            | Group::Research => Strategy::AddMissing,
             Group::Notes => Strategy::Merge,
             _ => Strategy::Replace,
         }
@@ -274,7 +277,18 @@ fn tabs(g: Group) -> &'static [Tab] {
             ..t("knowledge_links", &["note_id", "target_note"], false)
         },
     ];
+    // research the user kept: plans, source metadata, quotes, reports, notes; never the kept page texts (a cache of
+    // other people's pages) — a restored research shows its quotes and can open its sources again
+    const RESEARCH: &[Tab] = &[
+        t("research_collections", &["id"], true),
+        t("research_sessions", &["id"], true),
+        Tab {
+            filter: "s.key = 'settings'",
+            ..t("research_settings", &["key"], false)
+        },
+    ];
     match g {
+        Group::Research => RESEARCH,
         Group::Projects => PROJECTS,
         Group::Workspaces => WORKSPACES,
         Group::Automations => AUTOMATIONS,

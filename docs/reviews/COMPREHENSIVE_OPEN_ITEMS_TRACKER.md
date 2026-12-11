@@ -2,21 +2,21 @@
 
 Üretilmiştir: `python scripts/open-items-tracker.py`. Elle düzenlenmez. Değerlendirme kaynağı `docs/reviews/open-items.tsv`, madde metni `docs/QA_OPEN_ITEMS.md`.
 
-Başlangıç: **187** · 20A'da yeni bulunan: **19** · kapatılan: **33** · kalan: **173**
+Başlangıç: **167** · 20A'da yeni bulunan: **19** · kapatılan: **32** · kalan: **154**
 
-Phase 21'de eklenen: **9** · kapatılan: **0** · Phase 22'de eklenen: **12** · kapatılan: **0** · Phase 23'te eklenen: **12** · kapatılan: **0** (aşağıdaki durum tablosu hepsini içerir)
+Phase 21'de eklenen: **9** · kapatılan: **0** · Phase 22'de eklenen: **12** · kapatılan: **0** · Phase 23'te eklenen: **12** · kapatılan: **0** · Phase 24'te eklenen: **20** · kapatılan: **1** · Phase 25'te eklenen: **20** · kapatılan: **1** (aşağıdaki durum tablosu hepsini içerir)
 
 | Durum | Sayı |
 |---|---|
-| OPEN | 113 |
+| OPEN | 128 |
 | IN PROGRESS | 27 |
-| FIXED / VERIFIED | 33 |
-| IMPLEMENTED / MANUAL REQUIRED | 21 |
+| FIXED / VERIFIED | 34 |
+| IMPLEMENTED / MANUAL REQUIRED | 23 |
 | BLOCKED BY HARDWARE | 5 |
 | BLOCKED BY EXTERNAL PROVIDER | 3 |
 | BLOCKED BY PERMISSION | 3 |
-| UNSUPPORTED WITH EVIDENCE | 21 |
-| USER REVIEW REQUIRED | 13 |
+| UNSUPPORTED WITH EVIDENCE | 22 |
+| USER REVIEW REQUIRED | 14 |
 
 Güvenlik / UX: Y = yüksek, O = orta, D = düşük, - = yok.
 
@@ -261,3 +261,23 @@ Güvenlik / UX: Y = yüksek, O = orta, D = düşük, - = yok.
 | BRW-18 | Phase 24 | Kararlılık | QA'da görülen arayüz "yeniden yüklenmesi" | FIXED / VERIFIED | - | Y | Kök neden | Tekrarlı QA | - | qa-browser 2026-12-10: test yarışı (DevTools hedefi ilk yüklemeden önce); ilk yükleme ayrıldı, ui.noInterfaceReload PASS (hazır olduktan sonra yeniden yükleme 0), 2 ardışık tam çalıştırma | - |
 | BRW-19 | Phase 24 | Entegrasyon | S'de S Browser için ayar ekranı yok (yalnız modül anahtarı ve S Command girdileri) | OPEN | - | O | - | - | - | - | - |
 | BRW-20 | Phase 24 | Performans | Soğuk sekme görünümünün ilk gezinmesi 3,4 s; tarayıcı kapanışında WebView2 ağacının bitmesi 4–8 s | OPEN | - | O | Ölçüm + iyileştirme | Tekrarlı benchmark | - | - | - |
+| WI-01 | Phase 25 | Sağlayıcılar | Gerçek arama sağlayıcıları (Brave, Tavily) ve gerçek sitelerde uçtan uca araştırma denenmedi | IMPLEMENTED / MANUAL REQUIRED | - | - | Anahtar gerektiren sağlayıcılar yalnız belgelenen yanıt biçimiyle fikstürde doğrulandı. Anahtarsız OpenAlex, Crossref, arXiv ve GitHub için gerçek ağ duman testi 2026-12-10'da elle bir kez çalıştı (ayrı raporlandı). | - | Gerçek sağlayıcı/site | - | - |
+| WI-02 | Phase 25 | Sağlayıcılar | PubMed ve Semantic Scholar uygulanmadı | OPEN | - | - | Resmî belge sayfaları okunamadı (reCAPTCHA / JS); uydurmamak için eklenmedi. | - | - | - | - |
+| WI-03 | Phase 25 | Ses | Araştırma sonucunu sesli okuma (TTS) ve 'bu makaleyi çevir' araştırma komutu yok | OPEN | - | - | Sesli komutlar Assistant niyetleri üzerinden Studio'yu açar; okuma ve çeviri bağlanmadı. Gerçek mikrofon VOI maddelerinde. | - | - | - | - |
+| WI-04 | Phase 25 | Arayüz | Research Studio görsel kabulü, ekran okuyucu ve %125–200 ölçek denetimi yapılmadı | USER REVIEW REQUIRED | - | Y | TR/EN, açık/koyu, 12 görünümde ham anahtar yokluğu otomatik doğrulandı. | - | - | - | - |
+| WI-05 | Phase 25 | Ağ | Proxy arkasındaki ağlarda araştırma çalışmaz | OPEN | Y | - | Fetcher bilinçli olarak doğrudan bağlanır (DNS denetimi + sabit IP); proxy, çözümlemeyi dışarı taşıyıp SSRF denetimini atlatırdı. | - | - | - | - |
+| WI-06 | Phase 25 | Çıkarım | JavaScript ile oluşan sayfaların metni statik olarak alınamıyor | OPEN | - | - | Sayfa 'Dynamic' işaretlenir; metin S Browser'dan gönderilebilir. Görünmez WebView bilinçli olarak yok. | - | - | - | - |
+| WI-07 | Phase 25 | Güvenlik | TLS'te post-kuantum hibrit anahtar değişimi yok (ring sağlayıcısı) | OPEN | Y | - | X25519/P-256, TLS 1.2/1.3; aws-lc-rs C++/CMake araç zinciri gerektirir. | - | - | - | - |
+| WI-08 | Phase 25 | Gizlilik | Araştırma kayıtları ve saklanan sayfa metinleri şifresiz | OPEN | Y | - | Arayüzde ve rehberde açıkça yazar; metin saklama kapatılabilir/silinebilir. KN-11 ile aynı karar alanı. | - | - | - | - |
+| WI-09 | Phase 25 | Entegrasyon | Araştırma sonuçlarının Personal Intelligence hafızasına onaylı aktarımı yok | OPEN | - | - | Bilinçli: otomatik aktarım yok; onaylı akış ileride Personal Intelligence öneri yoluyla eklenebilir. | - | - | - | - |
+| WI-10 | Phase 25 | Akademik | DOI'nin Crossref üzerinden canlı doğrulaması akışa bağlı değil | OPEN | - | - | `providers::crossref_doi` hazır; DOI biçim denetimi ve sağlayıcı metaverisi kullanılıyor. | - | - | - | - |
+| WI-11 | Phase 25 | Arayüz | Koleksiyon silme ekranı yalnız 'araştırmaları koru' seçeneğini sunuyor | OPEN | - | Y | Motor ve IPC 'araştırmalarla birlikte sil' seçeneğini destekliyor; araştırmalar listeden silinebilir. | - | - | - | - |
+| WI-12 | Phase 25 | Performans | Gerçek internet ölçeğinde (ağır sayfalar, yavaş siteler) bellek/süre ölçülmedi | OPEN | - | - | Sentetik fikstürde ölçüldü; ağır gerçek sayfalar ölçülmedi. | - | Gerçek sağlayıcı/site | - | - |
+| WI-13 | Phase 25 | Gelecek | Note Studio, Proactive ve Plugin Studio sözleşmeleri yalnız tip | OPEN | - | - | Phase 27/29/30 kapsamı. | - | - | - | - |
+| WI-14 | Phase 25 | Maliyet | Sağlayıcı kota/bakiye bilgisi gösterilmez | UNSUPPORTED WITH EVIDENCE | - | - | Sağlayıcılar bakiye API'si sunmuyor veya ayrı yetki istiyor; S yalnız kendi gönderdiği istek sayısını gösterir. | - | - | - | - |
+| WI-15 | Phase 25 | Dağıtım | S.exe boyutu 29,9 MB → 33,3 MB | OPEN | - | - | rustls + ring + html5ever çalışma zamanına girdi; Phase 36 boyut incelemesi. | - | - | - | - |
+| WI-16 | Phase 25 | Performans | Studio açıldıktan sonra WebView2 belleği Home'a dönünce geri verilmiyor (son ölçüm 147 → 202 MB, S ağacı) | OPEN | - | - | Araştırmanın kendisi +1,6 MB; artış WebView2 render belleği. Phase 22 performans backlog'undaki genel madde ile aynı davranış. | - | - | - | - |
+| WI-17 | Phase 25 | Entegrasyon | S Browser panelinden 'başka kaynakla karşılaştır', 'koleksiyona kaydet' ve 'raporu aç'; Assistant'ta 'bu iki kaynağı karşılaştır' komutu yok | OPEN | - | - | Bu işler Research Studio'da yapılır; tarayıcı yalnız taslak gönderir, Assistant yalnız Studio bağlantısı açar. | - | - | - | WI-03 |
+| WI-18 | Phase 25 | Sentez | Araştırma AI sentezi gerçek bir modelle hiç denenmedi; kalitesi bilinmiyor | IMPLEMENTED / MANUAL REQUIRED | - | O | - | Kullanıcı onaylı tek sentez denemesi | Gerçek model hesabı | - | WI-01 |
+| WI-19 | Phase 25 | Performans | Phase 25 S Browser benchmark'ı tek koşu; çok sekmeli senaryolar %2–7 yüksek, nedeni ayırt edilemiyor | OPEN | - | - | - | Tekrarlı benchmark | - | - | BRW-20 |
+| WI-20 | Phase 25 | Test | Phase 25 son kodunda tam Rust koşusu eksikti | FIXED / VERIFIED | - | - | - | - | - | cargo test --workspace -j 1 -- --test-threads=1, 2026-12-11, tek koşu: 647 geçti, 0 başarısız, 5 ignored | - |

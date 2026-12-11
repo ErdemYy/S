@@ -547,9 +547,46 @@ const MIGRATIONS: &[(i64, &str)] = &[
         value TEXT NOT NULL CHECK (length(value) <= 12000)
      );",
     ),
+    (
+        13,
+        // v13 (Phase 25): Web Intelligence. A research is one typed JSON document validated by `s-research` on every
+        // read (plan, sources' metadata, short quotes, report, notes); extracted page text is kept apart so it can be
+        // turned off, cleared and left out of backups. No API keys, cookies, provider payloads or search results of a
+        // provider whose terms forbid storing them. Additive tables only: an older S ignores them.
+        "CREATE TABLE research_collections (
+        id         TEXT    PRIMARY KEY CHECK (length(id) = 18 AND id LIKE 'rc%'),
+        project_id TEXT    CHECK (project_id IS NULL OR length(project_id) <= 24),
+        updated_at INTEGER NOT NULL,
+        json       TEXT    NOT NULL CHECK (length(json) <= 40000)
+     );
+     CREATE TABLE research_sessions (
+        id            TEXT    PRIMARY KEY CHECK (length(id) = 18 AND id LIKE 'rs%'),
+        collection_id TEXT    CHECK (collection_id IS NULL OR (length(collection_id) = 18 AND collection_id LIKE 'rc%')),
+        project_id    TEXT    CHECK (project_id IS NULL OR length(project_id) <= 24),
+        mode          TEXT    NOT NULL CHECK (length(mode) BETWEEN 1 AND 16),
+        stage         TEXT    NOT NULL CHECK (length(stage) BETWEEN 1 AND 24),
+        created_at    INTEGER NOT NULL,
+        updated_at    INTEGER NOT NULL,
+        summary       TEXT    NOT NULL CHECK (length(summary) <= 4000),
+        json          TEXT    NOT NULL CHECK (length(json) <= 1500000)
+     );
+     CREATE INDEX research_sessions_updated ON research_sessions(updated_at);
+     CREATE INDEX research_sessions_collection ON research_sessions(collection_id);
+     CREATE INDEX research_sessions_project ON research_sessions(project_id);
+     CREATE TABLE research_texts (
+        session_id TEXT NOT NULL REFERENCES research_sessions(id) ON DELETE CASCADE,
+        source_id  TEXT NOT NULL CHECK (length(source_id) BETWEEN 2 AND 4 AND source_id LIKE 'S%'),
+        text       TEXT NOT NULL CHECK (length(text) <= 130000),
+        PRIMARY KEY (session_id, source_id)
+     );
+     CREATE TABLE research_settings (
+        key   TEXT PRIMARY KEY CHECK (length(key) BETWEEN 1 AND 32),
+        value TEXT NOT NULL CHECK (length(value) <= 4000)
+     );",
+    ),
 ];
 
-pub const LATEST_VERSION: i64 = 12;
+pub const LATEST_VERSION: i64 = 13;
 #[cfg(test)]
 pub(crate) const MIGRATIONS_FOR_TEST: &[(i64, &str)] = MIGRATIONS;
 

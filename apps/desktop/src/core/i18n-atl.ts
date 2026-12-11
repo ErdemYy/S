@@ -62,6 +62,7 @@ const TR: Record<string, string> = {
   "atl.b.goal": "Hedef bu projeye bağlı", "atl.b.milestone": "Hedefin aşaması",
   "atl.f.milestones": "Aşamalar",
   "atl.reason.personalOff": "Kişisel katman kapalı (Personal Intelligence › Gizlilik veya Ayarlar).", "atl.reason.personalNoDb": "Yerel veritabanı açılamadığı için kişisel kayıtlar okunamıyor.",
+  "atl.l.research": "Araştırma", "atl.m.research": "Web Intelligence", "atl.k.researchCollection": "Araştırma koleksiyonu", "atl.k.researchSession": "Araştırma", "atl.k.researchSource": "Okunan kaynak", "atl.r.researches": "araştırıyor", "atl.r.collects": "içeriyor", "atl.r.cites": "kaynak olarak okudu", "atl.b.research": "Kullanıcının S araştırma kayıtları", "atl.f.sources": "Okunan / listelenen kaynak", "atl.f.host": "Site", "atl.f.publication": "Yayın",
 };
 
 const EN: Record<string, string> = {
@@ -123,6 +124,7 @@ const EN: Record<string, string> = {
   "atl.b.goal": "The goal is linked to this project", "atl.b.milestone": "A milestone of the goal",
   "atl.f.milestones": "Milestones",
   "atl.reason.personalOff": "The personal layer is off (Personal Intelligence › Privacy or Settings).", "atl.reason.personalNoDb": "Personal records cannot be read because the local database could not be opened.",
+  "atl.l.research": "Research", "atl.m.research": "Web Intelligence", "atl.k.researchCollection": "Research collection", "atl.k.researchSession": "Research", "atl.k.researchSource": "Source read", "atl.r.researches": "researches", "atl.r.collects": "contains", "atl.r.cites": "read as a source", "atl.b.research": "The user's S research records", "atl.f.sources": "Sources read / listed", "atl.f.host": "Site", "atl.f.publication": "Publication",
 };
 
 addDict(TR, EN);

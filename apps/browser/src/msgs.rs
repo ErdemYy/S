@@ -327,6 +327,13 @@ pub enum Query {
         url: String,
         text: String,
     },
+    /// Phase 25: hand the chosen text of the active page to S as a research draft
+    Research {
+        title: String,
+        url: String,
+        text: String,
+        related: bool,
+    },
     AskPlan {
         task: String,
         question: String,

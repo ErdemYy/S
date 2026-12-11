@@ -20,6 +20,7 @@ import "../core/i18n-uni";
 import "../core/i18n-bkp-core";
 import "../core/i18n-dev-core";
 import "../core/i18n-vis-core";
+import "../core/i18n-res-core";
 import { moduleOff } from "../core/modules";
 import { context as uniContext } from "../core/context";
 
@@ -48,6 +49,7 @@ function commands(): Cmd[] {
     ...(isNative ? [
       { id: "nav.control", group: "cmd.group.nav", icon: "control", label: t("nav.control"), hint: "G C", keywords: "windows kontrol control ses parlaklik", run: () => router.go("#/control") },
       { id: "nav.intelligence", group: "cmd.group.nav", icon: "memory", label: t("nav.intelligence"), hint: "G M", keywords: "kisisel zeka personal intelligence hafiza memory hedef goal", run: () => router.go("#/intelligence") },
+      { id: "nav.research", group: "cmd.group.nav", icon: "globe", label: t("nav.research"), hint: "G R", keywords: "arastirma research web intelligence kaynak source makale paper belge docs", run: () => router.go("#/research") },
       { id: "nav.vision", group: "cmd.group.nav", icon: "eye", label: t("nav.vision"), hint: "G N", keywords: "vision ekran goruntu screen image ocr metin text cevir translate", run: () => router.go("#/vision") },
       { id: "nav.backup", group: "cmd.group.nav", icon: "backup", label: t("nav.backup"), hint: "G B", keywords: "yedek backup geri yukle restore", run: () => router.go("#/backup") },
       { id: "nav.developer", group: "cmd.group.nav", icon: "code", label: t("nav.developer"), hint: "G V", keywords: "gelistirici developer git docker wsl test build", run: () => router.go("#/developer") },
@@ -143,8 +145,8 @@ function commands(): Cmd[] {
     })),
   ];
   // Phase 21: nothing that leads into a module the user turned off
-  const off = (c: Cmd) => (c.id.startsWith("nav.") && moduleOff(c.id.slice(4))) || (c.id.startsWith("pi.") && moduleOff("intelligence")) || (c.id.startsWith("dv.") && moduleOff(c.id === "dv.termShow" ? "terminal" : "developer")) || (c.id.startsWith("vs.") && moduleOff("vision")) || (c.id.startsWith("br.") && moduleOff("browser"));
-  return [...nav, ...prod, ...wss, ...rooms, ...projs, ...intel, ...(isNative ? [...centerCmds(), ...backupCmds(), ...devCmds(), ...visCmds(), ...browserCmds()] : []), ...ctl, ...(isNative ? [] : files), ...actions].filter((c) => !off(c));
+  const off = (c: Cmd) => (c.id.startsWith("nav.") && moduleOff(c.id.slice(4))) || (c.id.startsWith("pi.") && moduleOff("intelligence")) || (c.id.startsWith("dv.") && moduleOff(c.id === "dv.termShow" ? "terminal" : "developer")) || (c.id.startsWith("vs.") && moduleOff("vision")) || (c.id.startsWith("br.") && moduleOff("browser")) || (c.id.startsWith("rsc.") && moduleOff("research"));
+  return [...nav, ...prod, ...wss, ...rooms, ...projs, ...intel, ...(isNative ? [...centerCmds(), ...backupCmds(), ...devCmds(), ...visCmds(), ...browserCmds(), ...researchCmds()] : []), ...ctl, ...(isNative ? [] : files), ...actions].filter((c) => !off(c));
 }
 
 /** Phase 22: Developer Hub — links, and the terminal window. Nothing here runs a program. */
@@ -164,6 +166,17 @@ function visCmds(): Cmd[] {
   return [
     c("region", "#/vision/capture", "alan sec region select ekran screen yakala capture"), c("studio", "#/vision", "vision studio goruntu image"),
     c("text", "#/vision/capture/ocr", "ocr metin text oku read"), c("file", "#/vision/capture", "dosya file goruntu image png jpeg"), c("history", "#/vision/history", "gecmis history analiz"),
+  ];
+}
+
+/** Phase 25: S Web Intelligence — links into the Studio; nothing is searched from here (a plan needs approval). */
+function researchCmds(): Cmd[] {
+  const c = (id: string, href: string, keywords: string): Cmd => ({ id: `rsc.${id}`, group: "cmd.group.research", icon: "globe", label: t(`resc.cmd.${id}`), keywords, run: () => router.go(href) });
+  return [
+    c("studio", "#/research", "arastirma research studio web"), c("new", "#/research/new", "yeni new arastirma research plan"),
+    c("sessions", "#/research/sessions", "arastirmalarim my research gecmis history"), c("collections", "#/research/collections", "koleksiyon collection"),
+    c("academic", "#/research/new/academic/", "akademik academic makale paper doi bilimsel"), c("developer", "#/research/new/developer/", "gelistirici developer github docs belge"),
+    c("providers", "#/research/providers", "saglayici provider anahtar key brave tavily openalex crossref arxiv"),
   ];
 }
 

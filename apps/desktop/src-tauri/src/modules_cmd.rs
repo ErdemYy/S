@@ -48,6 +48,9 @@ const CATALOG: Catalog = &[
     ("vision.read-text", R::Low, C::EachTime),
     ("vision.share", R::Confirm, C::EachTime),
     ("browser.link", R::Low, C::OptIn),
+    ("research.read", R::Read, C::None),
+    ("research.search", R::Confirm, C::EachTime),
+    ("research.share", R::Confirm, C::EachTime),
 ];
 
 struct Def {
@@ -294,6 +297,26 @@ const BUILT_IN: &[Def] = &[
         ..D
     },
     Def {
+        // Phase 25: S Web Intelligence — idle until a user-approved plan runs; one research at a time
+        id: "research",
+        policy: P::Optional,
+        deps: (
+            &[],
+            &["assistant", "knowledge", "projects", "browser", "vision"],
+        ),
+        perms: &[
+            ("research.read", R::Read, S::OwnData, C::None),
+            ("research.search", R::Confirm, S::Network, C::EachTime),
+            ("research.share", R::Confirm, S::Network, C::EachTime),
+        ],
+        routes: &["#/research"],
+        resources: &["s-knowledge-parse"],
+        commands: &["research_"],
+        // a running research holds at most its sources' text (capped) and 3 download buffers
+        budget: (60, 0, 1),
+        ..D
+    },
+    Def {
         id: "settings",
         routes: &["#/settings"],
         settings: &["modules"],
@@ -429,6 +452,9 @@ pub fn apply(st: &AppState) {
     if !on("vision") {
         st.vision.stop();
     }
+    if !on("research") {
+        st.research.stop();
+    }
     // drops the cached graph: an Atlas that is off holds nothing, and layers of other modules are read again
     st.atlas.invalidate();
     st.desktop.refresh();
@@ -450,6 +476,9 @@ fn list(st: &AppState) -> Vec<ModuleInfo> {
     }
     if m.usable("vision") {
         m.mark("vision", st.vision.engine.phase().active());
+    }
+    if m.usable("research") {
+        m.mark("research", st.research.engine.active().is_some());
     }
     if m.usable("terminal") {
         m.mark("terminal", st.terminal.sessions.running() > 0);

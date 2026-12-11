@@ -13,6 +13,7 @@ pub mod knowledge;
 mod migrations;
 pub mod orchestrator;
 pub mod projects;
+pub mod research;
 pub mod storage;
 pub mod workspaces;
 

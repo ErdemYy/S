@@ -288,6 +288,25 @@ fn raw_activity(st: &AppState, from: f64, pending: &[Approval]) -> Vec<RawActivi
                 }),
         );
     }
+    if st.modules.usable("research") {
+        // kind and time only; never the question, a source or an address
+        out.extend(
+            st.research
+                .events()
+                .into_iter()
+                .filter(|e| e.0 >= from)
+                .map(|(at, kind)| RawActivity {
+                    category: "ai".into(),
+                    event: format!("uni.ev.research.{kind}"),
+                    subject: String::new(),
+                    at,
+                    state: None,
+                    href: "#/research".into(),
+                    project_id: None,
+                    id: format!("research-{kind}-{}", at as i64),
+                }),
+        );
+    }
     for a in pending {
         out.push(RawActivity {
             category: "approval".into(),

@@ -23,6 +23,8 @@ pub fn is_personal(text: &str) -> bool {
         && (backup(&ws).is_some()
             || developer(&f, &ws, &cat).is_some()
             || vision(&f, &ws).is_some()
+            // Phase 25: a research request is a link to the Studio; the question is not sent to a chat model
+            || research(text, &f, &ws).is_some()
             || personal::resolve(text, &f, &ws, &cat).is_some())
 }
 
@@ -50,6 +52,15 @@ pub enum Intent {
         project: String,
         /// test | build | service
         kind: &'static str,
+    },
+    /// Phase 25: opens the Research Studio with the question filled in (`view` = new | sessions | report). A link
+    /// only: no wording sends a query, opens a page or creates a research record; the plan is shown and approved
+    /// in the Studio.
+    Research {
+        view: &'static str,
+        /// quick | standard | deep | developer | academic
+        mode: &'static str,
+        question: Option<String>,
     },
     /// Phase 23: opens S Vision with a task preselected. A link only: no wording takes a picture or sends one.
     Vision {
@@ -372,6 +383,91 @@ fn vision(f: &str, ws: &[&str]) -> Option<Resolution> {
         return None;
     };
     Some(Resolution::Intent(Intent::Vision { task }))
+}
+
+/// Phase 25: research wording. The question is passed to the Studio as the user wrote it (they edit it there).
+fn research(text: &str, f: &str, ws: &[&str]) -> Option<Resolution> {
+    // "Codex'e araştırma görevi ver" belongs to AI tasks
+    if has(ws, &["claude", "codex", "gorev", "task"]) {
+        return None;
+    }
+    let verb = has(ws, &["arastir", "research"])
+        || phrase(
+            f,
+            &[
+                "find papers",
+                "find scientific papers",
+                "find the official documentation",
+                "find official documentation",
+                "find official docs",
+                "resmi dokumantasyonu bul",
+                "resmi belgeleri bul",
+                "bilimsel makale bul",
+                "bilimsel makaleler bul",
+            ],
+        )
+        || (has(ws, &["belgelerini", "dokumantasyonunu", "makaleleri"]) && has(ws, &["bul"]));
+    if !verb {
+        return None;
+    }
+    let is = |view, mode, question: Option<String>| {
+        Some(Resolution::Intent(Intent::Research {
+            view,
+            mode,
+            question,
+        }))
+    };
+    let mine = has(
+        ws,
+        &[
+            "son",
+            "last",
+            "latest",
+            "arastirmalarim",
+            "arastirmami",
+            "my",
+        ],
+    );
+    if has(ws, &["knowledge", "bilgi"]) && has(ws, &["kaydet", "save"]) {
+        return is("report", "standard", None);
+    }
+    if mine && has(ws, &["goster", "show", "list", "ac", "open"]) && ws.len() <= 6 {
+        return is("sessions", "standard", None);
+    }
+    let mode = if has(
+        ws,
+        &[
+            "bilimsel",
+            "akademik",
+            "makale",
+            "academic",
+            "paper",
+            "scholarly",
+            "scientific",
+        ],
+    ) {
+        "academic"
+    } else if has(
+        ws,
+        &[
+            "dokumantasyon",
+            "belgeler",
+            "docs",
+            "documentation",
+            "github",
+            "kutuphane",
+            "library",
+            "api",
+        ],
+    ) {
+        "developer"
+    } else if has(ws, &["derin", "kapsamli", "deep", "thorough"]) {
+        "deep"
+    } else {
+        "standard"
+    };
+    let q: String = text.trim().chars().take(500).collect();
+    is("new", mode, (q.chars().count() >= 3).then_some(q))
 }
 
 /// Phase 22: explicit developer wording only. No wording carries a command, a program or an argument.
@@ -1232,6 +1328,10 @@ pub fn resolve(text: &str, cat: &Catalog<'_>) -> Resolution {
     }
     // ── Phase 23: S Vision ──
     if let Some(r) = vision(&f, &ws) {
+        return r;
+    }
+    // ── Phase 25: S Web Intelligence (a link to the Studio only) ──
+    if let Some(r) = research(text, &f, &ws) {
         return r;
     }
     // ── Phase 22: Developer Hub ──

@@ -52,6 +52,9 @@ pub enum NoticeKind {
     VisionFailed,
     // Phase 24 — S Browser (opt-in in the browser; never a file name, an address or a page title)
     BrowserDownload,
+    // Phase 25 — S Web Intelligence (state only; never the question, a source or an address)
+    ResearchDone,
+    ResearchFailed,
 }
 
 impl NoticeKind {
@@ -81,6 +84,8 @@ impl NoticeKind {
             K::VisionDone | K::VisionFailed => s.ai,
             // the browser's own switch (off by default) decides
             K::BrowserDownload => true,
+            // Research › Privacy has its own switch; the AI group setting also applies
+            K::ResearchDone | K::ResearchFailed => s.ai,
         }
     }
     /// Always shown even in quiet hours (the user must act).

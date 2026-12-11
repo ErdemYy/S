@@ -3534,3 +3534,67 @@ fn vision_requests_open_the_studio_and_stay_local() {
     assert_eq!(wait(&r, &conversation_id), TurnState::Done);
     assert!(r.https.seen.lock().unwrap().is_empty());
 }
+
+#[test]
+fn research_requests_open_the_studio_and_stay_local() {
+    let cat = Catalog {
+        projects: &[],
+        workspaces: &[],
+        workflows: &[],
+        apps: &[],
+        context_project: None,
+    };
+    for (t, view, mode) in [
+        ("Bu teknoloji hakkında araştırma yap", "new", "standard"),
+        ("Rust WebView2 belgelerini bul", "new", "developer"),
+        ("AFET360 için bilimsel makaleler araştır", "new", "academic"),
+        (
+            "S Browser performansı için resmi dokümantasyonu bul",
+            "new",
+            "developer",
+        ),
+        (
+            "WebView2 bellek kullanımını derinlemesine araştır",
+            "new",
+            "deep",
+        ),
+        ("Son araştırmamı göster", "sessions", "standard"),
+        ("Bu araştırmayı Knowledge'a kaydet", "report", "standard"),
+        ("research tab suspension in WebView2", "new", "standard"),
+        ("find papers on disaster logistics", "new", "academic"),
+        ("show my last research", "sessions", "standard"),
+    ] {
+        match intent::resolve(t, &cat) {
+            Resolution::Intent(Intent::Research {
+                view: v,
+                mode: m,
+                question,
+            }) => {
+                assert_eq!((v, m), (view, mode), "{t}");
+                assert_eq!(question.is_some(), view == "new", "{t}");
+            }
+            other => panic!("{t}: {other:?}"),
+        }
+        assert!(
+            intent::is_personal(t),
+            "{t}: answered locally, never sent to a chat model"
+        );
+    }
+    // AI task wording stays with AI tasks
+    assert!(!matches!(
+        intent::resolve("Codex'e araştırma görevi ver", &cat),
+        Resolution::Intent(Intent::Research { .. })
+    ));
+    let r = rig();
+    let SendOutcome::Started {
+        conversation_id, ..
+    } = r.a.send(input("WebView2 hakkında araştırma yap")).unwrap()
+    else {
+        panic!("local")
+    };
+    assert_eq!(wait(&r, &conversation_id), TurnState::Done);
+    assert!(
+        r.https.seen.lock().unwrap().is_empty(),
+        "nothing is sent anywhere"
+    );
+}

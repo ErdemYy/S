@@ -36,12 +36,14 @@ new = [r for r in rows if r[0].startswith("20A-")]
 later = [r for r in rows if r[0].startswith("BKP-")]  # Phase 21+: counted apart, the Phase 20A numbers stay comparable
 p22 = [r for r in rows if r[0].startswith(("TRM-", "DEV-"))]
 p23 = [r for r in rows if r[0].startswith("VIS23-")]
-base = [r for r in rows if r not in later and r not in p22 and r not in p23]
+p24 = [r for r in rows if r[0].startswith("BRW-")]
+p25 = [r for r in rows if r[0].startswith("WI-")]
+base = [r for r in rows if r not in later and r not in p22 + p23 + p24 + p25]
 closed = lambda v: sum(r[1] == "FIXED / VERIFIED" for r in v)
 out = ["# Kapsamlı Açık Madde İzleyicisi (Phase 20A)", "",
        "Üretilmiştir: `python scripts/open-items-tracker.py`. Elle düzenlenmez. Değerlendirme kaynağı `docs/reviews/open-items.tsv`, madde metni `docs/QA_OPEN_ITEMS.md`.", "",
        f"Başlangıç: **{len(base) - len(new)}** · 20A'da yeni bulunan: **{len(new)}** · kapatılan: **{closed(base)}** · kalan: **{len(base) - closed(base)}**", "",
-       f"Phase 21'de eklenen: **{len(later)}** · kapatılan: **{closed(later)}** · Phase 22'de eklenen: **{len(p22)}** · kapatılan: **{closed(p22)}** · Phase 23'te eklenen: **{len(p23)}** · kapatılan: **{closed(p23)}** (aşağıdaki durum tablosu hepsini içerir)", "",
+       f"Phase 21'de eklenen: **{len(later)}** · kapatılan: **{closed(later)}** · Phase 22'de eklenen: **{len(p22)}** · kapatılan: **{closed(p22)}** · Phase 23'te eklenen: **{len(p23)}** · kapatılan: **{closed(p23)}** · Phase 24'te eklenen: **{len(p24)}** · kapatılan: **{closed(p24)}** · Phase 25'te eklenen: **{len(p25)}** · kapatılan: **{closed(p25)}** (aşağıdaki durum tablosu hepsini içerir)", "",
        "| Durum | Sayı |", "|---|---|"] + [f"| {s} | {count[s]} |" for s in STATUS] + ["",
        "Güvenlik / UX: Y = yüksek, O = orta, D = düşük, - = yok.", "",
        "| ID | Faz | Modül | Açıklama | Durum | Güv. | UX | Gerekli geliştirme | Gerekli test | Gerçek ortam | Kapanış kanıtı | İlişkili |",

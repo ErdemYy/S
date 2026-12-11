@@ -47,6 +47,10 @@ pub enum NodeKind {
     Milestone,
     /// Phase 23: an analysis the user kept in S Vision's history (kind of analysis only; never the picture or text)
     Visual,
+    /// Phase 25: a research collection, a research the user kept, and a source it read (title / host only)
+    ResearchCollection,
+    ResearchSession,
+    ResearchSource,
 }
 
 #[derive(
@@ -64,10 +68,12 @@ pub enum Layer {
     Workspace,
     /// Phase 19: the user's own profile, approved memories, decisions and goals (can be hidden / turned off)
     Personal,
+    /// Phase 25: research collections, research the user kept and the sources it read (can be hidden)
+    Research,
 }
 
 impl Layer {
-    pub const ALL: [Layer; 9] = [
+    pub const ALL: [Layer; 10] = [
         Layer::Hardware,
         Layer::Projects,
         Layer::Runtime,
@@ -77,6 +83,7 @@ impl Layer {
         Layer::Focus,
         Layer::Workspace,
         Layer::Personal,
+        Layer::Research,
     ];
 }
 
@@ -94,6 +101,7 @@ impl NodeKind {
             Focus => Layer::Focus,
             Group => Layer::Runtime,
             Profile | Preference | Memory | Decision | Goal | Milestone => Layer::Personal,
+            ResearchCollection | ResearchSession | ResearchSource => Layer::Research,
         }
     }
     /// Kinds that can be very numerous: candidates for aggregation in a bounded view.
@@ -116,6 +124,8 @@ impl NodeKind {
                 | Decision
                 | Milestone
                 | Visual
+                | ResearchSession
+                | ResearchSource
         )
     }
     /// Shared nodes many others point to; neighbourhood expansion does not walk *through* them (otherwise every
@@ -170,6 +180,9 @@ impl NodeKind {
             Decision => "decision",
             Goal => "goal",
             Milestone => "milestone",
+            ResearchCollection => "researchCollection",
+            ResearchSession => "researchSession",
+            ResearchSource => "researchSource",
             Visual => "visual",
         }
     }
@@ -192,6 +205,8 @@ pub enum Module {
     Intelligence,
     /// Phase 23: S Vision
     Vision,
+    /// Phase 25: S Web Intelligence
+    Research,
 }
 
 /// How current a node is. `Stale` = last observed longer ago than the source's refresh interval allows;
@@ -290,6 +305,12 @@ pub enum Rel {
     SavedAs,
     /// Phase 23: visual analysis → AI task draft made from it
     Drafted,
+    /// Phase 25: project → research collection / research the user linked to it
+    Researches,
+    /// Phase 25: collection → research in it
+    Collects,
+    /// Phase 25: research → source it read (evidence)
+    Cites,
 }
 
 impl Rel {
@@ -328,6 +349,9 @@ impl Rel {
             Analysed => "analysed",
             SavedAs => "savedAs",
             Drafted => "drafted",
+            Researches => "researches",
+            Collects => "collects",
+            Cites => "cites",
         }
     }
 }

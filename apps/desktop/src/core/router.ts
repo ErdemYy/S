@@ -1,8 +1,8 @@
 // Hash router: #/home · #/projects · #/projects/<id>[/<tab>] · #/workspaces[/<room>[/<workspace id>[/<pane>]]]
 export type IntelName = "system" | "storage" | "ai" | "knowledge" | "atlas";
 export const INTEL: IntelName[] = ["system", "storage", "ai", "knowledge", "atlas"];
-export type ProdName = "automations" | "timeline" | "focus" | "assistant" | "settings" | "control" | "intelligence" | "center" | "backup" | "developer" | "vision";
-export const PROD: ProdName[] = ["automations", "timeline", "focus", "assistant", "settings", "control", "intelligence", "center", "backup", "developer", "vision"];
+export type ProdName = "automations" | "timeline" | "focus" | "assistant" | "settings" | "control" | "intelligence" | "center" | "backup" | "developer" | "vision" | "research";
+export const PROD: ProdName[] = ["automations", "timeline", "focus", "assistant", "settings", "control", "intelligence", "center", "backup", "developer", "vision", "research"];
 export interface Route { name: "home" | "projects" | "project" | "workspaces" | IntelName | ProdName; params: Record<string, string>; }
 type Handler = (r: Route, prev: Route | null) => void;
 

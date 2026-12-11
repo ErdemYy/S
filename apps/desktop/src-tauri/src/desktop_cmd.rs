@@ -1611,6 +1611,8 @@ pub fn notice_key(k: NoticeKind) -> &'static str {
         K::VisionDone => "isl.n.visionDone",
         K::VisionFailed => "isl.n.visionFailed",
         K::BrowserDownload => "isl.n.browserDownload",
+        K::ResearchDone => "isl.n.researchDone",
+        K::ResearchFailed => "isl.n.researchFailed",
     }
 }
 

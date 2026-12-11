@@ -238,3 +238,23 @@ BRW-17	IMPLEMENTED / MANUAL REQUIRED	Y	-	-	Gerçek aygıt	Kamera/mikrofon	-	-
 BRW-18	FIXED / VERIFIED	-	Y	Kök neden	Tekrarlı QA	-	qa-browser 2026-12-10: test yarışı (DevTools hedefi ilk yüklemeden önce); ilk yükleme ayrıldı, ui.noInterfaceReload PASS (hazır olduktan sonra yeniden yükleme 0), 2 ardışık tam çalıştırma	-
 BRW-19	OPEN	-	O	-	-	-	-	-
 BRW-20	OPEN	-	O	Ölçüm + iyileştirme	Tekrarlı benchmark	-	-	-
+WI-01	IMPLEMENTED / MANUAL REQUIRED	-	-	Anahtar gerektiren sağlayıcılar yalnız belgelenen yanıt biçimiyle fikstürde doğrulandı. Anahtarsız OpenAlex, Crossref, arXiv ve GitHub için gerçek ağ duman testi 2026-12-10'da elle bir kez çalıştı (ayrı raporlandı).	-	Gerçek sağlayıcı/site	-	-
+WI-02	OPEN	-	-	Resmî belge sayfaları okunamadı (reCAPTCHA / JS); uydurmamak için eklenmedi.	-	-	-	-
+WI-03	OPEN	-	-	Sesli komutlar Assistant niyetleri üzerinden Studio'yu açar; okuma ve çeviri bağlanmadı. Gerçek mikrofon VOI maddelerinde.	-	-	-	-
+WI-04	USER REVIEW REQUIRED	-	Y	TR/EN, açık/koyu, 12 görünümde ham anahtar yokluğu otomatik doğrulandı.	-	-	-	-
+WI-05	OPEN	Y	-	Fetcher bilinçli olarak doğrudan bağlanır (DNS denetimi + sabit IP); proxy, çözümlemeyi dışarı taşıyıp SSRF denetimini atlatırdı.	-	-	-	-
+WI-06	OPEN	-	-	Sayfa 'Dynamic' işaretlenir; metin S Browser'dan gönderilebilir. Görünmez WebView bilinçli olarak yok.	-	-	-	-
+WI-07	OPEN	Y	-	X25519/P-256, TLS 1.2/1.3; aws-lc-rs C++/CMake araç zinciri gerektirir.	-	-	-	-
+WI-08	OPEN	Y	-	Arayüzde ve rehberde açıkça yazar; metin saklama kapatılabilir/silinebilir. KN-11 ile aynı karar alanı.	-	-	-	-
+WI-09	OPEN	-	-	Bilinçli: otomatik aktarım yok; onaylı akış ileride Personal Intelligence öneri yoluyla eklenebilir.	-	-	-	-
+WI-10	OPEN	-	-	`providers::crossref_doi` hazır; DOI biçim denetimi ve sağlayıcı metaverisi kullanılıyor.	-	-	-	-
+WI-11	OPEN	-	Y	Motor ve IPC 'araştırmalarla birlikte sil' seçeneğini destekliyor; araştırmalar listeden silinebilir.	-	-	-	-
+WI-12	OPEN	-	-	Sentetik fikstürde ölçüldü; ağır gerçek sayfalar ölçülmedi.	-	Gerçek sağlayıcı/site	-	-
+WI-13	OPEN	-	-	Phase 27/29/30 kapsamı.	-	-	-	-
+WI-14	UNSUPPORTED WITH EVIDENCE	-	-	Sağlayıcılar bakiye API'si sunmuyor veya ayrı yetki istiyor; S yalnız kendi gönderdiği istek sayısını gösterir.	-	-	-	-
+WI-15	OPEN	-	-	rustls + ring + html5ever çalışma zamanına girdi; Phase 36 boyut incelemesi.	-	-	-	-
+WI-16	OPEN	-	-	Araştırmanın kendisi +1,6 MB; artış WebView2 render belleği. Phase 22 performans backlog'undaki genel madde ile aynı davranış.	-	-	-	-
+WI-17	OPEN	-	-	Bu işler Research Studio'da yapılır; tarayıcı yalnız taslak gönderir, Assistant yalnız Studio bağlantısı açar.	-	-	-	WI-03
+WI-18	IMPLEMENTED / MANUAL REQUIRED	-	O	-	Kullanıcı onaylı tek sentez denemesi	Gerçek model hesabı	-	WI-01
+WI-19	OPEN	-	-	-	Tekrarlı benchmark	-	-	BRW-20
+WI-20	FIXED / VERIFIED	-	-	-	-	-	cargo test --workspace -j 1 -- --test-threads=1, 2026-12-11, tek koşu: 647 geçti, 0 başarısız, 5 ignored	-

@@ -28,6 +28,7 @@ mod picker;
 mod projects_cmd;
 mod remote_cmd;
 mod remote_gw;
+mod research_cmd;
 mod state;
 mod storage_cmd;
 mod system_cmd;
@@ -361,6 +362,35 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             terminal_cmd::terminal_share,
             browser_cmd::browser_status,
             browser_cmd::browser_launch,
+            research_cmd::research_get_status,
+            research_cmd::research_list,
+            research_cmd::research_get,
+            research_cmd::research_get_source_text,
+            research_cmd::research_list_collections,
+            research_cmd::research_export,
+            research_cmd::research_set_settings,
+            research_cmd::research_set_key,
+            research_cmd::research_clear_key,
+            research_cmd::research_prepare,
+            research_cmd::research_cancel,
+            research_cmd::research_mark_source,
+            research_cmd::research_add_url,
+            research_cmd::research_set_notes,
+            research_cmd::research_set_collection,
+            research_cmd::research_build_report,
+            research_cmd::research_edit_report,
+            research_cmd::research_save_collection,
+            research_cmd::research_save_to_knowledge,
+            research_cmd::research_run,
+            research_cmd::research_ai_plan,
+            research_cmd::research_ai_run,
+            research_cmd::research_ai_drop,
+            research_cmd::research_plan_delete,
+            research_cmd::research_execute_delete,
+            research_cmd::research_plan_clear_texts,
+            research_cmd::research_execute_clear_texts,
+            research_cmd::research_plan_delete_collection,
+            research_cmd::research_execute_delete_collection,
             terminal_cmd::terminal_take_share,
             backup_cmd::backup_get_status,
             backup_cmd::backup_list,
@@ -658,8 +688,11 @@ fn setup(app: &mut tauri::App, started: Instant) -> Result<(), Box<dyn std::erro
     let terminal = terminal_cmd::build(app.handle(), db.as_deref());
     // Phase 23: one small JSON file; no recogniser, capture session or helper until the user asks
     let vision = vision_cmd::build(&dir, test_mode);
+    // Phase 25: settings only; no thread, connection or model until a user-approved research plan runs
+    let research = research_cmd::build(app.handle(), db.clone(), test_mode);
     app.manage(AppState {
         vision,
+        research,
         browser: Default::default(),
         developer,
         terminal,
@@ -835,6 +868,8 @@ pub fn run() {
             app.state::<AppState>().developer.shutdown();
             // the selector, recognition and a running request end; the picture is freed
             app.state::<AppState>().vision.stop();
+            // a running research and a model request stop; their threads end on the next check
+            app.state::<AppState>().research.stop();
             // Island / Dock windows, shortcuts, WinEvent hooks, media / audio / visualizer threads end here
             app.state::<AppState>().desktop.shutdown();
             // the microphone stream, the speech helper and any spoken reply end here

@@ -454,3 +454,27 @@ Kapanan: PI-02, PI-04, PI-05, PI-09 (yukarıda, kanıtla). Phase 17 maddeleri (R
 | BRW-18 | QA'da görülen arayüz "yeniden yüklenmesi" | Kararlılık | KAPANDI | Test yarışı: DevTools hedefi pencerenin ilk yüklemesinden önce görünüyordu. QA artık ilk yüklemeyi ayırır; hazır olduktan sonra yeniden yükleme yok (`ui.noInterfaceReload`, 2026-12-10). |
 | BRW-19 | S'de S Browser için ayar ekranı yok (yalnız modül anahtarı ve S Command girdileri) | Entegrasyon | AÇIK | Tarayıcının kendi ayarları SBrowser içinde. |
 | BRW-20 | Soğuk sekme görünümünün ilk gezinmesi 3,4 s; tarayıcı kapanışında WebView2 ağacının bitmesi 4–8 s | Performans | AÇIK | Benchmark tek ölçüm; süreç kalmıyor. Görünüm ön ısıtması (bellek maliyetli) veya kapanış sırası incelenmeli. |
+
+## Phase 25 — S Web Intelligence (2026-12-10)
+| ID | Konu | Alan | Durum | Not |
+|---|---|---|---|---|
+| WI-01 | Gerçek arama sağlayıcıları (Brave, Tavily) ve gerçek sitelerde uçtan uca araştırma denenmedi | Sağlayıcılar | MANUAL | Anahtar gerektiren sağlayıcılar yalnız belgelenen yanıt biçimiyle fikstürde doğrulandı. Anahtarsız OpenAlex, Crossref, arXiv ve GitHub için gerçek ağ duman testi 2026-12-10'da elle bir kez çalıştı (ayrı raporlandı). |
+| WI-02 | PubMed ve Semantic Scholar uygulanmadı | Sağlayıcılar | AÇIK | Resmî belge sayfaları okunamadı (reCAPTCHA / JS); uydurmamak için eklenmedi. |
+| WI-03 | Araştırma sonucunu sesli okuma (TTS) ve 'bu makaleyi çevir' araştırma komutu yok | Ses | AÇIK | Sesli komutlar Assistant niyetleri üzerinden Studio'yu açar; okuma ve çeviri bağlanmadı. Gerçek mikrofon VOI maddelerinde. |
+| WI-04 | Research Studio görsel kabulü, ekran okuyucu ve %125–200 ölçek denetimi yapılmadı | Arayüz | KULLANICI İNCELEMESİ | TR/EN, açık/koyu, 12 görünümde ham anahtar yokluğu otomatik doğrulandı. |
+| WI-05 | Proxy arkasındaki ağlarda araştırma çalışmaz | Ağ | AÇIK | Fetcher bilinçli olarak doğrudan bağlanır (DNS denetimi + sabit IP); proxy, çözümlemeyi dışarı taşıyıp SSRF denetimini atlatırdı. |
+| WI-06 | JavaScript ile oluşan sayfaların metni statik olarak alınamıyor | Çıkarım | AÇIK | Sayfa 'Dynamic' işaretlenir; metin S Browser'dan gönderilebilir. Görünmez WebView bilinçli olarak yok. |
+| WI-07 | TLS'te post-kuantum hibrit anahtar değişimi yok (ring sağlayıcısı) | Güvenlik | AÇIK | X25519/P-256, TLS 1.2/1.3; aws-lc-rs C++/CMake araç zinciri gerektirir. |
+| WI-08 | Araştırma kayıtları ve saklanan sayfa metinleri şifresiz | Gizlilik | AÇIK | Arayüzde ve rehberde açıkça yazar; metin saklama kapatılabilir/silinebilir. KN-11 ile aynı karar alanı. |
+| WI-09 | Araştırma sonuçlarının Personal Intelligence hafızasına onaylı aktarımı yok | Entegrasyon | AÇIK | Bilinçli: otomatik aktarım yok; onaylı akış ileride Personal Intelligence öneri yoluyla eklenebilir. |
+| WI-10 | DOI'nin Crossref üzerinden canlı doğrulaması akışa bağlı değil | Akademik | AÇIK | `providers::crossref_doi` hazır; DOI biçim denetimi ve sağlayıcı metaverisi kullanılıyor. |
+| WI-11 | Koleksiyon silme ekranı yalnız 'araştırmaları koru' seçeneğini sunuyor | Arayüz | AÇIK | Motor ve IPC 'araştırmalarla birlikte sil' seçeneğini destekliyor; araştırmalar listeden silinebilir. |
+| WI-12 | Gerçek internet ölçeğinde (ağır sayfalar, yavaş siteler) bellek/süre ölçülmedi | Performans | AÇIK | Sentetik fikstürde ölçüldü; ağır gerçek sayfalar ölçülmedi. |
+| WI-13 | Note Studio, Proactive ve Plugin Studio sözleşmeleri yalnız tip | Gelecek | AÇIK | Phase 27/29/30 kapsamı. |
+| WI-14 | Sağlayıcı kota/bakiye bilgisi gösterilmez | Maliyet | DESTEKLENMİYOR | Sağlayıcılar bakiye API'si sunmuyor veya ayrı yetki istiyor; S yalnız kendi gönderdiği istek sayısını gösterir. |
+| WI-15 | S.exe boyutu 29,9 MB → 33,3 MB | Dağıtım | AÇIK | rustls + ring + html5ever çalışma zamanına girdi; Phase 36 boyut incelemesi. |
+| WI-16 | Studio açıldıktan sonra WebView2 belleği Home'a dönünce geri verilmiyor (son ölçüm 147 → 202 MB, S ağacı) | Performans | AÇIK | Araştırmanın kendisi +1,6 MB; artış WebView2 render belleği. Phase 22 performans backlog'undaki genel madde ile aynı davranış. |
+| WI-17 | S Browser panelinden 'başka kaynakla karşılaştır', 'koleksiyona kaydet' ve 'raporu aç'; Assistant'ta 'bu iki kaynağı karşılaştır' komutu yok | Entegrasyon | AÇIK | Bu işler Research Studio'da yapılır; tarayıcı yalnız taslak gönderir, Assistant yalnız Studio bağlantısı açar. |
+| WI-18 | Araştırma AI sentezi gerçek bir modelle hiç denenmedi; kalitesi bilinmiyor | Sentez | MANUAL | Yalnız sentetik 127.0.0.1 modelleriyle doğrulandı. |
+| WI-19 | Phase 25 S Browser benchmark'ı tek koşu; çok sekmeli senaryolar %2–7 yüksek, nedeni ayırt edilemiyor | Performans | AÇIK | Tekrarlı ölçüm Phase 33/36. |
+| WI-20 | Phase 25 son kodunda tam Rust koşusu eksikti | Test | KAPANDI | `cargo test --workspace -j 1` tek koşu 2026-12-11: 647 geçti, 0 başarısız, 5 ignored. |

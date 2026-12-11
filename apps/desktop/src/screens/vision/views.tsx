@@ -4,6 +4,7 @@ import { commands, type AssistantSettings_Serialize as AsstSettings, type AsstPr
 import { lang, t } from "../../core/i18n";
 import { esc } from "../../core/dom";
 import { router } from "../../core/router";
+import { moduleOff } from "../../core/modules";
 import { toast } from "../../components/ui";
 import { confirmDialog } from "../../components/intel";
 import { refreshVis } from "../../core/vision";
@@ -105,7 +106,7 @@ export function Text({ s, auto }: { s: Status; auto: boolean }) {
     {busy && <p role="status" className="uni-empty">{t("vis.txt.busy")}</p>}
     <div className="vs-two"><Stage image={i} url={url} lit={lit} />
       <div className="vs-lines" aria-live="polite">{!o ? <p className="uni-empty">{t("vis.txt.none")}</p> : !lines.length ? <p className="uni-empty">{t("vis.txt.empty")}</p> : <>
-        <div className="dv-acts"><button type="button" className="btn btn--sm" onClick={() => void copy(groups.map((b) => b.map((l) => l.text).join("\n")).join("\n\n"))}>{t("vis.txt.copy")}</button><span className="vs-hint">{t("vis.txt.meta", { n: lines.length, l: o.lang, ms: o.ms })}{q ? ` · ${t("vis.txt.hits", { n: hit.size })}` : ""}</span></div>
+        <div className="dv-acts"><button type="button" className="btn btn--sm" onClick={() => void copy(groups.map((b) => b.map((l) => l.text).join("\n")).join("\n\n"))}>{t("vis.txt.copy")}</button>{!moduleOff("research") && <a className="btn btn--sm" href={`#/research/new/standard/${encodeURIComponent(groups.map((b) => b.map((l) => l.text).join(" ")).join(" ").slice(0, 500))}`} title={t("vis.txt.research.d")}>{t("vis.txt.research")}</a>}<span className="vs-hint">{t("vis.txt.meta", { n: lines.length, l: o.lang, ms: o.ms })}{q ? ` · ${t("vis.txt.hits", { n: hit.size })}` : ""}</span></div>
         {groups.map((b, bi) => <ul key={bi} className="vs-block">{b.map((l) => <li key={l.n} data-hit={hit.has(l.n) || undefined} onMouseEnter={() => setSel(l.n)} onMouseLeave={() => setSel(null)}><span className="vs-line">{l.text}</span><button type="button" className="dv-link" aria-label={t("vis.txt.hideL", { t: l.text })} onFocus={() => setSel(l.n)} onBlur={() => setSel(null)} onClick={() => void hide([l.rect])}>{t("vis.txt.hide")}</button></li>)}</ul>)}</>}</div></div>
     {o && o.hints.length > 0 && <Sec title={t("vis.hint.t")}><Note warn>{t("vis.hint.d")}</Note><ul className="dv-rows">{o.hints.map((h, n) => <li key={n}><span>{t(`vis.hint.${h.kind}`)}</span><span className="mono">{h.rect.x}, {h.rect.y}</span><button type="button" className="btn btn--sm" onClick={() => void hide([h.rect])}>{t("vis.txt.hide")}</button></li>)}</ul><div className="dv-acts"><button type="button" className="btn" data-hideall onClick={() => void hide(o.hints.map((h) => h.rect))}>{t("vis.hint.all")}</button></div></Sec>}
     {o && !o.hints.length && lines.length > 0 && <Note>{t("vis.hint.zero")}</Note>}</>;

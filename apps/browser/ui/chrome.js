@@ -1645,7 +1645,11 @@ function buildAi(task, target) {
     h('button', { class: 'btn primary', text: t('ai.prepare'), disabled: !link.assistant, onclick: () => prepare() }), out,
     h('h3', { text: 'S' }),
     h('button', { class: 'btn', text: t('ai.saveNote'), disabled: !link.knowledge, onclick: () => saveNote() }), ' ',
-    h('button', { class: 'btn', text: t('ai.vision'), disabled: !link.vision, onclick: () => sendVision() }));
+    h('button', { class: 'btn', text: t('ai.vision'), disabled: !link.vision, onclick: () => sendVision() }),
+    h('h3', { text: t('res.title') }),
+    h('p', { class: 'note', text: S.private ? t('res.private') : t('res.note') }),
+    h('button', { class: 'btn', text: t('res.page'), disabled: !link.research || S.private, onclick: () => research(false) }), ' ',
+    h('button', { class: 'btn', text: t('res.related'), disabled: !link.research || S.private, onclick: () => research(true) }));
 
   const prepare = async () => {
     out.replaceChildren(h('p', { class: 'muted', text: t('ai.read') }));
@@ -1692,6 +1696,16 @@ function buildAi(task, target) {
     const v = await formBox(t('ai.saveNote'), [{ k: 'title', label: t('f.title'), value: (a.title || hostOf(a.url)).slice(0, 200) }]);
     if (!v) return;
     try { await req({ k: 'saveNote', title: v.title, url: a.url, text }); toast('ai.saved'); } catch (e) { toast(errText(e)); }
+  };
+  /** Phase 25: the chosen text becomes a research draft in S; nothing is searched until the user approves the plan there. */
+  const research = async (/** @type {boolean} */ related) => {
+    const a = activeTab();
+    if (!a || a.internal) { toast('brw.ai.noPage'); return; }
+    let text = '';
+    try { text = (await req({ k: 'pageText', selection: src.value === 'selection' })).text || ''; } catch (e) { toast(errText(e)); return; }
+    if (!text.trim()) { toast('ai.empty'); return; }
+    if (!await confirmBox(t(related ? 'res.related' : 'res.page'), t('res.confirm', { n: text.length }))) return;
+    try { await req({ k: 'research', title: (a.title || hostOf(a.url)).slice(0, 200), url: a.url, text, related }); toast('res.sent'); } catch (e) { toast(errText(e)); }
   };
   const sendVision = async () => {
     if (!await confirmBox(t('ai.vision'), t('ai.visionNote'))) return;

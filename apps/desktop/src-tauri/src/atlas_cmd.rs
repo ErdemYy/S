@@ -69,6 +69,7 @@ impl AtlasSource for ShellAtlasSource {
         workspaces(&st, b, &starts);
         dev_runs(&st, b, &starts);
         visuals(&st, b);
+        research(&st, b);
         storage(&st, b);
         ai(&st, b, &projects);
         ai_tasks(&st, b, &projects);
@@ -967,6 +968,127 @@ fn visuals(st: &AppState, b: &mut Builder) {
         }
         if let Some(t) = &task {
             edge(Rel::Drafted, id.clone(), ids::ai_task(t));
+        }
+    }
+}
+
+/// Phase 25: research collections, the research the user kept and the sources each one READ (opened or provided).
+/// Only what S's research records hold; titles and hosts, never a question's answer, a page text or a query string.
+/// Bounded: 40 collections, 60 research summaries, sources of the 10 most recent only.
+fn research(st: &AppState, b: &mut Builder) {
+    use Module::Research as M;
+    if !st.modules.usable("research") {
+        return;
+    }
+    let e = &st.research.engine;
+    for c in e.collections().into_iter().take(40) {
+        let id = ids::research_collection(&c.id);
+        let project = c.project_id.filter(|p| st.projects.get(p).is_ok());
+        b.node(
+            NodeIn::new(&id, NodeKind::ResearchCollection, &c.title, M)
+                .at(Some(c.updated_at))
+                .project(project.as_deref())
+                .href("#/research/collections"),
+        );
+        if let Some(p) = project {
+            b.edge(
+                EdgeIn::new(
+                    Rel::Researches,
+                    ids::project(&p),
+                    id,
+                    Evidence::Declared,
+                    M,
+                    "atl.b.research",
+                )
+                .at(Some(c.updated_at)),
+            );
+        }
+    }
+    let page = e.list(Default::default(), 0, 60);
+    for (i, s) in page.items.iter().enumerate() {
+        let id = ids::research_session(&s.id);
+        let project = s.project_id.clone().filter(|p| st.projects.get(p).is_ok());
+        b.node(
+            NodeIn::new(&id, NodeKind::ResearchSession, &s.title, M)
+                .at(Some(s.updated_at))
+                .project(project.as_deref())
+                .href(format!("#/research/session/{}", s.id))
+                .fact("atl.f.sources", format!("{} / {}", s.read, s.sources)),
+        );
+        if let Some(p) = &project {
+            b.edge(
+                EdgeIn::new(
+                    Rel::Researches,
+                    ids::project(p),
+                    id.clone(),
+                    Evidence::Declared,
+                    M,
+                    "atl.b.research",
+                )
+                .at(Some(s.updated_at)),
+            );
+        }
+        if let Some(c) = &s.collection_id {
+            b.edge(
+                EdgeIn::new(
+                    Rel::Collects,
+                    ids::research_collection(c),
+                    id.clone(),
+                    Evidence::Declared,
+                    M,
+                    "atl.b.research",
+                )
+                .at(Some(s.updated_at)),
+            );
+        }
+        if i >= 10 {
+            continue;
+        }
+        let Ok(full) = e.session(&s.id) else { continue };
+        if let Some(n) = full
+            .note_id
+            .as_deref()
+            .and_then(|n| n.parse::<i64>().ok())
+            .filter(|n| st.knowledge.note(*n).is_ok())
+        {
+            b.edge(
+                EdgeIn::new(
+                    Rel::SavedAs,
+                    id.clone(),
+                    ids::note(n),
+                    Evidence::Declared,
+                    M,
+                    "atl.b.research",
+                )
+                .at(Some(s.updated_at)),
+            );
+        }
+        for src in full.sources.iter().filter(|x| x.access.read()).take(8) {
+            let sid = ids::research_source(&s.id, &src.id);
+            let label = if src.title.is_empty() {
+                s_research::urls::host_of(&src.url)
+            } else {
+                src.title.clone()
+            };
+            let mut n = NodeIn::new(&sid, NodeKind::ResearchSource, &label, M)
+                .at(src.retrieved_at)
+                .href(format!("#/research/sources/{}", s.id))
+                .fact("atl.f.host", s_research::urls::host_of(&src.url));
+            if let Some(v) = src.venue.as_ref().or(src.publisher.as_ref()) {
+                n = n.fact("atl.f.publication", v.clone());
+            }
+            b.node(n);
+            b.edge(
+                EdgeIn::new(
+                    Rel::Cites,
+                    id.clone(),
+                    sid,
+                    Evidence::Declared,
+                    M,
+                    "atl.b.research",
+                )
+                .at(src.retrieved_at),
+            );
         }
     }
 }

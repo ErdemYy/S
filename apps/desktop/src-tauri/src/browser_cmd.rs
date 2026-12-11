@@ -215,6 +215,7 @@ fn handle(app: &AppHandle, req: ToS, test: bool) -> FromS {
             vision: st.modules.usable("vision") && st.vision.engine.settings().enabled,
             knowledge: st.modules.usable("knowledge"),
             developer: st.modules.usable("developer"),
+            research: st.modules.usable("research"),
         },
         ToS::Projects {} => {
             if !st.modules.usable("projects") {
@@ -417,6 +418,28 @@ fn handle(app: &AppHandle, req: ToS, test: bool) -> FromS {
                     FromS::Done
                 }
                 Err(_) => err("brw.vis.capture"),
+            }
+        }
+        ToS::Research {
+            title,
+            url,
+            text,
+            related,
+            private,
+            lang,
+        } => {
+            // a private window's page never becomes research (the browser refuses too)
+            if private {
+                return err("brw.res.private");
+            }
+            match crate::research_cmd::draft_page(&st, &title, &url, &text, related, &lang) {
+                Ok(id) => {
+                    // the draft opens in the Studio; nothing was searched or sent
+                    crate::lifecycle::show_main(app, Some(&format!("#/research/plan/{id}")));
+                    FromS::Done
+                }
+                Err(e) if e.message_key == "res.err.off" => err("brw.res.off"),
+                Err(_) => err("brw.err.invalid"),
             }
         }
         ToS::DownloadDone {} => {

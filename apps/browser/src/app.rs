@@ -1820,8 +1820,9 @@ impl App {
                         vision,
                         knowledge,
                         developer,
+                        research,
                     }) => Some(
-                        json!({"version": version, "assistant": assistant, "vision": vision, "knowledge": knowledge, "developer": developer}),
+                        json!({"version": version, "assistant": assistant, "vision": vision, "knowledge": knowledge, "developer": developer, "research": research}),
                     ),
                     _ => None,
                 };
@@ -2376,6 +2377,34 @@ impl App {
                     addr::redact(&url)
                 };
                 return self.link_req(id, ToS::SaveNote { title, url, text });
+            }
+            Query::Research {
+                title,
+                url,
+                text,
+                related,
+            } => {
+                // a private window never hands its pages to S's research history
+                if self.private {
+                    return self.reply(id, Err("brw.res.private".into()));
+                }
+                let lang = if self.settings.lang == s_browser::settings::Lang::En {
+                    "en"
+                } else {
+                    "tr"
+                }
+                .to_owned();
+                return self.link_req(
+                    id,
+                    ToS::Research {
+                        title,
+                        url: addr::redact(&url),
+                        text,
+                        related,
+                        private: false,
+                        lang,
+                    },
+                );
             }
             Query::AskPlan {
                 task,

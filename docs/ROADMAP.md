@@ -208,9 +208,9 @@ Phase 20A kapsamlı tamamlama **PARTIAL** olarak durduruldu. Önce yeni ürün m
 | 20A | Comprehensive Completion | **PARTIAL** (135 açık madde korunuyor) |
 | 21 | S Backup & Extension Foundation | Teknik kapsam kabul edildi (2026-12-08); ürün incelemesi Phase 34 |
 | 22 | S Developer Hub & Terminal | Teknik kapsam kabul edildi (2026-12-08); ürün incelemesi Phase 34 |
-| 23 | S Vision | Planlandı |
-| 24 | S Browser | Planlandı |
-| 25 | S Web Intelligence | Planlandı |
+| 23 | S Vision | Teknik kapsam kabul edildi (2026-12-09) |
+| 24 | S Browser | Teknik kapsam kabul edildi (2026-12-10) |
+| 25 | S Web Intelligence | Uygulandı; kullanıcı incelemesi bekliyor (2026-12-10) |
 | 26 | S Session | Planlandı |
 | 27 | S Note Studio | Planlandı |
 | 28 | S Life | Planlandı |
@@ -252,3 +252,14 @@ Phase 20A kapsamlı tamamlama **PARTIAL** olarak durduruldu. Önce yeni ürün m
 - Tarayıcı kapalıyken S'ye en az ek maliyet; tarayıcının yaşam döngüsü S'den ayrıdır.
 - Chrome, Edge ve Firefox ile aynı koşullarda karşılaştırma: aynı sayfalar, aynı süre, aynı makine. Ölçülmeden üstünlük iddiası yok.
 - Sandbox ve site yalıtımı bellek için kapatılmaz.
+
+## Phase 25 — S Web Intelligence & Deep Research (teknik kapsam kabul edildi, 2026-12-11 — `docs/reports/PHASE_25_REPORT.md`, ADR-0037)
+- **Amaç:** kullanıcının onayladığı, kaynaklı ve sınırlı internet, akademik ve teknik araştırma; koleksiyonlar ve kaynaklı rapor.
+- **Yapı:** `crates/s-research` (katman 4), `research_cmd.rs`, Research Studio, şema v13, yedekte `research` kategorisi, Atlas araştırma katmanı.
+- **İlkeler:**
+  - Plan → plan özetine bağlı tek kullanımlık onay → sınırlı çalıştırma.
+  - SSRF-güvenli fetcher: kendi DNS denetimi, sabit IP, rustls ile Windows sertifika doğrulaması.
+  - Yalnız resmî sağlayıcı API'leri; Brave sonuçları yalnız bellekte.
+  - Model sentezi Assistant'ın tek istek API'siyle yapılır ve atıflar arka uçta denetlenir.
+  - Diğer modüller yalnız taslak veya bağlantı üretir.
+- **Açık:** WI-01…17 (gerçek sağlayıcılar ve siteler MANUAL, PubMed ve Semantic Scholar yok, proxy yok).

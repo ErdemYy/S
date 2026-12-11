@@ -1525,6 +1525,28 @@ impl Assistant {
                             },
                         )
                     }
+                    Intent::Research {
+                        view,
+                        mode,
+                        question,
+                    } => {
+                        let q = question.as_deref().map(link_text).unwrap_or_default();
+                        link = Some((
+                            "asl.l.research",
+                            match *view {
+                                "new" => format!("#/research/new/{mode}/{q}"),
+                                v => format!("#/research/{v}"),
+                            },
+                        ));
+                        (
+                            "research",
+                            match *view {
+                                "sessions" => "asl.a.researchShow",
+                                "report" => "asl.a.researchSave",
+                                _ => "asl.a.research",
+                            },
+                        )
+                    }
                     Intent::Vision { task } => {
                         link = Some(("asl.l.vision", format!("#/vision/capture/{task}")));
                         ("vision", "asl.a.vision")
@@ -2487,4 +2509,17 @@ fn summary_of(r: &ConversationRow) -> Option<ConversationSummary> {
         ephemeral: false,
         running: false,
     })
+}
+
+/// Percent-encoding for a text carried in an S route (`#/research/new/<mode>/<text>`).
+fn link_text(s: &str) -> String {
+    let mut o = String::new();
+    for b in s.bytes() {
+        if b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.' | b'~') {
+            o.push(b as char);
+        } else {
+            o.push_str(&format!("%{b:02X}"));
+        }
+    }
+    o
 }

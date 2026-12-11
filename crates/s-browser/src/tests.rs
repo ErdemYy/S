@@ -755,3 +755,35 @@ fn address_bar_refuses_the_interface_origin() {
         Typed::Go(_)
     ));
 }
+
+#[test]
+fn gateway_research_draft_is_bounded_and_never_private() {
+    use crate::gateway::ToS;
+    let ok = |private: bool, url: &str, text: &str, lang: &str| {
+        ToS::Research {
+            title: "t".into(),
+            url: url.into(),
+            text: text.into(),
+            related: true,
+            private,
+            lang: lang.into(),
+        }
+        .valid()
+    };
+    assert!(ok(false, "https://example.org/a", "chosen text", "tr"));
+    assert!(
+        !ok(true, "https://example.org/a", "chosen text", "tr"),
+        "a private window is refused"
+    );
+    assert!(!ok(false, "file:///C:/x", "chosen text", "tr"));
+    assert!(!ok(false, "https://example.org/a", "   ", "tr"));
+    assert!(!ok(
+        false,
+        "https://example.org/a",
+        &"x".repeat(crate::gateway::MAX_TEXT + 1),
+        "tr"
+    ));
+    assert!(!ok(false, "https://example.org/a", "chosen text", "de"));
+    // closed shape: an extra field (an instruction, a provider, a budget) is refused
+    assert!(serde_json::from_str::<ToS>(r#"{"op":"research","title":"","url":"https://a.org/","text":"x","related":false,"private":false,"lang":"tr","run":true}"#).is_err());
+}

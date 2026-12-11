@@ -72,6 +72,8 @@ pub struct AppState {
     pub vision: crate::vision_cmd::Vis,
     /// Phase 24: S Browser gateway counters (SBrowser.exe is a separate program; nothing of it runs inside S)
     pub browser: crate::browser_cmd::Brw,
+    /// Phase 25: S Web Intelligence (idle until a user-approved plan runs; one research at a time)
+    pub research: crate::research_cmd::Res,
     /// Phase 21: module registry (what exists, what is on)
     pub modules: Arc<crate::modules_cmd::Modules>,
     pub audit: s_security::audit::Audit,

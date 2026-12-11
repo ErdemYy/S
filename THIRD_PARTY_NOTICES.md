@@ -36,11 +36,11 @@ project. They are covered by Apache-2.0 as source files; the name and logo are n
 Build-only tools (TypeScript, Vite, Rolldown, Lightning CSS (MPL-2.0), Tauri CLI, type packages) are not part of the
 shipped application; their licenses are recorded in `apps/desktop/pnpm-lock.yaml` and each package.
 
-## Rust crates (Windows target, 349)
+## Rust crates (Windows target, 357)
 
 License summary:
 
-- MIT OR Apache-2.0: 164
+- MIT OR Apache-2.0: 167
 - MIT: 69
 - Apache-2.0 OR MIT: 37
 - Unicode-3.0: 18
@@ -48,12 +48,13 @@ License summary:
 - MIT/Apache-2.0: 12
 - MPL-2.0: 5
 - MIT OR Apache-2.0 OR Zlib: 4
+- BSD-3-Clause: 3
 - (MIT OR Apache-2.0) AND Unicode-3.0: 3
-- BSD-3-Clause: 2
 - Zlib OR Apache-2.0 OR MIT: 2
 - Zlib: 2
 - MIT OR Zlib OR Apache-2.0: 2
 - BSD-3-Clause OR Apache-2.0: 2
+- ISC: 2
 - Unlicense/MIT: 2
 - BSD-2-Clause: 1
 - 0BSD OR MIT OR Apache-2.0: 1
@@ -66,6 +67,8 @@ License summary:
 - Apache-2.0 / MIT: 1
 - bzip2-1.0.6: 1
 - Apache-2.0/MIT: 1
+- Apache-2.0 AND ISC: 1
+- Apache-2.0 OR ISC OR MIT: 1
 - Apache-2.0: 1
 
 MPL-2.0 crates (cssparser, selectors, dtoa-short, option-ext, …) are used unmodified from crates.io; their source is
@@ -173,6 +176,7 @@ available there under MPL-2.0 (file-level copyleft, compatible with distributing
 | futures-task | 0.3.34 | MIT OR Apache-2.0 | https://github.com/rust-lang/futures-rs |
 | futures-util | 0.3.34 | MIT OR Apache-2.0 | https://github.com/rust-lang/futures-rs |
 | generic-array | 0.14.7 | MIT | https://github.com/fizyk20/generic-array.git |
+| getrandom | 0.2.17 | MIT OR Apache-2.0 | https://github.com/rust-random/getrandom |
 | getrandom | 0.3.4 | MIT OR Apache-2.0 | https://github.com/rust-random/getrandom |
 | getrandom | 0.4.3 | MIT OR Apache-2.0 | https://github.com/rust-random/getrandom |
 | glob | 0.3.4 | MIT OR Apache-2.0 | https://github.com/rust-lang/glob |
@@ -281,9 +285,14 @@ available there under MPL-2.0 (file-level copyleft, compatible with distributing
 | regex | 1.13.2 | MIT OR Apache-2.0 | https://github.com/rust-lang/regex |
 | regex-automata | 0.4.19 | MIT OR Apache-2.0 | https://github.com/rust-lang/regex |
 | regex-syntax | 0.8.12 | MIT OR Apache-2.0 | https://github.com/rust-lang/regex |
+| ring | 0.17.14 | Apache-2.0 AND ISC | https://github.com/briansmith/ring |
 | rusqlite | 0.43.0 | MIT | https://github.com/rusqlite/rusqlite |
 | rustc-hash | 2.1.3 | Apache-2.0 OR MIT | https://github.com/rust-lang/rustc-hash |
 | rustc_version | 0.4.1 | MIT OR Apache-2.0 | https://github.com/djc/rustc-version-rs |
+| rustls | 0.23.48 | Apache-2.0 OR ISC OR MIT | https://github.com/rustls/rustls |
+| rustls-pki-types | 1.16.0 | MIT OR Apache-2.0 | https://github.com/rustls/pki-types |
+| rustls-platform-verifier | 0.7.1 | MIT OR Apache-2.0 | https://github.com/rustls/rustls-platform-verifier |
+| rustls-webpki | 0.103.17 | ISC | https://github.com/rustls/webpki |
 | rustversion | 1.0.23 | MIT OR Apache-2.0 | https://github.com/dtolnay/rustversion |
 | same-file | 1.0.6 | Unlicense/MIT | https://github.com/BurntSushi/same-file |
 | schemars | 0.8.22 | MIT | https://github.com/GREsau/schemars |
@@ -327,6 +336,7 @@ available there under MPL-2.0 (file-level copyleft, compatible with distributing
 | string_cache_codegen | 0.11.2 | MIT OR Apache-2.0 | https://github.com/servo/string-cache |
 | stringprep | 0.1.5 | MIT/Apache-2.0 | https://github.com/sfackler/rust-stringprep |
 | strsim | 0.11.1 | MIT | https://github.com/rapidfuzz/strsim-rs |
+| subtle | 2.6.1 | BSD-3-Clause | https://github.com/dalek-cryptography/subtle |
 | syn | 2.0.119 | MIT OR Apache-2.0 | https://github.com/dtolnay/syn |
 | syn | 3.0.10 | MIT OR Apache-2.0 | https://github.com/dtolnay/syn |
 | synstructure | 0.14.0 | MIT | https://github.com/mystor/synstructure |
@@ -373,6 +383,7 @@ available there under MPL-2.0 (file-level copyleft, compatible with distributing
 | unicode-properties | 0.1.5 | (MIT OR Apache-2.0) AND Unicode-3.0 | https://github.com/unicode-rs/unicode-properties |
 | unicode-segmentation | 1.13.3 | MIT OR Apache-2.0 | https://github.com/unicode-rs/unicode-segmentation |
 | universal-hash | 0.6.1 | MIT OR Apache-2.0 | https://github.com/RustCrypto/traits |
+| untrusted | 0.9.0 | ISC | https://github.com/briansmith/untrusted |
 | url | 2.5.9 | MIT OR Apache-2.0 | https://github.com/servo/rust-url |
 | urlpattern | 0.6.0 | MIT | https://github.com/denoland/rust-urlpattern |
 | utf8_iter | 1.1.0 | Apache-2.0 OR MIT | https://github.com/hsivonen/utf8_iter |

@@ -102,6 +102,15 @@ pub fn ai_task(id: &str) -> String {
 pub fn visual(id: &str) -> String {
     format!("vis:{}", part(id))
 }
+pub fn research_collection(id: &str) -> String {
+    format!("rc:{}", part(id))
+}
+pub fn research_session(id: &str) -> String {
+    format!("rs:{}", part(id))
+}
+pub fn research_source(session: &str, source: &str) -> String {
+    format!("rsrc:{}:{}", part(session), part(source))
+}
 pub fn department(d: &str) -> String {
     format!("dept:{}", part(d))
 }

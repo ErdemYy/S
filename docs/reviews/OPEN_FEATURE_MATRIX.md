@@ -125,3 +125,27 @@ Ayrıntılı maddeler `docs/QA_OPEN_ITEMS.md` dosyasındadır; birleştirilmiş 
 | Parola yöneticisi / otomatik doldurma | Desteklenmiyor | BRW-09 |
 | Varsayılan tarayıcı kaydı | Uygulanmadı | BRW-07 |
 | DRM / yayın servisleri | Manuel QA gerekli | BRW-08 |
+
+## Phase 25 — S Web Intelligence (2026-12-10)
+| Özellik | Durum | Madde / kanıt |
+|---|---|---|
+| Plan → plan özetine bağlı tek kullanımlık onay → sınırlı çalıştırma | Uygulandı ve doğrulandı | qa-web-intelligence `planning and approval` |
+| SSRF-güvenli fetcher (DNS denetimi, sabit IP, yönlendirme, sınırlar, sıkıştırma bombası) | Uygulandı ve doğrulandı | s-research birim testleri + QA `standard research`; gerçek TLS duman testi |
+| Brave / Tavily web araması (anahtarlı) | Uygulandı, fikstürle doğrulandı | WI-01 (gerçek sağlayıcı MANUAL) |
+| OpenAlex / Crossref / arXiv / GitHub | Uygulandı ve doğrulandı | fikstür QA + gerçek ağ duman testi (2026-12-10) |
+| PubMed / Semantic Scholar | Uygulanmadı | WI-02 |
+| Hızlı / Standart / Derin / Geliştirici / Akademik / Sayfa modları ve bütçeleri | Uygulandı ve doğrulandı | QA + birim testleri |
+| Kaynak kaydı, tekilleştirme (DOI, kanonik adres), açıklanabilir gözlemler | Uygulandı ve doğrulandı | QA `standard research`, `academic and developer research` |
+| Atıf denetimi (bilinmeyen kimlik, okunmamış kaynak, alıntı) | Uygulandı ve doğrulandı | QA `model synthesis` |
+| Deterministik ve model raporu, düzenleme, Markdown/metin/HTML/JSON dışa aktarma | Uygulandı ve doğrulandı | QA `records…` |
+| PDF (yalıtılmış ayrıştırıcı) | Uygulandı ve doğrulandı | QA akademik açık erişim PDF |
+| JavaScript ile oluşan sayfalar | Kısmi (işaretlenir, S Browser'dan aktarılır) | WI-06 |
+| Koleksiyonlar, proje bağı, notlar | Uygulandı ve doğrulandı | QA; silme ekranı WI-11 |
+| Research Studio (12 görünüm, TR/EN, açık/koyu) | Uygulandı; görsel kabul bekliyor | WI-04 |
+| S Browser: sayfayı araştır / ilgili kaynaklar (taslak); gizli pencere reddi | Uygulandı ve doğrulandı | qa-browser `gateway.research.*`, `private.noResearch` |
+| Assistant / Voice / Vision / S Command bağlantıları | Uygulandı ve doğrulandı | s-assistant birim testi, QA `integrations`; sesli okuma WI-03 |
+| Knowledge'a kaydet, Atlas araştırma katmanı, Activity Center, Island | Uygulandı ve doğrulandı | QA `records…`, `integrations`; qa-atlas-spatial |
+| Yedek `research` kategorisi (sayfa metinleri hariç) | Uygulandı ve doğrulandı | qa-backup 98/98, QA `backup_estimate` |
+| Gizlilik: geçmiş kapatma, saklama, metin silme, Brave sonuçları yalnız bellekte | Uygulandı ve doğrulandı | QA; şifreleme WI-08 |
+| Proxy desteği | Desteklenmiyor (bilinçli) | WI-05 |
+| Proactive / Note Studio / Plugin sözleşmeleri | Yalnız tip | WI-13 |

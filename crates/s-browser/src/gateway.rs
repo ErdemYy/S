@@ -78,6 +78,19 @@ pub enum ToS {
     },
     /// a download finished (no file name, no address)
     DownloadDone {},
+    /// Phase 25: hand a page the user chose to S Web Intelligence as a research DRAFT (nothing is sent anywhere;
+    /// the user reviews and approves the plan in S). Never from a private window.
+    Research {
+        title: String,
+        /// address with its query and fragment removed
+        url: String,
+        /// the selection or page text the user chose (no form values, no hidden DOM)
+        text: String,
+        /// also search for related sources (the plan lists the provider and the exact queries)
+        related: bool,
+        private: bool,
+        lang: String,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -108,6 +121,8 @@ pub enum FromS {
         vision: bool,
         knowledge: bool,
         developer: bool,
+        #[serde(default)]
+        research: bool,
     },
     Projects {
         items: Vec<ProjectRef>,
@@ -221,6 +236,22 @@ impl ToS {
                     && png.len() <= MAX_LINK_FRAME - 1024
                     && (origin.is_empty()
                         || crate::addr::origin(origin).as_deref() == Some(origin.as_str()))
+            }
+            ToS::Research {
+                title,
+                url,
+                text,
+                private,
+                lang,
+                ..
+            } => {
+                !private
+                    && title.chars().count() <= 300
+                    && url.len() <= crate::addr::MAX_URL
+                    && crate::addr::origin(url).is_some()
+                    && !text.trim().is_empty()
+                    && text.len() <= MAX_TEXT
+                    && matches!(lang.as_str(), "tr" | "en")
             }
             ToS::Projects {} | ToS::DevLinks {} | ToS::DownloadDone {} => true,
         }

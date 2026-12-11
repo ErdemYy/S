@@ -32,6 +32,9 @@ allow = [
     # Phase 16 (s-voice): libbz2-rs-sys (pure-Rust bzip2, via `bzip2`) unpacks the pinned sherpa-onnx model archives
     # in-process (no external tar.exe). "bzip2-1.0.6" is the permissive BSD-style bzip2 licence (OSI-compatible).
     "bzip2-1.0.6",
+    # Phase 25 (s-research): rustls' `ring` crypto provider ("Apache-2.0 AND ISC") and its certificate parser
+    # `rustls-webpki` / `untrusted` (ISC). ISC is a permissive OSI licence equivalent to MIT.
+    "ISC",
 ]
 
 [licenses.private]

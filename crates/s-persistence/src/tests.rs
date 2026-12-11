@@ -95,14 +95,15 @@ fn failed_migration_rolls_back_and_keeps_data() {
         (10, "SELECT 1"),
         (11, "SELECT 1"),
         (12, "SELECT 1"),
+        (13, "SELECT 1"),
         (
-            13,
+            14,
             "CREATE TABLE extra (a INTEGER); INSERT INTO no_such_table VALUES (1);",
         ),
     ];
     let err = run(&conn, &path, true, "0.3.0", &steps).unwrap_err();
     assert!(
-        matches!(err, PersistError::Migration { version: 13, .. }),
+        matches!(err, PersistError::Migration { version: 14, .. }),
         "{err:?}"
     );
     let v: i64 = conn
@@ -844,7 +845,7 @@ fn newer_knowledge_index_is_left_untouched() {
 #[test]
 fn v12_personal_intelligence_tables_are_bounded_and_wipeable() {
     let db = Db::open_in_memory("test").unwrap();
-    assert_eq!(db.schema_version().unwrap(), 12);
+    assert!(db.schema_version().unwrap() >= 12);
     let row = |n: u32| crate::intel::MemoryRow {
         id: format!("mm{n:016x}"),
         category: "note".into(),
@@ -892,5 +893,51 @@ fn v12_personal_intelligence_tables_are_bounded_and_wipeable() {
     assert!(
         db.intel_hist_list(10).unwrap().is_empty()
             && db.intel_set_get("profile").unwrap().is_none()
+    );
+}
+
+#[test]
+fn v13_research_tables_are_bounded_and_texts_go_with_their_research() {
+    use crate::research::{CollectionRow, SessionFilter, SessionRow};
+    let db = Db::open_in_memory("test").unwrap();
+    assert_eq!(db.schema_version().unwrap(), 13);
+    let row = |n: u32| SessionRow {
+        id: format!("rs{n:016x}"),
+        collection_id: None,
+        project_id: None,
+        mode: "standard".into(),
+        stage: "completed".into(),
+        created_at: n as i64,
+        updated_at: n as i64,
+        summary: "{}".into(),
+        json: "{}".into(),
+    };
+    assert!(db.res_session_put(&row(1)).unwrap());
+    db.res_text_put(&row(1).id, "S1", "page text").unwrap();
+    assert!(db.res_text_bytes().unwrap() > 0);
+    // ids and source ids are checked by the schema itself
+    let mut bad = row(2);
+    bad.id = "../x".into();
+    assert!(db.res_session_put(&bad).is_err());
+    assert!(db.res_text_put(&row(1).id, "X';--", "t").is_err());
+    assert!(db.res_session_delete(&row(1).id).unwrap());
+    assert_eq!(
+        db.res_text_get(&row(1).id, "S1").unwrap(),
+        None,
+        "texts are removed with their research"
+    );
+    let c = CollectionRow {
+        id: format!("rc{:016x}", 1),
+        project_id: None,
+        updated_at: 1,
+        json: "{}".into(),
+    };
+    assert!(db.res_collection_put(&c).unwrap());
+    assert_eq!(db.res_collection_list().unwrap().len(), 1);
+    assert_eq!(
+        db.res_session_list(&SessionFilter::default(), 0, 10)
+            .unwrap()
+            .1,
+        0
     );
 }

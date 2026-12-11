@@ -25,6 +25,9 @@ import { backupStatus, onBackup } from "../core/backup";
 import "../core/i18n-dev-core";
 import "../core/i18n-vis-core";
 import { onVis, visState } from "../core/vision";
+import { onRes, resState } from "../core/research";
+import { moduleOff } from "../core/modules";
+import "../core/i18n-res-core";
 import { devState, onDev } from "../core/developer";
 import { voiceButton, bindVoice } from "../components/voice-entry";
 
@@ -88,6 +91,13 @@ function uniStrip(): string {
   // Phase 23: only when S Vision holds a picture or is working (never the picture itself)
   const vs = visState();
   if (vs?.image || (vs && vs.phase !== "idle" && vs.phase !== "completed" && vs.phase !== "cancelled" && vs.phase !== "error" && vs.phase !== "reviewing")) items.push(`<li><a href="#/vision">${esc(t(vs.image ? "visc.home.image" : "visc.home.busy"))}</a></li>`);
+  // Phase 25: the research that runs now and how many are kept (the user can hide these in Research › Privacy)
+  const rs = resState();
+  if (rs?.settings.home) {
+    if (rs.active) items.push(`<li><a href="#/research/session/${esc(rs.active.id)}">${esc(t("resc.home.active", { t: rs.active.title.slice(0, 60) }))}</a></li>`);
+    else if (rs.sessions > 0) items.push(`<li><a href="#/research/sessions">${esc(t("resc.home.kept", { n: rs.sessions }))}</a></li>`);
+    if (rs.collections > 0) items.push(`<li><a href="#/research/collections">${esc(t("resc.home.collections", { n: rs.collections }))}</a></li>`);
+  }
   return items.length ? `<ul class="uni-strip" aria-label="${esc(t("uni.home.strip"))}">${items.join("")}</ul>` : `<p class="uni-strip__quiet">${esc(t("uni.home.quiet"))}</p>`;
 }
 /** The Home mode is the user's choice, not an observation: no live dot, no invented counts. */
@@ -300,6 +310,7 @@ export function mountHome(view: HTMLElement) {
   let lastActive = "";
   const offDev = isNative ? onDev(() => { if (dead) return; const h = $("#home-uni", view); if (h) h.innerHTML = uniStrip(); }) : () => {};
   const offVis = isNative ? onVis(() => { if (dead) return; const h = $("#home-uni", view); if (h) h.innerHTML = uniStrip(); }) : () => {};
+  const offRes = isNative && !moduleOff("research") ? onRes(() => { if (dead) return; const h = $("#home-uni", view); if (h) h.innerHTML = uniStrip(); }) : () => {};
   const offBkp = isNative ? onBackup(() => { if (dead) return; const h = $("#home-uni", view); if (h) h.innerHTML = uniStrip(); }) : () => {};
   const offCtx = isNative ? onContext((c) => {
     if (dead) return;
@@ -358,5 +369,5 @@ export function mountHome(view: HTMLElement) {
     const ring = $(".focus__ring", view); if (ring) { ring.setAttribute("aria-valuenow", String(Math.round(f.progress * 100))); (ring.firstElementChild as HTMLElement).style.setProperty("--p", `${f.progress * 100}%`); }
     const tb = $('[data-f="toggle"]', view); if (tb) tb.textContent = t(f.running ? "home.focus.pause" : f.left < f.total ? "home.focus.resume" : "home.focus.start");
   });
-  return () => { dead = true; clearTimeout(clockTimer); view.removeEventListener("click", onClick); view.removeEventListener("keydown", onKey); offStore(); offFocus(); offSys(); offProj(); offWs(); offSt(); offAi(); offTasks(); offKn(); offAu(); offCtx(); offBkp(); offVis(); offDev(); offVoice(); delete root.dataset.home; };
+  return () => { dead = true; clearTimeout(clockTimer); view.removeEventListener("click", onClick); view.removeEventListener("keydown", onKey); offStore(); offFocus(); offSys(); offProj(); offWs(); offSt(); offAi(); offTasks(); offKn(); offAu(); offCtx(); offBkp(); offVis(); offRes(); offDev(); offVoice(); delete root.dataset.home; };
 }

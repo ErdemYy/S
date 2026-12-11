@@ -88,6 +88,7 @@ const TR: Record<string, string> = {
   "vis.pr.win": "Pencereler adlarıyla listelenir; başlıkları okunmaz. Korumalı içerik atlatılmaz.",
   "vis.pr.disk": "Görüntüler varsayılan olarak diske yazılmaz.",
   "vis.pr.never": "Pano, terminal, tarayıcı geçmişi veya diğer uygulamalar arka planda toplanmaz.",
+  "vis.txt.research": "Bu metni araştır", "vis.txt.research.d": "Metni Research Studio'da soru olarak açar; düzenler, planı görür ve onaylarsınız. Görüntü gönderilmez.",
 };
 const EN: Record<string, string> = {
   "vis.kicker": "Visual intelligence", "vis.sub": "You choose an area of the screen, a window or an image file. S reads its text on this computer, and if you want, asks a model with your approval.",
@@ -175,5 +176,6 @@ const EN: Record<string, string> = {
   "vis.pr.win": "Windows are listed by program name; titles are not read. Protected content is never bypassed.",
   "vis.pr.disk": "Images are not written to disk by default.",
   "vis.pr.never": "The clipboard, terminals, browser history and other apps are never collected in the background.",
+  "vis.txt.research": "Research this text", "vis.txt.research.d": "Opens the text as a question in the Research Studio; you edit it, see the plan and approve it. No image is sent.",
 };
 addDict(TR, EN);
