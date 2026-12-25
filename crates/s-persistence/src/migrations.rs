@@ -624,9 +624,89 @@ const MIGRATIONS: &[(i64, &str)] = &[
         value TEXT NOT NULL CHECK (length(value) <= 4000)
      );",
     ),
+    (
+        15,
+        // v15 (Phase 27): Note Studio. The note stays the Phase 08 `knowledge_notes` row; it gains a place, states, a
+        // revision number and typed references. New tables: spaces, folders, bounded revisions, links bound to note
+        // ids, templates, attachments (copied bytes live in `note_files`, so a note and its files are one
+        // transaction and no path is ever built from a name). No existing note is moved or rewritten.
+        "ALTER TABLE knowledge_notes ADD COLUMN space_id TEXT CHECK (space_id IS NULL OR length(space_id) = 18);
+     ALTER TABLE knowledge_notes ADD COLUMN folder_id TEXT CHECK (folder_id IS NULL OR length(folder_id) = 18);
+     ALTER TABLE knowledge_notes ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0 CHECK (pinned IN (0, 1));
+     ALTER TABLE knowledge_notes ADD COLUMN archived INTEGER NOT NULL DEFAULT 0 CHECK (archived IN (0, 1));
+     ALTER TABLE knowledge_notes ADD COLUMN trashed_at INTEGER;
+     ALTER TABLE knowledge_notes ADD COLUMN revision INTEGER NOT NULL DEFAULT 1 CHECK (revision >= 1);
+     ALTER TABLE knowledge_notes ADD COLUMN daily TEXT CHECK (daily IS NULL OR length(daily) = 10);
+     ALTER TABLE knowledge_notes ADD COLUMN template_id TEXT CHECK (template_id IS NULL OR length(template_id) <= 32);
+     ALTER TABLE knowledge_notes ADD COLUMN sources TEXT NOT NULL DEFAULT '[]' CHECK (length(sources) <= 60000);
+     CREATE INDEX knowledge_notes_updated ON knowledge_notes(trashed_at, updated_at);
+     CREATE INDEX knowledge_notes_place ON knowledge_notes(space_id, folder_id);
+     CREATE UNIQUE INDEX knowledge_notes_daily ON knowledge_notes(daily) WHERE daily IS NOT NULL AND trashed_at IS NULL;
+     CREATE TABLE note_spaces (
+        id         TEXT    PRIMARY KEY CHECK (length(id) = 18 AND id LIKE 'ns%'),
+        name       TEXT    NOT NULL CHECK (length(name) BETWEEN 1 AND 60),
+        color      TEXT    NOT NULL CHECK (length(color) <= 16),
+        icon       TEXT    NOT NULL CHECK (length(icon) <= 16),
+        created_at INTEGER NOT NULL
+     );
+     CREATE TABLE note_folders (
+        id        TEXT PRIMARY KEY CHECK (length(id) = 18 AND id LIKE 'nf%'),
+        space_id  TEXT NOT NULL REFERENCES note_spaces(id) ON DELETE CASCADE,
+        parent_id TEXT REFERENCES note_folders(id) ON DELETE CASCADE,
+        name      TEXT NOT NULL CHECK (length(name) BETWEEN 1 AND 60),
+        CHECK (parent_id IS NULL OR parent_id <> id)
+     );
+     CREATE TABLE note_revisions (
+        id         INTEGER PRIMARY KEY AUTOINCREMENT,
+        note_id    INTEGER NOT NULL REFERENCES knowledge_notes(id) ON DELETE CASCADE,
+        revision   INTEGER NOT NULL,
+        created_at INTEGER NOT NULL,
+        title      TEXT    NOT NULL CHECK (length(title) BETWEEN 1 AND 200),
+        body       TEXT    NOT NULL CHECK (length(body) <= 200000),
+        reason     TEXT    NOT NULL CHECK (length(reason) <= 16),
+        label      TEXT    NOT NULL CHECK (length(label) <= 80)
+     );
+     CREATE INDEX note_revisions_note ON note_revisions(note_id, id);
+     CREATE TABLE note_links (
+        note_id   INTEGER NOT NULL REFERENCES knowledge_notes(id) ON DELETE CASCADE,
+        title_key TEXT    NOT NULL CHECK (length(title_key) <= 400),
+        label     TEXT    NOT NULL CHECK (length(label) <= 200),
+        target_id INTEGER REFERENCES knowledge_notes(id) ON DELETE SET NULL,
+        ambiguous INTEGER NOT NULL CHECK (ambiguous IN (0, 1)),
+        PRIMARY KEY (note_id, title_key)
+     ) WITHOUT ROWID;
+     CREATE INDEX note_links_target ON note_links(target_id);
+     CREATE TABLE note_templates (
+        id         TEXT    PRIMARY KEY CHECK (length(id) = 18 AND id LIKE 'nt%'),
+        name       TEXT    NOT NULL CHECK (length(name) BETWEEN 1 AND 60),
+        body       TEXT    NOT NULL CHECK (length(body) <= 20000),
+        base       TEXT    UNIQUE CHECK (base IS NULL OR length(base) <= 16),
+        updated_at INTEGER NOT NULL
+     );
+     CREATE TABLE note_attachments (
+        id         TEXT    PRIMARY KEY CHECK (length(id) = 18 AND id LIKE 'na%'),
+        note_id    INTEGER NOT NULL REFERENCES knowledge_notes(id) ON DELETE CASCADE,
+        name       TEXT    NOT NULL CHECK (length(name) BETWEEN 1 AND 120),
+        mime       TEXT    NOT NULL CHECK (length(mime) <= 80),
+        size       INTEGER NOT NULL CHECK (size >= 0),
+        sha256     TEXT    NOT NULL CHECK (length(sha256) <= 64),
+        kind       TEXT    NOT NULL CHECK (kind IN ('copy', 'reference')),
+        path       TEXT    CHECK (path IS NULL OR length(path) <= 1024),
+        created_at INTEGER NOT NULL
+     );
+     CREATE INDEX note_attachments_note ON note_attachments(note_id);
+     CREATE TABLE note_files (
+        attachment_id TEXT PRIMARY KEY REFERENCES note_attachments(id) ON DELETE CASCADE,
+        data          BLOB NOT NULL CHECK (length(data) <= 10485760)
+     );
+     CREATE TABLE note_settings (
+        key   TEXT PRIMARY KEY CHECK (length(key) BETWEEN 1 AND 32),
+        value TEXT NOT NULL CHECK (length(value) <= 4000)
+     );",
+    ),
 ];
 
-pub const LATEST_VERSION: i64 = 14;
+pub const LATEST_VERSION: i64 = 15;
 #[cfg(test)]
 pub(crate) const MIGRATIONS_FOR_TEST: &[(i64, &str)] = MIGRATIONS;
 

@@ -29,6 +29,7 @@ mod projects_cmd;
 mod remote_cmd;
 mod remote_gw;
 mod research_cmd;
+mod notes_cmd;
 mod session_cmd;
 mod state;
 mod storage_cmd;
@@ -417,6 +418,49 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             session_cmd::session_dismiss_run,
             session_cmd::session_plan_delete,
             session_cmd::session_execute_delete,
+            notes_cmd::notes_get_status,
+            notes_cmd::notes_list,
+            notes_cmd::notes_get,
+            notes_cmd::notes_titles,
+            notes_cmd::notes_render,
+            notes_cmd::notes_get_revisions,
+            notes_cmd::notes_get_text,
+            notes_cmd::notes_compare,
+            notes_cmd::notes_list_templates,
+            notes_cmd::notes_fill_template,
+            notes_cmd::notes_daily_month,
+            notes_cmd::notes_get_graph,
+            notes_cmd::notes_get_picture,
+            notes_cmd::notes_create,
+            notes_cmd::notes_save,
+            notes_cmd::notes_change,
+            notes_cmd::notes_bind_link,
+            notes_cmd::notes_open_daily,
+            notes_cmd::notes_save_template,
+            notes_cmd::notes_remove_template,
+            notes_cmd::notes_save_space,
+            notes_cmd::notes_remove_space,
+            notes_cmd::notes_save_folder,
+            notes_cmd::notes_remove_folder,
+            notes_cmd::notes_trash,
+            notes_cmd::notes_restore,
+            notes_cmd::notes_label_revision,
+            notes_cmd::notes_revert,
+            notes_cmd::notes_set_settings,
+            notes_cmd::notes_attach_file,
+            notes_cmd::notes_detach,
+            notes_cmd::notes_attach_vision,
+            notes_cmd::notes_from_session,
+            notes_cmd::notes_pick_import,
+            notes_cmd::notes_run_import,
+            notes_cmd::notes_cancel,
+            notes_cmd::notes_plan_export,
+            notes_cmd::notes_run_export,
+            notes_cmd::notes_plan_purge,
+            notes_cmd::notes_execute_purge,
+            notes_cmd::notes_ai_plan,
+            notes_cmd::notes_ai_run,
+            notes_cmd::notes_ai_drop,
             terminal_cmd::terminal_take_share,
             backup_cmd::backup_get_status,
             backup_cmd::backup_list,
@@ -718,10 +762,13 @@ fn setup(app: &mut tauri::App, started: Instant) -> Result<(), Box<dyn std::erro
     let research = research_cmd::build(app.handle(), db.clone(), test_mode);
     // Phase 26: one settings row and the restore journal; no thread, no window or process read until the user asks
     let session = session_cmd::build(app.handle(), db.clone(), audit.clone());
+    // Phase 27: no thread, index work or file access until a Note Studio view asks
+    let notes = notes_cmd::build(db.clone(), knowledge.clone(), test_mode);
     app.manage(AppState {
         vision,
         research,
         session,
+        notes,
         browser: Default::default(),
         developer,
         terminal,
@@ -894,6 +941,7 @@ pub fn run() {
                 .store(true, Ordering::SeqCst);
             // a running restore stops; a session whose user allowed it takes over S's own open terminals and services
             app.state::<AppState>().session.stop();
+            app.state::<AppState>().notes.stop();
             session_cmd::on_exit(&app.state::<AppState>());
             // terminals and runs S started end with S (asked before, see terminal_cmd::may_quit)
             app.state::<AppState>().terminal.sessions.shutdown();

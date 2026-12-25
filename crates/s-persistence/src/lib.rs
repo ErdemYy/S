@@ -11,6 +11,7 @@ mod error;
 pub mod intel;
 pub mod knowledge;
 mod migrations;
+pub mod notes;
 pub mod orchestrator;
 pub mod projects;
 pub mod research;

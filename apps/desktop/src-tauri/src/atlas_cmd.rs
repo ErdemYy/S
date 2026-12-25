@@ -1480,7 +1480,7 @@ fn knowledge(st: &AppState, b: &mut Builder) {
             (K::Note, Some(r)) => (
                 NodeKind::Note,
                 ids::note(r as i64),
-                format!("#/knowledge/notes/{r}"),
+                crate::notes_cmd::note_href(st, r),
             ),
             (K::Project, _) => {
                 if let Some(p) = &n.project_id {

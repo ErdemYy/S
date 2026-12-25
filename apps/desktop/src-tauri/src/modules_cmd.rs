@@ -53,6 +53,9 @@ const CATALOG: Catalog = &[
     ("research.share", R::Confirm, C::EachTime),
     ("sessions.read", R::Read, C::None),
     ("sessions.restore", R::Confirm, C::EachTime),
+    ("notes.write", R::Low, C::None),
+    ("notes.files", R::Low, C::EachTime),
+    ("notes.share", R::Confirm, C::EachTime),
 ];
 
 struct Def {
@@ -343,6 +346,25 @@ const BUILT_IN: &[Def] = &[
         ..D
     },
     Def {
+        // Phase 27: S Note Studio — the note is the Knowledge note; files only from a Windows dialog
+        id: "notes",
+        policy: P::Optional,
+        deps: (
+            &["knowledge"],
+            &["assistant", "projects", "vision", "sessions", "voice", "browser", "research"],
+        ),
+        perms: &[
+            ("notes.write", R::Low, S::OwnData, C::None),
+            ("notes.files", R::Low, S::GrantedPaths, C::EachTime),
+            ("notes.share", R::Confirm, S::Network, C::EachTime),
+        ],
+        routes: &["#/notes"],
+        commands: &["notes_"],
+        // one open note with its editor; an import holds one file at a time
+        budget: (40, 0, 0),
+        ..D
+    },
+    Def {
         id: "settings",
         routes: &["#/settings"],
         settings: &["modules"],
@@ -484,6 +506,9 @@ pub fn apply(st: &AppState) {
     if !on("sessions") {
         st.session.stop();
     }
+    if !on("notes") {
+        st.notes.stop();
+    }
     // drops the cached graph: an Atlas that is off holds nothing, and layers of other modules are read again
     st.atlas.invalidate();
     st.desktop.refresh();
@@ -511,6 +536,9 @@ fn list(st: &AppState) -> Vec<ModuleInfo> {
     }
     if m.usable("sessions") {
         m.mark("sessions", st.session.engine.active());
+    }
+    if m.usable("notes") {
+        m.mark("notes", st.notes.active());
     }
     if m.usable("terminal") {
         m.mark("terminal", st.terminal.sessions.running() > 0);

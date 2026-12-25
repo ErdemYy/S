@@ -652,7 +652,7 @@ impl ShellAssistantHost {
                                     format!("#/knowledge/documents/{}", h.id)
                                 }
                                 s_knowledge::model::HitKind::Note => {
-                                    format!("#/knowledge/notes/{}", h.id)
+                                    crate::notes_cmd::note_href(&st, h.id)
                                 }
                             }),
                         })

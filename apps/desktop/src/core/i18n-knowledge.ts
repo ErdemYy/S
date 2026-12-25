@@ -64,7 +64,7 @@ addDict({
   "kl.favorite": "Favori", "kl.noteTitle": "Başlık", "kl.noteBody": "Not metni", "kl.bodyPh": "Markdown yazabilirsin: # başlık, **kalın**, - liste, [[Başka not]]", "kl.emptyBody": "Not boş.",
   "kl.mode": "Düzenleme modu", "kl.mode.edit": "Düzenle", "kl.mode.preview": "Önizleme", "kl.noProject": "Proje yok",
   "kl.save": "Kaydet", "kl.delete": "Sil", "kl.unsaved": "Kaydedilmemiş değişiklik", "kl.noteNote": "Not yalnız S'nin veritabanında durur. HTML ve betikler çalıştırılmaz; dış bağlantılar S'den açılmaz.",
-  "kl.delT": "“{title}” notunu sil", "kl.delB": "Not, etiketleri ve bağlantıları S'den silinir. Hiçbir dosya etkilenmez. Bu işlem geri alınamaz.",
+  "kl.delT": "“{title}” notunu sil", "kl.delB": "Not, Note Studio'nun Çöp Kutusu'na taşınır; oradan geri yüklenebilir veya kalıcı silinebilir. Hiçbir dosya etkilenmez.",
   "kl.wikiMissing": "“{title}” adında not yok.", "kl.links": "Bağlantılar", "kl.noLinks": "Bağlantı yok.", "kl.broken": "kırık", "kl.unlink": "Kaldır", "kl.linked": "Bağlandı.",
   "kl.addLink": "Belge veya not bağla", "kl.addLinkPh": "Ara ve seç…", "kl.backlinks": "Bu nota gelen bağlantılar ({n})", "kl.noBacklinks": "Bu nota bağlantı yok.",
 }, {
@@ -128,7 +128,7 @@ addDict({
   "kl.favorite": "Favourite", "kl.noteTitle": "Title", "kl.noteBody": "Note text", "kl.bodyPh": "Markdown works: # heading, **bold**, - list, [[Another note]]", "kl.emptyBody": "The note is empty.",
   "kl.mode": "Edit mode", "kl.mode.edit": "Edit", "kl.mode.preview": "Preview", "kl.noProject": "No project",
   "kl.save": "Save", "kl.delete": "Delete", "kl.unsaved": "Unsaved changes", "kl.noteNote": "The note lives in S's database only. HTML and scripts never run; external links are not opened from S.",
-  "kl.delT": "Delete note “{title}”", "kl.delB": "The note, its tags and links are deleted from S. No file is affected. This cannot be undone.",
+  "kl.delT": "Delete note “{title}”", "kl.delB": "The note moves to the Note Studio trash, where it can be restored or deleted permanently. No file is affected.",
   "kl.wikiMissing": "There is no note named “{title}”.", "kl.links": "Links", "kl.noLinks": "No links.", "kl.broken": "broken", "kl.unlink": "Remove", "kl.linked": "Linked.",
   "kl.addLink": "Link a document or note", "kl.addLinkPh": "Search and choose…", "kl.backlinks": "Links to this note ({n})", "kl.noBacklinks": "No links to this note.",
 });

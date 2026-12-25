@@ -18,6 +18,19 @@ enum Filter {
     Document,
     Backup,
     Image,
+    /// Phase 27: any file (Note Studio refuses programs itself)
+    Any,
+    Notes,
+}
+
+/// Native "open file" dialog for one file of any type (Phase 27 attachments). `Ok(None)` = cancelled.
+pub fn pick_any(owner: Option<isize>, title: &str) -> Result<Option<PathBuf>, ()> {
+    pick_one(owner, title, Filter::Any)
+}
+
+/// Native "open file" dialog for one Markdown or text file (Phase 27 import).
+pub fn pick_notes(owner: Option<isize>, title: &str) -> Result<Option<PathBuf>, ()> {
+    pick_one(owner, title, Filter::Notes)
 }
 
 /// Native "open file" dialog for one image (Phase 23). The file is untrusted: only its content decides what it is.
@@ -122,6 +135,14 @@ fn file_dialog(owner: Option<isize>, title: &[u16], filter: Filter) -> Result<Op
                 Filter::Document => COMDLG_FILTERSPEC {
                     pszName: w!("Documents (md, txt, pdf, docx, pptx, xlsx)"),
                     pszSpec: w!("*.md;*.markdown;*.txt;*.pdf;*.docx;*.pptx;*.xlsx"),
+                },
+                Filter::Any => COMDLG_FILTERSPEC {
+                    pszName: w!("All files"),
+                    pszSpec: w!("*.*"),
+                },
+                Filter::Notes => COMDLG_FILTERSPEC {
+                    pszName: w!("Notes (md, txt)"),
+                    pszSpec: w!("*.md;*.markdown;*.txt"),
                 },
             };
             d.SetFileTypes(&[spec]).map_err(|_| ())?;

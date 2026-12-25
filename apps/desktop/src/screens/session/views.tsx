@@ -5,6 +5,8 @@ import { hasKey, t } from "../../core/i18n";
 import { toast } from "../../components/ui";
 import { projectsState } from "../../projects/live";
 import { keepResume, refreshSes } from "../../core/session";
+import { moduleOff } from "../../core/modules";
+import "../../core/i18n-not-core";
 import { Card, Empty, Facts, ICONS, KINDS, Loading, Mark, Note, Pair, Sec, act, go, ok, projectName, remove, useRead, when } from "./ui";
 
 const usable = (s: SesSummary) => !s.archived && !s.template && !s.damaged;
@@ -101,7 +103,8 @@ export function Details({ id, tick }: { id: string; tick: number }) {
   return <>
     <header className="se-head"><Mark icon={s.icon} color={s.color} big /><div><h2>{s.name}</h2><p className="se-meta">{[t(`ses.k.${s.kind}`), projectName(s.projectId), t("ses.updated", { t: when(s.updatedAt) }), s.lastRestored ? t("ses.lastRestored", { t: when(s.lastRestored) }) : t("ses.neverRestored")].filter(Boolean).join(" · ")}</p>{s.description && <p>{s.description}</p>}</div></header>
     <div className="dv-acts"><Prepare id={id} primary /><a className="btn" href={`#/sessions/capture/${id}`}>{t("ses.update")}</a><button type="button" className="btn" onClick={() => void copy(false)}>{t("ses.duplicate")}</button><button type="button" className="btn" onClick={() => void copy(true)}>{t("ses.asTemplate")}</button>
-      <button type="button" className="btn" onClick={() => void remove(id, s.name).then((y) => { if (y) go("#/sessions/list"); })}>{t("ses.del.do")}</button></div>
+      <button type="button" className="btn" onClick={() => void remove(id, s.name).then((y) => { if (y) go("#/sessions/list"); })}>{t("ses.del.do")}</button>
+      {!moduleOff("notes") && Object.values(d.notes).some((v) => v.trim()) && <button type="button" className="btn" onClick={() => void act(commands.notesFromSession(id)).then((n) => { if (n) { toast(t("ntc.ses.done")); go(`#/notes/note/${n}`); } })}>{t("ntc.ses.note")}</button>}</div>
     <Sec title={t("ses.notes")}>{Object.values(d.notes).some((v) => v.trim()) ? <NoteLines d={d} /> : <p className="uni-empty">{t("ses.n.none")}</p>}</Sec>
     <Sec title={t("ses.d.items")}><Items d={d} /></Sec>
     <Sec title={t("ses.revs")}>

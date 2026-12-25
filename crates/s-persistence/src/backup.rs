@@ -279,6 +279,31 @@ fn tabs(g: Group) -> &'static [Tab] {
             filter: "s.note_id IN (SELECT id FROM temp.sel_notes) AND s.target_note IN (SELECT id FROM temp.sel_notes)",
             ..t("knowledge_links", &["note_id", "target_note"], false)
         },
+        // Phase 27 (Note Studio): places, kept revisions, links, templates, files the user copied into S. A reference
+        // to the user's own file stays a path; the file itself is never read for a backup.
+        t("note_spaces", &["id"], false),
+        t("note_folders", &["id"], false),
+        Tab {
+            filter: "s.note_id IN (SELECT id FROM temp.sel_notes)",
+            ..t("note_revisions", &["id"], false)
+        },
+        Tab {
+            filter: "s.note_id IN (SELECT id FROM temp.sel_notes) AND (s.target_id IS NULL OR s.target_id IN (SELECT id FROM temp.sel_notes))",
+            ..t("note_links", &["note_id", "title_key"], false)
+        },
+        t("note_templates", &["id"], false),
+        Tab {
+            filter: "s.note_id IN (SELECT id FROM temp.sel_notes)",
+            ..t("note_attachments", &["id"], false)
+        },
+        Tab {
+            filter: "s.attachment_id IN (SELECT id FROM {src}.note_attachments WHERE note_id IN (SELECT id FROM temp.sel_notes))",
+            ..t("note_files", &["attachment_id"], false)
+        },
+        Tab {
+            filter: "s.key = 'settings'",
+            ..t("note_settings", &["key"], false)
+        },
     ];
     // research the user kept: plans, source metadata, quotes, reports, notes; never the kept page texts (a cache of
     // other people's pages) — a restored research shows its quotes and can open its sources again
@@ -1073,6 +1098,13 @@ fn map_notes(c: &Connection) -> rusqlite::Result<()> {
 /// that are only here stay.
 fn apply_notes(c: &Connection) -> Res<()> {
     map_notes(c)?;
+    c.execute_batch(
+        "CREATE TEMP TABLE note_new AS SELECT old FROM temp.note_map WHERE new IS NULL;
+         INSERT OR IGNORE INTO main.note_spaces SELECT * FROM bk.note_spaces;
+         INSERT OR IGNORE INTO main.note_folders SELECT * FROM bk.note_folders WHERE space_id IN (SELECT id FROM main.note_spaces);
+         INSERT OR IGNORE INTO main.note_templates SELECT * FROM bk.note_templates;
+         INSERT OR IGNORE INTO main.note_settings SELECT * FROM bk.note_settings;",
+    )?;
     let pairs: Vec<(i64, Option<i64>)> = c
         .prepare("SELECT old, new FROM temp.note_map ORDER BY old")?
         .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
@@ -1080,17 +1112,34 @@ fn apply_notes(c: &Connection) -> Res<()> {
     for (old, new) in pairs {
         match new {
             Some(id) => {
+                // what the restore replaces stays in the note's history
                 c.execute(
-                    "UPDATE main.knowledge_notes SET (title, body, project_id, favorite, updated_at) =
-                       (SELECT title, body, project_id, favorite, updated_at FROM bk.knowledge_notes WHERE id = ?1)
+                    "INSERT INTO main.note_revisions (note_id, revision, created_at, title, body, reason, label)
+                     SELECT a.id, a.revision, ?3, a.title, a.body, 'restore', '' FROM main.knowledge_notes a, bk.knowledge_notes b
+                      WHERE a.id = ?2 AND b.id = ?1 AND (a.body <> b.body OR a.title <> b.title)",
+                    params![old, id, now_ms()],
+                )?;
+                // a daily note that is here under its day keeps it; one that left the trash may not take a day twice
+                c.execute(
+                    "UPDATE main.knowledge_notes SET daily = NULL WHERE id = ?1 AND trashed_at IS NOT NULL AND EXISTS
+                       (SELECT 1 FROM main.knowledge_notes m WHERE m.id <> ?1 AND m.daily = main.knowledge_notes.daily AND m.trashed_at IS NULL)",
+                    params![id],
+                )?;
+                c.execute(
+                    "UPDATE main.knowledge_notes SET revision = revision + 1,
+                       (title, body, project_id, favorite, updated_at, space_id, folder_id, pinned, archived, trashed_at, template_id, sources) =
+                       (SELECT title, body, project_id, favorite, updated_at, space_id, folder_id, pinned, archived, trashed_at, template_id, sources
+                          FROM bk.knowledge_notes WHERE id = ?1)
                      WHERE id = ?2",
                     params![old, id],
                 )?;
             }
             None => {
                 c.execute(
-                    "INSERT INTO main.knowledge_notes (title, body, project_id, favorite, created_at, updated_at)
-                     SELECT title, body, project_id, favorite, created_at, updated_at FROM bk.knowledge_notes WHERE id = ?1",
+                    "INSERT INTO main.knowledge_notes (title, body, project_id, favorite, created_at, updated_at, space_id, folder_id, pinned, archived, trashed_at, revision, daily, template_id, sources)
+                     SELECT title, body, project_id, favorite, created_at, updated_at, space_id, folder_id, pinned, archived, trashed_at, revision,
+                            CASE WHEN EXISTS (SELECT 1 FROM main.knowledge_notes m WHERE m.daily = b.daily AND m.trashed_at IS NULL) THEN NULL ELSE daily END,
+                            template_id, sources FROM bk.knowledge_notes b WHERE id = ?1",
                     params![old],
                 )?;
                 c.execute(
@@ -1109,6 +1158,19 @@ fn apply_notes(c: &Connection) -> Res<()> {
          INSERT OR IGNORE INTO main.knowledge_links (note_id, target_note, created_at)
            SELECT a.new, b.new, l.created_at FROM bk.knowledge_links l JOIN temp.note_map a ON a.old = l.note_id
              JOIN temp.note_map b ON b.old = l.target_note WHERE a.new <> b.new;
+         INSERT INTO main.note_revisions (note_id, revision, created_at, title, body, reason, label)
+           SELECT m.new, r.revision, r.created_at, r.title, r.body, r.reason, r.label FROM bk.note_revisions r
+             JOIN temp.note_new x ON x.old = r.note_id JOIN temp.note_map m ON m.old = r.note_id ORDER BY r.id;
+         DELETE FROM main.note_links WHERE note_id IN (SELECT new FROM temp.note_map);
+         INSERT OR IGNORE INTO main.note_links (note_id, title_key, label, target_id, ambiguous)
+           SELECT a.new, l.title_key, l.label, b.new, l.ambiguous FROM bk.note_links l JOIN temp.note_map a ON a.old = l.note_id
+             LEFT JOIN temp.note_map b ON b.old = l.target_id;
+         INSERT OR IGNORE INTO main.note_attachments (id, note_id, name, mime, size, sha256, kind, path, created_at)
+           SELECT t.id, m.new, t.name, t.mime, t.size, t.sha256, t.kind, t.path, t.created_at FROM bk.note_attachments t
+             JOIN temp.note_map m ON m.old = t.note_id;
+         INSERT OR IGNORE INTO main.note_files SELECT f.attachment_id, f.data FROM bk.note_files f
+          WHERE f.attachment_id IN (SELECT id FROM main.note_attachments);
+         DROP TABLE temp.note_new;
          DROP TABLE temp.note_map;",
     )?;
     Ok(())

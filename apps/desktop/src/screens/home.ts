@@ -27,6 +27,8 @@ import "../core/i18n-vis-core";
 import { onVis, visState } from "../core/vision";
 import { onRes, resState } from "../core/research";
 import { onSes, sesState } from "../core/session";
+import { notesState, onNotes } from "../core/notes";
+import "../core/i18n-not-core";
 import "../core/i18n-ses-core";
 import { moduleOff } from "../core/modules";
 import "../core/i18n-res-core";
@@ -100,6 +102,9 @@ function uniStrip(): string {
     else if (rs.sessions > 0) items.push(`<li><a href="#/research/sessions">${esc(t("resc.home.kept", { n: rs.sessions }))}</a></li>`);
     if (rs.collections > 0) items.push(`<li><a href="#/research/collections">${esc(t("resc.home.collections", { n: rs.collections }))}</a></li>`);
   }
+  // Phase 27: today's note, a quick note and the count; titles only if the user allowed them (Note Studio › Settings)
+  const nt = moduleOff("notes") ? null : notesState();
+  if (nt) items.push(`<li><a href="#/notes/home">${esc(t("ntc.home.n", { n: nt.all }))}</a> · <a href="#/notes/daily" data-note-today>${esc(t("ntc.home.today"))}</a> · <a href="#/notes/home" data-note-quick>${esc(t("ntc.home.quick"))}</a></li>`);
   // Phase 26: the last work session, one that was interrupted, and (opt-in) one not saved since it was prepared
   const ss = sesState();
   if (ss?.settings.home) {
@@ -321,6 +326,7 @@ export function mountHome(view: HTMLElement) {
   const offVis = isNative ? onVis(() => { if (dead) return; const h = $("#home-uni", view); if (h) h.innerHTML = uniStrip(); }) : () => {};
   const offRes = isNative && !moduleOff("research") ? onRes(() => { if (dead) return; const h = $("#home-uni", view); if (h) h.innerHTML = uniStrip(); }) : () => {};
   const offSes = isNative && !moduleOff("sessions") ? onSes(() => { if (dead) return; const h = $("#home-uni", view); if (h) h.innerHTML = uniStrip(); }) : () => {};
+  const offNt = isNative && !moduleOff("notes") ? onNotes(() => { if (dead) return; const h = $("#home-uni", view); if (h) h.innerHTML = uniStrip(); }) : () => {};
   const offBkp = isNative ? onBackup(() => { if (dead) return; const h = $("#home-uni", view); if (h) h.innerHTML = uniStrip(); }) : () => {};
   const offCtx = isNative ? onContext((c) => {
     if (dead) return;
@@ -379,5 +385,5 @@ export function mountHome(view: HTMLElement) {
     const ring = $(".focus__ring", view); if (ring) { ring.setAttribute("aria-valuenow", String(Math.round(f.progress * 100))); (ring.firstElementChild as HTMLElement).style.setProperty("--p", `${f.progress * 100}%`); }
     const tb = $('[data-f="toggle"]', view); if (tb) tb.textContent = t(f.running ? "home.focus.pause" : f.left < f.total ? "home.focus.resume" : "home.focus.start");
   });
-  return () => { dead = true; offSes(); clearTimeout(clockTimer); view.removeEventListener("click", onClick); view.removeEventListener("keydown", onKey); offStore(); offFocus(); offSys(); offProj(); offWs(); offSt(); offAi(); offTasks(); offKn(); offAu(); offCtx(); offBkp(); offVis(); offRes(); offDev(); offVoice(); delete root.dataset.home; };
+  return () => { dead = true; offSes(); offNt(); clearTimeout(clockTimer); view.removeEventListener("click", onClick); view.removeEventListener("keydown", onKey); offStore(); offFocus(); offSys(); offProj(); offWs(); offSt(); offAi(); offTasks(); offKn(); offAu(); offCtx(); offBkp(); offVis(); offRes(); offDev(); offVoice(); delete root.dataset.home; };
 }

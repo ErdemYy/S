@@ -62,6 +62,8 @@ s-terminal.workspace = true
 s-vision.workspace = true
 # Phase 26: S Session Studio (session records, restore plans and journal; the engines behind it stay where they are)
 s-session.workspace = true
+# Phase 27: S Note Studio (places, trash, history, links, templates, attachments; the note stays the Knowledge note)
+s-notes.workspace = true
 # Phase 24: S Browser gateway contract (pipe names, typed frames); the browser itself is apps/browser
 s-browser.workspace = true
 s-research.workspace = true

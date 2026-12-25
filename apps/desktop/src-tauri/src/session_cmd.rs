@@ -486,7 +486,7 @@ fn rest_preview(st: &AppState, d: &Doc, p: &mut Preview) {
                 }
             };
         s.href = Some(match k.kind {
-            KnowKind::Note => format!("#/knowledge/notes/{}", k.id),
+            KnowKind::Note => crate::notes_cmd::note_href(st, k.id),
             KnowKind::Document => format!("#/knowledge/documents/{}", k.id),
         });
         if !found {

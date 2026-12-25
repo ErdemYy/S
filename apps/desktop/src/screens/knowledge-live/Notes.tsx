@@ -10,6 +10,8 @@ import { errKey, generation, touched, fmtDate } from "../../knowledge/live";
 import { useKnowledge, Glyph, projectName, projectList } from "./shared";
 import { Markdown } from "./markdown";
 import { Confirm } from "./dialogs";
+import { moduleOff } from "../../core/modules";
+import "../../core/i18n-not-core";
 
 interface Draft { title: string; body: string; projectId: string; favorite: boolean; tags: string }
 const EMPTY: Draft = { title: "", body: "", projectId: "", favorite: false, tags: "" };
@@ -89,7 +91,7 @@ function Editor({ id }: { id: number | "new" }) {
     <div className="kl-acts"><button type="button" className="btn btn--primary" disabled={busy || !draft.title.trim() || (!dirty && id !== "new")} onClick={() => void save()}>{t("kl.save")}</button>
       {id !== "new" && <button type="button" className="btn btn--ghost" onClick={() => setDel(true)}>{t("kl.delete")}</button>}
       {dirty && <span className="muted kl-small">{t("kl.unsaved")}</span>}</div>
-    <p className="muted kl-small">{t("kl.noteNote")}</p>
+    <p className="muted kl-small">{t("kl.noteNote")}{id !== "new" && !moduleOff("notes") && <> <a href={`#/notes/note/${id}`}>{t("ntc.kn.open")}</a></>}</p>
     {d && <Links d={d} />}
     {del && id !== "new" && <Confirm title={t("kl.delT", { title: draft.title })} body={t("kl.delB")} action={t("kl.delete")} onClose={() => setDel(false)}
       onOk={async () => { await commands.knowledgeDeleteNote(id); touched(); router.go("#/knowledge/notes", { replace: true }); }} />}

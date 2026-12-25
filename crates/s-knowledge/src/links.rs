@@ -81,14 +81,43 @@ pub fn resolve(base_rel: &str, raw: &str) -> Option<String> {
     (!parts.is_empty()).then(|| parts.join("/"))
 }
 
-/// `[[Note title]]` occurrences in a note body (trimmed, ≤ 200 chars each, at most `max`).
+/// `[[Note title]]` / `[[Note title|shown text]]` occurrences in a note body (the title, trimmed, ≤ 200 chars each, at
+/// most `max`). Code blocks and inline code are text, not links.
 pub fn wiki_titles(body: &str, max: usize) -> Vec<String> {
     let mut out = Vec::new();
-    let mut rest = body;
+    let mut fence: Option<&str> = None;
+    for line in body.lines() {
+        let t = line.trim_start();
+        if let Some(f) = fence {
+            if t.starts_with(f) {
+                fence = None;
+            }
+            continue;
+        }
+        fence = ["```", "~~~"].into_iter().find(|f| t.starts_with(f));
+        if fence.is_some() || !line.contains("[[") {
+            continue;
+        }
+        // an unpaired backtick is an ordinary character
+        let parts: Vec<&str> = line.split('`').collect();
+        for (i, p) in parts.iter().enumerate() {
+            if i % 2 == 0 || i + 1 == parts.len() {
+                wiki_in(p, max, &mut out);
+            }
+        }
+        if out.len() >= max {
+            break;
+        }
+    }
+    out
+}
+
+fn wiki_in(text: &str, max: usize, out: &mut Vec<String>) {
+    let mut rest = text;
     while let Some(a) = rest.find("[[") {
         let after = &rest[a + 2..];
         let Some(b) = after.find("]]") else { break };
-        let t = after[..b].trim();
+        let t = after[..b].split('|').next().unwrap_or("").trim();
         if !t.is_empty() && t.chars().count() <= 200 && !t.contains('\n') {
             out.push(t.to_string());
             if out.len() >= max {
@@ -97,7 +126,6 @@ pub fn wiki_titles(body: &str, max: usize) -> Vec<String> {
         }
         rest = &after[b + 2..];
     }
-    out
 }
 
 #[cfg(test)]
@@ -133,6 +161,13 @@ mod tests {
         assert_eq!(
             wiki_titles("bkz. [[Toplantı 1]] ve [[ Karar ]] [[]] [[açık", 10),
             vec!["Toplantı 1", "Karar"]
+        );
+        assert_eq!(
+            wiki_titles(
+                "[[Uzun Başlık|kısa]]\n`[[kod]]` [[A]]\n```\n[[blok]]\n```\n[[B]]",
+                10
+            ),
+            vec!["Uzun Başlık", "A", "B"]
         );
     }
 }

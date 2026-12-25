@@ -1,0 +1,22 @@
+[package]
+name = "s-notes"
+description = "S Note Studio engine (MODULE_CATALOG layer 5, Phase 27, ADR-0039): places, trash, bounded revisions, conflict-checked saves, links bound to note ids, templates, attachments inside S's database, search over the Knowledge index, safe Markdown events and HTML export, and import/export of the folders the user picked. The note record itself stays the Knowledge note. Runs no code, opens no network connection, has no thread or timer."
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+specta.workspace = true
+thiserror.workspace = true
+s-persistence.workspace = true
+# the note records, their search index and links; verified file reads
+s-knowledge.workspace = true
+# approval tokens (single use), random ids, path scope
+s-security.workspace = true
+# CommonMark + GFM parser (MIT, no unsafe HTML output used, no default features)
+pulldown-cmark = { version = "=0.13.6", default-features = false }

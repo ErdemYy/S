@@ -22,6 +22,8 @@ import "../core/i18n-dev-core";
 import "../core/i18n-vis-core";
 import "../core/i18n-res-core";
 import "../core/i18n-ses-core";
+import "../core/i18n-not-core";
+import { openToday } from "../core/notes";
 import { moduleOff } from "../core/modules";
 import { context as uniContext } from "../core/context";
 
@@ -147,8 +149,8 @@ function commands(): Cmd[] {
     })),
   ];
   // Phase 21: nothing that leads into a module the user turned off
-  const off = (c: Cmd) => (c.id.startsWith("nav.") && moduleOff(c.id.slice(4))) || (c.id.startsWith("pi.") && moduleOff("intelligence")) || (c.id.startsWith("dv.") && moduleOff(c.id === "dv.termShow" ? "terminal" : "developer")) || (c.id.startsWith("vs.") && moduleOff("vision")) || (c.id.startsWith("br.") && moduleOff("browser")) || (c.id.startsWith("rsc.") && moduleOff("research")) || (c.id.startsWith("sesc.") && moduleOff("sessions"));
-  return [...nav, ...prod, ...wss, ...rooms, ...projs, ...intel, ...(isNative ? [...centerCmds(), ...backupCmds(), ...devCmds(), ...visCmds(), ...browserCmds(), ...researchCmds(), ...sessionCmds()] : []), ...ctl, ...(isNative ? [] : files), ...actions].filter((c) => !off(c));
+  const off = (c: Cmd) => (c.id.startsWith("nav.") && moduleOff(c.id.slice(4))) || (c.id.startsWith("pi.") && moduleOff("intelligence")) || (c.id.startsWith("dv.") && moduleOff(c.id === "dv.termShow" ? "terminal" : "developer")) || (c.id.startsWith("vs.") && moduleOff("vision")) || (c.id.startsWith("br.") && moduleOff("browser")) || (c.id.startsWith("rsc.") && moduleOff("research")) || (c.id.startsWith("sesc.") && moduleOff("sessions")) || (c.id.startsWith("ntc.") && moduleOff("notes"));
+  return [...nav, ...prod, ...wss, ...rooms, ...projs, ...intel, ...(isNative ? [...centerCmds(), ...backupCmds(), ...devCmds(), ...visCmds(), ...browserCmds(), ...researchCmds(), ...sessionCmds(), ...noteCmds()] : []), ...ctl, ...(isNative ? [] : files), ...actions].filter((c) => !off(c));
 }
 
 /** Phase 22: Developer Hub — links, and the terminal window. Nothing here runs a program. */
@@ -172,6 +174,17 @@ function visCmds(): Cmd[] {
 }
 
 /** Phase 25: S Web Intelligence — links into the Studio; nothing is searched from here (a plan needs approval). */
+/** Phase 27: S Note Studio — open, new, today's note, search (S Command's knowledge search already lists note hits). */
+function noteCmds(): Cmd[] {
+  const c = (id: string, keywords: string, run: () => void): Cmd => ({ id: `ntc.${id}`, group: "cmd.group.notes", icon: "note", label: t(`ntc.cmd.${id}`), keywords, run });
+  return [
+    c("studio", "not note studio notlar notes yaz write", () => router.go("#/notes")),
+    c("new", "yeni not new note hizli quick", () => router.go("#/notes/home")),
+    c("today", "bugun gunluk today daily gunce journal", () => void openToday().then((id) => router.go(`#/notes/note/${id}`), () => router.go("#/notes/daily"))),
+    c("search", "ara search notlarda find", () => router.go("#/notes/all")),
+  ];
+}
+
 function researchCmds(): Cmd[] {
   const c = (id: string, href: string, keywords: string): Cmd => ({ id: `rsc.${id}`, group: "cmd.group.research", icon: "globe", label: t(`resc.cmd.${id}`), keywords, run: () => router.go(href) });
   return [
@@ -261,7 +274,7 @@ function knSearch(q: string) {
   knTimer = window.setTimeout(async () => {
     try {
       const r = await ipc.knowledgeSearch({ text: q, scope: "all", projectId: null, kind: null, tag: null, sourceId: null, from: null, to: null, offset: 0, limit: 5 });
-      knHits = r.hits.map((h) => ({ id: `kn.${h.kind}.${h.id}`, group: "cmd.group.knowledge", icon: h.kind === "note" ? "knowledge" : "file", label: h.title, sub: `${t(h.kind === "note" ? "kl.cmd.note" : "kl.cmd.doc")} · ${h.snippet.map((x) => x.text).join("").slice(0, 90)}`, run: () => router.go(h.kind === "note" ? `#/knowledge/notes/${h.id}` : `#/knowledge/documents/${h.id}`) }));
+      knHits = r.hits.map((h) => ({ id: `kn.${h.kind}.${h.id}`, group: "cmd.group.knowledge", icon: h.kind === "note" ? "knowledge" : "file", label: h.title, sub: `${t(h.kind === "note" ? "kl.cmd.note" : "kl.cmd.doc")} · ${h.snippet.map((x) => x.text).join("").slice(0, 90)}`, run: () => router.go(h.kind === "note" ? (moduleOff("notes") ? `#/knowledge/notes/${h.id}` : `#/notes/note/${h.id}`) : `#/knowledge/documents/${h.id}`) }));
     } catch { knHits = []; }
     knQ = q; if (scrim) render();
   }, 160);

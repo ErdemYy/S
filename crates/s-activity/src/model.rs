@@ -117,6 +117,8 @@ pub enum IngestKind {
     Backup,
     /// Phase 26: a work session was prepared again (time only; opt-in)
     Session,
+    /// Phase 27: a note was written (time only, at most one per note and ten minutes; opt-in)
+    Note,
 }
 impl IngestKind {
     pub fn as_str(self) -> &'static str {
@@ -129,6 +131,7 @@ impl IngestKind {
             IngestKind::VoiceSession => "voice.session",
             IngestKind::Backup => "backup.created",
             IngestKind::Session => "session.restored",
+            IngestKind::Note => "note.saved",
         }
     }
     pub fn parse(s: &str) -> Option<Self> {
@@ -141,6 +144,7 @@ impl IngestKind {
             "voice.session" => Some(IngestKind::VoiceSession),
             "backup.created" => Some(IngestKind::Backup),
             "session.restored" => Some(IngestKind::Session),
+            "note.saved" => Some(IngestKind::Note),
             _ => None,
         }
     }
@@ -152,6 +156,7 @@ impl IngestKind {
                 ActSource::System
             }
             IngestKind::Session => ActSource::System,
+            IngestKind::Note => ActSource::Knowledge,
             IngestKind::AiTask | IngestKind::VoiceSession => ActSource::Ai,
         }
     }
@@ -163,6 +168,7 @@ impl IngestKind {
                 TlKind::System
             }
             IngestKind::Session => TlKind::System,
+            IngestKind::Note => TlKind::Knowledge,
             IngestKind::AiTask | IngestKind::VoiceSession => TlKind::Ai,
         }
     }
@@ -176,6 +182,7 @@ impl IngestKind {
             IngestKind::VoiceSession => "s-voice",
             IngestKind::Backup => "s-backup",
             IngestKind::Session => "s-session",
+            IngestKind::Note => "s-notes",
         }
     }
     pub fn confidence(self) -> ActConfidence {
@@ -186,6 +193,7 @@ impl IngestKind {
             | IngestKind::AiTask
             | IngestKind::Backup
             | IngestKind::Session
+            | IngestKind::Note
             | IngestKind::VoiceSession => ActConfidence::Verified,
             IngestKind::SystemWarning => ActConfidence::Observed,
         }

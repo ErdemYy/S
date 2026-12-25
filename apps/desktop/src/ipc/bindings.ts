@@ -560,6 +560,75 @@ export const commands = {
 	sessionPlanDelete: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("session_plan_delete", { id }, options),
 	/**  Removes S's own session record and its revisions. Projects, files, tabs and apps stay as they are. */
 	sessionExecuteDelete: (token: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("session_execute_delete", { token }, options),
+	notesGetStatus: (options?: InvokeOptions) => __TAURI_INVOKE<NtStatus_Serialize>("notes_get_status", undefined, options),
+	notesList: (query: NtQuery_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<NtPage_Serialize>("notes_list", { query }, options),
+	notesGet: (id: number, options?: InvokeOptions) => __TAURI_INVOKE<NtDetail_Serialize>("notes_get", { id }, options),
+	notesTitles: (text: string, options?: InvokeOptions) => __TAURI_INVOKE<NtRef[]>("notes_titles", { text }, options),
+	/**  Safe reading events of a text (the editor's unsaved text too). `.1` = cut at the event limit. */
+	notesRender: (body: string, options?: InvokeOptions) => __TAURI_INVOKE<[NtMd_Serialize[], boolean]>("notes_render", { body }, options),
+	notesGetRevisions: (id: number, options?: InvokeOptions) => __TAURI_INVOKE<NtRevision[]>("notes_get_revisions", { id }, options),
+	/**  `revision` 0 = the note as it is now. */
+	notesGetText: (id: number, revision: number, options?: InvokeOptions) => __TAURI_INVOKE<NtRevisionText>("notes_get_text", { id, revision }, options),
+	notesCompare: (id: number, a: number, b: number, options?: InvokeOptions) => __TAURI_INVOKE<NtDiff>("notes_compare", { id, a, b }, options),
+	notesListTemplates: (options?: InvokeOptions) => __TAURI_INVOKE<NtTemplate_Serialize[]>("notes_list_templates", undefined, options),
+	notesFillTemplate: (body: string, vars: NtVars, options?: InvokeOptions) => __TAURI_INVOKE<string>("notes_fill_template", { body, vars }, options),
+	notesDailyMonth: (month: string, options?: InvokeOptions) => __TAURI_INVOKE<NtDay[]>("notes_daily_month", { month }, options),
+	notesGetGraph: (scope: NtGraphScope, options?: InvokeOptions) => __TAURI_INVOKE<NtGraph>("notes_get_graph", { scope }, options),
+	/**  A copied picture as a `data:` address (pictures only; SVG and other types are never shown). */
+	notesGetPicture: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("notes_get_picture", { id }, options),
+	notesCreate: (input: NtNew_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<number>("notes_create", { input }, options),
+	notesSave: (input: NtSave, options?: InvokeOptions) => __TAURI_INVOKE<NtSaved>("notes_save", { input }, options),
+	notesChange: (id: number, change: NtChange_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<null>("notes_change", { id, change }, options),
+	/**  Which of several notes with the same title a `[[link]]` means. */
+	notesBindLink: (id: number, key: string, target: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("notes_bind_link", { id, key, target }, options),
+	/**  The note of a local day (`YYYY-MM-DD`, computed by the window in the user's time zone). */
+	notesOpenDaily: (day: string, vars: NtVars, options?: InvokeOptions) => __TAURI_INVOKE<number>("notes_open_daily", { day, vars }, options),
+	notesSaveTemplate: (input: NtTemplateInput_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<string>("notes_save_template", { input }, options),
+	notesRemoveTemplate: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("notes_remove_template", { id }, options),
+	notesSaveSpace: (input: NtSpaceInput_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<string>("notes_save_space", { input }, options),
+	/**  The space and its folders go; its notes stay, without a place. Returns how many notes that is. */
+	notesRemoveSpace: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<number>("notes_remove_space", { id }, options),
+	notesSaveFolder: (input: NtFolderInput_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<string>("notes_save_folder", { input }, options),
+	/**  One folder goes; its notes and subfolders move one level up. */
+	notesRemoveFolder: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<number>("notes_remove_folder", { id }, options),
+	notesTrash: (id: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("notes_trash", { id }, options),
+	notesRestore: (id: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("notes_restore", { id }, options),
+	/**  Name a revision; `revision` 0 keeps the note as it is now under that name. */
+	notesLabelRevision: (id: number, revision: number, label: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("notes_label_revision", { id, revision, label }, options),
+	/**  An older text becomes the newest; what it replaces stays in the history. `base` = the revision on screen. */
+	notesRevert: (id: number, revision: number, base: number, options?: InvokeOptions) => __TAURI_INVOKE<NtSaved>("notes_revert", { id, revision, base }, options),
+	notesSetSettings: (settings: NtSettings_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<NtSettings_Serialize>("notes_set_settings", { settings }, options),
+	/**  A file the user picks: copied into S (≤ 10 MB) or only remembered where it is. `Ok(None)` = cancelled. */
+	notesAttachFile: (id: number, copy: boolean, options?: InvokeOptions) => __TAURI_INVOKE<NtAttachment_Serialize | null>("notes_attach_file", { id, copy }, options),
+	notesDetach: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("notes_detach", { id }, options),
+	/**
+	 *  The picture open in S Vision, exactly as it is shown there (masks included), becomes an attachment. The
+	 *  original capture is never part of it.
+	 */
+	notesAttachVision: (id: number, image: string, rev: number, options?: InvokeOptions) => __TAURI_INVOKE<NtAttachment_Serialize>("notes_attach_vision", { id, image, rev }, options),
+	/**  A note from a work session's own notes; it remembers which session revision the text came from. */
+	notesFromSession: (session: string, options?: InvokeOptions) => __TAURI_INVOKE<number>("notes_from_session", { session }, options),
+	/**  Windows folder dialog → what would be imported (names, sizes, counts only). `Ok(None)` = cancelled. */
+	notesPickImport: (folder: boolean, options?: InvokeOptions) => __TAURI_INVOKE<NtImportPlan | null>("notes_pick_import", { folder }, options),
+	notesRunImport: (input: NtImportInput_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<NtImportDone>("notes_run_import", { input }, options),
+	notesCancel: (options?: InvokeOptions) => __TAURI_INVOKE<boolean>("notes_cancel", undefined, options),
+	notesPlanExport: (input: NtExportInput, options?: InvokeOptions) => __TAURI_INVOKE<NtExportPlan>("notes_plan_export", { input }, options),
+	/**  Asks where, then writes into a new folder there. `Ok(None)` = the folder dialog was cancelled. */
+	notesRunExport: (token: string, options?: InvokeOptions) => __TAURI_INVOKE<NtExportDone | null>("notes_run_export", { token }, options),
+	/**  What a permanent deletion would remove. `id` None = the whole trash. */
+	notesPlanPurge: (id: number | null, options?: InvokeOptions) => __TAURI_INVOKE<NtPurgePlan>("notes_plan_purge", { id }, options),
+	notesExecutePurge: (token: string, options?: InvokeOptions) => __TAURI_INVOKE<number>("notes_execute_purge", { token }, options),
+	/**
+	 *  Prepare a request with the selected text only: provider, model, host, cost class and the exact texts. Nothing is
+	 *  sent. The approval is bound to this text and the note's revision.
+	 */
+	notesAiPlan: (id: number, base: number, text: string, task: NtAiTask, options?: InvokeOptions) => __TAURI_INVOKE<NtAiPlan_Serialize>("notes_ai_plan", { id, base, text, task }, options),
+	/**
+	 *  Send the approved request once. Refused if the selected text or the note changed since it was shown. The answer
+	 *  is a suggestion: nothing in the note changes here.
+	 */
+	notesAiRun: (token: string, text: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("notes_ai_run", { token, text }, options),
+	notesAiDrop: (token: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("notes_ai_drop", { token }, options),
 	/**  One-time pick-up by the Assistant screen. */
 	terminalTakeShare: (options?: InvokeOptions) => __TAURI_INVOKE<string | null>("terminal_take_share", undefined, options),
 	backupGetStatus: (options?: InvokeOptions) => __TAURI_INVOKE<BackupStatus_Serialize>("backup_get_status", undefined, options),
@@ -8172,7 +8241,7 @@ export type NoteSummary_Serialize = {
 
 export type Notice = Notice_Serialize | Notice_Deserialize;
 
-export type NoticeKind = "focusDone" | "breakDone" | "automationDone" | "automationFailed" | "approval" | "aiDone" | "aiFailed" | "aiWaiting" | "systemAlert" | "batteryCharging" | "batteryUnplugged" | "batteryFull" | "batteryLow" | "deviceConnected" | "deviceRemoved" | "defaultDevice" | "volume" | "brightness" | "screenshot" | "powerPending" | "networkChanged" | "displayPending" | "controlDone" | "remotePairing" | "remoteConnected" | "remoteApproval" | "remoteDone" | "remoteRevoked" | "backupDone" | "backupFailed" | "backupAttention" | "devDone" | "devFailed" | "devStopped" | "visionDone" | "visionFailed" | "browserDownload" | "researchDone" | "researchFailed" | "sessionDone" | "sessionFailed";
+export type NoticeKind = "focusDone" | "breakDone" | "automationDone" | "automationFailed" | "approval" | "aiDone" | "aiFailed" | "aiWaiting" | "systemAlert" | "batteryCharging" | "batteryUnplugged" | "batteryFull" | "batteryLow" | "deviceConnected" | "deviceRemoved" | "defaultDevice" | "volume" | "brightness" | "screenshot" | "powerPending" | "networkChanged" | "displayPending" | "controlDone" | "remotePairing" | "remoteConnected" | "remoteApproval" | "remoteDone" | "remoteRevoked" | "backupDone" | "backupFailed" | "backupAttention" | "devDone" | "devFailed" | "devStopped" | "visionDone" | "visionFailed" | "browserDownload" | "researchDone" | "researchFailed" | "sessionDone" | "sessionFailed" | "noteDone" | "noteFailed";
 
 export type Notice_Deserialize = {
 	id: number,
@@ -8197,6 +8266,620 @@ export type Notice_Serialize = {
 	value: number | null,
 	untilMs: number | null,
 };
+
+export type NtAiPlan = NtAiPlan_Serialize | NtAiPlan_Deserialize;
+
+export type NtAiPlan_Deserialize = {
+	request: AsstVisualPlan_Deserialize,
+	/**  exactly what the model would receive */
+	system: string,
+	prompt: string,
+};
+
+export type NtAiPlan_Serialize = {
+	request: AsstVisualPlan_Serialize,
+	/**  exactly what the model would receive */
+	system: string,
+	prompt: string,
+};
+
+export type NtAiTask = "summarize" | "improve" | "grammar" | "translateEn" | "translateTr" | "outline" | "expand" | "shorten" | "explainCode" | "questions" | "keyPoints" | "checklist";
+
+export type NtAttachment = NtAttachment_Serialize | NtAttachment_Deserialize;
+
+export type NtAttachment_Deserialize = {
+	id: string,
+	name: string,
+	mime: string,
+	size: number | null,
+	/**  `copy` = inside S, `reference` = the user's own file stays where it is */
+	copy: boolean,
+	path?: string | null,
+	available: boolean,
+	/**  the file no longer has the size it had when it was referenced */
+	changed: boolean,
+	previewable: boolean,
+	createdAt: number | null,
+};
+
+export type NtAttachment_Serialize = {
+	id: string,
+	name: string,
+	mime: string,
+	size: number | null,
+	/**  `copy` = inside S, `reference` = the user's own file stays where it is */
+	copy: boolean,
+	path: string | null,
+	available: boolean,
+	/**  the file no longer has the size it had when it was referenced */
+	changed: boolean,
+	previewable: boolean,
+	createdAt: number | null,
+};
+
+export type NtChange = NtChange_Serialize | NtChange_Deserialize;
+
+export type NtChange_Deserialize = { kind: "favorite"; on: boolean } | { kind: "pinned"; on: boolean } | { kind: "archived"; on: boolean } | { kind: "project"; id?: string | null } | { kind: "place"; space?: string | null; folder?: string | null } | { kind: "tags"; tags: string[] } | { kind: "addSource"; source: NtSource_Deserialize } | { kind: "removeSource"; index: number };
+
+export type NtChange_Serialize = { kind: "favorite"; on: boolean } | { kind: "pinned"; on: boolean } | { kind: "archived"; on: boolean } | { kind: "project"; id: string | null } | { kind: "place"; space: string | null; folder: string | null } | { kind: "tags"; tags: string[] } | { kind: "addSource"; source: NtSource_Serialize } | { kind: "removeSource"; index: number };
+
+export type NtDay = {
+	day: string,
+	id: number,
+};
+
+export type NtDetail = NtDetail_Serialize | NtDetail_Deserialize;
+
+export type NtDetail_Deserialize = {
+	note: NtSummary_Deserialize,
+	body: string,
+	links: NtLink_Deserialize[],
+	backlinks: NtRef[],
+	/**  other notes with a tag in common (never guessed from the text) */
+	related: NtRef[],
+	/**  links made in Knowledge (documents, notes) */
+	knowledge: NoteLink_Deserialize[],
+	attachments: NtAttachment_Deserialize[],
+	sources: NtSource_Deserialize[],
+	templateId?: string | null,
+};
+
+export type NtDetail_Serialize = {
+	note: NtSummary_Serialize,
+	body: string,
+	links: NtLink_Serialize[],
+	backlinks: NtRef[],
+	/**  other notes with a tag in common (never guessed from the text) */
+	related: NtRef[],
+	/**  links made in Knowledge (documents, notes) */
+	knowledge: NoteLink_Serialize[],
+	attachments: NtAttachment_Serialize[],
+	sources: NtSource_Serialize[],
+	templateId: string | null,
+};
+
+export type NtDiff = {
+	lines: NtDiffLine[],
+	added: number,
+	removed: number,
+	/**  the changed part was too long to align line by line; it is shown as removed and added */
+	coarse: boolean,
+};
+
+export type NtDiffLine = {
+	op: NtDiffOp,
+	text: string,
+};
+
+export type NtDiffOp = "same" | "add" | "remove" | 
+/**  unchanged lines left out; `text` = how many */
+"skip";
+
+export type NtDuplicates = 
+/**  leave out files whose title and text are already here */
+"skip" | 
+/**  import everything */
+"keep";
+
+export type NtExportDone = {
+	folder: string,
+	notes: number,
+	attachments: number,
+};
+
+export type NtExportInput = {
+	what: NtExportWhat,
+	format: NtFormat,
+	attachments: boolean,
+};
+
+export type NtExportPlan = {
+	token: string,
+	notes: number,
+	attachments: number,
+	bytes: number | null,
+};
+
+export type NtExportWhat = { kind: "notes"; ids: number[] } | { kind: "space"; id: string } | { kind: "all" };
+
+export type NtFolder = NtFolder_Serialize | NtFolder_Deserialize;
+
+export type NtFolderInput = NtFolderInput_Serialize | NtFolderInput_Deserialize;
+
+export type NtFolderInput_Deserialize = {
+	id?: string | null,
+	spaceId: string,
+	parentId?: string | null,
+	name: string,
+};
+
+export type NtFolderInput_Serialize = {
+	id: string | null,
+	spaceId: string,
+	parentId: string | null,
+	name: string,
+};
+
+export type NtFolder_Deserialize = {
+	id: string,
+	spaceId: string,
+	parentId?: string | null,
+	name: string,
+	notes: number,
+};
+
+export type NtFolder_Serialize = {
+	id: string,
+	spaceId: string,
+	parentId: string | null,
+	name: string,
+	notes: number,
+};
+
+export type NtFormat = "markdown" | "text" | "html";
+
+export type NtGraph = {
+	nodes: NtGraphNode[],
+	edges: NtGraphEdge[],
+	total: number,
+};
+
+export type NtGraphEdge = {
+	a: string,
+	b: string,
+	/**  links, tagged, project, cites */
+	rel: string,
+};
+
+export type NtGraphNode = {
+	id: string,
+	/**  note, tag, project, document, research, web */
+	kind: string,
+	label: string,
+	refId: string,
+	degree: number,
+};
+
+export type NtGraphScope = { kind: "all" } | { kind: "note"; id: number } | { kind: "space"; id: string };
+
+export type NtImportDone = {
+	notes: number,
+	pictures: number,
+	skipped: number,
+	failed: number,
+	cancelled: boolean,
+};
+
+export type NtImportInput = NtImportInput_Serialize | NtImportInput_Deserialize;
+
+export type NtImportInput_Deserialize = {
+	token: string,
+	/**  None = a new space with the folder's name */
+	spaceId?: string | null,
+	duplicates: NtDuplicates,
+};
+
+export type NtImportInput_Serialize = {
+	token: string,
+	/**  None = a new space with the folder's name */
+	spaceId: string | null,
+	duplicates: NtDuplicates,
+};
+
+export type NtImportPlan = {
+	token: string,
+	/**  the picked folder or file */
+	source: string,
+	notes: number,
+	pictures: number,
+	folders: number,
+	bytes: number | null,
+	/**  files left out: too large, hidden, a link, only in the cloud, or beyond a limit */
+	skipped: number,
+	/**  a note with the same title is already here */
+	duplicates: number,
+	sample: string[],
+};
+
+export type NtLink = NtLink_Serialize | NtLink_Deserialize;
+
+export type NtLinkState = "ok" | "archived" | "trashed" | "ambiguous" | "broken";
+
+export type NtLink_Deserialize = {
+	key: string,
+	label: string,
+	targetId?: number | null,
+	targetTitle?: string | null,
+	state: NtLinkState,
+	candidates: NtRef[],
+};
+
+export type NtLink_Serialize = {
+	key: string,
+	label: string,
+	targetId: number | null,
+	targetTitle: string | null,
+	state: NtLinkState,
+	candidates: NtRef[],
+};
+
+export type NtMd = NtMd_Serialize | NtMd_Deserialize;
+
+export type NtMdKind = "p" | "h" | "quote" | "pre" | "ul" | "ol" | "li" | "table" | "thead" | "tr" | "td" | "em" | "strong" | "del" | 
+/**  `a` = http/https/mailto address */
+"link" | 
+/**  `a` = title of the note */
+"wiki" | 
+/**  text whose link target is not allowed or does not exist in S; `a` = the target, shown as text */
+"dead" | 
+/**  `a` = footnote name */
+"foot" | "end" | "text" | "code" | 
+/**  raw HTML, as text */
+"html" | "break" | "rule" | 
+/**  `n` = 1 checked; `at` = byte offset of the marker's `[` */
+"task" | "footRef" | 
+/**  picture inside S; `a` = attachment id, `v` = description */
+"img" | 
+/**  picture somewhere else; `a` = address. Never loaded. */
+"imgExt";
+
+export type NtMd_Deserialize = {
+	k: NtMdKind,
+	v?: string | null,
+	a?: string | null,
+	n?: number | null,
+};
+
+export type NtMd_Serialize = {
+	k: NtMdKind,
+	v?: string,
+	a?: string,
+	n?: number,
+};
+
+export type NtNew = NtNew_Serialize | NtNew_Deserialize;
+
+export type NtNew_Deserialize = {
+	title: string,
+	body: string,
+	spaceId?: string | null,
+	folderId?: string | null,
+	projectId?: string | null,
+	tags: string[],
+	sources: NtSource_Deserialize[],
+};
+
+export type NtNew_Serialize = {
+	title: string,
+	body: string,
+	spaceId: string | null,
+	folderId: string | null,
+	projectId: string | null,
+	tags: string[],
+	sources: NtSource_Serialize[],
+};
+
+export type NtPage = NtPage_Serialize | NtPage_Deserialize;
+
+export type NtPage_Deserialize = {
+	items: NtSummary_Deserialize[],
+	total: number,
+	/**  more matches exist than are counted */
+	capped: boolean,
+};
+
+export type NtPage_Serialize = {
+	items: NtSummary_Serialize[],
+	total: number,
+	/**  more matches exist than are counted */
+	capped: boolean,
+};
+
+export type NtPurgePlan = {
+	token: string,
+	titles: string[],
+};
+
+export type NtQuery = NtQuery_Serialize | NtQuery_Deserialize;
+
+export type NtQuery_Deserialize = {
+	view: NtView,
+	spaceId?: string | null,
+	folderId?: string | null,
+	projectId?: string | null,
+	tag?: string | null,
+	from?: number | null,
+	to?: number | null,
+	sort: NtSort,
+	offset: number,
+	limit: number,
+	/**  full-text search; empty = list */
+	text: string,
+};
+
+export type NtQuery_Serialize = {
+	view: NtView,
+	spaceId: string | null,
+	folderId: string | null,
+	projectId: string | null,
+	tag: string | null,
+	from: number | null,
+	to: number | null,
+	sort: NtSort,
+	offset: number,
+	limit: number,
+	/**  full-text search; empty = list */
+	text: string,
+};
+
+export type NtRef = {
+	id: number,
+	title: string,
+	updatedAt: number | null,
+};
+
+export type NtRevision = {
+	id: number,
+	revision: number,
+	createdAt: number | null,
+	title: string,
+	/**  why it was kept: auto, save, ai, restore, knowledge, label */
+	reason: string,
+	label: string,
+	chars: number,
+};
+
+export type NtRevisionText = {
+	title: string,
+	body: string,
+};
+
+export type NtSave = {
+	id: number,
+	/**  the revision the edit is based on */
+	base: number,
+	title: string,
+	body: string,
+	/**  keep what is overwritten in the history, whatever the interval (an accepted suggestion, an explicit save) */
+	keep: boolean,
+};
+
+export type NtSaved = {
+	revision: number,
+	updatedAt: number | null,
+	/**  somebody else saved the note: nothing was written, this is its revision now */
+	conflict: boolean,
+};
+
+export type NtSettings = NtSettings_Serialize | NtSettings_Deserialize;
+
+export type NtSettings_Deserialize = {
+	autosaveMs?: number,
+	/**  at most one automatic revision per this many minutes */
+	revisionMinutes?: number,
+	revisionKeep?: number,
+	/**  0 = the trash is never emptied by itself (default) */
+	trashDays?: number,
+	fontSize?: number,
+	/**  percent */
+	lineHeight?: number,
+	/**  reading width in characters */
+	width?: number,
+	lineNumbers?: boolean,
+	/**  Home shows note titles (off: counts and links only) */
+	homeTitles?: boolean,
+	timeline?: boolean,
+	island?: boolean,
+};
+
+export type NtSettings_Serialize = {
+	autosaveMs: number,
+	/**  at most one automatic revision per this many minutes */
+	revisionMinutes: number,
+	revisionKeep: number,
+	/**  0 = the trash is never emptied by itself (default) */
+	trashDays: number,
+	fontSize: number,
+	/**  percent */
+	lineHeight: number,
+	/**  reading width in characters */
+	width: number,
+	lineNumbers: boolean,
+	/**  Home shows note titles (off: counts and links only) */
+	homeTitles: boolean,
+	timeline: boolean,
+	island: boolean,
+};
+
+export type NtSort = "updated" | "created" | "title";
+
+/**  Where (a part of) a note came from. Typed; an address is http/https only. */
+export type NtSource = NtSource_Serialize | NtSource_Deserialize;
+
+/**  Where (a part of) a note came from. Typed; an address is http/https only. */
+export type NtSource_Deserialize = { kind: "web"; title: string; url: string; doi?: string | null; 
+/**  when the page was read; None = cited, not read */
+accessedAt?: number | null } | { kind: "research"; id: string; title: string } | 
+/**  a work session and the session revision the text was taken from */
+{ kind: "session"; id: string; name: string; revision: number } | { kind: "vision"; title: string } | { kind: "voice"; at: number | null };
+
+/**  Where (a part of) a note came from. Typed; an address is http/https only. */
+export type NtSource_Serialize = { kind: "web"; title: string; url: string; doi: string | null; 
+/**  when the page was read; None = cited, not read */
+accessedAt: number | null } | { kind: "research"; id: string; title: string } | 
+/**  a work session and the session revision the text was taken from */
+{ kind: "session"; id: string; name: string; revision: number } | { kind: "vision"; title: string } | { kind: "voice"; at: number | null };
+
+export type NtSpace = {
+	id: string,
+	name: string,
+	color: string,
+	icon: string,
+	notes: number,
+};
+
+export type NtSpaceInput = NtSpaceInput_Serialize | NtSpaceInput_Deserialize;
+
+export type NtSpaceInput_Deserialize = {
+	id?: string | null,
+	name: string,
+	color: string,
+	icon: string,
+};
+
+export type NtSpaceInput_Serialize = {
+	id: string | null,
+	name: string,
+	color: string,
+	icon: string,
+};
+
+export type NtStatus = NtStatus_Serialize | NtStatus_Deserialize;
+
+export type NtStatus_Deserialize = {
+	all: number,
+	favorites: number,
+	pinned: number,
+	daily: number,
+	archived: number,
+	trash: number,
+	spaces: NtSpace[],
+	folders: NtFolder_Deserialize[],
+	tags: NtTag[],
+	settings: NtSettings_Deserialize,
+	fileBytes: number | null,
+	fileLimit: number | null,
+};
+
+export type NtStatus_Serialize = {
+	all: number,
+	favorites: number,
+	pinned: number,
+	daily: number,
+	archived: number,
+	trash: number,
+	spaces: NtSpace[],
+	folders: NtFolder_Serialize[],
+	tags: NtTag[],
+	settings: NtSettings_Serialize,
+	fileBytes: number | null,
+	fileLimit: number | null,
+};
+
+export type NtSummary = NtSummary_Serialize | NtSummary_Deserialize;
+
+export type NtSummary_Deserialize = {
+	id: number,
+	title: string,
+	projectId?: string | null,
+	favorite: boolean,
+	pinned: boolean,
+	archived: boolean,
+	trashedAt?: number | null,
+	createdAt: number | null,
+	updatedAt: number | null,
+	spaceId?: string | null,
+	folderId?: string | null,
+	daily?: string | null,
+	tags: string[],
+	excerpt: string,
+	chars: number,
+	revision: number,
+	/**  search only: the marked passage */
+	hits: Seg[],
+};
+
+export type NtSummary_Serialize = {
+	id: number,
+	title: string,
+	projectId: string | null,
+	favorite: boolean,
+	pinned: boolean,
+	archived: boolean,
+	trashedAt: number | null,
+	createdAt: number | null,
+	updatedAt: number | null,
+	spaceId: string | null,
+	folderId: string | null,
+	daily: string | null,
+	tags: string[],
+	excerpt: string,
+	chars: number,
+	revision: number,
+	/**  search only: the marked passage */
+	hits: Seg[],
+};
+
+export type NtTag = {
+	name: string,
+	notes: number,
+};
+
+export type NtTemplate = NtTemplate_Serialize | NtTemplate_Deserialize;
+
+export type NtTemplateInput = NtTemplateInput_Serialize | NtTemplateInput_Deserialize;
+
+export type NtTemplateInput_Deserialize = {
+	id?: string | null,
+	base?: string | null,
+	name: string,
+	body: string,
+};
+
+export type NtTemplateInput_Serialize = {
+	id: string | null,
+	base: string | null,
+	name: string,
+	body: string,
+};
+
+export type NtTemplate_Deserialize = {
+	/**  the user's own record; None = built in */
+	id?: string | null,
+	/**  built-in key (a user record may replace a built-in one) */
+	base?: string | null,
+	name: string,
+	body: string,
+};
+
+export type NtTemplate_Serialize = {
+	/**  the user's own record; None = built in */
+	id: string | null,
+	/**  built-in key (a user record may replace a built-in one) */
+	base: string | null,
+	name: string,
+	body: string,
+};
+
+/**  Values a template may use. The window formats date and time in the user's language. */
+export type NtVars = {
+	date: string,
+	time: string,
+	title: string,
+	project: string,
+};
+
+export type NtView = "all" | "favorites" | "pinned" | "daily" | "archived" | "trash";
 
 export type OllamaInfo = OllamaInfo_Serialize | OllamaInfo_Deserialize;
 

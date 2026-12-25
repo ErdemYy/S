@@ -267,22 +267,50 @@ fn handle(app: &AppHandle, req: ToS, test: bool) -> FromS {
             } else {
                 format!("{text}\n\n— {url}")
             };
-            let input = s_knowledge::model::NoteInput {
-                title: title.chars().take(200).collect(),
-                body,
-                project_id: None,
-                favorite: false,
-                tags: vec!["s-browser".into()],
+            // Phase 27: with Note Studio on, the page is kept as the note's source with the time it was read
+            let made = if st.modules.usable("notes") {
+                let sources = if s_notes::model::web_url(&url) {
+                    vec![s_notes::model::Source::Web {
+                        title: title.chars().take(300).collect(),
+                        url: url.clone(),
+                        doi: None,
+                        accessed_at: Some(s_persistence::now_ms() as f64),
+                    }]
+                } else {
+                    vec![]
+                };
+                st.notes
+                    .engine
+                    .create(&s_notes::model::New {
+                        title: title.chars().take(200).collect(),
+                        body: s_notes::engine::clean_body(&body),
+                        space_id: None,
+                        folder_id: None,
+                        project_id: None,
+                        tags: vec!["s-browser".into()],
+                        sources,
+                    })
+                    .map(i64::from)
+                    .ok()
+            } else {
+                st.knowledge
+                    .create_note(&s_knowledge::model::NoteInput {
+                        title: title.chars().take(200).collect(),
+                        body,
+                        project_id: None,
+                        favorite: false,
+                        tags: vec!["s-browser".into()],
+                    })
+                    .map(|n| i64::from(n.note.id))
+                    .ok()
             };
-            match st.knowledge.create_note(&input) {
-                Ok(n) => {
-                    st.audit
-                        .record("browser.note", &n.note.id.to_string(), "saved");
-                    FromS::Saved {
-                        id: n.note.id as i64,
-                    }
+            match made {
+                Some(id) => {
+                    st.audit.record("browser.note", &id.to_string(), "saved");
+                    st.atlas.invalidate();
+                    FromS::Saved { id }
                 }
-                Err(_) => err("brw.err.store"),
+                None => err("brw.err.store"),
             }
         }
         ToS::AskPlan {

@@ -326,6 +326,25 @@ fn raw_activity(st: &AppState, from: f64, pending: &[Approval]) -> Vec<RawActivi
                 }),
         );
     }
+    if st.modules.usable("notes") {
+        // kind and time only; never a title or a word of a note
+        out.extend(
+            st.notes
+                .events()
+                .into_iter()
+                .filter(|e| e.0 >= from)
+                .map(|(at, kind)| RawActivity {
+                    category: "system".into(),
+                    event: format!("uni.ev.notes.{kind}"),
+                    subject: String::new(),
+                    at,
+                    state: None,
+                    href: "#/notes".into(),
+                    project_id: None,
+                    id: format!("notes-{kind}-{}", at as i64),
+                }),
+        );
+    }
     for a in pending {
         out.push(RawActivity {
             category: "approval".into(),

@@ -688,7 +688,7 @@ impl Db {
         let mut st = c.prepare(
             "SELECT n.id, bm25(note_fts, 6.0, 1.0) AS score
              FROM kx.note_fts JOIN knowledge_notes n ON n.id = note_fts.rowid
-             WHERE note_fts MATCH ?1
+             WHERE note_fts MATCH ?1 AND n.trashed_at IS NULL
                AND (?2 IS NULL OR n.project_id = ?2)
                AND (?3 IS NULL OR n.updated_at >= ?3)
                AND (?4 IS NULL OR n.updated_at <= ?4)
@@ -771,7 +771,7 @@ impl Db {
         favorite: bool,
     ) -> Result<bool, PersistError> {
         Ok(self.c().execute(
-            "UPDATE knowledge_notes SET title = ?2, body = ?3, project_id = ?4, favorite = ?5, updated_at = ?6 WHERE id = ?1",
+            "UPDATE knowledge_notes SET title = ?2, body = ?3, project_id = ?4, favorite = ?5, updated_at = ?6, revision = revision + 1 WHERE id = ?1 AND trashed_at IS NULL",
             params![id, title, body, project_id, favorite as i64, now_ms()],
         )? == 1)
     }
@@ -797,7 +797,7 @@ impl Db {
         Ok(self
             .c()
             .query_row(
-                &format!("SELECT {NOTE_COLS} FROM knowledge_notes WHERE id = ?1"),
+                &format!("SELECT {NOTE_COLS} FROM knowledge_notes WHERE id = ?1 AND trashed_at IS NULL"),
                 params![id],
                 note_row,
             )
@@ -815,7 +815,7 @@ impl Db {
         let c = self.c();
         let mut st = c.prepare(&format!(
             "SELECT {NOTE_COLS} FROM knowledge_notes n
-             WHERE (?1 IS NULL OR n.project_id = ?1) AND (?2 IS NULL OR n.favorite = ?2)
+             WHERE n.trashed_at IS NULL AND (?1 IS NULL OR n.project_id = ?1) AND (?2 IS NULL OR n.favorite = ?2)
                AND (?3 IS NULL OR EXISTS (SELECT 1 FROM knowledge_note_tags t JOIN knowledge_tags g ON g.id = t.tag_id
                     WHERE t.note_id = n.id AND g.name = ?3))
              ORDER BY n.updated_at DESC, n.id DESC LIMIT ?4"
@@ -832,7 +832,7 @@ impl Db {
     pub fn k_note_count(&self) -> Result<i64, PersistError> {
         Ok(self
             .c()
-            .query_row("SELECT count(*) FROM knowledge_notes", [], |r| r.get(0))?)
+            .query_row("SELECT count(*) FROM knowledge_notes WHERE trashed_at IS NULL", [], |r| r.get(0))?)
     }
 
     /// Replace the index row of a note (folded title/body). No-op without an attached index.
@@ -942,7 +942,7 @@ impl Db {
         let c = self.c();
         let mut st = c.prepare(
             "SELECT g.name,
-                    (SELECT count(*) FROM knowledge_note_tags t WHERE t.tag_id = g.id),
+                    (SELECT count(*) FROM knowledge_note_tags t JOIN knowledge_notes n ON n.id = t.note_id WHERE t.tag_id = g.id AND n.trashed_at IS NULL),
                     (SELECT count(*) FROM knowledge_doc_tags t WHERE t.tag_id = g.id)
              FROM knowledge_tags g ORDER BY g.name COLLATE NOCASE",
         )?;
@@ -956,7 +956,8 @@ impl Db {
     pub fn k_tag_edges(&self) -> Result<KTagEdges, PersistError> {
         let c = self.c();
         let mut a = c.prepare(
-            "SELECT g.name, t.note_id FROM knowledge_note_tags t JOIN knowledge_tags g ON g.id = t.tag_id",
+            "SELECT g.name, t.note_id FROM knowledge_note_tags t JOIN knowledge_tags g ON g.id = t.tag_id
+             JOIN knowledge_notes n ON n.id = t.note_id WHERE n.trashed_at IS NULL",
         )?;
         let notes = a
             .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?

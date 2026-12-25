@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["apps/desktop/src-tauri", "crates/s-core", "crates/s-persistence", "crates/s-security", "crates/s-system", "crates/s-projects", "crates/s-window", "crates/s-workspaces", "crates/s-storage", "crates/s-ai", "crates/s-knowledge", "crates/s-knowledge-parse", "crates/s-automation", "crates/s-activity", "crates/s-assistant", "crates/s-atlas", "crates/s-island", "crates/s-desk", "crates/s-control", "crates/s-orchestrator", "crates/s-voice", "crates/s-remote", "crates/s-intelligence", "crates/s-backup", "crates/s-modules", "crates/s-terminal", "crates/s-developer", "crates/s-vision", "crates/s-browser", "apps/browser", "crates/s-research", "crates/s-session"]
+members = ["apps/desktop/src-tauri", "crates/s-core", "crates/s-persistence", "crates/s-security", "crates/s-system", "crates/s-projects", "crates/s-window", "crates/s-workspaces", "crates/s-storage", "crates/s-ai", "crates/s-knowledge", "crates/s-knowledge-parse", "crates/s-automation", "crates/s-activity", "crates/s-assistant", "crates/s-atlas", "crates/s-island", "crates/s-desk", "crates/s-control", "crates/s-orchestrator", "crates/s-voice", "crates/s-remote", "crates/s-intelligence", "crates/s-backup", "crates/s-modules", "crates/s-terminal", "crates/s-developer", "crates/s-vision", "crates/s-browser", "apps/browser", "crates/s-research", "crates/s-session", "crates/s-notes"]
 
 [workspace.package]
 # Single source of truth for the S version; apps/desktop/package.json must match
@@ -27,6 +27,7 @@ s-vision = { path = "crates/s-vision" }
 s-browser = { path = "crates/s-browser" }
 s-research = { path = "crates/s-research" }
 s-session = { path = "crates/s-session" }
+s-notes = { path = "crates/s-notes" }
 s-system = { path = "crates/s-system" }
 s-projects = { path = "crates/s-projects" }
 s-window = { path = "crates/s-window" }

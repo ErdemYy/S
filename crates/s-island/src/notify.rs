@@ -58,6 +58,9 @@ pub enum NoticeKind {
     // Phase 26 — S Session Studio (opt-in; state only, never a session's name or content)
     SessionDone,
     SessionFailed,
+    // Phase 27 — S Note Studio (opt-in; result only, never a title or text)
+    NoteDone,
+    NoteFailed,
 }
 
 impl NoticeKind {
@@ -91,6 +94,8 @@ impl NoticeKind {
             K::ResearchDone | K::ResearchFailed => s.ai,
             // Session Studio › Settings has its own switch (off by default)
             K::SessionDone | K::SessionFailed => true,
+            // Note Studio › Settings has its own switch (off by default)
+            K::NoteDone | K::NoteFailed => true,
         }
     }
     /// Always shown even in quiet hours (the user must act).

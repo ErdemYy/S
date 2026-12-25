@@ -76,6 +76,8 @@ pub struct AppState {
     pub research: crate::research_cmd::Res,
     /// Phase 26: S Session Studio (idle until the user saves or restores a session)
     pub session: crate::session_cmd::Ses,
+    /// Phase 27: S Note Studio (idle until a Note Studio view or another surface asks)
+    pub notes: crate::notes_cmd::Nts,
     /// Phase 21: module registry (what exists, what is on)
     pub modules: Arc<crate::modules_cmd::Modules>,
     pub audit: s_security::audit::Audit,

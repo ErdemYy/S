@@ -171,6 +171,7 @@ pub fn timeline(
                 IngestKind::VoiceSession => ("voiceSession", Some("#/assistant".into())),
                 IngestKind::Backup => ("backupCreated", Some("#/backup".into())),
                 IngestKind::Session => ("sessionRestored", Some("#/sessions".into())),
+                IngestKind::Note => ("noteSaved", Some("#/notes".into())),
             };
             out.push(ev(
                 format!("ev:{}", r.id),

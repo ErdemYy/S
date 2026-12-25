@@ -6,6 +6,9 @@ import { esc } from "../../core/dom";
 import { toast } from "../../components/ui";
 import { confirmDialog } from "../../components/intel";
 import { devState, refreshDev } from "../../core/developer";
+import { moduleOff } from "../../core/modules";
+import { router } from "../../core/router";
+import "../../core/i18n-not-core";
 import { Lede, loc, Reload, Sec, startRun, State, stopRun, TextDialog, useLoad, Wait, when, err } from "./ui";
 import { argLines, envLines, portList, presets } from "./rules";
 
@@ -100,6 +103,17 @@ export function Runs({ id }: { id: string }) {
 }
 
 const dur = (r: Run) => { if (!r.startedAt || !r.endedAt) return "—"; const s = (r.endedAt - r.startedAt) / 1000; return s < 90 ? `${s.toLocaleString(loc(), { maximumFractionDigits: 1 })} s` : t("dev.plan.min", { n: Math.round(s / 60) }); };
+/** Phase 27: a run's facts as a note — name, state, counts, exit code, duration, commit. Never its output (it may hold
+ *  secrets); the user can paste a part of it themselves. */
+async function runNote(r: Run, project: string) {
+  const c = r.counts ? t("dev.ts.countsV", { p: r.counts.passed, f: r.counts.failed, s: r.counts.skipped }) : "—";
+  const body = [`- ${t("dev.ts.state")}: ${t(`dev.rs.${r.state}`)}`, `- ${t("dev.ts.counts")}: ${c}`, `- ${t("dev.ts.exit")}: ${r.exitCode ?? "—"}`, `- ${t("dev.ts.dur")}: ${dur(r)}`, `- ${t("dev.ts.commit")}: ${r.commit?.slice(0, 12) ?? "—"}${r.dirty ? ` (${t("dev.ts.dirty")})` : ""}`, `- ${t("dev.ts.when")}: ${when(r.endedAt ?? r.startedAt)}`].join("\n");
+  try {
+    const id = await commands.notesCreate({ title: `${r.name}${project ? ` · ${project}` : ""}`.slice(0, 200), body: `${body}\n`, spaceId: null, folderId: null, projectId: r.projectId, tags: ["s-developer"], sources: [] });
+    toast(t("ntc.dev.done")); router.go(`#/notes/note/${id}`);
+  } catch (e) { toast(err(e)); }
+}
+
 export function Tests({ names }: { names: Map<string, string> }) {
   const [out, setOut] = useState<{ id: string; name: string } | null>(null);
   const prefs = useLoad(() => commands.developerGetPrefs(), "prefs");
@@ -111,7 +125,7 @@ export function Tests({ names }: { names: Map<string, string> }) {
       <tbody>{rows.map((r) => <tr key={r.id} data-run={r.id}><td>{r.name}<br /><span className="uni-meta">{names.get(r.projectId) ?? ""} · {t(`dev.k.${r.kind}`)}</span></td><td><State s={r.state} /></td>
         <td>{r.counts ? t("dev.ts.countsV", { p: r.counts.passed, f: r.counts.failed, s: r.counts.skipped }) : r.kind === "test" ? t("dev.unknown") : "—"}</td><td className="mono">{r.exitCode ?? "—"}</td><td>{dur(r)}</td>
         <td><code>{r.commit?.slice(0, 8) ?? "—"}</code>{r.dirty && <><br /><span className="uni-meta">{t("dev.ts.dirty")}</span></>}</td><td>{when(r.endedAt ?? r.startedAt ?? r.queuedAt)}</td><td>{t(`dev.ts.by.${r.origin}`)}</td>
-        <td><button type="button" className="btn btn--sm btn--ghost" onClick={() => setOut({ id: r.id, name: r.name })}>{t("dev.run.out")}</button></td></tr>)}</tbody></table></div>}
+        <td><button type="button" className="btn btn--sm btn--ghost" onClick={() => setOut({ id: r.id, name: r.name })}>{t("dev.run.out")}</button>{r.endedAt && !moduleOff("notes") && <button type="button" className="btn btn--sm btn--ghost" onClick={() => void runNote(r, names.get(r.projectId) ?? "")}>{t("ntc.dev.note")}</button>}</td></tr>)}</tbody></table></div>}
     {out && <Output {...out} onClose={() => setOut(null)} />}
   </>;
 }

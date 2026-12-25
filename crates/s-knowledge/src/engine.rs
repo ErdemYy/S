@@ -56,6 +56,9 @@ fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(|p| p.into_inner())
 }
 
+/// Revisions kept per note by default (Note Studio may keep fewer or more).
+pub const NOTE_REVISIONS: i64 = 30;
+
 pub fn now_ms() -> i64 {
     s_persistence::now_ms()
 }
@@ -143,7 +146,7 @@ impl Engine {
     }
 
     /// `rules::forbidden_root`, except a test-mode `s-test-*` folder directly in the test base.
-    fn forbidden(&self, p: &Path) -> bool {
+    pub fn forbidden(&self, p: &Path) -> bool {
         if !rules::forbidden_root(p) {
             return false;
         }
@@ -229,6 +232,116 @@ impl Engine {
                 let _ = db.kx_note_index(n.id, &fold(&n.title), &fold(&n.body));
             }
         }
+        self.relink_all();
+    }
+
+    // ── links between notes (Phase 27) ──
+    // A `[[Title]]` is bound to the note it names once, by id: renaming that note later does not break the link.
+
+    /// Rebuild what is not bound yet, for every note that has a link.
+    fn relink_all(&self) {
+        let Some(db) = self.db.as_ref() else { return };
+        for id in db.n_with_wiki().unwrap_or_default() {
+            if let Ok(Some(n)) = db.k_note(id) {
+                let _ = self.sync_links(id, &n.body);
+            }
+        }
+        let _ = db.n_setting_put("links", "1");
+    }
+
+    /// The first use after an update from a version without the link table.
+    fn ensure_links(&self) {
+        if let Some(db) = self.db.as_ref()
+            && !db.n_setting("links").ok().flatten().is_some_and(|v| v == "1")
+        {
+            self.relink_all();
+        }
+    }
+
+    fn titles(&self) -> HashMap<String, Vec<i64>> {
+        let mut m: HashMap<String, Vec<i64>> = HashMap::new();
+        if let Some(db) = self.db.as_ref() {
+            for (id, t) in db.n_titles().unwrap_or_default() {
+                m.entry(fold(&t)).or_default().push(id);
+            }
+        }
+        m
+    }
+
+    /// Bring the stored links of a note in line with its text. A link that is bound stays bound.
+    pub fn sync_links(&self, id: i64, body: &str) -> Result<(), EngineError> {
+        let db = self.db()?;
+        let names = links::wiki_titles(body, 200);
+        if names.is_empty() {
+            return Ok(db.n_links_set(id, &[])?);
+        }
+        let old: HashMap<String, Option<i64>> = db
+            .n_links_of(id)?
+            .into_iter()
+            .map(|l| (l.key, l.target))
+            .collect();
+        let mut titles: Option<HashMap<String, Vec<i64>>> = None;
+        let mut rows: Vec<s_persistence::notes::NoteLinkRow> = Vec::new();
+        for name in names {
+            let key = fold(&name);
+            if rows.iter().any(|r| r.key == key) {
+                continue;
+            }
+            let (mut target, mut ambiguous) = (old.get(&key).copied().flatten(), false);
+            if target.is_none() {
+                let found = titles.get_or_insert_with(|| self.titles()).get(&key);
+                let found: Vec<i64> = found
+                    .into_iter()
+                    .flatten()
+                    .copied()
+                    .filter(|t| *t != id)
+                    .collect();
+                ambiguous = found.len() > 1;
+                target = match found[..] {
+                    [one] => Some(one),
+                    _ => None,
+                };
+            }
+            rows.push(s_persistence::notes::NoteLinkRow {
+                note_id: id,
+                key,
+                label: name,
+                target,
+                ambiguous,
+            });
+        }
+        Ok(db.n_links_set(id, &rows)?)
+    }
+
+    /// A note was written: search index, its own links, and (a new or changed title) links that were waiting for it.
+    pub fn note_written(
+        &self,
+        id: i64,
+        title: &str,
+        body: &str,
+        new_title: bool,
+    ) -> Result<(), EngineError> {
+        let db = self.db()?;
+        if self.ix().is_ok() {
+            db.kx_note_index(id, &fold(title), &fold(body))?;
+        }
+        self.sync_links(id, body)?;
+        if new_title {
+            let key = fold(title);
+            let same = self.titles().remove(&key).unwrap_or_default();
+            match same[..] {
+                [one] => db.n_links_resolve(&key, Some(one))?,
+                [] => 0,
+                _ => db.n_links_resolve(&key, None)?,
+            };
+        }
+        Ok(())
+    }
+
+    /// The database with the search index attached (Note Studio searches the same index).
+    pub fn note_index(&self) -> Result<&Arc<Db>, EngineError> {
+        self.ensure_links();
+        self.ix()
     }
 
     // ── sources ──
@@ -1174,15 +1287,18 @@ impl Engine {
             input.favorite,
         )?;
         db.k_note_set_tags(id, &tags)?;
-        if self.ix().is_ok() {
-            db.kx_note_index(id, &fold(&title), &fold(&input.body))?;
-        }
+        self.note_written(id, &title, &input.body, true)?;
         self.note(id)
     }
 
     pub fn update_note(&self, id: i64, input: &NoteInput) -> Result<NoteDetail, EngineError> {
         let (title, tags) = self.check_note(input)?;
         let db = self.db()?;
+        let old = db.k_note(id)?.ok_or(EngineError::NotFound)?;
+        if old.body != input.body && !old.body.is_empty() {
+            // the Knowledge screen has no conflict check: what it overwrites stays in the note's history
+            db.n_snapshot(id, "knowledge", NOTE_REVISIONS)?;
+        }
         if !db.k_note_update(
             id,
             &title,
@@ -1193,9 +1309,7 @@ impl Engine {
             return Err(EngineError::NotFound);
         }
         db.k_note_set_tags(id, &tags)?;
-        if self.ix().is_ok() {
-            db.kx_note_index(id, &fold(&title), &fold(&input.body))?;
-        }
+        self.note_written(id, &title, &input.body, old.title != title)?;
         self.note(id)
     }
 
@@ -1207,24 +1321,14 @@ impl Engine {
         }
     }
 
-    /// Deletes only S's own note record (its tags/links go with it). No file is touched.
+    /// Moves S's own note to the Note Studio trash (Phase 27). No file is touched.
     pub fn delete_note(&self, id: i64) -> Result<(), EngineError> {
         let _ = self.ix();
-        if self.db()?.k_note_delete(id)? {
+        if self.db()?.n_trash(id, true)? {
             Ok(())
         } else {
             Err(EngineError::NotFound)
         }
-    }
-
-    fn notes_by_title(&self) -> HashMap<String, i64> {
-        self.db
-            .as_ref()
-            .and_then(|db| db.k_notes(None, None, None, 100_000).ok())
-            .unwrap_or_default()
-            .into_iter()
-            .map(|n| (fold(&n.title), n.id))
-            .collect()
     }
 
     pub fn note(&self, id: i64) -> Result<NoteDetail, EngineError> {
@@ -1259,14 +1363,14 @@ impl Engine {
                 });
             }
         }
-        let titles = self.notes_by_title();
-        for w in links::wiki_titles(&n.body, 50) {
-            let t = titles.get(&fold(&w)).copied().filter(|t| *t != id);
+        self.ensure_links();
+        for w in db.n_links_of(id)? {
+            let t = w.target.filter(|t| db.k_note(*t).ok().flatten().is_some());
             links_out.push(NoteLink {
                 id: 0,
                 kind: TargetKind::Note,
                 target_id: t.map(|v| v as u32),
-                title: w,
+                title: w.label,
                 origin: LinkOrigin::Wiki,
                 broken: t.is_none(),
             });
@@ -1283,13 +1387,10 @@ impl Engine {
                 })
             })
             .collect();
-        let me = fold(&n.title);
-        for other in db.k_notes(None, None, None, 100_000)? {
-            if other.id != id
-                && links::wiki_titles(&other.body, 50)
-                    .iter()
-                    .any(|w| fold(w) == me)
-                && !back.iter().any(|b| b.id == other.id as u32)
+        for l in db.n_links_to(id)? {
+            if l.note_id != id
+                && !back.iter().any(|b| b.id == l.note_id as u32)
+                && let Some(other) = db.k_note(l.note_id)?
             {
                 back.push(NoteRef {
                     id: other.id as u32,
@@ -1479,25 +1580,19 @@ impl Engine {
         self.project_name(id)
     }
     pub(crate) fn graph_wiki_targets(&self) -> Vec<(i64, i64)> {
-        let titles = self.notes_by_title();
+        self.ensure_links();
         let Some(db) = self.db.as_ref() else {
             return vec![];
         };
-        let mut out = Vec::new();
-        for n in db.k_notes(None, None, None, 100_000).unwrap_or_default() {
-            for w in links::wiki_titles(&n.body, 50) {
-                if let Some(t) = titles.get(&fold(&w))
-                    && *t != n.id
-                {
-                    out.push((n.id, *t));
-                }
-            }
-        }
-        out
+        db.n_links_all()
+            .unwrap_or_default()
+            .into_iter()
+            .filter_map(|l| l.target.filter(|t| *t != l.note_id).map(|t| (l.note_id, t)))
+            .collect()
     }
 }
 
-fn clean_tags(tags: &[String]) -> Result<Vec<String>, EngineError> {
+pub fn clean_tags(tags: &[String]) -> Result<Vec<String>, EngineError> {
     if tags.len() > MAX_TAGS {
         return Err(EngineError::Invalid("errors.knowledge.tags"));
     }

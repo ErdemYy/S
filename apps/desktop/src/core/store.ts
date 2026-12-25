@@ -53,8 +53,8 @@ export interface State {
 }
 
 // Phase 19: control / intelligence / center were registered but missing here, so the in-app Dock never listed them
-export const MODULE_IDS = ["home", "projects", "workspaces", "system", "storage", "ai", "knowledge", "atlas", "automations", "timeline", "focus", "assistant", "control", "intelligence", "center", "backup", "developer", "vision", "research", "sessions", "command", "island"];
-export const GO_DEFAULT: Record<string, string> = { home: "h", projects: "p", workspaces: "w", system: "s", storage: "d", ai: "a", knowledge: "k", atlas: "t", automations: "o", timeline: "l", focus: "f", assistant: "i", control: "c", intelligence: "m", center: "e", backup: "b", developer: "v", vision: "n", research: "r", sessions: "j", settings: "," };
+export const MODULE_IDS = ["home", "projects", "workspaces", "system", "storage", "ai", "knowledge", "atlas", "automations", "timeline", "focus", "assistant", "control", "intelligence", "center", "backup", "developer", "vision", "research", "sessions", "notes", "command", "island"];
+export const GO_DEFAULT: Record<string, string> = { home: "h", projects: "p", workspaces: "w", system: "s", storage: "d", ai: "a", knowledge: "k", atlas: "t", automations: "o", timeline: "l", focus: "f", assistant: "i", control: "c", intelligence: "m", center: "e", backup: "b", developer: "v", vision: "n", research: "r", sessions: "j", notes: "y", settings: "," };
 
 export const DEFAULT_PREFS: Prefs = {
   startScreen: "home", clock: "24h", dateFmt: "long",
